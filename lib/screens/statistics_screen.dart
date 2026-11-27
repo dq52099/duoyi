@@ -71,6 +71,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   String? _aiReportError;
   int _aiReportRequestSeq = 0;
   int _lastAccountGeneration = AccountLocalDataCleaner.accountDataGeneration;
+  Object? _cachedHeatmapKey;
+  Map<String, int>? _cachedActivityHeatmap;
 
   @override
   void initState() {
@@ -87,6 +89,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     if (_lastAccountGeneration != next) {
       _lastAccountGeneration = next;
       _aiReportRequestSeq++;
+      _cachedHeatmapKey = null;
+      _cachedActivityHeatmap = null;
       if (mounted) {
         setState(() {
           _aiReportBusy = false;
@@ -146,13 +150,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
     final (start, end) = _rangeBounds;
     final (previousStart, previousEnd) = _previousRangeBounds(start, end);
+    final timeEntries = timeAuditProv.entries;
     final report = ReportEngine.buildReport(
       start: start,
       end: end,
       todos: todoProv.todos,
       habits: habitProv.habits,
       sessions: pomoProv.sessions,
-      timeEntries: timeAuditProv.entries,
+      timeEntries: timeEntries,
     );
     final previousReport = ReportEngine.buildReport(
       start: previousStart,
@@ -160,7 +165,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       todos: todoProv.todos,
       habits: habitProv.habits,
       sessions: pomoProv.sessions,
-      timeEntries: timeAuditProv.entries,
+      timeEntries: timeEntries,
     );
     final comparison = ReportEngine.compare(
       current: report,
@@ -183,15 +188,16 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       todos: todoProv.todos,
       habits: habitProv.habits,
       sessions: pomoProv.sessions,
-      timeEntries: timeAuditProv.entries,
+      timeEntries: timeEntries,
       copy: copy,
     );
-    final activityHeatmap = _buildActivityHeatmap(
-      todos: todoProv.todos,
-      habits: habitProv.habits,
-      sessions: pomoProv.sessions,
-      timeEntries: timeAuditProv.entries,
-      diaries: diaryProv.entries,
+    final activityHeatmap = _memoizedActivityHeatmap(
+      todoProv: todoProv,
+      habitProv: habitProv,
+      pomoProv: pomoProv,
+      timeAuditProv: timeAuditProv,
+      timeEntries: timeEntries,
+      diaryProv: diaryProv,
     );
     final auditEntries = timeAuditProv.entriesInRange(start, end);
     final auditTotalMinutes =
@@ -509,7 +515,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   ),
                   (
                     icon: Icons.timer,
-                    color: DesignTokens.defaultError,
+                    color: cs.primary,
                     title: copy.kpiDeepFocus,
                     value: copy.minutesCount(focusMinutes),
                   ),
@@ -612,7 +618,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                     _Kpi(
                       icon: Icons.timer,
-                      color: DesignTokens.defaultError,
+                      color: cs.primary,
                       title: copy.kpiDeepFocus,
                       value: copy.minutesCount(focusMinutes),
                       reflow: reflowFlags[1],
@@ -1022,6 +1028,58 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       range: range,
       isCurrentPeriod: isCurrentPeriod,
     );
+  }
+
+  Map<String, int> _memoizedActivityHeatmap({
+    required TodoProvider todoProv,
+    required HabitProvider habitProv,
+    required PomodoroProvider pomoProv,
+    required TimeAuditProvider timeAuditProv,
+    required List<TimeEntry> timeEntries,
+    required DiaryProvider diaryProv,
+  }) {
+    final now = DateTime.now();
+    final todayKey = now.year * 10000 + now.month * 100 + now.day;
+    final diaries = diaryProv.entries;
+    final key = Object.hash(
+      todayKey,
+      todoProv.revision,
+      todoProv.todos.length,
+      habitProv.revision,
+      habitProv.habits.length,
+      pomoProv.persistedRevision,
+      pomoProv.sessions.length,
+      identityHashCode(diaries),
+      diaries.length,
+      timeAuditProv.storageGeneration,
+      timeEntries.length,
+      Object.hashAll(
+        timeEntries.map(
+          (entry) => Object.hash(
+            entry.id,
+            entry.startAt.millisecondsSinceEpoch,
+            entry.durationSeconds,
+            entry.updatedAt.millisecondsSinceEpoch,
+          ),
+        ),
+      ),
+    );
+    final cached = _cachedActivityHeatmap;
+    if (cached != null && _cachedHeatmapKey == key) {
+      return cached;
+    }
+    final computed = Map<String, int>.unmodifiable(
+      _buildActivityHeatmap(
+        todos: todoProv.todos,
+        habits: habitProv.habits,
+        sessions: pomoProv.sessions,
+        timeEntries: timeEntries,
+        diaries: diaries,
+      ),
+    );
+    _cachedHeatmapKey = key;
+    _cachedActivityHeatmap = computed;
+    return computed;
   }
 
   Map<String, int> _buildActivityHeatmap({
@@ -2886,7 +2944,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   Color _auditColor(TimeEntryCategory category, ColorScheme cs) =>
       switch (category) {
-        TimeEntryCategory.focus => DesignTokens.defaultError,
+        TimeEntryCategory.focus => cs.primary,
         TimeEntryCategory.todo => cs.primary,
         TimeEntryCategory.habit => DesignTokens.defaultSuccess,
         TimeEntryCategory.goal => cs.tertiary,
@@ -7282,7 +7340,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
   }
 
   static Color _sourceColor(String label, ColorScheme cs) => switch (label) {
-    '番茄钟' || 'Pomodoro' => DesignTokens.defaultError,
+    '番茄钟' || 'Pomodoro' => cs.primary,
     '待办' || 'Task' => cs.primary,
     '习惯' || 'Habit' => DesignTokens.defaultSuccess,
     '目标' || 'Goal' => cs.tertiary,

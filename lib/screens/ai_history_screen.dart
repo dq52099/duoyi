@@ -108,17 +108,33 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
       await action();
     } on AiReviewDiscardedException {
       // The service/account boundary invalidated the operation.
+    } on AiException catch (error) {
+      _showActionError(ai, origin, error, retry: retry);
     } catch (error) {
-      if (!mounted || !_isCurrent(ai, origin)) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: ValueListenableBuilder<AppLocale>(
-            valueListenable: I18n.localeListenable,
-            builder: (_, _, _) => Column(
+      _showActionError(ai, origin, error, retry: retry);
+    }
+  }
+
+  void _showActionError(
+    AiService ai,
+    _HistoryActionOrigin origin,
+    Object error, {
+    VoidCallback? retry,
+  }) {
+    if (!mounted || !_isCurrent(ai, origin)) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: ValueListenableBuilder<AppLocale>(
+          valueListenable: I18n.localeListenable,
+          builder: (_, _, _) {
+            final message = error is AiException
+                ? error.message
+                : AccountUiCopy.formatError(error);
+            return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(AccountUiCopy.formatError(error)),
+                Text(message),
                 if (retry != null)
                   TextButton(
                     onPressed: () {
@@ -129,11 +145,11 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                     child: Text(AccountUiCopy.actionRetry),
                   ),
               ],
-            ),
-          ),
+            );
+          },
         ),
-      );
-    }
+      ),
+    );
   }
 
   Future<void> _confirmClear(AiService ai, _HistoryActionOrigin origin) async {

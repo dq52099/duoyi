@@ -1305,17 +1305,14 @@ class _HabitScreenState extends State<HabitScreen>
         if (activeHabits.isEmpty)
           SliverToBoxAdapter(
             key: const ValueKey('habit_today_empty_state_sliver'),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-              child: EmptyState(
-                icon: Icons.repeat,
-                message: provider.habits.isEmpty
-                    ? s.habitEmpty
-                    : MainUiCopy.habitNoScheduleToday,
-                actionLabel: s.habitAddAction,
-                onAction: _showAddDialog,
-                minCardHeight: EmptyState.defaultMinCardHeight,
-              ),
+            child: EmptyState(
+              icon: Icons.repeat,
+              message: provider.habits.isEmpty
+                  ? s.habitEmpty
+                  : MainUiCopy.habitNoScheduleToday,
+              actionLabel: s.habitAddAction,
+              onAction: _showAddDialog,
+              minCardHeight: EmptyState.defaultMinCardHeight,
             ),
           )
         else ...[
@@ -1423,6 +1420,22 @@ class _HabitScreenState extends State<HabitScreen>
       ),
     );
   }
+}
+
+Border _habitConsistentCardBorder(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
+  if (styleBorder != null && styleBorder != const Border()) {
+    return styleBorder;
+  }
+  return Border.all(
+    color: isDark
+        ? cs.outlineVariant.withValues(alpha: 0.28)
+        : const Color(0xFFD6DDE8),
+    width: 0.5,
+  );
 }
 
 class _HabitHeatmapTab extends StatefulWidget {
@@ -1533,15 +1546,26 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
     }
 
     final showHeatmapSummary = MediaQuery.sizeOf(context).height >= 720;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBorder = _habitConsistentCardBorder(context);
+    final cardRadius = BorderRadius.circular(
+      surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+    );
+    final hasActiveFilter =
+        widget.archiveFilter != _HabitArchiveFilter.all ||
+        widget.selectedTag != null;
 
     return CustomScrollView(
+      // ignore: deprecated_member_use
+      cacheExtent: 560,
       slivers: [
         SliverToBoxAdapter(
           child: AppSurfaceCard(
             key: const ValueKey('habit_heatmap_skin_card'),
-            margin: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+            margin: const EdgeInsets.fromLTRB(10, 2, 10, 2),
             padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: cardRadius,
+            border: cardBorder,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1558,6 +1582,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                   heatmapData: heatmapData,
                   today: heatmapToday,
                   showSummary: showHeatmapSummary,
+                  showTitle: false,
                 ),
               ],
             ),
@@ -1590,7 +1615,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 2, 10, 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -1665,13 +1690,59 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
           ),
           if (habitGroups.isEmpty)
             SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text(
-                    isEn ? 'No habits in this filter' : '当前筛选下暂无习惯',
-                    style: TextStyle(color: cs.onSurfaceVariant),
-                  ),
+              child: AppSurfaceCard(
+                key: const ValueKey('habit_heatmap_filtered_empty_card'),
+                margin: const EdgeInsets.fromLTRB(10, 8, 10, 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
+                ),
+                borderRadius: cardRadius,
+                border: cardBorder,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.filter_alt_off_outlined,
+                        size: 24,
+                        color: cs.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      isEn ? 'No habits in this filter' : '当前筛选下暂无习惯',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: cs.onSurface.withValues(alpha: 0.78),
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                    if (hasActiveFilter) ...[
+                      const SizedBox(height: 14),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          widget.onSelectArchiveFilter(_HabitArchiveFilter.all);
+                          widget.onSelectTag(null);
+                        },
+                        style: OutlinedButton.styleFrom(
+                          side: BorderSide(
+                            color: cs.outlineVariant.withValues(alpha: 0.45),
+                            width: 0.5,
+                          ),
+                        ),
+                        icon: const Icon(Icons.close, size: 16),
+                        label: Text(isEn ? 'Clear filters' : '清空筛选'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             )
@@ -1688,7 +1759,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
             ),
         ],
         SliverToBoxAdapter(
-          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 88),
+          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 116),
         ),
       ],
     );
@@ -1937,10 +2008,14 @@ class _HabitGroupSection extends StatelessWidget {
         ? group.habits.take(_habitHeatmapGroupPreviewLimit).toList()
         : group.habits;
     final hiddenCount = group.habits.length - previewHabits.length;
+    final surfaceStyle = appSurfaceStyleOf(context);
     return AppSurfaceCard(
       margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
       padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(
+        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+      ),
+      border: _habitConsistentCardBorder(context),
       child: Theme(
         data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
         child: ExpansionTile(

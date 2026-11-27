@@ -184,6 +184,7 @@ class _CountdownScreenState extends State<CountdownScreen> {
                 children: [
                   AppSurfaceCard(
                     padding: const EdgeInsets.all(16),
+                    border: _countdownCardBorder(context),
                     child: Row(
                       children: [
                         Container(
@@ -1010,7 +1011,8 @@ class _CountdownCardState extends State<_CountdownCard>
   @override
   Widget build(BuildContext context) {
     final item = widget.item;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final isPast = item.daysRemaining < 0;
     final absDays = item.daysRemaining.abs();
     final color = isPast
@@ -1028,6 +1030,18 @@ class _CountdownCardState extends State<_CountdownCard>
       context,
     ).copyWith(color: cs.onSurface.withValues(alpha: 0.62));
 
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBorder = surfaceStyle == AppSurfaceStyle.liquidGlass
+        ? surfaceStyle?.cardBorder
+        : (!isDark && surfaceStyle != null
+              ? (surfaceStyle.cardBorder ??
+                    Border.all(
+                      color: color.withValues(alpha: 0.12),
+                      width: 0.45,
+                    ))
+              : Border.all(color: color.withValues(alpha: 0.12), width: 0.45));
+
     final content = InkWell(
       onTap: _swipeOpen
           ? _closeSwipe
@@ -1040,7 +1054,7 @@ class _CountdownCardState extends State<_CountdownCard>
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.zero,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.12), width: 0.45),
+        border: cardBorder,
         child: Stack(
           children: [
             Positioned.fill(
@@ -1444,6 +1458,27 @@ class _CountdownInlineSwipeButton extends StatelessWidget {
       ),
     );
   }
+}
+
+Border _countdownCardBorder(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final cs = theme.colorScheme;
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.28)
+      : const Color(0xFFD6DDE8);
+  final fallback = Border.all(
+    color: accent == null ? base : Color.lerp(base, accent, 0.24)!,
+    width: 0.45,
+  );
+  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    return surfaceStyle?.cardBorder ?? fallback;
+  }
+  if (!isDark && surfaceStyle != null && accent == null) {
+    return surfaceStyle.cardBorder ?? fallback;
+  }
+  return fallback;
 }
 
 class _StatusPill extends StatelessWidget {

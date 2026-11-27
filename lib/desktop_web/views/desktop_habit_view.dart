@@ -21,8 +21,9 @@ import '../../widgets/app_date_picker.dart';
 import '../../widgets/app_time_picker.dart';
 import '../../widgets/controller_dialog.dart';
 import '../../widgets/habit_active_weekday_picker.dart';
+import '../../core/heatmap_calendar.dart';
+import '../../core/heatmap_ui_copy.dart';
 import '../../widgets/habit_date_range_fields.dart';
-import '../../widgets/habit_heatmap.dart';
 import '../../widgets/habit_unit_field.dart';
 import '../../widgets/surface_components.dart';
 import '../desktop_web_nav.dart';
@@ -96,6 +97,7 @@ class _DesktopHabitViewState extends State<DesktopHabitView> {
   _DesktopHabitStatusFilter _statusFilter = _DesktopHabitStatusFilter.active;
   bool _onlyScheduledToday = false;
   bool _showHeatmap = false;
+  int _heatmapWeeks = 12;
   String? _lastTopBarSignature;
 
   DesktopWebNavController? _resolveNav(BuildContext context) {
@@ -616,54 +618,68 @@ class _DesktopHabitViewState extends State<DesktopHabitView> {
                                             borderRadius: BorderRadius.circular(
                                               DesktopWebTokens.radiusSm,
                                             ),
-                                            border: Border.all(
+                                              border: Border.all(
+                                                color: active
+                                                    ? Color(selectedColor)
+                                                    : t.hairlineBorder,
+                                                width: DesktopWebTokens
+                                                    .hairlineWidth,
+                                              ),
+                                            ),
+                                            child: Icon(
+                                              iconData,
+                                              size: 16,
                                               color: active
                                                   ? Color(selectedColor)
-                                                  : t.hairlineBorder,
-                                              width: active ? 1.2 : 0.6,
+                                                  : t.textSecondary,
                                             ),
                                           ),
-                                          child: Icon(
-                                            iconData,
-                                            size: 16,
-                                            color: active
-                                                ? Color(selectedColor)
-                                                : t.textSecondary,
-                                          ),
+                                        );
+                                      },
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  for (final c in _desktopHabitColors)
+                                    InkWell(
+                                      customBorder: const CircleBorder(),
+                                      onTap: saving
+                                          ? null
+                                          : () =>
+                                                setSt(() => selectedColor = c),
+                                      child: Container(
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          color: Color(c),
+                                          shape: BoxShape.circle,
+                                          border: selectedColor == c
+                                              ? Border.all(
+                                                  color: t.textPrimary,
+                                                  width: DesktopWebTokens
+                                                      .hairlineWidth,
+                                                )
+                                              : null,
+                                          boxShadow: selectedColor == c
+                                              ? [
+                                                  BoxShadow(
+                                                    color: Color(
+                                                      c,
+                                                    ).withValues(alpha: 0.42),
+                                                    spreadRadius: 1.5,
+                                                    blurRadius: 0,
+                                                  ),
+                                                ]
+                                              : null,
                                         ),
-                                      );
-                                    },
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final c in _desktopHabitColors)
-                                  InkWell(
-                                    customBorder: const CircleBorder(),
-                                    onTap: saving
-                                        ? null
-                                        : () => setSt(() => selectedColor = c),
-                                    child: Container(
-                                      width: 24,
-                                      height: 24,
-                                      decoration: BoxDecoration(
-                                        color: Color(c),
-                                        shape: BoxShape.circle,
-                                        border: selectedColor == c
-                                            ? Border.all(
-                                                color: t.textPrimary,
-                                                width: 1.6,
-                                              )
-                                            : null,
                                       ),
                                     ),
-                                  ),
-                              ],
-                            ),
+                                ],
+                              ),
                             if (kind == HabitKind.positive) ...[
                               const SizedBox(height: 14),
                               Row(
@@ -1031,11 +1047,16 @@ class _DesktopHabitViewState extends State<DesktopHabitView> {
                             ],
                             if (_showHeatmap && allHabits.isNotEmpty) ...[
                               const SizedBox(height: DesktopWebTokens.spaceLg),
-                              DesktopPanelCard(
-                                padding: const EdgeInsets.all(16),
-                                child: HabitHeatmap(
-                                  heatmapData: provider.combinedHeatmap(12),
+                              _DesktopHabitHeatmapCard(
+                                key: const ValueKey('desktop_habit_heatmap_card'),
+                                heatmapData: provider.combinedHeatmap(
+                                  _heatmapWeeks,
                                 ),
+                                weeks: _heatmapWeeks,
+                                today: today,
+                                locale: locale,
+                                onChangeWeeks: (w) =>
+                                    setState(() => _heatmapWeeks = w),
                               ),
                             ],
                             if (allHabits.isEmpty) ...[
@@ -1716,52 +1737,110 @@ class _DesktopHabitMatrixCard extends StatelessWidget {
                 tooltip: HabitUiCopy.moreActions(locale),
                 icon: Icon(Icons.more_horiz, size: 18, color: t.textMuted),
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 30,
-                  height: 30,
+                style: IconButton.styleFrom(
+                  minimumSize: const Size(30, 30),
+                  fixedSize: const Size(30, 30),
+                  padding: EdgeInsets.zero,
+                ),
+                color: t.elevatedSurface,
+                surfaceTintColor: Colors.transparent,
+                elevation: 6,
+                shadowColor: t.modalShadow.first.color,
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 4),
+                shape: t.popupShape(radius: DesktopWebTokens.radiusMd),
+                constraints: const BoxConstraints(
+                  minWidth: 184,
+                  maxWidth: 256,
+                  maxHeight: 340,
                 ),
                 onSelected: (action) => _onMenuAction(context, action),
                 itemBuilder: (_) => [
                   PopupMenuItem(
                     value: 'detail',
-                    child: Text(isEn ? 'Details' : '查看详情'),
+                    height: 36,
+                    child: _HabitMenuRow(
+                      icon: Icons.info_outline_rounded,
+                      label: isEn ? 'Details' : '查看详情',
+                      color: t.textSecondary,
+                      tokens: t,
+                    ),
                   ),
                   PopupMenuItem(
                     value: 'edit',
-                    child: Text(HabitUiCopy.actionEdit(locale)),
+                    height: 36,
+                    child: _HabitMenuRow(
+                      icon: Icons.edit_outlined,
+                      label: HabitUiCopy.actionEdit(locale),
+                      color: t.textSecondary,
+                      tokens: t,
+                    ),
                   ),
                   PopupMenuItem(
                     value: 'note',
-                    child: Text(isEn ? 'Today reflection' : '今日心得笔记'),
+                    height: 36,
+                    child: _HabitMenuRow(
+                      icon: Icons.edit_note_outlined,
+                      label: isEn ? 'Today reflection' : '今日心得笔记',
+                      color: t.textSecondary,
+                      tokens: t,
+                    ),
                   ),
                   if (habit.isActiveToday() && !habit.isCompletedToday())
                     PopupMenuItem(
                       value: 'freeze',
-                      child: Text(
-                        habit.isFrozenForDate(now)
+                      height: 36,
+                      child: _HabitMenuRow(
+                        icon: Icons.ac_unit_outlined,
+                        label: habit.isFrozenForDate(now)
                             ? (isEn ? 'Remove today rest pass' : '取消今日休息卡')
                             : (isEn ? 'Use rest pass today' : '今日用休息卡保连胜'),
+                        color: t.info,
+                        tokens: t,
                       ),
                     ),
                   PopupMenuItem(
                     value: 'backfill',
-                    child: Text(isEn ? 'Backfill date...' : '选日期补卡...'),
+                    height: 36,
+                    child: _HabitMenuRow(
+                      icon: Icons.event_available_outlined,
+                      label: isEn ? 'Backfill date...' : '选日期补卡...',
+                      color: t.textSecondary,
+                      tokens: t,
+                    ),
                   ),
                   if (habit.isEnded)
                     PopupMenuItem(
                       value: 'reopen',
-                      child: Text(isEn ? 'Reactivate' : '重新启用'),
+                      height: 36,
+                      child: _HabitMenuRow(
+                        icon: Icons.replay_outlined,
+                        label: isEn ? 'Reactivate' : '重新启用',
+                        color: t.accent,
+                        tokens: t,
+                      ),
                     )
                   else
                     PopupMenuItem(
                       value: 'end',
-                      child: Text(HabitUiCopy.actionEnd(locale)),
+                      height: 36,
+                      child: _HabitMenuRow(
+                        icon: Icons.archive_outlined,
+                        label: HabitUiCopy.actionEnd(locale),
+                        color: t.textSecondary,
+                        tokens: t,
+                      ),
                     ),
+                  const PopupMenuDivider(height: 8),
                   PopupMenuItem(
                     value: 'delete',
-                    child: Text(
-                      HabitUiCopy.actionDelete(locale),
-                      style: TextStyle(color: t.danger),
+                    height: 36,
+                    child: _HabitMenuRow(
+                      icon: Icons.delete_outline_rounded,
+                      label: HabitUiCopy.actionDelete(locale),
+                      color: t.danger,
+                      textColor: t.danger,
+                      tokens: t,
                     ),
                   ),
                 ],
@@ -2254,7 +2333,7 @@ class _HabitWeekMatrixDot extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: borderColor,
-                    width: isToday && !completed ? 1.4 : 0.8,
+                    width: DesktopWebTokens.hairlineWidth,
                   ),
                 ),
                 child: dotIcon != null
@@ -2475,6 +2554,710 @@ class _StarterTemplateCard extends StatelessWidget {
             label: Text(isEn ? 'Add' : '添加'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HabitMenuRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final Color? textColor;
+  final DesktopWebTokens tokens;
+
+  const _HabitMenuRow({
+    required this.icon,
+    required this.label,
+    required this.color,
+    this.textColor,
+    required this.tokens,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 16, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tokens.bodyStyle.copyWith(
+              fontSize: 13,
+              color: textColor ?? tokens.textPrimary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DesktopHabitHeatmapCard extends StatefulWidget {
+  final Map<String, int> heatmapData;
+  final int weeks;
+  final DateTime today;
+  final AppLocale locale;
+  final ValueChanged<int> onChangeWeeks;
+
+  const _DesktopHabitHeatmapCard({
+    super.key,
+    required this.heatmapData,
+    required this.weeks,
+    required this.today,
+    required this.locale,
+    required this.onChangeWeeks,
+  });
+
+  @override
+  State<_DesktopHabitHeatmapCard> createState() =>
+      _DesktopHabitHeatmapCardState();
+}
+
+class _DesktopHabitHeatmapCardState extends State<_DesktopHabitHeatmapCard> {
+  late DateTime _selectedDate = widget.today;
+  final ScrollController _hScrollCtrl = ScrollController();
+
+  @override
+  void didUpdateWidget(_DesktopHabitHeatmapCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final window = HeatmapCalendarWindow(
+      weeks: widget.weeks,
+      today: widget.today,
+    );
+    if (!window.contains(_selectedDate)) {
+      _selectedDate = widget.today;
+    }
+  }
+
+  @override
+  void dispose() {
+    _hScrollCtrl.dispose();
+    super.dispose();
+  }
+
+  static Color _levelColor(DesktopWebTokens t, int level) {
+    final baseEmpty = t.isLiquidGlass
+        ? (t.isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : const Color(0xFF17233B).withValues(alpha: 0.055))
+        : (t.isDark
+              ? Colors.white.withValues(alpha: 0.065)
+              : const Color(0xFF181C24).withValues(alpha: 0.055));
+    if (level <= 0) return baseEmpty;
+    const steps = <double>[0.22, 0.38, 0.56, 0.76, 0.96];
+    final weight = steps[(level - 1).clamp(0, steps.length - 1)];
+    if (t.isLiquidGlass) {
+      return t.accent.withValues(alpha: weight);
+    }
+    return Color.lerp(baseEmpty, t.accent, weight)!;
+  }
+
+  void _stepDay(HeatmapCalendarWindow window, int delta) {
+    final next = HeatmapCalendarWindow.shiftDay(_selectedDate, delta);
+    if (!window.contains(next)) return;
+    setState(() => _selectedDate = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = DesktopWebTokens.of(context);
+    final isEn = widget.locale == AppLocale.en;
+    final copy = HeatmapUiCopy(widget.locale);
+    final window = HeatmapCalendarWindow(
+      weeks: widget.weeks,
+      today: widget.today,
+    );
+    final summary = window.summarize(widget.heatmapData);
+    final selectedKey = HeatmapCalendarWindow.dateKey(_selectedDate);
+    final selectedLevel = HeatmapCalendarWindow.level(
+      widget.heatmapData[selectedKey],
+    );
+    final todayKey = HeatmapCalendarWindow.dateKey(widget.today);
+
+    final months = <int, DateTime>{0: window.start};
+    for (
+      var m = DateTime(window.start.year, window.start.month + 1);
+      window.contains(m);
+      m = DateTime(m.year, m.month + 1)
+    ) {
+      final col = HeatmapCalendarWindow.dayDistance(window.start, m) ~/ 7;
+      if (!months.containsKey(col)) {
+        months[col] = m;
+      }
+    }
+
+    return RepaintBoundary(
+      child: DesktopPanelCard(
+        frosted: t.isLiquidGlass,
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              alignment: WrapAlignment.spaceBetween,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: t.accentSoft,
+                        borderRadius: BorderRadius.circular(
+                          DesktopWebTokens.radiusSm,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.grid_view_rounded,
+                        size: 16,
+                        color: t.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          copy.metricTitle(HeatmapMetric.progress),
+                          style: t.cardTitleStyle.copyWith(fontSize: 14.5),
+                        ),
+                        Text(
+                          copy.range(
+                            window.start,
+                            window.today,
+                            pattern: AppDateFormat.patternOf(context),
+                          ),
+                          style: t.captionStyle,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _HeatmapStatBadge(
+                      label: copy.activeDays(summary.activeDays),
+                      color: t.accent,
+                      tokens: t,
+                    ),
+                    _HeatmapStatBadge(
+                      label: copy.maximum(summary.maximumLevel),
+                      color: t.textSecondary,
+                      tokens: t,
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        color: t.mutedSurface,
+                        borderRadius: BorderRadius.circular(
+                          DesktopWebTokens.radiusSm,
+                        ),
+                        border: Border.all(
+                          color: t.hairlineBorder,
+                          width: DesktopWebTokens.hairlineWidth,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final w in const [12, 26])
+                            InkWell(
+                              onTap: () => widget.onChangeWeeks(w),
+                              borderRadius: BorderRadius.circular(
+                                DesktopWebTokens.radiusXs,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: widget.weeks == w
+                                      ? t.elevatedSurface
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(
+                                    DesktopWebTokens.radiusXs,
+                                  ),
+                                ),
+                                child: Text(
+                                  isEn ? '${w}w' : '$w周',
+                                  style: t.captionStyle.copyWith(
+                                    fontSize: 11.5,
+                                    color: widget.weeks == w
+                                        ? t.accent
+                                        : t.textMuted,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final maxW = constraints.maxWidth;
+                final showSideInspector = maxW >= 740 && widget.weeks <= 16;
+                const inspectorWidth = 248.0;
+                const splitGap = 20.0;
+                final gridAreaWidth = showSideInspector
+                    ? maxW - inspectorWidth - splitGap
+                    : maxW;
+                const axisWidth = 28.0;
+                const cellGap = 4.0;
+                final rawCell =
+                    ((gridAreaWidth - axisWidth - 8) / window.weeks) - cellGap;
+                final cellSize = rawCell.clamp(14.0, 25.0);
+                final pitch = cellSize + cellGap;
+                final gridWidth = window.weeks * pitch;
+
+                final gridSection = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: axisWidth,
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 20),
+                              for (var day = 1; day <= 7; day++)
+                                SizedBox(
+                                  height: pitch,
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: day.isOdd
+                                        ? Text(
+                                            copy.weekday(day),
+                                            style: t.captionStyle.copyWith(
+                                              fontSize: 10.5,
+                                              color: t.textMuted,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: Scrollbar(
+                            controller: _hScrollCtrl,
+                            thumbVisibility: gridWidth > gridAreaWidth - axisWidth,
+                            child: SingleChildScrollView(
+                              controller: _hScrollCtrl,
+                              scrollDirection: Axis.horizontal,
+                              child: SizedBox(
+                                width: gridWidth,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SizedBox(
+                                      height: 20,
+                                      child: Stack(
+                                        children: [
+                                          for (final entry in months.entries)
+                                            Positioned(
+                                              left: entry.key * pitch,
+                                              child: Text(
+                                                copy.month(entry.value),
+                                                style: t.captionStyle.copyWith(
+                                                  fontSize: 10.5,
+                                                  color: t.textMuted,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        for (var col = 0; col < window.weeks; col++)
+                                          Column(
+                                            children: [
+                                              for (var row = 0; row < 7; row++)
+                                                _buildCell(
+                                                  context: context,
+                                                  window: window,
+                                                  day: window.dayAt(
+                                                    col * 7 + row,
+                                                  ),
+                                                  cellSize: cellSize,
+                                                  pitch: pitch,
+                                                  selectedKey: selectedKey,
+                                                  todayKey: todayKey,
+                                                  copy: copy,
+                                                  tokens: t,
+                                                ),
+                                            ],
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          copy.low,
+                          style: t.captionStyle.copyWith(fontSize: 11),
+                        ),
+                        const SizedBox(width: 6),
+                        for (var level = 0; level <= 5; level++) ...[
+                          Tooltip(
+                            message: copy.levelLabel(
+                              HeatmapMetric.progress,
+                              level,
+                            ),
+                            child: Container(
+                              width: 12,
+                              height: 12,
+                              decoration: BoxDecoration(
+                                color: _levelColor(t, level),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                          if (level < 5) const SizedBox(width: 3),
+                        ],
+                        const SizedBox(width: 6),
+                        Text(
+                          copy.high,
+                          style: t.captionStyle.copyWith(fontSize: 11),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            copy.progressHint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: t.captionStyle.copyWith(
+                              fontSize: 11,
+                              color: t.textMuted,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                );
+
+                final inspectorPanel = Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: t.mutedSurface,
+                    borderRadius: BorderRadius.circular(
+                      DesktopWebTokens.radiusMd,
+                    ),
+                    border: Border.all(
+                      color: t.hairlineBorder,
+                      width: DesktopWebTokens.hairlineWidth,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: _levelColor(t, selectedLevel),
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              AppDateFormat.date(context, _selectedDate),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.cardTitleStyle.copyWith(
+                                fontSize: 13.5,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        copy.levelLabel(HeatmapMetric.progress, selectedLevel),
+                        style: t.bodyMutedStyle.copyWith(
+                          color: selectedLevel > 0 ? t.accent : t.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          _HeatmapNavBtn(
+                            icon: Icons.chevron_left_rounded,
+                            tooltip: isEn ? 'Previous day' : '前一天',
+                            tokens: t,
+                            onTap: selectedKey ==
+                                    HeatmapCalendarWindow.dateKey(window.start)
+                                ? null
+                                : () => _stepDay(window, -1),
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: InkWell(
+                              onTap: () =>
+                                  setState(() => _selectedDate = widget.today),
+                              borderRadius: BorderRadius.circular(
+                                DesktopWebTokens.radiusXs,
+                              ),
+                              child: Container(
+                                height: 28,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: selectedKey == todayKey
+                                      ? t.accentSoft
+                                      : t.panelSurface,
+                                  borderRadius: BorderRadius.circular(
+                                    DesktopWebTokens.radiusXs,
+                                  ),
+                                  border: Border.all(
+                                    color: selectedKey == todayKey
+                                        ? t.accentBorder
+                                        : t.hairlineBorder,
+                                    width: DesktopWebTokens.hairlineWidth,
+                                  ),
+                                ),
+                                child: Text(
+                                  copy.today,
+                                  style: t.captionStyle.copyWith(
+                                    color: selectedKey == todayKey
+                                        ? t.accent
+                                        : t.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          _HeatmapNavBtn(
+                            icon: Icons.chevron_right_rounded,
+                            tooltip: isEn ? 'Next day' : '后一天',
+                            tokens: t,
+                            onTap: selectedKey == todayKey
+                                ? null
+                                : () => _stepDay(window, 1),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+
+                if (showSideInspector) {
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(child: gridSection),
+                      const SizedBox(width: splitGap),
+                      SizedBox(width: inspectorWidth, child: inspectorPanel),
+                    ],
+                  );
+                }
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    gridSection,
+                    const SizedBox(height: 12),
+                    inspectorPanel,
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCell({
+    required BuildContext context,
+    required HeatmapCalendarWindow window,
+    required DateTime day,
+    required double cellSize,
+    required double pitch,
+    required String selectedKey,
+    required String todayKey,
+    required HeatmapUiCopy copy,
+    required DesktopWebTokens tokens,
+  }) {
+    if (!window.contains(day)) {
+      return SizedBox(width: pitch, height: pitch);
+    }
+    final key = HeatmapCalendarWindow.dateKey(day);
+    final level = HeatmapCalendarWindow.level(widget.heatmapData[key]);
+    final isSelected = key == selectedKey;
+    final isToday = key == todayKey;
+    final fillColor = _levelColor(tokens, level);
+    final tooltip =
+        '${AppDateFormat.date(context, day)} · ${copy.levelLabel(HeatmapMetric.progress, level)}${isToday ? ' · ${copy.today}' : ''}';
+
+    return Tooltip(
+      message: tooltip,
+      waitDuration: const Duration(milliseconds: 220),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => setState(() => _selectedDate = day),
+        child: SizedBox(
+          width: pitch,
+          height: pitch,
+          child: Center(
+            child: Container(
+              width: cellSize,
+              height: cellSize,
+              decoration: BoxDecoration(
+                color: fillColor,
+                borderRadius: BorderRadius.circular(4),
+                border: isSelected
+                    ? Border.all(
+                        color: tokens.textPrimary,
+                        width: DesktopWebTokens.hairlineWidth,
+                      )
+                    : null,
+                boxShadow: isSelected
+                    ? [
+                        BoxShadow(
+                          color: tokens.accent.withValues(alpha: 0.36),
+                          spreadRadius: 1.5,
+                          blurRadius: 0,
+                        ),
+                      ]
+                    : null,
+              ),
+              child: isToday
+                  ? Align(
+                      alignment: Alignment.bottomRight,
+                      child: Container(
+                        width: 3.5,
+                        height: 3.5,
+                        margin: const EdgeInsets.all(2.5),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: level >= 3
+                              ? tokens.accentForeground
+                              : tokens.accent,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeatmapStatBadge extends StatelessWidget {
+  final String label;
+  final Color color;
+  final DesktopWebTokens tokens;
+
+  const _HeatmapStatBadge({
+    required this.label,
+    required this.color,
+    required this.tokens,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: tokens.mutedSurface,
+        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
+        border: Border.all(
+          color: tokens.hairlineBorder,
+          width: DesktopWebTokens.hairlineWidth,
+        ),
+      ),
+      child: Text(
+        label,
+        style: tokens.captionStyle.copyWith(
+          fontSize: 11.5,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeatmapNavBtn extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final DesktopWebTokens tokens;
+  final VoidCallback? onTap;
+
+  const _HeatmapNavBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+        child: Container(
+          width: 28,
+          height: 28,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: tokens.panelSurface,
+            borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+            border: Border.all(
+              color: tokens.hairlineBorder,
+              width: DesktopWebTokens.hairlineWidth,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 16,
+            color: onTap != null
+                ? tokens.textSecondary
+                : tokens.textMuted.withValues(alpha: 0.4),
+          ),
+        ),
       ),
     );
   }

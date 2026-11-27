@@ -1,6 +1,7 @@
 import '../widgets/app_date_format.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -43,6 +44,7 @@ import '../services/app_update_service.dart';
 import '../services/app_access_route_gate.dart';
 import '../services/reminder_issue_copy.dart' show NotificationIssueTitle;
 import '../core/todo_templates.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/eisenhower_matrix.dart';
 import '../widgets/empty_state.dart';
@@ -976,10 +978,9 @@ class _TodoScreenState extends State<TodoScreen> {
                         TodoBoardUiCopy.filterQuadrant,
                         style: appSecondaryControlLabelStyle(ctx),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       AppDropdownField<EisenhowerQuadrant>(
                         initialValue: quadrant,
-                        labelText: TodoBoardUiCopy.filterQuadrant,
                         onTap: () => FocusScope.of(ctx).unfocus(),
                         items: [
                           DropdownMenuItem(
@@ -2399,7 +2400,10 @@ class _TodoSummaryChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: data.color.withValues(alpha: 0.1),
           borderRadius: borderRadius,
-          border: Border.all(color: data.color.withValues(alpha: 0.16)),
+          border: Border.all(
+            color: data.color.withValues(alpha: 0.16),
+            width: 0.5,
+          ),
         ),
         child: chipContent,
       );
@@ -2411,7 +2415,10 @@ class _TodoSummaryChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: data.color.withValues(alpha: 0.1),
           borderRadius: borderRadius,
-          border: Border.all(color: data.color.withValues(alpha: 0.16)),
+          border: Border.all(
+            color: data.color.withValues(alpha: 0.16),
+            width: 0.5,
+          ),
         ),
         child: InkWell(
           onTap: data.onTap,
@@ -2755,6 +2762,37 @@ class _TodoQuickFilterChip extends StatelessWidget {
   }
 }
 
+Border _todoConsistentCardBorder(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
+  if (styleBorder != null && styleBorder != const Border()) {
+    return styleBorder;
+  }
+  return Border.all(
+    color: isDark
+        ? cs.outlineVariant.withValues(alpha: 0.28)
+        : const Color(0xFFD6DDE8),
+    width: 0.5,
+  );
+}
+
+ShapeBorder _todoPopupMenuShape(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  return RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+    side: BorderSide(
+      color: isDark
+          ? cs.outlineVariant.withValues(alpha: 0.28)
+          : cs.outlineVariant.withValues(alpha: 0.45),
+      width: 0.55,
+    ),
+  );
+}
+
 class _TodoFilterMenu<T> extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -2780,6 +2818,8 @@ class _TodoFilterMenu<T> extends StatelessWidget {
     return PopupMenuButton<_TodoFilterOption<T>>(
       tooltip: label,
       position: PopupMenuPosition.under,
+      offset: const Offset(0, 4),
+      shape: _todoPopupMenuShape(context),
       onSelected: (option) => onSelected(option.value),
       itemBuilder: (context) => [
         for (final option in options)
@@ -2815,6 +2855,7 @@ class _TodoFilterMenu<T> extends StatelessWidget {
             color: selected
                 ? cs.primary.withValues(alpha: 0.35)
                 : cs.outlineVariant.withValues(alpha: 0.45),
+            width: 0.5,
           ),
         ),
         child: Row(
@@ -2832,7 +2873,7 @@ class _TodoFilterMenu<T> extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            Icon(Icons.arrow_drop_down, size: 18, color: color),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
           ],
         ),
       ),
@@ -2860,38 +2901,124 @@ class _TodoNoMatches extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.filter_alt_off_outlined,
-              size: 44,
-              color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardRadius = BorderRadius.circular(
+      surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth.isFinite
+            ? constraints.maxWidth < 320
+            : false;
+        final compact =
+            narrow ||
+            (constraints.maxHeight.isFinite
+                ? constraints.maxHeight < 280
+                : false);
+        final outerPadding = narrow ? 8.0 : (compact ? 12.0 : 24.0);
+        final cardPadding = narrow
+            ? const EdgeInsets.symmetric(horizontal: 12, vertical: 14)
+            : compact
+            ? const EdgeInsets.symmetric(horizontal: 18, vertical: 14)
+            : const EdgeInsets.symmetric(horizontal: 32, vertical: 28);
+        final iconSize = compact ? 44.0 : 72.0;
+        final iconGlyphSize = compact ? 24.0 : 36.0;
+        final gap = compact ? 10.0 : 18.0;
+        final cardWidth = constraints.maxWidth.isFinite
+            ? math.max(
+                0.0,
+                math.min(520.0, constraints.maxWidth - outerPadding * 2),
+              )
+            : 520.0;
+        final maxAvailableHeight = constraints.maxHeight.isFinite
+            ? math.max(0.0, constraints.maxHeight - outerPadding * 2)
+            : double.infinity;
+        final effectiveMinHeight = constraints.maxHeight.isFinite
+            ? math.max(
+                0.0,
+                math.min(EmptyState.defaultMinCardHeight, maxAvailableHeight),
+              )
+            : EmptyState.defaultMinCardHeight;
+        return Center(
+          child: SingleChildScrollView(
+            primary: false,
+            child: Padding(
+              padding: EdgeInsets.all(outerPadding),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: cardWidth,
+                  maxWidth: cardWidth,
+                  minHeight: effectiveMinHeight,
+                ),
+                child: AppSurfaceCard(
+                  padding: cardPadding,
+                  borderRadius: cardRadius,
+                  border: _todoConsistentCardBorder(context),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: iconSize,
+                        height: iconSize,
+                        decoration: BoxDecoration(
+                          color: cs.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(
+                            compact ? 14 : 20,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.filter_alt_off_outlined,
+                          size: iconGlyphSize,
+                          color: cs.primary,
+                        ),
+                      ),
+                      SizedBox(height: gap),
+                      Text(
+                        TodoBoardUiCopy.noMatchingTasks,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 14 : 15,
+                          color: cs.onSurface,
+                          fontWeight: FontWeight.normal,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        TodoBoardUiCopy.adjustFiltersHint,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: compact ? 12 : 13,
+                          color: cs.onSurface.withValues(alpha: 0.72),
+                          height: 1.4,
+                          fontWeight: FontWeight.normal,
+                        ),
+                      ),
+                      SizedBox(height: gap),
+                      SizedBox(
+                        width: narrow ? double.infinity : null,
+                        child: OutlinedButton.icon(
+                          onPressed: onClear,
+                          style: OutlinedButton.styleFrom(
+                            side: BorderSide(
+                              color: cs.outlineVariant.withValues(alpha: 0.45),
+                              width: 0.5,
+                            ),
+                          ),
+                          icon: const Icon(Icons.close, size: 16),
+                          label: Text(TodoBoardUiCopy.clearFilters),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            Text(
-              TodoBoardUiCopy.noMatchingTasks,
-              style: TextStyle(fontSize: 16, color: cs.onSurface),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              TodoBoardUiCopy.adjustFiltersHint,
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: onClear,
-              icon: const Icon(Icons.close, size: 16),
-              label: Text(TodoBoardUiCopy.clearFilters),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -2976,6 +3103,9 @@ class _TodoBatchActionBar extends StatelessWidget {
                 PopupMenuButton<EisenhowerQuadrant>(
                   tooltip: TodoBoardUiCopy.batchMoveTo,
                   enabled: enabled && onMove != null,
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 4),
+                  shape: _todoPopupMenuShape(context),
                   onSelected: (quadrant) => onMove?.call(quadrant),
                   itemBuilder: (context) => [
                     for (final quadrant in EisenhowerQuadrant.values)
@@ -3007,6 +3137,9 @@ class _TodoBatchActionBar extends StatelessWidget {
                 PopupMenuButton<TodoPriority>(
                   tooltip: TodoBoardUiCopy.batchPriority,
                   enabled: enabled && onPriority != null,
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 4),
+                  shape: _todoPopupMenuShape(context),
                   onSelected: (priority) => onPriority?.call(priority),
                   itemBuilder: (context) => [
                     for (final priority in TodoPriority.values)
@@ -3071,7 +3204,10 @@ class _TodoBatchActionBar extends StatelessWidget {
                   label: Text(TodoBoardUiCopy.delete),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: cs.error,
-                    side: BorderSide(color: cs.error.withValues(alpha: 0.5)),
+                    side: BorderSide(
+                      color: cs.error.withValues(alpha: 0.5),
+                      width: 0.5,
+                    ),
                   ),
                 ),
               ],
@@ -3106,7 +3242,7 @@ class _BatchMenuButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border),
+        border: Border.all(color: border, width: 0.5),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -3120,7 +3256,7 @@ class _BatchMenuButton extends StatelessWidget {
             ).copyWith(color: color, fontWeight: FontWeight.normal),
           ),
           const SizedBox(width: 2),
-          Icon(Icons.arrow_drop_down, size: 18, color: color),
+          Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
         ],
       ),
     );
@@ -3217,6 +3353,14 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
                   color: cs.outlineVariant.withValues(alpha: 0.5),
+                  width: 0.5,
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: 0.5),
+                  width: 0.5,
                 ),
               ),
             ),
@@ -3226,6 +3370,9 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
         PopupMenuButton<TodoSortOrder>(
           key: const ValueKey('todo_mobile_sort_menu'),
           tooltip: isEn ? 'Sort tasks' : '排序方式',
+          position: PopupMenuPosition.under,
+          offset: const Offset(0, 4),
+          shape: _todoPopupMenuShape(context),
           initialValue: widget.sortOrder,
           onSelected: widget.onSortChanged,
           itemBuilder: (ctx) => [
@@ -3258,6 +3405,7 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                 color: widget.sortOrder != TodoSortOrder.manual
                     ? cs.primary.withValues(alpha: 0.48)
                     : cs.outlineVariant.withValues(alpha: 0.5),
+                width: 0.5,
               ),
               color: widget.sortOrder != TodoSortOrder.manual
                   ? cs.primary.withValues(alpha: 0.08)
@@ -3281,6 +3429,14 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                         ? cs.primary
                         : cs.onSurface,
                   ),
+                ),
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  size: 16,
+                  color: widget.sortOrder != TodoSortOrder.manual
+                      ? cs.primary
+                      : cs.onSurfaceVariant,
                 ),
               ],
             ),
@@ -3341,11 +3497,11 @@ Future<_BatchDueDateChoice?> _showBatchDueDatePickerDialog(
             leading: const Icon(Icons.calendar_month_outlined),
             title: Text(isEn ? 'Pick a date...' : '选择具体日期...'),
             onTap: () async {
-              final picked = await showDatePicker(
-                context: ctx,
+              final picked = await AppDatePicker.pickSolar(
+                ctx,
                 initialDate: today,
                 firstDate: DateTime(2000),
-                lastDate: DateTime(2100),
+                lastDate: DateTime(2099, 12, 31),
               );
               if (picked == null || !ctx.mounted) return;
               Navigator.of(ctx).pop(
@@ -3795,7 +3951,10 @@ class _KanbanColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
     final color = Color(column.colorValue);
     final groupedTodos = _groupKanbanTodos(todos, groupMode, DateTime.now());
     final listEntries = <_KanbanColumnListEntry>[
@@ -3819,10 +3978,18 @@ class _KanbanColumn extends StatelessWidget {
           return AppSurfaceCard(
             margin: const EdgeInsets.only(right: 10),
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-            borderRadius: BorderRadius.circular(16),
+            color: hovering
+                ? Color.alphaBlend(
+                    color.withValues(alpha: isDark ? 0.09 : 0.045),
+                    cs.surface,
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(
+              surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+            ),
             border: Border.all(
-              color: color.withValues(alpha: hovering ? 0.58 : 0.22),
-              width: hovering ? 1.4 : 1,
+              color: color.withValues(alpha: hovering ? 0.62 : 0.24),
+              width: hovering ? 0.6 : 0.5,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -3857,13 +4024,65 @@ class _KanbanColumn extends StatelessWidget {
                 Expanded(
                   child: todos.isEmpty
                       ? Center(
-                          child: Text(
-                            hovering
-                                ? TodoBoardUiCopy.kanbanReleaseToMoveHere
-                                : TodoBoardUiCopy.kanbanNoTasks,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: cs.onSurface.withValues(alpha: 0.45),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            child: Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.symmetric(vertical: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 24,
+                              ),
+                              decoration: BoxDecoration(
+                                color: hovering
+                                    ? color.withValues(alpha: isDark ? 0.12 : 0.08)
+                                    : cs.surfaceContainerLow,
+                                borderRadius: BorderRadius.circular(
+                                  surfaceStyle?.smallTileRadius ??
+                                      DesignTokens.radiusControl,
+                                ),
+                                border: Border.all(
+                                  color: hovering
+                                      ? color.withValues(alpha: 0.35)
+                                      : cs.outlineVariant.withValues(
+                                          alpha: isDark ? 0.24 : 0.35,
+                                        ),
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: (hovering ? color : cs.primary)
+                                          .withValues(alpha: 0.10),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      hovering
+                                          ? Icons.move_to_inbox_outlined
+                                          : Icons.inbox_outlined,
+                                      size: 20,
+                                      color: hovering ? color : cs.primary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    hovering
+                                        ? TodoBoardUiCopy.kanbanReleaseToMoveHere
+                                        : TodoBoardUiCopy.kanbanNoTasks,
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: cs.onSurface.withValues(alpha: 0.62),
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         )
@@ -4184,6 +4403,9 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                   if (canEdit && !widget.batchMode)
                     PopupMenuButton<TodoKanbanColumn>(
                       tooltip: TodoBoardUiCopy.moveToTooltip,
+                      position: PopupMenuPosition.under,
+                      offset: const Offset(0, 4),
+                      shape: _todoPopupMenuShape(context),
                       padding: EdgeInsets.zero,
                       icon: Icon(
                         Icons.more_horiz,
@@ -6741,8 +6963,16 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
       ),
       body: todos.isEmpty
           ? EmptyState(
-              icon: Icons.inbox,
+              icon: Icons.inbox_outlined,
               message: TodoBoardUiCopy.quadrantDetailEmpty,
+              actionLabel: widget.onCreateTodo != null
+                  ? (context.read<ThemeProvider?>()?.brand.strings.todoAddAction ??
+                        (I18n.current == AppLocale.en ? 'Add task' : '添加任务'))
+                  : null,
+              onAction: widget.onCreateTodo != null
+                  ? () => widget.onCreateTodo!(widget.quadrant)
+                  : null,
+              minCardHeight: EmptyState.defaultMinCardHeight,
             )
           : NotificationListener<ScrollNotification>(
               onNotification: _dismissSwipeActionsOnScroll,

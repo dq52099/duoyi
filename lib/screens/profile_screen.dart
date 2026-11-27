@@ -243,15 +243,19 @@ class _ProfileAvatarEditBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final badgeBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: 0.92),
+      cs.surface,
+    );
+    final badgeInk = appReadableForeground(badgeBg, cs.onPrimary);
     return Container(
-      width: 24,
-      height: 24,
+      padding: const EdgeInsets.all(1.5),
       decoration: BoxDecoration(
-        color: cs.primary,
+        color: cs.surface,
         shape: BoxShape.circle,
         border: Border.all(
-          color: cs.surface.withValues(alpha: 0.90),
-          width: 0.45,
+          color: cs.outlineVariant.withValues(alpha: 0.35),
+          width: 0.5,
         ),
         boxShadow: [
           BoxShadow(
@@ -261,15 +265,23 @@ class _ProfileAvatarEditBadge extends StatelessWidget {
           ),
         ],
       ),
-      child: busy
-          ? const Padding(
-              padding: EdgeInsets.all(6),
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            )
-          : Icon(Icons.edit_outlined, color: cs.onPrimary, size: 14),
+      child: Container(
+        width: 22,
+        height: 22,
+        decoration: BoxDecoration(
+          color: badgeBg,
+          shape: BoxShape.circle,
+        ),
+        child: busy
+            ? Padding(
+                padding: const EdgeInsets.all(5),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: badgeInk,
+                ),
+              )
+            : Icon(Icons.edit_outlined, color: badgeInk, size: 12),
+      ),
     );
   }
 }
@@ -293,11 +305,15 @@ class _ProfileAvatarWithEdit extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return SizedBox.square(
-      dimension: size,
+      dimension: size + 8,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Positioned.fill(
+          Positioned(
+            left: 0,
+            top: 0,
+            width: size,
+            height: size,
             child: Tooltip(
               message: I18n.tr('profile.avatar.preview'),
               child: Semantics(
@@ -313,8 +329,8 @@ class _ProfileAvatarWithEdit extends StatelessWidget {
             ),
           ),
           Positioned(
-            right: -1,
-            bottom: -1,
+            right: -4,
+            bottom: -4,
             child: Tooltip(
               message: I18n.tr('profile.avatar.edit'),
               child: Semantics(
@@ -337,7 +353,11 @@ class _ProfileAvatarWithEdit extends StatelessWidget {
             ),
           ),
           if (busy)
-            Positioned.fill(
+            Positioned(
+              left: 0,
+              top: 0,
+              width: size,
+              height: size,
               child: IgnorePointer(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -2303,6 +2323,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                     enabled: !_busy && !_avatarBusy,
                     decoration: InputDecoration(
                       labelText: I18n.tr('profile.nickname'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2311,6 +2332,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                     readOnly: true,
                     decoration: InputDecoration(
                       labelText: I18n.tr('auth.username'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
                       helperText: I18n.tr('profile.username.locked'),
                       helperMaxLines: 4,
                     ),
@@ -2791,7 +2813,14 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
       _usernameCtrl.text,
       I18n.tr('profile.default_user'),
     ]);
+    final profileInitials = context.read<UserProvider>().profile.avatarInitials;
     final previewAvatar = _avatarCtrl.text.trim();
+    final previewAvatarOrInitial = _firstNonEmptyProfileText([
+      previewAvatar,
+      _displayNameCtrl.text,
+      profileInitials,
+      realDisplayName,
+    ]);
     final avatarCacheKey = _avatarCacheKey(previewAvatar, null);
     final emailText = _emailCtrl.text.trim();
     final bioText = _bioCtrl.text.trim();
@@ -2830,7 +2859,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                   child: Hero(
                     tag: 'profile-avatar-preview',
                     child: _ProfileAvatarPreview(
-                      avatar: previewAvatar,
+                      avatar: previewAvatarOrInitial,
                       displayName: realDisplayName,
                       radius: avatarSize / 2 - 2,
                       cacheKey: avatarCacheKey,
@@ -2951,6 +2980,10 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                     controller: _displayNameCtrl,
                     decoration: InputDecoration(
                       labelText: I18n.tr('profile.display_name'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      hintText: I18n.current == AppLocale.en
+                          ? 'Optional public name'
+                          : '选填，优先用于页面展示',
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2959,6 +2992,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                     readOnly: true,
                     decoration: InputDecoration(
                       labelText: I18n.tr('profile.local_nickname'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
                       helperText: I18n.tr('profile.username.locked'),
                       helperMaxLines: 4,
                     ),
@@ -2967,12 +3001,15 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ExcludeSemantics(
-                        child: Text(
-                          I18n.tr('profile.email.local_display'),
-                          softWrap: true,
-                          style: appSecondaryControlLabelStyle(context).copyWith(
-                            color: cs.onSurfaceVariant,
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: ExcludeSemantics(
+                          child: Text(
+                            I18n.tr('profile.email.local_display'),
+                            softWrap: true,
+                            style: appSecondaryControlLabelStyle(
+                              context,
+                            ).copyWith(color: cs.onSurfaceVariant),
                           ),
                         ),
                       ),
@@ -2983,7 +3020,9 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                           key: const ValueKey('profile_local_email_field'),
                           controller: _emailCtrl,
                           keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(),
+                          decoration: const InputDecoration(
+                            hintText: 'name@example.com',
+                          ),
                         ),
                       ),
                     ],
@@ -2995,6 +3034,11 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                     maxLines: 6,
                     decoration: InputDecoration(
                       labelText: I18n.tr('profile.bio'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      alignLabelWithHint: true,
+                      hintText: I18n.current == AppLocale.en
+                          ? 'Add a short note or bio'
+                          : '写一句简介或签名',
                     ),
                   ),
                 ],

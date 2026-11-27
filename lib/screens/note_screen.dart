@@ -134,31 +134,58 @@ class _NoteScreenState extends State<NoteScreen> {
             icon: const Icon(Icons.sort),
             tooltip: isEn ? 'Sort notes' : '排序方式',
             initialValue: _sortOrder,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 4),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.42),
+                width: 0.5,
+              ),
+            ),
             onSelected: (next) {
               if (mounted && origin.isCurrent()) {
                 setState(() => _sortOrder = next);
               }
             },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: _NoteSortOrder.updatedDesc,
-                child: AppSecondaryMenuText(
+            itemBuilder: (itemContext) {
+              final cs = Theme.of(itemContext).colorScheme;
+              final options = [
+                (
+                  _NoteSortOrder.updatedDesc,
                   isEn ? 'Recently updated' : '最近更新',
                 ),
-              ),
-              PopupMenuItem(
-                value: _NoteSortOrder.createdDesc,
-                child: AppSecondaryMenuText(
+                (
+                  _NoteSortOrder.createdDesc,
                   isEn ? 'Created date' : '创建时间',
                 ),
-              ),
-              PopupMenuItem(
-                value: _NoteSortOrder.titleAsc,
-                child: AppSecondaryMenuText(
+                (
+                  _NoteSortOrder.titleAsc,
                   isEn ? 'Title A–Z' : '标题排序',
                 ),
-              ),
-            ],
+              ];
+              return [
+                for (final (order, label) in options)
+                  PopupMenuItem(
+                    value: order,
+                    child: Row(
+                      children: [
+                        Expanded(child: AppSecondaryMenuText(label)),
+                        if (_sortOrder == order) ...[
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: cs.primary,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+              ];
+            },
           ),
           IconButton(
             icon: const Icon(Icons.inventory_2_outlined),
@@ -738,6 +765,17 @@ class _NoteListCard extends StatelessWidget {
               else
                 PopupMenuButton<_NoteCardAction>(
                   tooltip: I18n.tr('note.more'),
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    side: BorderSide(
+                      color: Theme.of(
+                        context,
+                      ).colorScheme.outlineVariant.withValues(alpha: 0.42),
+                      width: 0.5,
+                    ),
+                  ),
                   onSelected: onAction,
                   itemBuilder: (context) => [
                     if (!archived)

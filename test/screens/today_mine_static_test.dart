@@ -231,9 +231,9 @@ void main() {
       );
       expect(mine, contains("key: const ValueKey('mine_avatar_edit_button')"));
       expect(mine, contains('dimension: 44'));
-      expect(mine, contains('width: 20'));
-      expect(mine, contains('height: 20'));
-      expect(mine, contains('size: 10'));
+      expect(mine, contains('width: 22'));
+      expect(mine, contains('height: 22'));
+      expect(mine, contains('size: 12'));
       expect(mine, contains('onPickAndSaveAvatar: _pickAndSaveAvatar'));
       expect(
         mine,

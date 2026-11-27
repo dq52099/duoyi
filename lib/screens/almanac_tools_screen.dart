@@ -157,6 +157,8 @@ class _AlmanacToolsScreenState extends State<AlmanacToolsScreen>
       ),
     );
   }
+
+
 }
 
 // ---------------------------------------------------------------------------
@@ -401,6 +403,21 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                           ),
                           PopupMenuButton<String>(
                             key: const ValueKey('auspicious_zodiac_filter'),
+                            position: PopupMenuPosition.under,
+                            offset: const Offset(0, 4),
+                            color: cs.surfaceContainerHigh,
+                            surfaceTintColor: Colors.transparent,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                DesignTokens.radiusCard,
+                              ),
+                              side: BorderSide(
+                                color: cs.outlineVariant.withValues(
+                                  alpha: 0.24,
+                                ),
+                                width: 0.5,
+                              ),
+                            ),
                             onSelected: (value) {
                               setState(() {
                                 _avoidZodiac = value.isEmpty ? null : value;
@@ -409,13 +426,45 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                             itemBuilder: (context) => [
                               PopupMenuItem<String>(
                                 value: '',
-                                child: Text(AlmanacUiCopy.noZodiacFilterLabel),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: AppSecondaryMenuText(
+                                        AlmanacUiCopy.noZodiacFilterLabel,
+                                        color: _avoidZodiac == null
+                                            ? cs.primary
+                                            : null,
+                                      ),
+                                    ),
+                                    if (_avoidZodiac == null)
+                                      Icon(
+                                        Icons.check_rounded,
+                                        size: 16,
+                                        color: cs.primary,
+                                      ),
+                                  ],
+                                ),
                               ),
                               for (final z in AlmanacToolsService.zodiacOptions)
                                 PopupMenuItem<String>(
                                   value: z,
-                                  child: Text(
-                                    AlmanacLocaleFormat.formatZodiac(z),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: AppSecondaryMenuText(
+                                          AlmanacLocaleFormat.formatZodiac(z),
+                                          color: _avoidZodiac == z
+                                              ? cs.primary
+                                              : null,
+                                        ),
+                                      ),
+                                      if (_avoidZodiac == z)
+                                        Icon(
+                                          Icons.check_rounded,
+                                          size: 16,
+                                          color: cs.primary,
+                                        ),
+                                    ],
                                   ),
                                 ),
                             ],
@@ -456,7 +505,11 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                     ),
                                   ),
                                   const SizedBox(width: 2),
-                                  const Icon(Icons.arrow_drop_down, size: 16),
+                                  Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 16,
+                                    color: cs.onSurfaceVariant,
+                                  ),
                                 ],
                               ),
                             ),
@@ -608,6 +661,8 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
       ),
     );
   }
+
+
 }
 
 // ---------------------------------------------------------------------------
@@ -905,6 +960,8 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
       ),
     );
   }
+
+
 }
 
 // ---------------------------------------------------------------------------
@@ -1413,13 +1470,23 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                               runSpacing: 8,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                _DropdownSelector<int>(
+                                AppCompactDropdown<int>(
                                   key: const ValueKey('converter_lunar_year'),
                                   value: _convLunarYear,
-                                  items: List.generate(200, (i) => 1900 + i),
-                                  labelBuilder: (y) =>
-                                      AlmanacLocaleFormat.formatLunarYear(y),
+                                  minWidth: 148,
+                                  items: [
+                                    for (var y = 1900; y < 2100; y++)
+                                      DropdownMenuItem<int>(
+                                        value: y,
+                                        child: AppSecondaryMenuText(
+                                          AlmanacLocaleFormat.formatLunarYear(
+                                            y,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                   onChanged: (y) {
+                                    if (y == null) return;
                                     setState(() {
                                       _convLunarYear = y;
                                       final lm =
@@ -1430,14 +1497,23 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                     });
                                   },
                                 ),
-                                _DropdownSelector<int>(
+                                AppCompactDropdown<int>(
                                   key: const ValueKey('converter_lunar_month'),
                                   value: _convLunarMonth,
-                                  items: List.generate(12, (i) => i + 1),
-                                  labelBuilder: (m) => AlmanacUiCopy.isEn
-                                      ? 'Month $m'
-                                      : LunarCalendar.monthName(m),
+                                  minWidth: 92,
+                                  items: [
+                                    for (var m = 1; m <= 12; m++)
+                                      DropdownMenuItem<int>(
+                                        value: m,
+                                        child: AppSecondaryMenuText(
+                                          AlmanacUiCopy.isEn
+                                              ? 'Month $m'
+                                              : LunarCalendar.monthName(m),
+                                        ),
+                                      ),
+                                  ],
                                   onChanged: (m) {
+                                    if (m == null) return;
                                     setState(() {
                                       _convLunarMonth = m;
                                       if (leapOfYear != m) {
@@ -1446,18 +1522,25 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                     });
                                   },
                                 ),
-                                _DropdownSelector<int>(
+                                AppCompactDropdown<int>(
                                   key: const ValueKey('converter_lunar_day'),
                                   value: safeLunarDay,
-                                  items: List.generate(
-                                    maxLunarDay,
-                                    (i) => i + 1,
-                                  ),
-                                  labelBuilder: (d) => AlmanacUiCopy.isEn
-                                      ? 'Day $d'
-                                      : LunarCalendar.dayName(d),
-                                  onChanged: (d) =>
-                                      setState(() => _convLunarDay = d),
+                                  minWidth: 88,
+                                  items: [
+                                    for (var d = 1; d <= maxLunarDay; d++)
+                                      DropdownMenuItem<int>(
+                                        value: d,
+                                        child: AppSecondaryMenuText(
+                                          AlmanacUiCopy.isEn
+                                              ? 'Day $d'
+                                              : LunarCalendar.dayName(d),
+                                        ),
+                                      ),
+                                  ],
+                                  onChanged: (d) {
+                                    if (d == null) return;
+                                    setState(() => _convLunarDay = d);
+                                  },
                                 ),
                               ],
                             ),
@@ -1620,6 +1703,8 @@ class _DateToolsTabState extends State<_DateToolsTab> {
       ),
     );
   }
+
+
 }
 
 // ---------------------------------------------------------------------------
@@ -1745,13 +1830,23 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                               setState(() => _birthDate = p);
                             },
                           ),
-                          _DropdownSelector<int>(
+                          AppCompactDropdown<int>(
                             key: const ValueKey('bazi_birth_hour'),
                             value: _birthHour,
-                            items: List.generate(24, (i) => i),
-                            labelBuilder: (h) =>
-                                '${h.toString().padLeft(2, '0')}:00',
-                            onChanged: (h) => setState(() => _birthHour = h),
+                            minWidth: 92,
+                            items: [
+                              for (var h = 0; h < 24; h++)
+                                DropdownMenuItem<int>(
+                                  value: h,
+                                  child: AppSecondaryMenuText(
+                                    '${h.toString().padLeft(2, '0')}:00',
+                                  ),
+                                ),
+                            ],
+                            onChanged: (h) {
+                              if (h == null) return;
+                              setState(() => _birthHour = h);
+                            },
                           ),
                         ],
                       ),
@@ -1909,14 +2004,58 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                                 : () => setState(() => _termsYear--),
                             icon: const Icon(Icons.chevron_left, size: 20),
                           ),
-                          Text(
-                            AlmanacUiCopy.yearHeader(_termsYear),
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              color: cs.primary,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                          Semantics(
+                            button: true,
+                            label: AlmanacUiCopy.selectDateTooltip,
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(
+                                DesignTokens.radiusPill,
+                              ),
+                              child: InkWell(
+                                key: const ValueKey('solar_terms_year_button'),
+                                borderRadius: BorderRadius.circular(
+                                  DesignTokens.radiusPill,
+                                ),
+                                onTap: _pickSolarTermsYear,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cs.primary.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(
+                                      DesignTokens.radiusPill,
+                                    ),
+                                    border: Border.all(
+                                      color: cs.primary.withValues(alpha: 0.24),
+                                      width: 0.45,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AlmanacUiCopy.yearHeader(_termsYear),
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          color: cs.primary,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 16,
+                                        color: cs.primary,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                           IconButton(
@@ -2014,6 +2153,102 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
       ),
     );
   }
+
+  Future<void> _pickSolarTermsYear() async {
+    final initialRow = ((_termsYear - 1900) ~/ 4 - 2).clamp(0, 44);
+    final controller = ScrollController(
+      initialScrollOffset: initialRow * 44.0,
+    );
+    try {
+      final picked = await showDialog<int>(
+        context: context,
+        builder: (dialogContext) {
+          final theme = Theme.of(dialogContext);
+          final cs = theme.colorScheme;
+          final isDark = theme.brightness == Brightness.dark;
+          final selectedFill = Color.alphaBlend(
+            cs.primary.withValues(alpha: isDark ? 0.20 : 0.13),
+            cs.surface,
+          );
+          final itemFill = cs.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.22 : 0.36,
+          );
+          final pillRadius = BorderRadius.circular(DesignTokens.radiusSm);
+          return AppDialog(
+            title: Text(
+              AlmanacUiCopy.selectDateTooltip,
+              style: const TextStyle(fontWeight: FontWeight.normal),
+            ),
+            content: SizedBox(
+              width: 320,
+              height: 260,
+              child: Scrollbar(
+                controller: controller,
+                thumbVisibility: true,
+                child: GridView.builder(
+                  controller: controller,
+                  itemCount: 200,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: 6,
+                    crossAxisSpacing: 6,
+                    mainAxisExtent: 38,
+                  ),
+                  itemBuilder: (context, index) {
+                    final year = 1900 + index;
+                    final isCurrent = year == _termsYear;
+                    return Material(
+                      color: Colors.transparent,
+                      borderRadius: pillRadius,
+                      child: InkWell(
+                        key: ValueKey('solar_terms_year_option_$year'),
+                        borderRadius: pillRadius,
+                        onTap: () => Navigator.of(dialogContext).pop(year),
+                        child: Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: isCurrent ? selectedFill : itemFill,
+                            borderRadius: pillRadius,
+                            border: Border.all(
+                              color: isCurrent
+                                  ? cs.primary.withValues(alpha: 0.34)
+                                  : cs.outlineVariant.withValues(alpha: 0.18),
+                              width: 0.45,
+                            ),
+                          ),
+                          child: Text(
+                            '$year',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: cs.onSurface,
+                              fontWeight: FontWeight.normal,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(I18n.tr('action.cancel')),
+              ),
+            ],
+          );
+        },
+      );
+      if (!mounted || picked == null) return;
+      setState(() => _termsYear = picked.clamp(1900, 2099));
+    } finally {
+      controller.dispose();
+    }
+  }
 }
 
 class _ToolPill extends StatelessWidget {
@@ -2058,6 +2293,8 @@ class _ToolPill extends StatelessWidget {
       ),
     );
   }
+
+
 }
 
 class _MetricPill extends StatelessWidget {
@@ -2119,58 +2356,6 @@ class _MetricPill extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _DropdownSelector<T> extends StatelessWidget {
-  final T value;
-  final List<T> items;
-  final String Function(T) labelBuilder;
-  final ValueChanged<T> onChanged;
-
-  const _DropdownSelector({
-    super.key,
-    required this.value,
-    required this.items,
-    required this.labelBuilder,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      decoration: BoxDecoration(
-        color: cs.surface,
-        borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.35),
-          width: 0.45,
-        ),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          isDense: true,
-          value: value,
-          style: TextStyle(
-            fontSize: 13,
-            color: cs.onSurface,
-            fontWeight: FontWeight.normal,
-          ),
-          items: [
-            for (final item in items)
-              DropdownMenuItem<T>(
-                value: item,
-                child: Text(labelBuilder(item)),
-              ),
-          ],
-          onChanged: (next) {
-            if (next != null) onChanged(next);
-          },
-        ),
       ),
     );
   }

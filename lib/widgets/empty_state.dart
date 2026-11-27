@@ -112,24 +112,34 @@ class EmptyState extends StatelessWidget {
           ],
         );
 
+        final surfaceStyle = appSurfaceStyleOf(context);
+        final effectiveRadius = BorderRadius.circular(
+          surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+        );
+        final styleBorder = surfaceStyle?.cardBorder;
+        final effectiveBorder =
+            (styleBorder != null && styleBorder != const Border())
+                ? styleBorder
+                : Border.all(
+                    color: cs.outlineVariant.withValues(
+                      alpha: isDark ? 0.24 : 0.30,
+                    ),
+                    width: 0.5,
+                  );
         final bodyContainer = embedded
             ? Container(
                 padding: cardPadding,
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.24 : 0.35,
-                    ),
-                    width: 0.5,
-                  ),
+                  borderRadius: effectiveRadius,
+                  border: effectiveBorder,
                 ),
                 child: content,
               )
             : AppSurfaceCard(
                 padding: cardPadding,
-                borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
+                borderRadius: effectiveRadius,
+                border: effectiveBorder,
                 child: content,
               );
 

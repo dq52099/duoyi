@@ -649,18 +649,22 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
           // Quick year / month / today bar
           Row(
             children: [
-              _PickerPillButton(
-                key: const ValueKey('almanac_year_picker_button'),
-                label: AlmanacUiCopy.yearHeader(_focusedMonth.year, locale),
-                tokens: tokens,
-                onTap: () => _pickYearDialog(tokens, locale),
+              Builder(
+                builder: (yearBtnCtx) => _PickerPillButton(
+                  key: const ValueKey('almanac_year_picker_button'),
+                  label: AlmanacUiCopy.yearHeader(_focusedMonth.year, locale),
+                  tokens: tokens,
+                  onTap: () => _pickYearPopover(yearBtnCtx, tokens, locale),
+                ),
               ),
               const SizedBox(width: 6),
-              _PickerPillButton(
-                key: const ValueKey('almanac_month_picker_button'),
-                label: AlmanacUiCopy.monthHeader(_focusedMonth.month, locale),
-                tokens: tokens,
-                onTap: () => _pickMonthDialog(tokens, locale),
+              Builder(
+                builder: (monthBtnCtx) => _PickerPillButton(
+                  key: const ValueKey('almanac_month_picker_button'),
+                  label: AlmanacUiCopy.monthHeader(_focusedMonth.month, locale),
+                  tokens: tokens,
+                  onTap: () => _pickMonthPopover(monthBtnCtx, tokens, locale),
+                ),
               ),
               const Spacer(),
               _SquareIconButton(
@@ -953,7 +957,10 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               color: bgColor,
               borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
               border: isSelected && !isToday
-                  ? Border.all(color: tokens.accent, width: 1.0)
+                  ? Border.all(
+                      color: tokens.accent,
+                      width: DesktopWebTokens.hairlineWidth,
+                    )
                   : null,
             ),
             child: Stack(
@@ -3192,15 +3199,13 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                               }
                             })
                           : null,
-                      onTapCenter: () async {
-                        final picked = await _showNumberGridDialog(
+                      onTapCenter: (centerCtx) async {
+                        final picked = await _showYearPopoverMenu(
+                          centerCtx,
                           title: isEn ? 'Lunar Year' : '选择农历年份',
-                          values: [
-                            for (var y = _minYear; y <= _maxYear; y++) y,
-                          ],
-                          selected: _convLunarYear,
-                          labelBuilder: (y) => '$y',
+                          selectedYear: _convLunarYear,
                           tokens: tokens,
+                          locale: locale,
                         );
                         if (picked != null && mounted) {
                           setState(() {
@@ -3237,11 +3242,14 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                           _convLunarIsLeap = false;
                         }
                       }),
-                      onTapCenter: () async {
-                        final picked = await _showNumberGridDialog(
+                      onTapCenter: (centerCtx) async {
+                        final picked = await _showNumberGridPopover(
+                          centerCtx,
                           title: isEn ? 'Lunar Month' : '选择农历月份',
                           values: [for (var m = 1; m <= 12; m++) m],
                           selected: _convLunarMonth,
+                          columns: 3,
+                          popoverWidth: 248,
                           labelBuilder: (m) =>
                               LunarCalendar.monthName(m, isLeap: false),
                           tokens: tokens,
@@ -3269,13 +3277,16 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                             ? safeLunarDay + 1
                             : 1;
                       }),
-                      onTapCenter: () async {
-                        final picked = await _showNumberGridDialog(
+                      onTapCenter: (centerCtx) async {
+                        final picked = await _showNumberGridPopover(
+                          centerCtx,
                           title: isEn ? 'Lunar Day' : '选择农历日期',
                           values: [
                             for (var d = 1; d <= maxDaysInLunarMonth; d++) d,
                           ],
                           selected: safeLunarDay,
+                          columns: 5,
+                          popoverWidth: 272,
                           labelBuilder: LunarCalendar.dayName,
                           tokens: tokens,
                         );
@@ -3620,9 +3631,31 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
         children: [
           Row(
             children: [
+              Builder(
+                builder: (solarYearCtx) => _PickerPillButton(
+                  key: const ValueKey('almanac_solar_terms_year_picker'),
+                  label: AlmanacUiCopy.yearHeader(_solarTermsYear, locale),
+                  tokens: tokens,
+                  onTap: () async {
+                    final picked = await _showYearPopoverMenu(
+                      solarYearCtx,
+                      title: isEn ? 'Solar Terms Year' : '选择节气年份',
+                      selectedYear: _solarTermsYear,
+                      tokens: tokens,
+                      locale: locale,
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _solarTermsYear = picked);
+                    }
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${AlmanacUiCopy.yearHeader(_solarTermsYear, locale)} · ${AlmanacUiCopy.yearSolarTermsTitle}',
+                  AlmanacUiCopy.yearSolarTermsTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: tokens.cardTitleStyle.copyWith(fontSize: 14.5),
                 ),
               ),
@@ -3750,13 +3783,17 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     );
   }
 
-  Future<void> _pickYearDialog(DesktopWebTokens tokens, AppLocale locale) async {
-    final picked = await _showNumberGridDialog(
-      title: locale == AppLocale.en ? 'Select Year' : '选择年份 (1900–2099)',
-      values: [for (var y = _minYear; y <= _maxYear; y++) y],
-      selected: _focusedMonth.year,
-      labelBuilder: (y) => '$y',
+  Future<void> _pickYearPopover(
+    BuildContext anchorContext,
+    DesktopWebTokens tokens,
+    AppLocale locale,
+  ) async {
+    final picked = await _showYearPopoverMenu(
+      anchorContext,
+      title: locale == AppLocale.en ? 'Select Year' : '选择年份',
+      selectedYear: _focusedMonth.year,
       tokens: tokens,
+      locale: locale,
     );
     if (picked != null && mounted) {
       final daysInTarget = DateTime(picked, _focusedMonth.month + 1, 0).day;
@@ -3770,14 +3807,21 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     }
   }
 
-  Future<void> _pickMonthDialog(
+  Future<void> _pickMonthPopover(
+    BuildContext anchorContext,
     DesktopWebTokens tokens,
     AppLocale locale,
   ) async {
-    final picked = await _showNumberGridDialog(
-      title: locale == AppLocale.en ? 'Select Month' : '选择月份',
+    final picked = await _showNumberGridPopover(
+      anchorContext,
+      title:
+          '${AlmanacUiCopy.yearHeader(_focusedMonth.year, locale)} · ${locale == AppLocale.en ? 'Month' : '选择月份'}',
       values: [for (var m = 1; m <= 12; m++) m],
       selected: _focusedMonth.month,
+      columns: 3,
+      popoverWidth: 248,
+      popoverKey: const ValueKey('almanac_month_popover'),
+      optionKeyPrefix: 'almanac_month_option_',
       labelBuilder: (m) => AlmanacUiCopy.monthHeader(m, locale),
       tokens: tokens,
     );
@@ -3793,66 +3837,137 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     }
   }
 
-  Future<int?> _showNumberGridDialog({
+  Future<T?> _showAnchoredPopover<T>({
+    required BuildContext anchorContext,
+    required double width,
+    required double maxHeight,
+    required DesktopWebTokens tokens,
+    Key? popoverKey,
+    required Widget Function(BuildContext routeCtx) builder,
+  }) {
+    final navigator = Navigator.of(anchorContext);
+    final renderBox = anchorContext.findRenderObject() as RenderBox?;
+    final overlayBox =
+        navigator.overlay?.context.findRenderObject() as RenderBox?;
+    if (renderBox == null || overlayBox == null || !renderBox.hasSize) {
+      return Future<T?>.value(null);
+    }
+    final topLeft = renderBox.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final bottomRight = renderBox.localToGlobal(
+      renderBox.size.bottomRight(Offset.zero),
+      ancestor: overlayBox,
+    );
+    return navigator.push<T>(
+      _AlmanacAnchoredPopoverRoute<T>(
+        anchorRect: Rect.fromPoints(topLeft, bottomRight),
+        overlaySize: overlayBox.size,
+        popoverWidth: width,
+        popoverMaxHeight: maxHeight,
+        tokens: tokens,
+        popoverKey: popoverKey,
+        barrierLabel: MaterialLocalizations.of(
+          anchorContext,
+        ).modalBarrierDismissLabel,
+        builder: builder,
+      ),
+    );
+  }
+
+  Future<int?> _showYearPopoverMenu(
+    BuildContext anchorContext, {
+    required String title,
+    required int selectedYear,
+    required DesktopWebTokens tokens,
+    required AppLocale locale,
+  }) {
+    return _showAnchoredPopover<int>(
+      anchorContext: anchorContext,
+      width: 292,
+      maxHeight: 364,
+      tokens: tokens,
+      popoverKey: const ValueKey('almanac_year_popover'),
+      builder: (routeCtx) => _AlmanacYearPopoverBody(
+        title: title,
+        minYear: _minYear,
+        maxYear: _maxYear,
+        selectedYear: selectedYear,
+        locale: locale,
+        tokens: tokens,
+        onSelect: (y) => Navigator.of(routeCtx).pop(y),
+      ),
+    );
+  }
+
+  Future<int?> _showNumberGridPopover(
+    BuildContext anchorContext, {
     required String title,
     required List<int> values,
     required int selected,
+    required int columns,
+    required double popoverWidth,
+    Key? popoverKey,
+    String? optionKeyPrefix,
     required String Function(int) labelBuilder,
     required DesktopWebTokens tokens,
   }) {
-    return showDialog<int>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: tokens.elevatedSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-          side: BorderSide(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
-        ),
-        title: Text(title, style: tokens.cardTitleStyle),
-        content: SizedBox(
-          width: 360,
-          height: math.min(340.0, (values.length / 4).ceil() * 44.0 + 16),
-          child: GridView.builder(
-            itemCount: values.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 4,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
-              childAspectRatio: 2.2,
-            ),
-            itemBuilder: (context, idx) {
-              final val = values[idx];
-              final isSel = val == selected;
-              return InkWell(
-                onTap: () => Navigator.of(dialogCtx).pop(val),
-                borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-                child: Container(
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isSel ? tokens.accent : tokens.mutedSurface,
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusXs,
-                    ),
-                    border: Border.all(
-                      color: isSel ? tokens.accent : tokens.hairlineBorder,
-                      width: DesktopWebTokens.hairlineWidth,
-                    ),
-                  ),
-                  child: Text(
-                    labelBuilder(val),
-                    style: tokens.captionStyle.copyWith(
-                      color: isSel
-                          ? tokens.accentForeground
-                          : tokens.textPrimary,
-                    ),
-                  ),
+    final rows = (values.length + columns - 1) ~/ columns;
+    const rowExtent = 34.0;
+    const spacing = 6.0;
+    final gridHeight = math.min(
+      240.0,
+      rows * rowExtent + math.max(0, rows - 1) * spacing,
+    );
+    return _showAnchoredPopover<int>(
+      anchorContext: anchorContext,
+      width: popoverWidth,
+      maxHeight: gridHeight + 60,
+      tokens: tokens,
+      popoverKey: popoverKey,
+      builder: (routeCtx) => Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tokens.captionStyle.copyWith(
+                  color: tokens.textSecondary,
                 ),
-              );
-            },
-          ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: gridHeight,
+              child: GridView.builder(
+                padding: EdgeInsets.zero,
+                itemCount: values.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisSpacing: spacing,
+                  crossAxisSpacing: spacing,
+                  mainAxisExtent: rowExtent,
+                ),
+                itemBuilder: (context, idx) {
+                  final val = values[idx];
+                  final isSel = val == selected;
+                  return _AlmanacPopoverGridPill(
+                    key: optionKeyPrefix == null
+                        ? null
+                        : ValueKey('$optionKeyPrefix$val'),
+                    label: labelBuilder(val),
+                    selected: isSel,
+                    tokens: tokens,
+                    onTap: () => Navigator.of(routeCtx).pop(val),
+                  );
+                },
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -4039,7 +4154,7 @@ class _TopBarActionPill extends StatelessWidget {
   }
 }
 
-class _PickerPillButton extends StatelessWidget {
+class _PickerPillButton extends StatefulWidget {
   final String label;
   final DesktopWebTokens tokens;
   final VoidCallback onTap;
@@ -4052,31 +4167,48 @@ class _PickerPillButton extends StatelessWidget {
   });
 
   @override
+  State<_PickerPillButton> createState() => _PickerPillButtonState();
+}
+
+class _PickerPillButtonState extends State<_PickerPillButton> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-        decoration: BoxDecoration(
-          color: tokens.mutedSurface,
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-          border: Border.all(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(label, style: tokens.cardTitleStyle.copyWith(fontSize: 14)),
-            const SizedBox(width: 2),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 16,
-              color: tokens.textMuted,
+    final tokens = widget.tokens;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration: BoxDecoration(
+            color: _hovered ? tokens.hoverSurface : tokens.mutedSurface,
+            borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
+            border: Border.all(
+              color: _hovered ? tokens.strongBorder : tokens.hairlineBorder,
+              width: DesktopWebTokens.hairlineWidth,
             ),
-          ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.label,
+                style: tokens.cardTitleStyle.copyWith(fontSize: 14),
+              ),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: _hovered ? tokens.textPrimary : tokens.textMuted,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -4591,22 +4723,74 @@ class _ZodiacAvoidMenu extends StatelessWidget {
         : '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacLocaleFormat.formatZodiac(selectedZodiac!, locale)}';
 
     return PopupMenuButton<String>(
+      initialValue: selectedZodiac ?? '__none__',
       onSelected: (value) => onChanged(value == '__none__' ? null : value),
       color: tokens.elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shadowColor: tokens.modalShadow.first.color,
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 4),
+      shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+      constraints: const BoxConstraints(
+        minWidth: 168,
+        maxWidth: 240,
+        maxHeight: 280,
+      ),
       itemBuilder: (_) => [
         PopupMenuItem<String>(
           value: '__none__',
-          child: Text(
-            AlmanacUiCopy.noZodiacFilterLabel,
-            style: tokens.bodyStyle.copyWith(fontSize: 13),
+          height: 36,
+          child: Row(
+            children: [
+              Icon(
+                Icons.check_rounded,
+                size: 15,
+                color: selectedZodiac == null
+                    ? tokens.accent
+                    : Colors.transparent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  AlmanacUiCopy.noZodiacFilterLabel,
+                  style: tokens.bodyStyle.copyWith(
+                    fontSize: 13,
+                    color: selectedZodiac == null
+                        ? tokens.accent
+                        : tokens.textPrimary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
         for (final z in AlmanacToolsService.zodiacOptions)
           PopupMenuItem<String>(
             value: z,
-            child: Text(
-              AlmanacLocaleFormat.formatZodiac(z, locale),
-              style: tokens.bodyStyle.copyWith(fontSize: 13),
+            height: 36,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.check_rounded,
+                  size: 15,
+                  color: selectedZodiac == z
+                      ? tokens.accent
+                      : Colors.transparent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    AlmanacLocaleFormat.formatZodiac(z, locale),
+                    style: tokens.bodyStyle.copyWith(
+                      fontSize: 13,
+                      color: selectedZodiac == z
+                          ? tokens.accent
+                          : tokens.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
       ],
@@ -4687,7 +4871,7 @@ class _AuspiciousResultCard extends StatelessWidget {
       padding: const EdgeInsets.all(13),
       border: Border.all(
         color: selected ? tokens.accent : tokens.hairlineBorder,
-        width: selected ? 1.0 : DesktopWebTokens.hairlineWidth,
+        width: DesktopWebTokens.hairlineWidth,
       ),
       onTap: onJumpCalendar,
       child: Column(
@@ -4999,7 +5183,7 @@ class _StepperPill extends StatelessWidget {
   final DesktopWebTokens tokens;
   final VoidCallback? onMinus;
   final VoidCallback? onPlus;
-  final VoidCallback onTapCenter;
+  final void Function(BuildContext anchorContext) onTapCenter;
 
   const _StepperPill({
     required this.label,
@@ -5038,18 +5222,20 @@ class _StepperPill extends StatelessWidget {
             ),
           ),
           Flexible(
-            child: InkWell(
-              onTap: onTapCenter,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tokens.captionStyle.copyWith(
-                    fontSize: 12,
-                    color: tokens.textPrimary,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+            child: Builder(
+              builder: (centerCtx) => InkWell(
+                onTap: () => onTapCenter(centerCtx),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tokens.captionStyle.copyWith(
+                      fontSize: 12,
+                      color: tokens.textPrimary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
               ),
@@ -5074,7 +5260,7 @@ class _StepperPill extends StatelessWidget {
   }
 }
 
-class _ShichenDropdownButton extends StatelessWidget {
+class _ShichenDropdownButton extends StatefulWidget {
   final int selectedIndex;
   final List<({String branch, int hour, String labelZh, String labelEn})> hours;
   final bool isEn;
@@ -5090,54 +5276,471 @@ class _ShichenDropdownButton extends StatelessWidget {
   });
 
   @override
+  State<_ShichenDropdownButton> createState() => _ShichenDropdownButtonState();
+}
+
+class _ShichenDropdownButtonState extends State<_ShichenDropdownButton> {
+  bool _hovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    final current = hours[selectedIndex.clamp(0, hours.length - 1)];
-    return PopupMenuButton<int>(
-      onSelected: onChanged,
-      color: tokens.elevatedSurface,
-      itemBuilder: (_) => [
-        for (var i = 0; i < hours.length; i++)
-          PopupMenuItem<int>(
-            value: i,
-            child: Text(
-              isEn ? hours[i].labelEn : hours[i].labelZh,
-              style: tokens.bodyStyle.copyWith(fontSize: 13),
+    final safeIdx = widget.selectedIndex.clamp(0, widget.hours.length - 1);
+    final current = widget.hours[safeIdx];
+    final tokens = widget.tokens;
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: PopupMenuButton<int>(
+        initialValue: safeIdx,
+        onSelected: widget.onChanged,
+        color: tokens.elevatedSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shadowColor: tokens.modalShadow.first.color,
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 4),
+        shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+        constraints: const BoxConstraints(
+          minWidth: 192,
+          maxWidth: 260,
+          maxHeight: 280,
+        ),
+        itemBuilder: (_) => [
+          for (var i = 0; i < widget.hours.length; i++)
+            PopupMenuItem<int>(
+              value: i,
+              height: 36,
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.check_rounded,
+                    size: 15,
+                    color: i == safeIdx ? tokens.accent : Colors.transparent,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      widget.isEn
+                          ? widget.hours[i].labelEn
+                          : widget.hours[i].labelZh,
+                      style: tokens.bodyStyle.copyWith(
+                        fontSize: 13,
+                        color: i == safeIdx
+                            ? tokens.accent
+                            : tokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(
+            color: _hovered ? tokens.hoverSurface : tokens.mutedSurface,
+            borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
+            border: Border.all(
+              color: _hovered ? tokens.strongBorder : tokens.hairlineBorder,
+              width: DesktopWebTokens.hairlineWidth,
             ),
           ),
-      ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: tokens.mutedSurface,
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-          border: Border.all(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.schedule_outlined, size: 15, color: tokens.accent),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  widget.isEn ? current.labelEn : current.labelZh,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tokens.captionStyle.copyWith(
+                    fontSize: 12,
+                    color: tokens.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 14,
+                color: tokens.textSecondary,
+              ),
+            ],
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.schedule_outlined, size: 15, color: tokens.accent),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                isEn ? current.labelEn : current.labelZh,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: tokens.captionStyle.copyWith(
-                  fontSize: 12,
-                  color: tokens.textPrimary,
+      ),
+    );
+  }
+}
+
+class _AlmanacAnchoredPopoverRoute<T> extends PopupRoute<T> {
+  final Rect anchorRect;
+  final Size overlaySize;
+  final double popoverWidth;
+  final double popoverMaxHeight;
+  final DesktopWebTokens tokens;
+  final Key? popoverKey;
+  final String _barrierLabel;
+  final Widget Function(BuildContext routeCtx) builder;
+
+  _AlmanacAnchoredPopoverRoute({
+    required this.anchorRect,
+    required this.overlaySize,
+    required this.popoverWidth,
+    required this.popoverMaxHeight,
+    required this.tokens,
+    this.popoverKey,
+    required String barrierLabel,
+    required this.builder,
+  }) : _barrierLabel = barrierLabel;
+
+  @override
+  Color get barrierColor => Colors.transparent;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String get barrierLabel => _barrierLabel;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 120);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    const edgePadding = 8.0;
+    const gap = 4.0;
+    final clampedWidth = math.min(
+      popoverWidth,
+      math.max(180.0, overlaySize.width - edgePadding * 2),
+    );
+    final left = anchorRect.left.clamp(
+      edgePadding,
+      math.max(edgePadding, overlaySize.width - clampedWidth - edgePadding),
+    ).toDouble();
+    final spaceBelow =
+        overlaySize.height - anchorRect.bottom - gap - edgePadding;
+    final spaceAbove = anchorRect.top - gap - edgePadding;
+    final showAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
+    final availHeight = math.max(
+      140.0,
+      math.min(popoverMaxHeight, showAbove ? spaceAbove : spaceBelow),
+    );
+    final top = showAbove
+        ? math.max(edgePadding, anchorRect.top - gap - availHeight)
+        : anchorRect.bottom + gap;
+
+    return Stack(
+      children: [
+        Positioned(
+          left: left,
+          top: top,
+          width: clampedWidth,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: availHeight),
+            child: FadeTransition(
+              opacity: animation,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Container(
+                  key: popoverKey,
+                  decoration: tokens.menuDecoration(
+                    radius: DesktopWebTokens.radiusLg,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      DesktopWebTokens.radiusLg,
+                    ),
+                    child: builder(context),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(width: 3),
-            Icon(
-              Icons.keyboard_arrow_down_rounded,
-              size: 14,
-              color: tokens.textSecondary,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AlmanacYearPopoverBody extends StatefulWidget {
+  final String title;
+  final int minYear;
+  final int maxYear;
+  final int selectedYear;
+  final AppLocale locale;
+  final DesktopWebTokens tokens;
+  final ValueChanged<int> onSelect;
+
+  const _AlmanacYearPopoverBody({
+    required this.title,
+    required this.minYear,
+    required this.maxYear,
+    required this.selectedYear,
+    required this.locale,
+    required this.tokens,
+    required this.onSelect,
+  });
+
+  @override
+  State<_AlmanacYearPopoverBody> createState() =>
+      _AlmanacYearPopoverBodyState();
+}
+
+class _AlmanacYearPopoverBodyState extends State<_AlmanacYearPopoverBody> {
+  static const double _gridHeight = 260.0;
+  static const double _rowExtent = 32.0;
+  static const double _rowSpacing = 6.0;
+  static const double _rowPitch = _rowExtent + _rowSpacing;
+
+  late final ScrollController _gridCtrl;
+  late final ScrollController _decadeCtrl;
+  final GlobalKey _activeDecadeKey = GlobalKey();
+  late int _activeDecade;
+
+  @override
+  void initState() {
+    super.initState();
+    final totalYears = widget.maxYear - widget.minYear + 1;
+    final totalRows = (totalYears + 3) ~/ 4;
+    final maxScroll = math.max(
+      0.0,
+      totalRows * _rowPitch - _rowSpacing - _gridHeight,
+    );
+    final clampedYear = widget.selectedYear.clamp(
+      widget.minYear,
+      widget.maxYear,
+    );
+    final activeRow = (clampedYear - widget.minYear) ~/ 4;
+    final initialOffset =
+        (activeRow * _rowPitch - (_gridHeight - _rowExtent) / 2).clamp(
+          0.0,
+          maxScroll,
+        );
+    _gridCtrl = ScrollController(initialScrollOffset: initialOffset);
+    _activeDecade = (clampedYear ~/ 10) * 10;
+    final decadeIdx = ((_activeDecade - widget.minYear) ~/ 10).clamp(0, 19);
+    _decadeCtrl = ScrollController(
+      initialScrollOffset: math.max(0.0, decadeIdx * 56.0 - 104.0),
+    );
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scrollActiveDecadeIntoView(),
+    );
+  }
+
+  void _scrollActiveDecadeIntoView() {
+    if (!mounted) return;
+    final ctx = _activeDecadeKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.5,
+      duration: Duration.zero,
+    );
+  }
+
+  @override
+  void dispose() {
+    _gridCtrl.dispose();
+    _decadeCtrl.dispose();
+    super.dispose();
+  }
+
+  void _jumpToDecade(int decade) {
+    setState(() => _activeDecade = decade);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _scrollActiveDecadeIntoView(),
+    );
+    if (!_gridCtrl.hasClients) return;
+    final row = ((decade - widget.minYear).clamp(0, 199)) ~/ 4;
+    final maxScroll = _gridCtrl.position.maxScrollExtent;
+    final target = (row * _rowPitch - 8.0).clamp(0.0, maxScroll);
+    _gridCtrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = widget.tokens;
+    final decades = [
+      for (var d = (widget.minYear ~/ 10) * 10; d <= widget.maxYear; d += 10) d,
+    ];
+    final years = [for (var y = widget.minYear; y <= widget.maxYear; y++) y];
+
+    return Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: tokens.captionStyle.copyWith(
+                    color: tokens.textSecondary,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                decoration: BoxDecoration(
+                  color: tokens.accentSoft,
+                  borderRadius: BorderRadius.circular(
+                    DesktopWebTokens.radiusPill,
+                  ),
+                ),
+                child: Text(
+                  '${widget.selectedYear}',
+                  style: tokens.captionStyle.copyWith(
+                    color: tokens.accent,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 30,
+            child: SingleChildScrollView(
+              controller: _decadeCtrl,
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var idx = 0; idx < decades.length; idx++) ...[
+                    if (idx > 0) const SizedBox(width: 4),
+                    Padding(
+                      key: decades[idx] == _activeDecade
+                          ? _activeDecadeKey
+                          : null,
+                      padding: EdgeInsets.zero,
+                      child: _AlmanacPopoverGridPill(
+                        key: ValueKey('almanac_year_decade_${decades[idx]}'),
+                        label: '${decades[idx]}',
+                        selected: decades[idx] == _activeDecade,
+                        tokens: tokens,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        onTap: () => _jumpToDecade(decades[idx]),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
-          ],
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: _gridHeight,
+            child: Scrollbar(
+              controller: _gridCtrl,
+              thumbVisibility: true,
+              child: GridView.builder(
+                controller: _gridCtrl,
+                padding: const EdgeInsets.only(right: 6),
+                itemCount: years.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 4,
+                  mainAxisSpacing: _rowSpacing,
+                  crossAxisSpacing: 6,
+                  mainAxisExtent: _rowExtent,
+                ),
+                itemBuilder: (context, idx) {
+                  final y = years[idx];
+                  return _AlmanacPopoverGridPill(
+                    key: ValueKey('almanac_year_option_$y'),
+                    label: '$y',
+                    selected: y == widget.selectedYear,
+                    tokens: tokens,
+                    onTap: () => widget.onSelect(y),
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AlmanacPopoverGridPill extends StatefulWidget {
+  final String label;
+  final bool selected;
+  final DesktopWebTokens tokens;
+  final EdgeInsetsGeometry? padding;
+  final VoidCallback onTap;
+
+  const _AlmanacPopoverGridPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.tokens,
+    this.padding,
+    required this.onTap,
+  });
+
+  @override
+  State<_AlmanacPopoverGridPill> createState() =>
+      _AlmanacPopoverGridPillState();
+}
+
+class _AlmanacPopoverGridPillState extends State<_AlmanacPopoverGridPill> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = widget.tokens;
+    final bg = widget.selected
+        ? tokens.accentSoft
+        : (_hovered ? tokens.hoverSurface : tokens.mutedSurface);
+    final borderColor = widget.selected
+        ? tokens.accentBorder
+        : (_hovered ? tokens.strongBorder : tokens.hairlineBorder);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: InkWell(
+        onTap: widget.onTap,
+        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+        child: Container(
+          padding: widget.padding,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+            border: Border.all(
+              color: borderColor,
+              width: DesktopWebTokens.hairlineWidth,
+            ),
+          ),
+          child: Text(
+            widget.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: tokens.captionStyle.copyWith(
+              color: widget.selected ? tokens.accent : tokens.textPrimary,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ),
       ),
     );

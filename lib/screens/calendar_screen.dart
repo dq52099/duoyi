@@ -81,6 +81,14 @@ class _CalendarScreenState extends State<CalendarScreen>
   String? _activeWorkspaceId;
   bool _calendarRebuildScheduled = false;
   Object? _lastCalendarInputSignature;
+  int? _cachedTodoSigRevision;
+  int? _cachedTodoSigLength;
+  Object? _cachedTodoSigValue;
+  int? _cachedHabitSigRevision;
+  int? _cachedHabitSigLength;
+  Object? _cachedHabitSigValue;
+  List<DiaryEntry>? _cachedDiaryRef;
+  Object? _cachedDiarySigValue;
   late final _CallerLifecycleNotifier _callerLifecycleNotifier;
 
   @override
@@ -214,16 +222,56 @@ class _CalendarScreenState extends State<CalendarScreen>
       todayKey,
       colorScheme.primary,
       calendarProvider.sourceRevision,
-      _todoSignature(todoProvider.todos),
-      _habitSignature(habitProvider.habits),
+      _cachedTodoSignature(todoProvider),
+      _cachedHabitSignature(habitProvider),
       _pomodoroSignature(pomodoroProvider.sessions),
       _anniversarySignature(anniversaryProvider.items),
       _countdownSignature(countdownProvider.items),
       _courseSignature(courseProvider.courses, courseProvider.settings),
-      _diarySignature(diaryProvider.entries),
+      _cachedDiarySignature(diaryProvider.entries),
       _goalSignature(goalProvider.goals),
       _timeEntrySignature(timeAuditProvider.entries),
     ]);
+  }
+
+  Object _cachedTodoSignature(TodoProvider todoProvider) {
+    final rev = todoProvider.revision;
+    final todos = todoProvider.todos;
+    if (_cachedTodoSigRevision == rev &&
+        _cachedTodoSigLength == todos.length &&
+        _cachedTodoSigValue != null) {
+      return _cachedTodoSigValue!;
+    }
+    final sig = _todoSignature(todos);
+    _cachedTodoSigRevision = rev;
+    _cachedTodoSigLength = todos.length;
+    _cachedTodoSigValue = sig;
+    return sig;
+  }
+
+  Object _cachedHabitSignature(HabitProvider habitProvider) {
+    final rev = habitProvider.revision;
+    final habits = habitProvider.habits;
+    if (_cachedHabitSigRevision == rev &&
+        _cachedHabitSigLength == habits.length &&
+        _cachedHabitSigValue != null) {
+      return _cachedHabitSigValue!;
+    }
+    final sig = _habitSignature(habits);
+    _cachedHabitSigRevision = rev;
+    _cachedHabitSigLength = habits.length;
+    _cachedHabitSigValue = sig;
+    return sig;
+  }
+
+  Object _cachedDiarySignature(List<DiaryEntry> entries) {
+    if (identical(_cachedDiaryRef, entries) && _cachedDiarySigValue != null) {
+      return _cachedDiarySigValue!;
+    }
+    final sig = _diarySignature(entries);
+    _cachedDiaryRef = entries;
+    _cachedDiarySigValue = sig;
+    return sig;
   }
 
   Object _todoSignature(List<TodoItem> todos) => Object.hashAll([
@@ -844,6 +892,19 @@ class _CalendarScreenState extends State<CalendarScreen>
           PopupMenuButton<String>(
             tooltip: MainUiCopy.calendarMenu,
             icon: const Icon(Icons.more_horiz),
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 4),
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
+              side: BorderSide(
+                color: Theme.of(
+                  context,
+                ).colorScheme.outlineVariant.withValues(alpha: 0.24),
+                width: 0.5,
+              ),
+            ),
             onSelected: (value) {
               if (value == 'today') {
                 final now = DateTime.now();
@@ -1039,24 +1100,26 @@ class _CalendarScreenState extends State<CalendarScreen>
                           monthGridHeight,
                           monthRows,
                         );
-                    final monthGridCard = AppSurfaceCard(
-                      key: const ValueKey('calendar_month_grid_skin_card'),
-                      margin: EdgeInsets.zero,
-                      padding: EdgeInsets.zero,
-                      child: SizedBox(
-                        key: const ValueKey('calendar_fixed_month_grid'),
-                        height: monthGridHeight,
-                        child: CalendarMonthGrid(
-                          firstDayOfWeek: firstDayOfWeek,
-                          focusedMonth: _focusedMonth,
-                          selectedDay: _selectedDay,
-                          dateEventTypes: dateTypes,
-                          dateEventCounts: dateCounts,
-                          showLunar: showLunar,
-                          onDaySelected: (d) => setState(() {
-                            _selectedDay = d;
-                            _focusedMonth = DateTime(d.year, d.month);
-                          }),
+                    final monthGridCard = RepaintBoundary(
+                      child: AppSurfaceCard(
+                        key: const ValueKey('calendar_month_grid_skin_card'),
+                        margin: EdgeInsets.zero,
+                        padding: EdgeInsets.zero,
+                        child: SizedBox(
+                          key: const ValueKey('calendar_fixed_month_grid'),
+                          height: monthGridHeight,
+                          child: CalendarMonthGrid(
+                            firstDayOfWeek: firstDayOfWeek,
+                            focusedMonth: _focusedMonth,
+                            selectedDay: _selectedDay,
+                            dateEventTypes: dateTypes,
+                            dateEventCounts: dateCounts,
+                            showLunar: showLunar,
+                            onDaySelected: (d) => setState(() {
+                              _selectedDay = d;
+                              _focusedMonth = DateTime(d.year, d.month);
+                            }),
+                          ),
                         ),
                       ),
                     );
@@ -1072,20 +1135,22 @@ class _CalendarScreenState extends State<CalendarScreen>
                         );
                       },
                     );
-                    final detailAgendaCard = AppSurfaceCard(
-                      key: const ValueKey('calendar_month_detail_agenda'),
-                      margin: EdgeInsets.zero,
-                      padding: EdgeInsets.zero,
-                      child: CalendarDayAgenda(
-                        date: _selectedDay,
-                        calendarProvider: calendarProvider,
-                        activeTypes: _activeTypes,
-                        projectKey: effectiveProjectKey,
-                        workspaceId: effectiveWorkspaceId,
-                        hasActiveFilters: hasActiveCalendarFilters,
-                        horizontalPadding: 8,
-                        scrollable: false,
-                        previewLimit: 8,
+                    final detailAgendaCard = RepaintBoundary(
+                      child: AppSurfaceCard(
+                        key: const ValueKey('calendar_month_detail_agenda'),
+                        margin: EdgeInsets.zero,
+                        padding: EdgeInsets.zero,
+                        child: CalendarDayAgenda(
+                          date: _selectedDay,
+                          calendarProvider: calendarProvider,
+                          activeTypes: _activeTypes,
+                          projectKey: effectiveProjectKey,
+                          workspaceId: effectiveWorkspaceId,
+                          hasActiveFilters: hasActiveCalendarFilters,
+                          horizontalPadding: 8,
+                          scrollable: false,
+                          previewLimit: 8,
+                        ),
                       ),
                     );
                     return Scrollbar(
@@ -1164,18 +1229,20 @@ class _CalendarScreenState extends State<CalendarScreen>
                     ),
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
-                      child: AppSurfaceCard(
-                        key: const ValueKey('calendar_day_agenda_skin_card'),
-                        padding: EdgeInsets.zero,
-                        child: CalendarDayAgenda(
-                      date: _selectedDay,
-                      calendarProvider: calendarProvider,
-                      activeTypes: _activeTypes,
-                      projectKey: effectiveProjectKey,
-                      workspaceId: effectiveWorkspaceId,
-                      hasActiveFilters: hasActiveCalendarFilters,
-                      horizontalPadding: 8,
-                    ),
+                      child: RepaintBoundary(
+                        child: AppSurfaceCard(
+                          key: const ValueKey('calendar_day_agenda_skin_card'),
+                          padding: EdgeInsets.zero,
+                          child: CalendarDayAgenda(
+                            date: _selectedDay,
+                            calendarProvider: calendarProvider,
+                            activeTypes: _activeTypes,
+                            projectKey: effectiveProjectKey,
+                            workspaceId: effectiveWorkspaceId,
+                            hasActiveFilters: hasActiveCalendarFilters,
+                            horizontalPadding: 8,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -2752,6 +2819,12 @@ class _CalendarNavigationHeader extends StatelessWidget {
                               Flexible(
                                 child: Text(label, textAlign: TextAlign.center),
                               ),
+                              const SizedBox(width: 4),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 16,
+                                color: cs.primary,
+                              ),
                             ],
                           ),
                         ),
@@ -3009,18 +3082,20 @@ class _ThreeDayLane extends StatelessWidget {
           ),
         ),
         Expanded(
-          child: AppSurfaceCard(
-            margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-            padding: EdgeInsets.zero,
-            borderRadius: cardRadius,
-            child: CalendarDayAgenda(
-              date: targetDate,
-              calendarProvider: calendarProvider,
-              activeTypes: activeTypes,
-              projectKey: projectKey,
-              workspaceId: workspaceId,
-              hasActiveFilters: hasActiveFilters,
-              horizontalPadding: 8,
+          child: RepaintBoundary(
+            child: AppSurfaceCard(
+              margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+              padding: EdgeInsets.zero,
+              borderRadius: cardRadius,
+              child: CalendarDayAgenda(
+                date: targetDate,
+                calendarProvider: calendarProvider,
+                activeTypes: activeTypes,
+                projectKey: projectKey,
+                workspaceId: workspaceId,
+                hasActiveFilters: hasActiveFilters,
+                horizontalPadding: 8,
+              ),
             ),
           ),
         ),
@@ -3160,13 +3235,13 @@ class _CalendarMetaStrip extends StatelessWidget {
           ),
           InkWell(
             key: const ValueKey('calendar_meta_open_almanac_chip'),
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
             onTap: onOpenAlmanac,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
                 color: cs.primary.withValues(alpha: 0.11),
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
                 border: Border.all(
                   color: cs.primary.withValues(alpha: 0.24),
                   width: 0.45,
@@ -3310,6 +3385,9 @@ class _CalendarYearOverview extends StatelessWidget {
     return immutable;
   }
 
+  static final LinkedHashMap<Object, double> _headerWidthCache =
+      LinkedHashMap<Object, double>();
+
   final int year;
   final int firstDayOfWeek;
   final DateTime selectedDay;
@@ -3359,6 +3437,18 @@ class _CalendarYearOverview extends StatelessWidget {
         final textDirection = Directionality.of(context);
         final locale = Localizations.maybeLocaleOf(context);
         double measureHeaderWidth(String text, double fontSize) {
+          final cacheKey = Object.hash(
+            text,
+            fontSize,
+            textScaler.scale(fontSize),
+            textDirection,
+            locale,
+          );
+          final cached = _headerWidthCache.remove(cacheKey);
+          if (cached != null) {
+            _headerWidthCache[cacheKey] = cached;
+            return cached;
+          }
           final painter = TextPainter(
             text: TextSpan(
               text: text,
@@ -3373,9 +3463,13 @@ class _CalendarYearOverview extends StatelessWidget {
             locale: locale,
             maxLines: 1,
           )..layout();
-          final width = painter.width;
+          final measured = painter.width;
           painter.dispose();
-          return width;
+          if (_headerWidthCache.length >= 64) {
+            _headerWidthCache.remove(_headerWidthCache.keys.first);
+          }
+          _headerWidthCache[cacheKey] = measured;
+          return measured;
         }
 
         var maxMonthTitleWidth = 0.0;
@@ -3423,6 +3517,81 @@ class _CalendarYearOverview extends StatelessWidget {
           isDark,
           _CalendarSemanticTone.makeup,
         );
+        final cardRadius = BorderRadius.circular(
+          surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+        );
+        final selectedCardBorder = Border.all(
+          color: cs.primary.withValues(alpha: 0.34),
+          width: 0.45,
+        );
+        final defaultCardBorder = Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.14),
+          width: 0.45,
+        );
+        final defaultCardFill = Color.alphaBlend(
+          surfaceStyle?.cardFillColor ?? cs.surface,
+          cs.surface,
+        );
+        final cellInkRadius = BorderRadius.circular(DesignTokens.radiusSm);
+        final cellBadgeRadius = BorderRadius.circular(DesignTokens.radiusXs);
+        final todayDeco = BoxDecoration(
+          color: cs.primary,
+          shape: BoxShape.circle,
+        );
+        final selectedDayDeco = BoxDecoration(
+          color: cs.primary.withValues(alpha: 0.16),
+          shape: BoxShape.circle,
+          border: Border.all(
+            color: cs.primary.withValues(alpha: 0.50),
+            width: 0.45,
+          ),
+        );
+        final holidayFill = holidayTone.withValues(alpha: 0.13);
+        final holidayDeco = BoxDecoration(
+          color: holidayFill,
+          borderRadius: cellBadgeRadius,
+        );
+        final defaultHolidayTextColor = appReadableForeground(
+          Color.alphaBlend(holidayFill, defaultCardFill),
+          holidayTone,
+        );
+        final selectedHolidayTextColor = appReadableForeground(
+          Color.alphaBlend(holidayFill, selectedFill),
+          holidayTone,
+        );
+        final makeupFill = makeupTone.withValues(alpha: 0.12);
+        final makeupDeco = BoxDecoration(
+          color: makeupFill,
+          borderRadius: cellBadgeRadius,
+        );
+        final defaultMakeupTextColor = appReadableForeground(
+          Color.alphaBlend(makeupFill, defaultCardFill),
+          makeupTone,
+        );
+        final selectedMakeupTextColor = appReadableForeground(
+          Color.alphaBlend(makeupFill, selectedFill),
+          makeupTone,
+        );
+        final weekdayStyle = TextStyle(
+          fontSize: 9,
+          color: cs.onSurfaceVariant.withValues(alpha: 0.70),
+        );
+        final weekdayHeaderRow = Row(
+          children: [
+            for (final wd in orderedWeekdays)
+              Expanded(
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(wd, maxLines: 1, style: weekdayStyle),
+                  ),
+                ),
+              ),
+          ],
+        );
+        final weekendTextColor = cs.onSurface.withValues(alpha: 0.62);
+        final weekdayDayTextColor = cs.onSurface.withValues(alpha: 0.88);
+        const emptyTypes = <CalendarEventType>[];
 
         return GridView.builder(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
@@ -3447,26 +3616,19 @@ class _CalendarYearOverview extends StatelessWidget {
             final leadingOffset =
                 (monthData.firstWeekday - firstDayOfWeek + 7) % 7;
 
-            final cardFill = isSelected
-                ? selectedFill
-                : Color.alphaBlend(
-                    surfaceStyle?.cardFillColor ?? cs.surface,
-                    cs.surface,
-                  );
+            final holidayTextResolved = isSelected
+                ? selectedHolidayTextColor
+                : defaultHolidayTextColor;
+            final makeupTextResolved = isSelected
+                ? selectedMakeupTextColor
+                : defaultMakeupTextColor;
 
             return RepaintBoundary(
               child: AppSurfaceCard(
                 padding: EdgeInsets.zero,
-                borderRadius: BorderRadius.circular(
-                  surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-                ),
+                borderRadius: cardRadius,
                 color: isSelected ? selectedFill : null,
-                border: Border.all(
-                  color: isSelected
-                      ? cs.primary.withValues(alpha: 0.34)
-                      : cs.outlineVariant.withValues(alpha: 0.14),
-                  width: 0.45,
-                ),
+                border: isSelected ? selectedCardBorder : defaultCardBorder,
                 onTap: () => onMonthTap(month),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
@@ -3508,28 +3670,7 @@ class _CalendarYearOverview extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          for (final wd in orderedWeekdays)
-                            Expanded(
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    wd,
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      color: cs.onSurfaceVariant.withValues(
-                                        alpha: 0.70,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
+                      weekdayHeaderRow,
                       const SizedBox(height: 3),
                       Expanded(
                         child: Column(
@@ -3548,8 +3689,7 @@ class _CalendarYearOverview extends StatelessWidget {
                                   final day = monthDays[dayIdx];
                                   final key = monthKeys[dayIdx];
                                   final dayTypes =
-                                      dateEventTypes[key] ??
-                                      const <CalendarEventType>[];
+                                      dateEventTypes[key] ?? emptyTypes;
                                   final isToday =
                                       day.year == now.year &&
                                       day.month == now.month &&
@@ -3570,63 +3710,27 @@ class _CalendarYearOverview extends StatelessWidget {
                                           isDark: isDark,
                                         )
                                       : null;
-                                  Color textColor = cs.onSurface.withValues(
-                                    alpha: isWeekend ? 0.62 : 0.88,
-                                  );
+                                  Color textColor = isWeekend
+                                      ? weekendTextColor
+                                      : weekdayDayTextColor;
                                   BoxDecoration? cellDeco;
                                   if (isToday) {
-                                    cellDeco = BoxDecoration(
-                                      color: cs.primary,
-                                      shape: BoxShape.circle,
-                                    );
+                                    cellDeco = todayDeco;
                                     textColor = cs.onPrimary;
                                   } else if (isSelectedDay) {
-                                    cellDeco = BoxDecoration(
-                                      color: cs.primary.withValues(alpha: 0.16),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: cs.primary.withValues(
-                                          alpha: 0.50,
-                                        ),
-                                        width: 0.45,
-                                      ),
-                                    );
+                                    cellDeco = selectedDayDeco;
                                     textColor = selectedText;
                                   } else if (isHoliday) {
-                                    final fill = holidayTone.withValues(
-                                      alpha: 0.13,
-                                    );
-                                    cellDeco = BoxDecoration(
-                                      color: fill,
-                                      borderRadius: BorderRadius.circular(
-                                        DesignTokens.radiusXs,
-                                      ),
-                                    );
-                                    textColor = appReadableForeground(
-                                      Color.alphaBlend(fill, cardFill),
-                                      holidayTone,
-                                    );
+                                    cellDeco = holidayDeco;
+                                    textColor = holidayTextResolved;
                                   } else if (isMakeup) {
-                                    final fill = makeupTone.withValues(
-                                      alpha: 0.12,
-                                    );
-                                    cellDeco = BoxDecoration(
-                                      color: fill,
-                                      borderRadius: BorderRadius.circular(
-                                        DesignTokens.radiusXs,
-                                      ),
-                                    );
-                                    textColor = appReadableForeground(
-                                      Color.alphaBlend(fill, cardFill),
-                                      makeupTone,
-                                    );
+                                    cellDeco = makeupDeco;
+                                    textColor = makeupTextResolved;
                                   }
 
                                   return Expanded(
                                     child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        DesignTokens.radiusSm,
-                                      ),
+                                      borderRadius: cellInkRadius,
                                       onTap: () {
                                         if (onDayTap != null) {
                                           onDayTap!(day);

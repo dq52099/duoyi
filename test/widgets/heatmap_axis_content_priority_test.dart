@@ -740,6 +740,10 @@ void main() {
         tester.view.devicePixelRatio = 1.0;
 
         final testDay = DateTime(2026, 10, 9);
+        final heatmapWindow = HeatmapCalendarWindow(
+          weeks: 26,
+          today: testDay,
+        );
         DateTime? openedDate;
 
         await tester.pumpWidget(
@@ -772,10 +776,7 @@ void main() {
                         child: AppSurfaceCard(
                           padding: const EdgeInsets.all(14),
                           child: CalendarHeatmap(
-                            window: HeatmapCalendarWindow(
-                              weeks: 12,
-                              today: testDay,
-                            ),
+                            window: heatmapWindow,
                             title: 'Test Heatmap',
                             describeDay: (d) =>
                                 'Day ${HeatmapCalendarWindow.dateKey(d)}',
@@ -964,10 +965,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Day 2026-10-09'), findsOneWidget);
 
-        // Home key moves to window start (Jul 20)
+        // Home key moves to window start (Apr 13)
         await tester.sendKeyEvent(LogicalKeyboardKey.home);
         await tester.pumpAndSettle();
-        expect(find.text('Day 2026-07-20'), findsOneWidget);
+        expect(heatmapWindow.start, DateTime(2026, 4, 13));
+        expect(
+          find.text('Day ${HeatmapCalendarWindow.dateKey(heatmapWindow.start)}'),
+          findsOneWidget,
+        );
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump();

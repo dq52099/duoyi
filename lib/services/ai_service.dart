@@ -338,6 +338,10 @@ class AiService extends ChangeNotifier {
     int maxTokens = 512,
   }) async {
     if (!_enabled) throw const AiException('AI 功能未启用，请联系管理员');
+    final token = _client.token?.trim();
+    if (token == null || token.isEmpty) {
+      throw const AiException('请先登录账号后再使用 AI 功能');
+    }
     try {
       final res = await _client.post('/api/ai/chat', {
         'system': systemPrompt,
@@ -1141,7 +1145,28 @@ String _friendlyAiError(String raw) {
   if (text.contains('上游不可达') || text.contains('502')) {
     return 'AI 上游服务不可达，请检查 Base URL、网络或模型配置';
   }
+  if (lower.contains('missing token') ||
+      lower.contains('请先登录') ||
+      lower.contains('未登录')) {
+    return '请先登录账号后再使用 AI 功能';
+  }
+  if (lower.contains('invalid or expired token') ||
+      lower.contains('invalid token') ||
+      lower.contains('token expired')) {
+    return '登录状态已失效，请重新登录后再试';
+  }
+  if (lower.contains('account disabled') || text.contains('账号已停用')) {
+    return '该账号已被停用，请联系管理员';
+  }
+  if (text.contains('401') &&
+      !text.contains('上游') &&
+      !lower.contains('key')) {
+    return '请先登录账号后再使用 AI 功能';
+  }
   if (text.contains('401') || text.contains('403')) return 'AI 密钥无效或没有模型权限';
+  if (text.contains('上游错误')) {
+    return 'AI 上游服务返回错误，请稍后重试或检查模型配置';
+  }
   return text;
 }
 

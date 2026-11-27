@@ -108,6 +108,7 @@ class _GoalScreenState extends State<GoalScreen> {
   String _searchQuery = '';
   String? _highlightedGoalId;
   String? _scrolledGoalId;
+  bool _precachedGoalIcon = false;
   final Map<String, GlobalKey> _cardKeys = <String, GlobalKey>{};
 
   @override
@@ -115,6 +116,15 @@ class _GoalScreenState extends State<GoalScreen> {
     super.initState();
     _highlightedGoalId = widget.initialGoalId;
     I18n.localeListenable.addListener(_onLocaleChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_precachedGoalIcon) {
+      _precachedGoalIcon = true;
+      precacheImage(const AssetImage(goalFeatureIconAsset), context);
+    }
   }
 
   @override
@@ -272,6 +282,11 @@ class _GoalScreenState extends State<GoalScreen> {
               cacheWidth: ImageDecodeCache.boundedCachePixels(24, dpr),
               cacheHeight: ImageDecodeCache.boundedCachePixels(24, dpr),
               gaplessPlayback: true,
+              errorBuilder: (context, error, stackTrace) => Icon(
+                Icons.flag_circle_outlined,
+                size: 22,
+                color: Theme.of(context).colorScheme.primary,
+              ),
             ),
             const SizedBox(width: 8),
             Text(I18n.tr('goal.title')),
@@ -292,13 +307,31 @@ class _GoalScreenState extends State<GoalScreen> {
       body: allGoals.isEmpty
           ? EmptyState(
               icon: Icons.flag_circle_outlined,
-              iconWidget: Image.asset(
-                goalFeatureIconAsset,
-                width: 40,
-                height: 40,
-                cacheWidth: ImageDecodeCache.boundedCachePixels(40, dpr),
-                cacheHeight: ImageDecodeCache.boundedCachePixels(40, dpr),
-                gaplessPlayback: true,
+              iconWidget: Builder(
+                builder: (context) {
+                  final fallbackIcon = Icon(
+                    Icons.flag_circle_outlined,
+                    size: 36,
+                    color: Theme.of(context).colorScheme.primary,
+                  );
+                  return Center(
+                    child: Image.asset(
+                      goalFeatureIconAsset,
+                      width: 44,
+                      height: 44,
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      frameBuilder:
+                          (context, child, frame, wasSynchronouslyLoaded) {
+                            if (wasSynchronouslyLoaded || frame != null) {
+                              return child;
+                            }
+                            return fallbackIcon;
+                          },
+                      errorBuilder: (context, error, stackTrace) => fallbackIcon,
+                    ),
+                  );
+                },
               ),
               message: I18n.tr('goal.empty'),
               actionLabel: I18n.tr('goal.create'),
@@ -415,25 +448,55 @@ class _GoalScreenState extends State<GoalScreen> {
                 key: const ValueKey('goal_sort_button'),
                 initialValue: _sortOrder,
                 tooltip: isEn ? 'Sort goals' : '目标排序',
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: cs.outlineVariant.withValues(alpha: 0.42),
+                    width: 0.5,
+                  ),
+                ),
                 onSelected: (value) => setState(() => _sortOrder = value),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: _GoalSortOrder.defaultOrder,
-                    child: Text(isEn ? 'Default order' : '默认排序'),
-                  ),
-                  PopupMenuItem(
-                    value: _GoalSortOrder.deadlineSoonest,
-                    child: Text(isEn ? 'Deadline soonest' : '截止日期最近'),
-                  ),
-                  PopupMenuItem(
-                    value: _GoalSortOrder.progressDesc,
-                    child: Text(isEn ? 'Highest progress' : '进度从高到低'),
-                  ),
-                  PopupMenuItem(
-                    value: _GoalSortOrder.progressAsc,
-                    child: Text(isEn ? 'Lowest progress' : '进度从低到高'),
-                  ),
-                ],
+                itemBuilder: (_) {
+                  final options = [
+                    (
+                      _GoalSortOrder.defaultOrder,
+                      isEn ? 'Default order' : '默认排序',
+                    ),
+                    (
+                      _GoalSortOrder.deadlineSoonest,
+                      isEn ? 'Deadline soonest' : '截止日期最近',
+                    ),
+                    (
+                      _GoalSortOrder.progressDesc,
+                      isEn ? 'Highest progress' : '进度从高到低',
+                    ),
+                    (
+                      _GoalSortOrder.progressAsc,
+                      isEn ? 'Lowest progress' : '进度从低到高',
+                    ),
+                  ];
+                  return [
+                    for (final (order, label) in options)
+                      PopupMenuItem(
+                        value: order,
+                        child: Row(
+                          children: [
+                            Expanded(child: AppSecondaryMenuText(label)),
+                            if (_sortOrder == order) ...[
+                              const SizedBox(width: 8),
+                              Icon(
+                                Icons.check_rounded,
+                                size: 16,
+                                color: cs.primary,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                  ];
+                },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -442,7 +505,7 @@ class _GoalScreenState extends State<GoalScreen> {
                   decoration: BoxDecoration(
                     color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: cs.outlineVariant, width: 0.6),
+                    border: Border.all(color: cs.outlineVariant, width: 0.5),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -455,6 +518,12 @@ class _GoalScreenState extends State<GoalScreen> {
                           fontSize: 12,
                           fontWeight: FontWeight.normal,
                         ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: cs.onSurfaceVariant,
                       ),
                     ],
                   ),

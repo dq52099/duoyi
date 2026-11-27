@@ -49,8 +49,8 @@ class _VerticalShiftCacheKey {
   );
 }
 
-List<BoxShadow> _pomodoroShadowsFor(Color color) {
-  final key = color.toARGB32();
+List<BoxShadow> _pomodoroShadowsFor(Color color, {required bool isDark}) {
+  final key = (color.toARGB32(), isDark);
   final existing = PomodoroTimerRing._shadowCache.remove(key);
   if (existing != null) {
     PomodoroTimerRing._shadowCache[key] = existing;
@@ -58,14 +58,15 @@ List<BoxShadow> _pomodoroShadowsFor(Color color) {
   }
   final shadows = List<BoxShadow>.unmodifiable([
     BoxShadow(
-      color: color.withValues(alpha: 0.15),
-      blurRadius: 30,
-      spreadRadius: 10,
+      color: color.withValues(alpha: isDark ? 0.10 : 0.06),
+      blurRadius: 14,
+      spreadRadius: 0,
     ),
     BoxShadow(
-      color: Colors.black.withValues(alpha: 0.05),
-      blurRadius: 15,
-      offset: const Offset(0, 8),
+      color: Colors.black.withValues(alpha: 0.04),
+      blurRadius: 12,
+      spreadRadius: 0,
+      offset: const Offset(0, 4),
     ),
   ]);
   if (PomodoroTimerRing._shadowCache.length >=
@@ -94,6 +95,7 @@ class PomodoroTimerRingBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: size,
       height: size,
@@ -101,7 +103,7 @@ class PomodoroTimerRingBackdrop extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: surfaceColor ?? Theme.of(context).colorScheme.surface,
-          boxShadow: _pomodoroShadowsFor(color),
+          boxShadow: _pomodoroShadowsFor(color, isDark: isDark),
         ),
       ),
     );
@@ -113,8 +115,8 @@ class PomodoroTimerRing extends StatelessWidget {
   static const int _maxShadowCacheEntries = 16;
   static final LinkedHashMap<_VerticalShiftCacheKey, double>
   _verticalShiftCache = LinkedHashMap<_VerticalShiftCacheKey, double>();
-  static final LinkedHashMap<int, List<BoxShadow>> _shadowCache =
-      LinkedHashMap<int, List<BoxShadow>>();
+  static final LinkedHashMap<(int, bool), List<BoxShadow>> _shadowCache =
+      LinkedHashMap<(int, bool), List<BoxShadow>>();
 
   final double progress;
   final String timeText;

@@ -47,8 +47,11 @@ class HabitProvider extends ChangeNotifier {
   int _cachedCurrentStreak = 0;
   int? _cachedBestStreakRevision;
   int _cachedBestStreak = 0;
+  int? _cachedCombinedHeatmapRevision;
+  final Map<String, Map<String, int>> _cachedCombinedHeatmaps = {};
 
   List<Habit> get habits => _habits;
+  int get revision => _revision;
 
   static int _todayKey(DateTime now) =>
       now.year * 10000 + now.month * 100 + now.day;
@@ -62,6 +65,8 @@ class HabitProvider extends ChangeNotifier {
     _cachedWeekProgress = null;
     _cachedCurrentStreakRevision = null;
     _cachedBestStreakRevision = null;
+    _cachedCombinedHeatmapRevision = null;
+    _cachedCombinedHeatmaps.clear();
   }
 
   List<Habit> get activeHabits {
@@ -799,21 +804,43 @@ class HabitProvider extends ChangeNotifier {
   // --- Heatmap ---
 
   Map<String, int> combinedHeatmap(int weeks, {DateTime? today}) {
+    final anchor = today ?? DateTime.now();
+    final cacheKey = '$weeks|${_todayKey(anchor)}';
+    if (_cachedCombinedHeatmapRevision != _revision) {
+      _cachedCombinedHeatmaps.clear();
+      _cachedCombinedHeatmapRevision = _revision;
+    } else {
+      final cached = _cachedCombinedHeatmaps.remove(cacheKey);
+      if (cached != null) {
+        _cachedCombinedHeatmaps[cacheKey] = cached;
+        return cached;
+      }
+    }
     final data = <String, int>{};
     final window = HeatmapCalendarWindow(weeks: weeks, today: today);
     for (final date in window.visibleDays) {
       final key = HeatmapCalendarWindow.dateKey(date);
-      final active = _habits.where((h) => h.activeForDate(date)).toList();
-      if (active.isEmpty) {
+      var activeCount = 0;
+      var progressSum = 0.0;
+      for (final habit in _habits) {
+        if (!habit.activeForDate(date)) continue;
+        activeCount++;
+        progressSum += habit.progressForDate(date);
+      }
+      if (activeCount == 0) {
         data[key] = 0;
         continue;
       }
-      final progress =
-          active.fold(0.0, (sum, h) => sum + h.progressForDate(date)) /
-          active.length;
-      data[key] = HeatmapCalendarWindow.progressLevel(progress);
+      data[key] = HeatmapCalendarWindow.progressLevel(
+        progressSum / activeCount,
+      );
     }
-    return data;
+    final frozen = Map<String, int>.unmodifiable(data);
+    if (_cachedCombinedHeatmaps.length >= 16) {
+      _cachedCombinedHeatmaps.remove(_cachedCombinedHeatmaps.keys.first);
+    }
+    _cachedCombinedHeatmaps[cacheKey] = frozen;
+    return frozen;
   }
 
   // --- Weekly stats ---

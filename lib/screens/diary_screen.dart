@@ -1,4 +1,5 @@
 import 'dart:io' show File;
+import 'dart:math' as math;
 
 import '../core/almanac_locale_format.dart';
 import '../core/design_tokens.dart' show AppSurfaceStyle, DesignTokens;
@@ -64,6 +65,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
   bool _showFilters = false;
   String? _highlightedEntryId;
   String? _scrolledEntryId;
+  int _highlightScrollAttempts = 0;
+  bool _highlightScrollPending = false;
   final Map<String, GlobalKey> _entryKeys = <String, GlobalKey>{};
 
   @override
@@ -79,6 +82,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
     if (oldWidget.initialEntryId != widget.initialEntryId) {
       _highlightedEntryId = widget.initialEntryId;
       _scrolledEntryId = null;
+      _highlightScrollAttempts = 0;
+      _highlightScrollPending = false;
       if (_highlightedEntryId != null) {
         _searchQuery = '';
         _searchController.clear();
@@ -104,20 +109,27 @@ class _DiaryScreenState extends State<DiaryScreen> {
   GlobalKey _keyForEntry(String id) =>
       _entryKeys.putIfAbsent(id, () => GlobalKey());
 
-  void _scheduleScrollToHighlighted(List<DiaryEntry> filtered) {
+  void _scheduleScrollToHighlighted(
+    List<DiaryEntry> filtered, {
+    bool hasInsights = false,
+  }) {
     final targetId = _highlightedEntryId;
     if (targetId == null ||
         targetId.isEmpty ||
-        _scrolledEntryId == targetId) {
+        _scrolledEntryId == targetId ||
+        _highlightScrollPending) {
       return;
     }
     final targetIndex = filtered.indexWhere((e) => e.id == targetId);
     if (targetIndex < 0) return;
-    _scrolledEntryId = targetId;
+    _highlightScrollPending = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      _highlightScrollPending = false;
       if (!mounted) return;
       final ctx = _entryKeys[targetId]?.currentContext;
       if (ctx != null) {
+        _scrolledEntryId = targetId;
+        _highlightScrollAttempts = 0;
         Scrollable.ensureVisible(
           ctx,
           duration: const Duration(milliseconds: 220),
@@ -125,11 +137,24 @@ class _DiaryScreenState extends State<DiaryScreen> {
         );
         return;
       }
-      if (_scrollController.hasClients && targetIndex > 0) {
-        final maxExtent = _scrollController.position.maxScrollExtent;
-        final estimated = (targetIndex * 180.0).clamp(0.0, maxExtent);
-        _scrollController.jumpTo(estimated);
+      if (!_scrollController.hasClients || _highlightScrollAttempts >= 12) {
+        _scrolledEntryId = targetId;
+        return;
       }
+      final pos = _scrollController.position;
+      final maxExtent = pos.maxScrollExtent;
+      final estimatedHeader = 540.0 + (hasInsights ? 140.0 : 0.0);
+      final nextOffset = _highlightScrollAttempts == 0
+          ? (estimatedHeader + targetIndex * 220.0).clamp(0.0, maxExtent)
+          : (pos.pixels + math.max(pos.viewportDimension * 0.75, 320.0))
+              .clamp(0.0, maxExtent);
+      _highlightScrollAttempts++;
+      if ((nextOffset - pos.pixels).abs() < 1.0 && nextOffset >= maxExtent) {
+        _scrolledEntryId = targetId;
+        return;
+      }
+      _scrollController.jumpTo(nextOffset);
+      _scheduleScrollToHighlighted(filtered, hasInsights: hasInsights);
     });
   }
 
@@ -236,11 +261,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
     final entriesFp = _entriesFingerprint(entries);
     final filtered = _applyFilters(entries, locale, entriesFp: entriesFp);
     final insights = DiaryInsightEngine.buildInsights(entries, locale: locale);
-    _scheduleScrollToHighlighted(filtered);
+    final hasInsights = insights.isNotEmpty;
+    _scheduleScrollToHighlighted(filtered, hasInsights: hasInsights);
     final theme = Theme.of(context);
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final hasInsights = insights.isNotEmpty;
     final headerCount = 3 + (hasInsights ? 1 : 0);
 
     final scaffold = Scaffold(
@@ -564,6 +589,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
   Widget _buildSummaryCard(BuildContext context, DiaryProvider provider) {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(16),
+      border: _diaryCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1082,6 +1108,27 @@ String _formatDiaryRecentSubtitle(int count) {
   return '$count${I18n.tr(suffixKey)}';
 }
 
+Border _diaryCardBorder(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final cs = theme.colorScheme;
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.28)
+      : const Color(0xFFD6DDE8);
+  final fallback = Border.all(
+    color: accent == null ? base : Color.lerp(base, accent, 0.24)!,
+    width: 0.5,
+  );
+  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    return surfaceStyle?.cardBorder ?? fallback;
+  }
+  if (!isDark && surfaceStyle != null && accent == null) {
+    return surfaceStyle.cardBorder ?? fallback;
+  }
+  return fallback;
+}
+
 class _DiaryInsightCard extends StatelessWidget {
   final List<DiaryInsight> insights;
 
@@ -1094,6 +1141,7 @@ class _DiaryInsightCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
+      border: _diaryCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1261,7 +1309,7 @@ class _DiaryCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       border: highlighted
           ? Border.all(color: cs.primary, width: 0.6)
-          : null,
+          : _diaryCardBorder(context),
       onTap: () => showDiaryEditor(context, entry: entry),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1924,6 +1972,10 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                       appSurfaceStyleOf(context)?.smallTileRadius ??
                           DesignTokens.radiusControl,
                     ),
+                    border: Border.all(
+                      color: cs.primary.withValues(alpha: 0.24),
+                      width: 0.5,
+                    ),
                   ),
                   child: Wrap(
                     spacing: 8,
@@ -2262,7 +2314,9 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                         DesignTokens.radiusControl,
                   ),
                   border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.14),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? cs.outlineVariant.withValues(alpha: 0.28)
+                        : cs.outlineVariant.withValues(alpha: 0.14),
                     width: 0.45,
                   ),
                 ),

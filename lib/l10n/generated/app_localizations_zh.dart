@@ -1512,7 +1512,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get themeStyleDefaultName => '多仪';
 
   @override
-  String get themeStyleDefaultDescription => '简洁原版 · 暖橙基调';
+  String get themeStyleDefaultDescription => '简洁原版 · 清透蓝基调';
 
   @override
   String get themeStyleRe0Name => '从零开始';
@@ -2174,6 +2174,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get anniversaryEmpty => '还没有任何纪念';
+
+  @override
+  String get anniversaryBirthdayEmpty => '还没有生日记录';
 
   @override
   String get anniversaryUpcomingEmpty => '未来 30 天内没有安排';

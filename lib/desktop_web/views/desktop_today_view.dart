@@ -1246,39 +1246,13 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
     required DesktopWebTokens tokens,
     required bool isEn,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 12),
-      alignment: Alignment.center,
-      child: Column(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: tokens.accentSoft,
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
-              border: Border.all(
-                color: tokens.accentBorder.withValues(alpha: 0.45),
-                width: DesktopWebTokens.hairlineWidth,
-              ),
-            ),
-            child: Icon(
-              Icons.task_alt_rounded,
-              size: 22,
-              color: tokens.accent,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            isEn
-                ? 'Nothing scheduled for today yet. Use the bar above to add a task.'
-                : '今日待办已清空，直接在上方输入框添加一条新任务吧。',
-            style: tokens.bodyMutedStyle,
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
+    return _TodayEmptySlot(
+      icon: Icons.task_alt_rounded,
+      color: tokens.accent,
+      message: isEn
+          ? 'Nothing scheduled for today yet. Use the bar above to add a task.'
+          : '今日待办已清空，直接在上方输入框添加一条新任务吧。',
+      tokens: tokens,
     );
   }
 
@@ -1321,42 +1295,15 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
           ),
           const SizedBox(height: 12),
           if (activeHabits.isEmpty)
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: tokens.success.withValues(
-                      alpha: tokens.isDark ? 0.16 : 0.10,
-                    ),
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusSm,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.repeat_rounded,
-                    size: 16,
-                    color: tokens.success,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    isEn
-                        ? 'Build consistent daily routines from Habit templates.'
-                        : '暂无今日习惯，可前往习惯看板一键开启模板。',
-                    style: tokens.bodyMutedStyle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _InlineLinkButton(
-                  label: isEn ? 'Explore' : '去创建',
-                  tokens: tokens,
-                  onTap: () => _navigate(DesktopWebDestination.habit),
-                ),
-              ],
+            _TodayEmptySlot(
+              icon: Icons.repeat_rounded,
+              color: tokens.success,
+              message: isEn
+                  ? 'Build consistent daily routines from Habit templates.'
+                  : '暂无今日习惯，可前往习惯看板一键开启模板。',
+              actionLabel: isEn ? 'Explore' : '去创建',
+              onAction: () => _navigate(DesktopWebDestination.habit),
+              tokens: tokens,
             )
           else
             Wrap(
@@ -1419,42 +1366,15 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
           ),
           const SizedBox(height: 10),
           if (visibleGoals.isEmpty)
-            Row(
-              children: [
-                Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: tokens.warning.withValues(
-                      alpha: tokens.isDark ? 0.16 : 0.11,
-                    ),
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusSm,
-                    ),
-                  ),
-                  child: Icon(
-                    Icons.flag_outlined,
-                    size: 16,
-                    color: tokens.warning,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    isEn
-                        ? 'No active goals yet. Set long-term milestones to stay aligned.'
-                        : '暂无进行中的目标，前往目标管理设定阶段里程碑。',
-                    style: tokens.bodyMutedStyle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _InlineLinkButton(
-                  label: isEn ? 'Set Goal' : '去设定',
-                  tokens: tokens,
-                  onTap: () => _navigate(DesktopWebDestination.goals),
-                ),
-              ],
+            _TodayEmptySlot(
+              icon: Icons.flag_outlined,
+              color: tokens.warning,
+              message: isEn
+                  ? 'No active goals yet. Set long-term milestones to stay aligned.'
+                  : '暂无进行中的目标，前往目标管理设定阶段里程碑。',
+              actionLabel: isEn ? 'Set Goal' : '去设定',
+              onAction: () => _navigate(DesktopWebDestination.goals),
+              tokens: tokens,
             )
           else
             Column(
@@ -2155,6 +2075,72 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
   }
 }
 
+class _TodayEmptySlot extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final DesktopWebTokens tokens;
+
+  const _TodayEmptySlot({
+    required this.icon,
+    required this.color,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+    required this.tokens,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      decoration: BoxDecoration(
+        color: tokens.mutedSurface,
+        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
+        border: Border.all(
+          color: tokens.hairlineBorder,
+          width: DesktopWebTokens.hairlineWidth,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: tokens.isDark ? 0.18 : 0.11),
+              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
+              border: Border.all(
+                color: color.withValues(alpha: 0.28),
+                width: DesktopWebTokens.hairlineWidth,
+              ),
+            ),
+            child: Icon(icon, size: 18, color: color),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              message,
+              style: tokens.bodyMutedStyle,
+            ),
+          ),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(width: 10),
+            _InlineLinkButton(
+              label: actionLabel!,
+              tokens: tokens,
+              onTap: onAction!,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _KpiCardData {
   final IconData icon;
   final Color iconColor;
@@ -2343,7 +2329,7 @@ class _TodayChecklistRowState extends State<_TodayChecklistRow> {
                             : (t.priority != TodoPriority.none
                                   ? prioColor
                                   : tokens.strongBorder),
-                        width: 1.4,
+                        width: DesktopWebTokens.hairlineWidth,
                       ),
                     ),
                     child: t.isCompleted

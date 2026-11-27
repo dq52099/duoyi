@@ -1,3 +1,4 @@
+import 'dart:collection';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/heatmap_calendar.dart';
 import '../core/heatmap_ui_copy.dart';
 import '../core/i18n.dart';
+import '../core/i18n_date_format.dart';
 import '../core/design_tokens.dart';
 import 'app_date_format.dart';
 import 'app_date_picker.dart';
@@ -15,6 +17,7 @@ import 'app_date_picker.dart';
 class CalendarHeatmap extends StatefulWidget {
   final HeatmapCalendarWindow window;
   final String title;
+  final bool showTitle;
   final String Function(DateTime) describeDay;
   final Color Function(DateTime) colorForDay;
   final Widget legend;
@@ -27,6 +30,7 @@ class CalendarHeatmap extends StatefulWidget {
     super.key,
     required this.window,
     required this.title,
+    this.showTitle = true,
     required this.describeDay,
     required this.colorForDay,
     required this.legend,
@@ -41,16 +45,84 @@ class CalendarHeatmap extends StatefulWidget {
 }
 
 class _CalendarHeatmapState extends State<CalendarHeatmap> {
+  static final LinkedHashMap<Object, Size> _labelMeasureCache =
+      LinkedHashMap<Object, Size>();
+
   final _scroll = ScrollController();
   final _focus = FocusNode();
   late DateTime _selected = widget.window.today;
+  late String _selectedKey = HeatmapCalendarWindow.dateKey(_selected);
+  late String _todayKey;
+  late List<String> _dayKeys;
   bool _initialScrollDone = false;
   double _pitch = 20;
 
   @override
+  void initState() {
+    super.initState();
+    _syncWindowCache();
+  }
+
+  void _syncWindowCache() {
+    _todayKey = HeatmapCalendarWindow.dateKey(widget.window.today);
+    final total = widget.window.weeks * 7;
+    _dayKeys = List<String>.generate(
+      total,
+      (index) => HeatmapCalendarWindow.dateKey(widget.window.dayAt(index)),
+      growable: false,
+    );
+  }
+
+  static Size _measureLabel(
+    String text,
+    TextStyle style,
+    TextDirection direction,
+    TextScaler scaler,
+    Locale? locale,
+  ) {
+    final key = Object.hash(
+      text,
+      style.fontSize,
+      style.fontFamily,
+      style.fontWeight,
+      style.letterSpacing,
+      scaler.scale(style.fontSize ?? 11.0),
+      direction,
+      locale,
+    );
+    final cached = _labelMeasureCache.remove(key);
+    if (cached != null) {
+      _labelMeasureCache[key] = cached;
+      return cached;
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+      locale: locale,
+      maxLines: 1,
+    )..layout();
+    final measured = painter.size;
+    painter.dispose();
+    if (_labelMeasureCache.length >= 128) {
+      _labelMeasureCache.remove(_labelMeasureCache.keys.first);
+    }
+    _labelMeasureCache[key] = measured;
+    return measured;
+  }
+
+  @override
   void didUpdateWidget(CalendarHeatmap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.window.contains(_selected)) _selected = widget.window.today;
+    if (oldWidget.window.start != widget.window.start ||
+        oldWidget.window.weeks != widget.window.weeks ||
+        oldWidget.window.today != widget.window.today) {
+      _syncWindowCache();
+    }
+    if (!widget.window.contains(_selected)) {
+      _selected = widget.window.today;
+      _selectedKey = _todayKey;
+    }
   }
 
   @override
@@ -62,7 +134,10 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
 
   void _select(DateTime day, {bool focusGrid = false}) {
     if (!widget.window.contains(day)) return;
-    setState(() => _selected = day);
+    setState(() {
+      _selected = day;
+      _selectedKey = HeatmapCalendarWindow.dateKey(day);
+    });
     if (focusGrid) _focus.requestFocus();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
@@ -131,6 +206,7 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
     builder: (context, locale, _) {
       final copy = HeatmapUiCopy(locale);
       final cs = Theme.of(context).colorScheme;
+      final datePattern = AppDateFormat.patternOf(context);
       final textStyle = TextStyle(
         fontSize: DesignTokens.fontSizeCaption,
         color: cs.onSurfaceVariant,
@@ -140,11 +216,25 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.showTitle && widget.title.trim().isNotEmpty) ...[
+            ExcludeSemantics(
+              child: Text(
+                widget.title,
+                softWrap: true,
+                style: TextStyle(
+                  fontSize: DesignTokens.fontSizeBase,
+                  color: cs.onSurface,
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+            ),
+            const SizedBox(height: DesignTokens.spaceXs),
+          ],
           Text(
             copy.range(
               widget.window.start,
               widget.window.today,
-              pattern: AppDateFormat.patternOf(context),
+              pattern: datePattern,
             ),
             style: textStyle.copyWith(fontSize: DesignTokens.fontSizeCaption),
           ),
@@ -155,31 +245,45 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
           const SizedBox(height: DesignTokens.spaceSm),
           LayoutBuilder(
             builder: (context, constraints) {
-              final scale = MediaQuery.textScalerOf(context).scale(11) / 11;
+              final textDirection = Directionality.of(context);
+              final textScaler = MediaQuery.textScalerOf(context);
+              final appLocale = Localizations.maybeLocaleOf(context);
+              final measureStyle = DefaultTextStyle.of(context).style.merge(
+                textStyle,
+              );
+              final scale = textScaler.scale(11) / 11;
               final available = constraints.maxWidth.isFinite
                   ? constraints.maxWidth
                   : 360.0;
-              final cell = ((available - 42) / widget.window.weeks - 3).clamp(
-                16.0,
-                22.0,
-              );
               var labelWidth = 0.0;
               var labelHeight = 0.0;
               for (final day in [1, 3, 5, 7]) {
-                final painter = TextPainter(
-                  text: TextSpan(
-                    text: copy.weekday(day),
-                    style: DefaultTextStyle.of(context).style.merge(textStyle),
-                  ),
-                  textDirection: Directionality.of(context),
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout();
-                labelWidth = math.max(labelWidth, painter.width);
-                labelHeight = math.max(labelHeight, painter.height);
-                painter.dispose();
+                final size = _measureLabel(
+                  copy.weekday(day),
+                  measureStyle,
+                  textDirection,
+                  textScaler,
+                  appLocale,
+                );
+                labelWidth = math.max(labelWidth, size.width);
+                labelHeight = math.max(labelHeight, size.height);
               }
-              _pitch = math.max(cell + 3, labelHeight + 3);
               final axisWidth = math.max(32.0, labelWidth + 6);
+              final gridViewportWidth = math.max(0.0, available - axisWidth);
+              final maxCell = widget.window.weeks <= 16 ? 26.0 : 24.0;
+              final fitsCompactWindow =
+                  widget.window.weeks <= 12 &&
+                  scale <= 1.25 &&
+                  gridViewportWidth >= widget.window.weeks * 19.0;
+              final cell = fitsCompactWindow
+                  ? ((gridViewportWidth - 4.0) / widget.window.weeks - 3)
+                        .clamp(16.0, maxCell)
+                        .floorToDouble()
+                  : ((available - 42) / widget.window.weeks - 3).clamp(
+                      16.0,
+                      maxCell,
+                    );
+              _pitch = math.max(cell + 3, labelHeight + 3);
               final months = <int, DateTime>{0: widget.window.start};
               for (
                 var month = DateTime(
@@ -201,17 +305,15 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
               var maxMonthHeight = 0.0;
               final monthWidths = <int, double>{};
               for (final entry in months.entries) {
-                final painter = TextPainter(
-                  text: TextSpan(
-                    text: copy.month(entry.value),
-                    style: DefaultTextStyle.of(context).style.merge(textStyle),
-                  ),
-                  textDirection: Directionality.of(context),
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout();
-                monthWidths[entry.key] = painter.width;
-                maxMonthHeight = math.max(maxMonthHeight, painter.height);
-                painter.dispose();
+                final size = _measureLabel(
+                  copy.month(entry.value),
+                  measureStyle,
+                  textDirection,
+                  textScaler,
+                  appLocale,
+                );
+                monthWidths[entry.key] = size.width;
+                maxMonthHeight = math.max(maxMonthHeight, size.height);
               }
               final headerHeight = math.max(22.0, maxMonthHeight + 4);
 
@@ -227,9 +329,16 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
                 prevRight = placedLeft + width;
               }
 
-              final cellsWidth = widget.window.weeks * _pitch + 36 * scale;
+              final fitNoScroll =
+                  fitsCompactWindow &&
+                  widget.window.weeks * _pitch + 4.0 <= gridViewportWidth &&
+                  (prevRight ?? 0.0) <= gridViewportWidth;
+              final trailingBuffer = fitNoScroll ? 4.0 : 36 * scale;
+              final cellsWidth = widget.window.weeks * _pitch + trailingBuffer;
               final lastMonthRight = (prevRight ?? 0.0) + 4.0;
-              final contentWidth = math.max(cellsWidth, lastMonthRight);
+              final contentWidth = fitNoScroll
+                  ? gridViewportWidth
+                  : math.max(cellsWidth, lastMonthRight);
 
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (!mounted || _initialScrollDone || !_scroll.hasClients) {
@@ -283,57 +392,75 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
                               color: _focus.hasFocus
                                   ? cs.primary
                                   : Colors.transparent,
+                              width: 0.55,
                             ),
                           ),
-                          child: SingleChildScrollView(
-                            key: const ValueKey('heatmap_scroll'),
-                            controller: _scroll,
-                            scrollDirection: Axis.horizontal,
-                            child: SizedBox(
-                              width: contentWidth,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  SizedBox(
-                                    height: headerHeight,
-                                    child: Stack(
-                                      children: [
-                                        for (final month in months.entries)
-                                          Positioned(
-                                            left: monthPositions[month.key] ??
-                                                (month.key * _pitch + 1.5),
-                                            child: Text(
-                                              copy.month(month.value),
-                                              style: textStyle,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
+                          child: ClipRect(
+                            child: Scrollbar(
+                              controller: _scroll,
+                              child: SingleChildScrollView(
+                                key: const ValueKey('heatmap_scroll'),
+                                controller: _scroll,
+                                scrollDirection: Axis.horizontal,
+                                child: SizedBox(
+                                  width: contentWidth,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      for (
-                                        var column = 0;
-                                        column < widget.window.weeks;
-                                        column++
-                                      )
-                                        Column(
+                                      SizedBox(
+                                        height: headerHeight,
+                                        child: Stack(
                                           children: [
-                                            for (var row = 0; row < 7; row++)
-                                              _cell(
-                                                context,
-                                                widget.window.dayAt(
-                                                  column * 7 + row,
+                                            for (final month in months.entries)
+                                              Positioned(
+                                                left:
+                                                    monthPositions[month.key] ??
+                                                    (month.key * _pitch + 1.5),
+                                                child: Text(
+                                                  copy.month(month.value),
+                                                  style: textStyle,
                                                 ),
-                                                cell,
-                                                copy,
                                               ),
                                           ],
                                         ),
+                                      ),
+                                      RepaintBoundary(
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            for (
+                                              var column = 0;
+                                              column < widget.window.weeks;
+                                              column++
+                                            )
+                                              Column(
+                                                children: [
+                                                  for (
+                                                    var row = 0;
+                                                    row < 7;
+                                                    row++
+                                                  )
+                                                    _cell(
+                                                      context,
+                                                      column * 7 + row,
+                                                      cell,
+                                                      copy,
+                                                      I18nDateFormat.date(
+                                                        widget.window.dayAt(
+                                                          column * 7 + row,
+                                                        ),
+                                                        pattern: datePattern,
+                                                      ),
+                                                    ),
+                                                ],
+                                              ),
+                                          ],
+                                        ),
+                                      ),
                                     ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ),
@@ -463,13 +590,46 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
             child: AnimatedSwitcher(
               duration: DesignTokens.durationFast,
               child: KeyedSubtree(
-                key: ValueKey(HeatmapCalendarWindow.dateKey(_selected)),
-                child: Text(
-                  widget.describeDay(_selected),
-                  key: const ValueKey('heatmap_selected_detail'),
-                  style: TextStyle(
-                    fontSize: DesignTokens.fontSizeSecondary,
-                    color: cs.onSurfaceVariant,
+                key: ValueKey(_selectedKey),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(
+                      alpha: Theme.of(context).brightness == Brightness.dark
+                          ? 0.12
+                          : 0.06,
+                    ),
+                    borderRadius: BorderRadius.circular(
+                      DesignTokens.radiusControl,
+                    ),
+                    border: Border.all(
+                      color: cs.primary.withValues(alpha: 0.18),
+                      width: 0.45,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.insights_rounded,
+                        size: 14,
+                        color: cs.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          widget.describeDay(_selected),
+                          key: const ValueKey('heatmap_selected_detail'),
+                          style: TextStyle(
+                            fontSize: DesignTokens.fontSizeSecondary,
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -528,25 +688,24 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
 
   Widget _cell(
     BuildContext context,
-    DateTime day,
+    int dayIndex,
     double cell,
     HeatmapUiCopy copy,
+    String formattedDate,
   ) {
-    final cs = Theme.of(context).colorScheme;
-    final selected =
-        HeatmapCalendarWindow.dateKey(day) ==
-        HeatmapCalendarWindow.dateKey(_selected);
-    final today =
-        HeatmapCalendarWindow.dateKey(day) ==
-        HeatmapCalendarWindow.dateKey(widget.window.today);
+    final day = widget.window.dayAt(dayIndex);
     if (!widget.window.contains(day)) {
       return SizedBox(width: _pitch, height: _pitch);
     }
+    final cs = Theme.of(context).colorScheme;
+    final dayKey = _dayKeys[dayIndex];
+    final selected = dayKey == _selectedKey;
+    final today = dayKey == _todayKey;
     final color = widget.colorForDay(day);
     final label =
-        '${AppDateFormat.date(context, day)} · ${widget.describeDay(day)}${today ? ' · ${copy.today}' : ''}';
+        '$formattedDate · ${widget.describeDay(day)}${today ? ' · ${copy.today}' : ''}';
     return Semantics(
-      key: ValueKey('heatmap_day_${HeatmapCalendarWindow.dateKey(day)}'),
+      key: ValueKey('heatmap_day_$dayKey'),
       button: true,
       selected: selected,
       label: label,
@@ -565,26 +724,28 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
                   width: cell + 2,
                   height: cell + 2,
                   padding: const EdgeInsets.all(1),
-                  decoration: BoxDecoration(
-                    color: selected ? cs.surface : Colors.transparent,
-                    borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
-                    border: Border.all(
-                      color: selected ? cs.onSurface : Colors.transparent,
-                      width: 1,
-                    ),
-                  ),
+                  decoration: selected
+                      ? BoxDecoration(
+                          color: cs.surface,
+                          borderRadius: BorderRadius.circular(
+                            DesignTokens.radiusSm,
+                          ),
+                          border: Border.all(color: cs.primary, width: 0.55),
+                          boxShadow: [
+                            BoxShadow(
+                              color: cs.primary.withValues(alpha: 0.28),
+                              blurRadius: 0,
+                              spreadRadius: 1.0,
+                            ),
+                          ],
+                        )
+                      : null,
                   child: Container(
-                    key: ValueKey(
-                      'heatmap_day_fill_${HeatmapCalendarWindow.dateKey(day)}',
-                    ),
+                    key: ValueKey('heatmap_day_fill_$dayKey'),
                     decoration: BoxDecoration(
                       color: color,
                       borderRadius: BorderRadius.circular(
                         DesignTokens.radiusXs,
-                      ),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.24),
-                        width: 0.5,
                       ),
                     ),
                     child: today

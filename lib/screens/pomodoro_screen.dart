@@ -610,7 +610,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
   Color _typeColor(PomodoroType t, ColorScheme cs) {
     switch (t) {
       case PomodoroType.focus:
-        return DesignTokens.defaultError;
+        return cs.primary;
       case PomodoroType.shortBreak:
         return DesignTokens.defaultSuccess;
       case PomodoroType.longBreak:
@@ -726,14 +726,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                     final surfaceStyle = appSurfaceStyleOf(context);
                     final cardGradient =
                         focusBackdrop.id == ThemeProvider.defaultFocusBackdropId
-                        ? LinearGradient(
-                            colors: [
-                              color.withValues(alpha: 0.14),
-                              cs.surface,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
+                        ? null
                         : LinearGradient(
                             colors: [
                               focusBackdrop.colors.first.withValues(
@@ -992,8 +985,16 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                         durationGeneration,
                                       ),
                               ),
-                              ...[15, 25, 30, 45, 60, 90].map(
-                                (min) => ChoiceChip(
+                              ...[15, 25, 30, 45, 60, 90]
+                                  .where(
+                                    (min) =>
+                                        min != slice.defaultFocusMinutes ||
+                                        (!slice.isCountUp &&
+                                            !slice.focusDurationUsesDefault &&
+                                            slice.totalSeconds == min * 60),
+                                  )
+                                  .map(
+                                    (min) => ChoiceChip(
                                   visualDensity: VisualDensity.compact,
                                   label: Text(
                                     FocusRoomUiCopy.minutesSuffix(
@@ -5824,11 +5825,10 @@ class _HistoryTabState extends State<_HistoryTab> {
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
       builder: (context, locale, _) {
+        final cs = Theme.of(context).colorScheme;
         final labels = FocusRoomUiCopy.chartWeekdayLabels(locale);
         final rows = _rowsFor(revision, now, locale, pattern);
-        final headerSubtitleColor = Theme.of(
-          context,
-        ).colorScheme.onSurface.withValues(alpha: 0.62);
+        final headerSubtitleColor = cs.onSurface.withValues(alpha: 0.62);
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(
@@ -5868,7 +5868,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                                         locale,
                                       ), // 次
                                       icon: Icons.today_outlined,
-                                      color: DesignTokens.defaultError,
+                                      color: cs.primary,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -5883,9 +5883,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                                         locale,
                                       ), // 分钟
                                       icon: Icons.view_week_outlined,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.primary,
+                                      color: cs.primary,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -5898,9 +5896,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                                         locale,
                                       ), // 分钟
                                       icon: Icons.schedule,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.tertiary,
+                                      color: cs.tertiary,
                                     ),
                                   ),
                                 ],
@@ -5923,7 +5919,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                                           barRods: [
                                             BarChartRodData(
                                               toY: chartData[i].toDouble(),
-                                              color: DesignTokens.defaultError,
+                                              color: cs.primary,
                                               width: 22,
                                               borderRadius:
                                                   BorderRadius.circular(

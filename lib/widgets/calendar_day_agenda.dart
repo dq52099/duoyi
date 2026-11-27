@@ -1,6 +1,8 @@
+import 'dart:collection';
+import 'dart:math' as math;
+
 import '../core/almanac_locale_format.dart';
 import '../core/almanac_ui_copy.dart';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -30,6 +32,44 @@ import '../core/calendar_event_display_text.dart';
 import 'brand_background.dart' show BrandRouteSurface;
 import 'calendar_event_sheet.dart';
 import 'surface_components.dart';
+
+class _CachedDayLunarMeta {
+  final LunarDate lunar;
+  final String? term;
+  final String? solarFestival;
+  final String? lunarFestival;
+
+  const _CachedDayLunarMeta({
+    required this.lunar,
+    required this.term,
+    required this.solarFestival,
+    required this.lunarFestival,
+  });
+}
+
+final LinkedHashMap<int, _CachedDayLunarMeta> _dayLunarMetaCache =
+    LinkedHashMap<int, _CachedDayLunarMeta>();
+
+_CachedDayLunarMeta _resolveDayLunarMeta(DateTime date) {
+  final key = date.year * 10000 + date.month * 100 + date.day;
+  final cached = _dayLunarMetaCache.remove(key);
+  if (cached != null) {
+    _dayLunarMetaCache[key] = cached;
+    return cached;
+  }
+  final lunar = LunarCalendar.fromSolar(date);
+  final meta = _CachedDayLunarMeta(
+    lunar: lunar,
+    term: LunarCalendar.solarTerm(date),
+    solarFestival: LunarCalendar.solarFestival(date),
+    lunarFestival: LunarCalendar.lunarFestival(lunar),
+  );
+  if (_dayLunarMetaCache.length >= 64) {
+    _dayLunarMetaCache.remove(_dayLunarMetaCache.keys.first);
+  }
+  _dayLunarMetaCache[key] = meta;
+  return meta;
+}
 
 class CalendarDayAgenda extends StatelessWidget {
   final DateTime date;
@@ -89,10 +129,11 @@ class CalendarDayAgenda extends StatelessWidget {
       );
     final untimedEvents = visibleEvents.where((e) => e.time == null).toList();
 
-    final lunar = LunarCalendar.fromSolar(date);
-    final term = LunarCalendar.solarTerm(date);
-    final solarFes = LunarCalendar.solarFestival(date);
-    final lunarFes = LunarCalendar.lunarFestival(lunar);
+    final dayMeta = _resolveDayLunarMeta(date);
+    final lunar = dayMeta.lunar;
+    final term = dayMeta.term;
+    final solarFes = dayMeta.solarFestival;
+    final lunarFes = dayMeta.lunarFestival;
 
     // 纪念日命中
     final hitAnniversaries = anniversaries.itemsAt(date).where((a) {
@@ -183,10 +224,12 @@ class CalendarDayAgenda extends StatelessWidget {
       if (timedEvents.isNotEmpty) ...[
         const SizedBox(height: 12),
         _sectionTitle(CalendarAgendaUiCopy.timelineSectionTitle),
-        _CalendarDayTimeGrid(
-          date: date,
-          events: timedEvents,
-          todoById: todoById,
+        RepaintBoundary(
+          child: _CalendarDayTimeGrid(
+            date: date,
+            events: timedEvents,
+            todoById: todoById,
+          ),
         ),
       ],
 
@@ -500,54 +543,45 @@ class CalendarDayAgenda extends StatelessWidget {
     List<CalendarEvent> events,
     Map<String, TodoItem> todoById,
   ) {
+    final theme = Theme.of(context);
+    final connectorColor = theme.colorScheme.outlineVariant.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.28 : 0.45,
+    );
     return List.generate(events.length, (index) {
       final e = events[index];
       final isLast = index == events.length - 1;
-      return IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      final visual = _calendarEventVisual(e, todoById);
+      return RepaintBoundary(
+        child: Stack(
           children: [
-            SizedBox(
-              width: 24,
-              child: Column(
-                children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: e.color.withValues(alpha: 0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Builder(
-                      builder: (context) {
-                        final visual = _calendarEventVisual(e, todoById);
-                        return Icon(visual.icon, color: visual.color, size: 14);
-                      },
-                    ),
+            if (!isLast)
+              Positioned(
+                left: 11,
+                top: 24,
+                bottom: 0,
+                width: 2,
+                child: ColoredBox(color: connectorColor),
+              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: e.color.withValues(alpha: 0.1),
+                    shape: BoxShape.circle,
                   ),
-                  if (!isLast)
-                    Expanded(
-                      child: Container(
-                        width: 2,
-                        color: Theme.of(context).colorScheme.outlineVariant
-                            .withValues(
-                              alpha:
-                                  Theme.of(context).brightness ==
-                                      Brightness.dark
-                                  ? 0.28
-                                  : 0.45,
-                            ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: _DraggableEventCard(event: e, todoById: todoById),
-              ),
+                  child: Icon(visual.icon, color: visual.color, size: 14),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: _DraggableEventCard(event: e, todoById: todoById),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -584,6 +618,9 @@ class _CalendarDayTimeGrid extends StatefulWidget {
     required this.todoById,
   });
 
+  static final LinkedHashMap<Object, double> _timeColumnWidthCache =
+      LinkedHashMap<Object, double>();
+
   static double _resolveTimeColumnWidth(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final defaultTextStyle = DefaultTextStyle.of(context);
@@ -600,6 +637,21 @@ class _CalendarDayTimeGrid extends StatefulWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.maybeOf(context) ?? TextDirection.ltr;
     final locale = Localizations.maybeLocaleOf(context);
+    final cacheKey = Object.hash(
+      labelStyle.fontSize,
+      labelStyle.fontFamily,
+      labelStyle.fontWeight,
+      labelStyle.letterSpacing,
+      labelStyle.height,
+      textScaler.scale(10.0),
+      textDirection,
+      locale,
+    );
+    final cached = _timeColumnWidthCache.remove(cacheKey);
+    if (cached != null) {
+      _timeColumnWidthCache[cacheKey] = cached;
+      return cached;
+    }
 
     var maxLabelWidth = 0.0;
     final painter = TextPainter(
@@ -620,6 +672,10 @@ class _CalendarDayTimeGrid extends StatefulWidget {
     } finally {
       painter.dispose();
     }
+    if (_timeColumnWidthCache.length >= 24) {
+      _timeColumnWidthCache.remove(_timeColumnWidthCache.keys.first);
+    }
+    _timeColumnWidthCache[cacheKey] = math.max(_timeColumnWidth, maxLabelWidth);
     return math.max(_timeColumnWidth, maxLabelWidth);
   }
 
@@ -628,6 +684,8 @@ class _CalendarDayTimeGrid extends StatefulWidget {
 }
 
 class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
+  static final LinkedHashMap<Object, double> _compactEventWidthCache =
+      LinkedHashMap<Object, double>();
   final ScrollController _horizontalController = ScrollController();
 
   @override
@@ -657,6 +715,56 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
       titleStyle = titleStyle.merge(const TextStyle(fontWeight: FontWeight.bold));
     }
 
+    final timeText = event.time == null
+        ? null
+        : I18nDateFormat.timeOfDay(
+            hour: event.time!.hour,
+            minute: event.time!.minute,
+          );
+    var timeStyle = const TextStyle(fontSize: 10);
+    if (timeStyle.inherit) {
+      timeStyle = defaultStyle.merge(timeStyle);
+    }
+    if (MediaQuery.boldTextOf(context)) {
+      timeStyle = timeStyle.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+
+    final visual = _eventVisualState(event);
+    final isCompleted = visual == TodoVisualState.completed;
+    final isOverdue = visual == TodoVisualState.overdue;
+    final badgeLabel = (isCompleted || isOverdue)
+        ? (isCompleted
+              ? MainUiCopy.calendarStatusCompleted
+              : MainUiCopy.calendarStatusOverdue)
+        : null;
+    var badgeStyle = const TextStyle(fontSize: 10);
+    if (badgeStyle.inherit) {
+      badgeStyle = defaultStyle.merge(badgeStyle);
+    }
+    if (MediaQuery.boldTextOf(context)) {
+      badgeStyle = badgeStyle.merge(const TextStyle(fontWeight: FontWeight.bold));
+    }
+
+    final cacheKey = Object.hash(
+      title,
+      timeText,
+      badgeLabel,
+      event.hasConflict,
+      defaultStyle.fontSize,
+      defaultStyle.fontFamily,
+      titleStyle.fontWeight,
+      defaultStyle.letterSpacing,
+      scaler.scale(12.0),
+      scaler.scale(10.0),
+      direction,
+      locale,
+    );
+    final cached = _compactEventWidthCache.remove(cacheKey);
+    if (cached != null) {
+      _compactEventWidthCache[cacheKey] = cached;
+      return cached;
+    }
+
     final titlePainter = TextPainter(
       text: TextSpan(text: title, style: titleStyle),
       textDirection: direction,
@@ -672,18 +780,7 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
     final titleWidth = math.min(rawTitleWidth, maxTitlePreviewBudget);
 
     double timeWidth = 0.0;
-    if (event.time != null) {
-      final timeText = I18nDateFormat.timeOfDay(
-        hour: event.time!.hour,
-        minute: event.time!.minute,
-      );
-      var timeStyle = const TextStyle(fontSize: 10);
-      if (timeStyle.inherit) {
-        timeStyle = defaultStyle.merge(timeStyle);
-      }
-      if (MediaQuery.boldTextOf(context)) {
-        timeStyle = timeStyle.merge(const TextStyle(fontWeight: FontWeight.bold));
-      }
+    if (timeText != null) {
       final timePainter = TextPainter(
         text: TextSpan(text: timeText, style: timeStyle),
         textDirection: direction,
@@ -696,20 +793,7 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
     }
 
     double badgeWidth = 0.0;
-    final visual = _eventVisualState(event);
-    final isCompleted = visual == TodoVisualState.completed;
-    final isOverdue = visual == TodoVisualState.overdue;
-    if (isCompleted || isOverdue) {
-      final badgeLabel = isCompleted
-          ? MainUiCopy.calendarStatusCompleted
-          : MainUiCopy.calendarStatusOverdue;
-      var badgeStyle = const TextStyle(fontSize: 10);
-      if (badgeStyle.inherit) {
-        badgeStyle = defaultStyle.merge(badgeStyle);
-      }
-      if (MediaQuery.boldTextOf(context)) {
-        badgeStyle = badgeStyle.merge(const TextStyle(fontWeight: FontWeight.bold));
-      }
+    if (badgeLabel != null) {
       final badgePainter = TextPainter(
         text: TextSpan(text: badgeLabel, style: badgeStyle),
         textDirection: direction,
@@ -727,7 +811,12 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
         (event.hasConflict ? 18.0 : 0.0) +
         badgeWidth +
         4.0;
-    return baseWidth + titleWidth;
+    final resolved = baseWidth + titleWidth;
+    if (_compactEventWidthCache.length >= 128) {
+      _compactEventWidthCache.remove(_compactEventWidthCache.keys.first);
+    }
+    _compactEventWidthCache[cacheKey] = resolved;
+    return resolved;
   }
 
   (List<_CalendarEventPlacement>, double) _computeEventPlacements(
@@ -927,9 +1016,11 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
                   left: 0,
                   right: 0,
                   height: _CalendarDayTimeGrid._hourHeight,
-                  child: _TimelineHourRow(
-                    hour: hour,
-                    timeColumnWidth: timeColumnWidth,
+                  child: RepaintBoundary(
+                    child: _TimelineHourRow(
+                      hour: hour,
+                      timeColumnWidth: timeColumnWidth,
+                    ),
                   ),
                 ),
               Positioned(
@@ -978,21 +1069,23 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
       left: placement.left,
       width: placement.width,
       height: placement.height,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 6,
-              offset: const Offset(0, 1),
-            ),
-          ],
-        ),
-        child: _DraggableEventCard(
-          event: event,
-          compact: placement.height < 88,
-          timelineHeight: placement.height,
-          todoById: widget.todoById,
+      child: RepaintBoundary(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 6,
+                offset: const Offset(0, 1),
+              ),
+            ],
+          ),
+          child: _DraggableEventCard(
+            event: event,
+            compact: placement.height < 88,
+            timelineHeight: placement.height,
+            todoById: widget.todoById,
+          ),
         ),
       ),
     );

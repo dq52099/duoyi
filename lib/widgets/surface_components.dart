@@ -426,6 +426,36 @@ class AppSecondaryControlTheme extends StatelessWidget {
     final subtleBorder = cs.outlineVariant.withValues(
       alpha: isDark ? 0.12 : 0.16,
     );
+    final controlFillColor = isDark
+        ? Color.alphaBlend(
+            const Color(0xFFFFFFFF).withValues(alpha: 0.05),
+            cs.surface,
+          )
+        : (surfaceStyle == AppSurfaceStyle.liquidGlass
+              ? const Color(0xFFFFFFFF).withValues(alpha: 0.58)
+              : Color.alphaBlend(
+                  cs.surfaceContainerHighest.withValues(alpha: 0.34),
+                  cs.surface,
+                ));
+    final isBotw =
+        isDark &&
+        theme.cardTheme.shape is RoundedRectangleBorder &&
+        (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius ==
+            BorderRadius.circular(4);
+    final menuRadius = isBotw ? 8.0 : controlRadius;
+    final menuSurface = isDark
+        ? Color.alphaBlend(
+            const Color(0xFFFFFFFF).withValues(alpha: 0.06),
+            cs.surface,
+          )
+        : cs.surface;
+    final menuBorderColor = isDark
+        ? (isBotw
+              ? cs.primary.withValues(alpha: 0.32)
+              : const Color(0xFFFFFFFF).withValues(alpha: 0.14))
+        : (surfaceStyle != null
+              ? const Color(0xFFDCE2EC)
+              : cs.outlineVariant.withValues(alpha: 0.42));
     final selectedControlBackground = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.14 : 0.09),
       cs.surface,
@@ -451,7 +481,11 @@ class AppSecondaryControlTheme extends StatelessWidget {
     final cardBackground = cardFill != null
         ? Color.alphaBlend(cardFill, scaffoldBackground)
         : cs.surface;
-    final candidateBackgrounds = <Color>[scaffoldBackground, cardBackground];
+    final candidateBackgrounds = <Color>[
+      scaffoldBackground,
+      cardBackground,
+      Color.alphaBlend(controlFillColor, cardBackground),
+    ];
     final fieldFill = theme.inputDecorationTheme.fillColor;
     if (fieldFill != null) {
       candidateBackgrounds.add(Color.alphaBlend(fieldFill, cardBackground));
@@ -484,6 +518,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
           labelMedium: labelText.copyWith(color: cs.onSurface),
         ),
         inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          fillColor: controlFillColor,
           isDense: true,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 10,
@@ -531,7 +566,28 @@ class AppSecondaryControlTheme extends StatelessWidget {
         ),
         dropdownMenuTheme: theme.dropdownMenuTheme.copyWith(
           textStyle: controlText.copyWith(color: cs.onSurface),
+          menuStyle: MenuStyle(
+            backgroundColor: WidgetStatePropertyAll(menuSurface),
+            shadowColor: WidgetStatePropertyAll(
+              Colors.black.withValues(alpha: isDark ? 0.32 : 0.10),
+            ),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+            elevation: WidgetStatePropertyAll(isDark ? 6 : 5),
+            shape: WidgetStatePropertyAll(
+              RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(menuRadius),
+                side: BorderSide(color: menuBorderColor, width: 0.55),
+              ),
+            ),
+            side: WidgetStatePropertyAll(
+              BorderSide(color: menuBorderColor, width: 0.55),
+            ),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(vertical: 6),
+            ),
+          ),
           inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+            fillColor: controlFillColor,
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 10,
@@ -540,6 +596,15 @@ class AppSecondaryControlTheme extends StatelessWidget {
           ),
         ),
         popupMenuTheme: theme.popupMenuTheme.copyWith(
+          color: menuSurface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(menuRadius),
+            side: BorderSide(color: menuBorderColor, width: 0.55),
+          ),
+          elevation: isDark ? 6 : 5,
+          shadowColor: Colors.black.withValues(alpha: isDark ? 0.32 : 0.10),
+          surfaceTintColor: Colors.transparent,
+          menuPadding: const EdgeInsets.symmetric(vertical: 6),
           textStyle: controlText.copyWith(color: cs.onSurface),
           labelTextStyle: WidgetStatePropertyAll(
             controlText.copyWith(color: cs.onSurface),
@@ -3338,6 +3403,7 @@ Future<T?> _showAnchoredDropdownMenu<T>({
   required T? selectedValue,
   required double? menuMaxHeight,
   required bool shiftForKeyboard,
+  Color? dropdownColor,
   bool Function()? isSelectionAllowed,
   void Function(Route<dynamic>)? onRouteCreated,
   Object? menuOwnerToken,
@@ -3357,11 +3423,40 @@ Future<T?> _showAnchoredDropdownMenu<T>({
 
   final theme = Theme.of(context);
   final cs = theme.colorScheme;
-  final selectedColor = cs.primary.withValues(alpha: 0.10);
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final isBotw =
+      isDark &&
+      theme.cardTheme.shape is RoundedRectangleBorder &&
+      (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius ==
+          BorderRadius.circular(4);
+  final menuRadius = isBotw ? 8.0 : 12.0;
+  final menuBg =
+      dropdownColor ??
+      theme.popupMenuTheme.color ??
+      (isDark
+          ? Color.alphaBlend(
+              const Color(0xFFFFFFFF).withValues(alpha: 0.06),
+              cs.surface,
+            )
+          : cs.surface);
+  final menuBorderColor = isDark
+      ? (isBotw
+            ? cs.primary.withValues(alpha: 0.32)
+            : const Color(0xFFFFFFFF).withValues(alpha: 0.14))
+      : (surfaceStyle != null
+            ? const Color(0xFFDCE2EC)
+            : cs.outlineVariant.withValues(alpha: 0.42));
+  final selectedFill = Color.alphaBlend(
+    cs.primary.withValues(alpha: isDark ? 0.20 : 0.10),
+    menuBg,
+  );
+  final selectedCheckColor = _appReadableForeground(selectedFill, cs.primary);
+  final selectedTextColor = _appReadableForeground(selectedFill, cs.onSurface);
+  final hoverOverlayColor = cs.primary.withValues(alpha: isDark ? 0.09 : 0.05);
 
-  // Compute required popup width to fit complete numeric choices and selection check,
-  // while preserving normal-width alignment for regular 220 dropdowns and constraining
-  // to the overlay safe viewport.
+  // Measure all item labels (numeric and non-numeric) so narrow triggers
+  // expand cleanly without wrapping, while wide desktop fields stay bounded.
   final textScaler = MediaQuery.textScalerOf(context);
   final textDirection = Directionality.of(context);
   final baseItemTextStyle = DefaultTextStyle.of(context).style.merge(
@@ -3373,7 +3468,6 @@ Future<T?> _showAnchoredDropdownMenu<T>({
   var requiredContentWidth = 0.0;
   for (final item in items) {
     final label = _dropdownItemText(item);
-    final isNumeric = RegExp(r'^\s*-?\d+(?:\.\d+)?\s*$').hasMatch(label);
     final painter = TextPainter(
       text: TextSpan(text: label, style: baseItemTextStyle),
       textDirection: textDirection,
@@ -3382,29 +3476,21 @@ Future<T?> _showAnchoredDropdownMenu<T>({
     final textWidth = painter.width;
     painter.dispose();
 
-    if (isNumeric) {
-      final needed = textWidth + 60.0;
-      if (needed > requiredContentWidth) {
-        requiredContentWidth = needed;
-      }
-    } else {
-      final minSafe = math.min(textWidth, 24.0) + 60.0;
-      if (minSafe > requiredContentWidth) {
-        requiredContentWidth = minSafe;
-      }
+    final needed = textWidth + 68.0;
+    if (needed > requiredContentWidth) {
+      requiredContentWidth = needed;
     }
   }
 
-  final maxAllowedWidth = math.max(
-    fieldBox.size.width,
-    overlay.size.width - 16.0,
+  final viewportMaxWidth = math.max(112.0, overlay.size.width - 16.0);
+  final maxCap = math.min(viewportMaxWidth, 400.0);
+  final anchorMinWidth = math.min(fieldBox.size.width, 360.0);
+  final targetMenuWidth = math.max(
+    anchorMinWidth,
+    math.max(112.0, (requiredContentWidth + 4.0).ceilToDouble()),
   );
-  final menuWidth = math
-      .max(
-        fieldBox.size.width,
-        math.max(112.0, (requiredContentWidth + 4.0).ceilToDouble()),
-      )
-      .clamp(fieldBox.size.width, maxAllowedWidth)
+  final menuWidth = targetMenuWidth
+      .clamp(math.min(112.0, maxCap), maxCap)
       .toDouble();
 
   _DropdownMenuPosition? lastPosition;
@@ -3437,20 +3523,19 @@ Future<T?> _showAnchoredDropdownMenu<T>({
       safeTop + 48,
       activeOverlay.size.height,
     );
-    final preferredMaxHeight = menuMaxHeight ?? 320;
+    final preferredMaxHeight = math.min(menuMaxHeight ?? 320.0, 320.0);
     final belowSpace = safeBottom - fieldBottomRight.dy - 6;
     final aboveSpace = fieldTopLeft.dy - safeTop - 6;
     final openAbove = belowSpace < 160 && aboveSpace > belowSpace;
 
-    final menuPaddingVertical =
-        (theme.popupMenuTheme.menuPadding?.vertical ?? 16.0);
+    const menuPaddingVertical = 12.0;
     var totalItemsHeight = 0.0;
     for (final item in items) {
       final label = _dropdownItemText(item);
       final isSelected = item.value == selectedValue;
       final availableTextWidth = math.max(
         0.0,
-        menuWidth - (isSelected ? 60.0 : 36.0),
+        menuWidth - (isSelected ? 68.0 : 44.0),
       );
       final painter = TextPainter(
         text: TextSpan(text: label, style: baseItemTextStyle),
@@ -3461,15 +3546,19 @@ Future<T?> _showAnchoredDropdownMenu<T>({
       painter.dispose();
 
       final rowHeight = math.max(textHeight, isSelected ? 16.0 : 0.0);
-      final itemHeight = math.max(36.0, rowHeight + 14.0);
+      final itemHeight = 2.0 + math.max(38.0, rowHeight + 14.0);
       totalItemsHeight += itemHeight;
     }
     final renderedContentHeight = totalItemsHeight + menuPaddingVertical;
 
-    final availableHeight =
-        (openAbove ? math.min(aboveSpace, renderedContentHeight) : belowSpace)
-            .clamp(0.0, preferredMaxHeight)
-            .toDouble();
+    final maxAvailableHeight = math.max(
+      0.0,
+      openAbove ? math.min(aboveSpace, renderedContentHeight) : belowSpace,
+    );
+    final availableHeight = math
+        .min(maxAvailableHeight, preferredMaxHeight)
+        .clamp(0.0, 320.0)
+        .toDouble();
     final unclampedTop = openAbove
         ? fieldTopLeft.dy - availableHeight - 6
         : fieldBottomRight.dy + 6;
@@ -3483,8 +3572,33 @@ Future<T?> _showAnchoredDropdownMenu<T>({
       0.0,
       activeOverlay.size.width,
     );
+    final shouldAlignRight =
+        (fieldTopLeft.dx + menuWidth > activeOverlay.size.width - 8 ||
+            (activeFieldBox.size.width < menuWidth &&
+                fieldTopLeft.dx > activeOverlay.size.width * 0.5)) &&
+        fieldBottomRight.dx - menuWidth >= 8;
+    final effectiveLeft = shouldAlignRight
+        ? (fieldBottomRight.dx - menuWidth)
+              .clamp(8.0, math.max(8.0, activeOverlay.size.width - menuWidth))
+              .toDouble()
+        : (fieldTopLeft.dx + menuWidth > activeOverlay.size.width - 8 &&
+                  activeOverlay.size.width >= menuWidth + 16
+              ? (activeOverlay.size.width - menuWidth - 8.0)
+                    .clamp(8.0, menuLeft)
+                    .toDouble()
+              : menuLeft);
+    final effectiveRight = shouldAlignRight
+        ? menuRight
+        : (activeOverlay.size.width - effectiveLeft - menuWidth)
+              .clamp(0.0, activeOverlay.size.width)
+              .toDouble();
     final position = _DropdownMenuPosition(
-      rect: RelativeRect.fromLTRB(menuLeft, menuTop, menuRight, menuBottom),
+      rect: RelativeRect.fromLTRB(
+        effectiveLeft,
+        menuTop,
+        effectiveRight,
+        menuBottom,
+      ),
       height: availableHeight,
     );
     lastPosition = position;
@@ -3492,6 +3606,7 @@ Future<T?> _showAnchoredDropdownMenu<T>({
   }
 
   final initialPosition = positionForCurrentLayout();
+  final shouldAutoScroll = items.length > 6;
 
   ModalRoute<dynamic>? selectedMenuRoute;
   final picked = await showMenu<T>(
@@ -3503,15 +3618,14 @@ Future<T?> _showAnchoredDropdownMenu<T>({
       maxWidth: menuWidth,
       maxHeight: initialPosition.height,
     ),
-    color: cs.surface,
+    color: menuBg,
     surfaceTintColor: Colors.transparent,
-    elevation: 3,
+    elevation: isDark ? 6 : 5,
+    shadowColor: Colors.black.withValues(alpha: isDark ? 0.32 : 0.12),
+    menuPadding: const EdgeInsets.symmetric(vertical: 6),
     shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(12),
-      side: BorderSide(
-        color: cs.outlineVariant.withValues(alpha: 0.14),
-        width: 0.45,
-      ),
+      borderRadius: BorderRadius.circular(menuRadius),
+      side: BorderSide(color: menuBorderColor, width: 0.55),
     ),
     routeSettings: RouteSettings(
       name: 'AppAnchoredDropdownMenu',
@@ -3526,41 +3640,57 @@ Future<T?> _showAnchoredDropdownMenu<T>({
           isSelectionAllowed: isSelectionAllowed,
           onSelectedRoute: (route) => selectedMenuRoute = route,
           onRouteCreated: onRouteCreated,
+          isSelected: item.value == selectedValue,
+          autoScrollToSelected: shouldAutoScroll && item.value == selectedValue,
+          selectedBackgroundColor: selectedFill,
+          hoverOverlayColor: hoverOverlayColor,
           value: item.value,
           enabled: item.enabled,
-          height: 36,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          height: 38,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           // Open choices need their natural height at the requested text scale.
           child: DefaultTextStyle(
             overflow: TextOverflow.clip,
             style: DefaultTextStyle.of(context).style.merge(
               appSecondaryControlTextStyle(context).copyWith(
                 color: item.enabled
-                    ? cs.onSurface
+                    ? (item.value == selectedValue
+                          ? selectedTextColor
+                          : cs.onSurface)
                     : cs.onSurface.withValues(alpha: 0.38),
                 fontWeight: FontWeight.normal,
               ),
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: item.value == selectedValue
-                    ? selectedColor
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                child: Row(
-                  children: [
-                    Expanded(child: item.child),
-                    if (item.value == selectedValue) ...[
-                      const SizedBox(width: 8),
-                      Icon(Icons.check_rounded, size: 16, color: cs.primary),
+            child: item.enabled
+                ? Row(
+                    children: [
+                      Expanded(child: item.child),
+                      if (item.value == selectedValue) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: selectedCheckColor,
+                        ),
+                      ],
                     ],
-                  ],
-                ),
-              ),
-            ),
+                  )
+                : Opacity(
+                    opacity: 0.45,
+                    child: Row(
+                      children: [
+                        Expanded(child: item.child),
+                        if (item.value == selectedValue) ...[
+                          const SizedBox(width: 8),
+                          Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: selectedCheckColor,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
           ),
         ),
     ],
@@ -3580,12 +3710,20 @@ class _AnchoredDropdownMenuItem<T> extends PopupMenuItem<T> {
     required super.child,
     required this.isSelectionAllowed,
     required this.onSelectedRoute,
+    required this.isSelected,
+    required this.autoScrollToSelected,
+    required this.selectedBackgroundColor,
+    required this.hoverOverlayColor,
     this.onRouteCreated,
   });
 
   final bool Function()? isSelectionAllowed;
   final ValueChanged<ModalRoute<dynamic>> onSelectedRoute;
   final void Function(Route<dynamic>)? onRouteCreated;
+  final bool isSelected;
+  final bool autoScrollToSelected;
+  final Color selectedBackgroundColor;
+  final Color hoverOverlayColor;
 
   @override
   PopupMenuItemState<T, _AnchoredDropdownMenuItem<T>> createState() =>
@@ -3594,6 +3732,26 @@ class _AnchoredDropdownMenuItem<T> extends PopupMenuItem<T> {
 
 class _AnchoredDropdownMenuItemState<T>
     extends PopupMenuItemState<T, _AnchoredDropdownMenuItem<T>> {
+  bool _didAutoScroll = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoScrollToSelected) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _didAutoScroll) return;
+        _didAutoScroll = true;
+        if (Scrollable.maybeOf(context) != null) {
+          Scrollable.ensureVisible(
+            context,
+            alignment: 0.4,
+            duration: Duration.zero,
+          );
+        }
+      });
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -3612,6 +3770,53 @@ class _AnchoredDropdownMenuItemState<T>
     widget.onSelectedRoute(route);
     super.handleTap();
   }
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: Semantics(
+        enabled: widget.enabled,
+        button: true,
+        selected: widget.isSelected,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          child: Material(
+            color: Colors.transparent,
+            child: Ink(
+              decoration: BoxDecoration(
+                color: widget.isSelected
+                    ? widget.selectedBackgroundColor
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                  if (!widget.enabled) return Colors.transparent;
+                  if (states.contains(WidgetState.pressed) ||
+                      states.contains(WidgetState.hovered) ||
+                      states.contains(WidgetState.focused)) {
+                    return widget.hoverOverlayColor;
+                  }
+                  return Colors.transparent;
+                }),
+                onTap: widget.enabled ? handleTap : null,
+                canRequestFocus: widget.enabled,
+                child: Container(
+                  alignment: AlignmentDirectional.centerStart,
+                  constraints: BoxConstraints(minHeight: widget.height),
+                  padding:
+                      widget.padding ??
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  child: buildChild(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _DropdownMenuPosition {
@@ -3621,11 +3826,12 @@ class _DropdownMenuPosition {
   const _DropdownMenuPosition({required this.rect, required this.height});
 }
 
-class AppCompactDropdown<T> extends StatelessWidget {
+class AppCompactDropdown<T> extends StatefulWidget {
   final T value;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?>? onChanged;
   final double width;
+  final double? minWidth;
   final String? selectedLabel;
 
   /// Rechecked before opening and after each await, before selecting a value.
@@ -3643,6 +3849,7 @@ class AppCompactDropdown<T> extends StatelessWidget {
     required this.items,
     required this.onChanged,
     this.width = 112,
+    this.minWidth,
     this.selectedLabel,
     this.isInteractionAllowed,
     this.isSelectionAllowed,
@@ -3651,114 +3858,241 @@ class AppCompactDropdown<T> extends StatelessWidget {
   });
 
   @override
+  State<AppCompactDropdown<T>> createState() => _AppCompactDropdownState<T>();
+}
+
+class _AppCompactDropdownState<T> extends State<AppCompactDropdown<T>> {
+  bool _isOpen = false;
+
+  void _handleOpenChanged(bool open) {
+    if (mounted && _isOpen != open) {
+      setState(() => _isOpen = open);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _AppCompactDropdownTrigger<T>(
+      dropdown: widget,
+      isOpen: _isOpen,
+      isOpenCheck: () => _isOpen,
+      onOpenChanged: _handleOpenChanged,
+      currentInteractionAllowed: () =>
+          mounted ? widget.isInteractionAllowed : null,
+      currentSelectionAllowed: () => mounted ? widget.isSelectionAllowed : null,
+    );
+  }
+}
+
+class _AppCompactDropdownTrigger<T> extends StatelessWidget {
+  final AppCompactDropdown<T> dropdown;
+  final bool isOpen;
+  final bool Function() isOpenCheck;
+  final ValueChanged<bool> onOpenChanged;
+  final bool Function()? Function() currentInteractionAllowed;
+  final bool Function()? Function() currentSelectionAllowed;
+
+  const _AppCompactDropdownTrigger({
+    required this.dropdown,
+    required this.isOpen,
+    required this.isOpenCheck,
+    required this.onOpenChanged,
+    required this.currentInteractionAllowed,
+    required this.currentSelectionAllowed,
+  });
+
+  DropdownMenuItem<T>? _selectedItem() {
+    for (final item in dropdown.items) {
+      if (item.value == dropdown.value) return item;
+    }
+    return null;
+  }
+
+  bool _isAllowed() {
+    if (dropdown.isInteractionAllowed?.call() == false) return false;
+    if (currentInteractionAllowed()?.call() == false) return false;
+    return true;
+  }
+
+  Future<void> _openPicker(BuildContext anchorContext) async {
+    if (isOpenCheck()) return;
+    if (dropdown.onChanged == null || !_isAllowed()) {
+      return;
+    }
+    onOpenChanged(true);
+    try {
+      await _hideKeyboardBeforePicker(anchorContext);
+      if (!anchorContext.mounted) return;
+      if (!_isAllowed()) return;
+
+      final hasSelectionGuard =
+          dropdown.isSelectionAllowed != null ||
+          currentSelectionAllowed() != null;
+      final picked = await _showAnchoredDropdownMenu<T>(
+        context: anchorContext,
+        items: dropdown.items,
+        selectedValue: dropdown.value,
+        menuMaxHeight: 320,
+        shiftForKeyboard: false,
+        isSelectionAllowed: hasSelectionGuard
+            ? () {
+                if (dropdown.isSelectionAllowed?.call() == false) return false;
+                if (currentSelectionAllowed()?.call() == false) return false;
+                return true;
+              }
+            : null,
+        onRouteCreated: dropdown.onMenuRouteCreated,
+        menuOwnerToken: dropdown.menuOwnerToken,
+      );
+      if (picked == null) return;
+      // A locale/layout change may recycle a sliver anchor while its menu stays
+      // open. An explicit caller-origin guard can still authorize completion.
+      if (!anchorContext.mounted && dropdown.isInteractionAllowed == null) {
+        return;
+      }
+      if (!_isAllowed()) return;
+      dropdown.onChanged?.call(picked);
+    } finally {
+      onOpenChanged(false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final bg = isDark
-        ? cs.surfaceContainerHighest.withValues(alpha: 0.42)
-        : cs.surfaceContainerHighest.withValues(alpha: 0.52);
-    final borderColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.10 : 0.12,
-    );
+        ? Colors.white.withValues(alpha: 0.06)
+        : (isLiquidGlass
+              ? Colors.white.withValues(alpha: 0.65)
+              : Color.alphaBlend(
+                  cs.surfaceContainerHighest.withValues(alpha: 0.30),
+                  cs.surface,
+                ));
+    final borderColor = isOpen
+        ? cs.primary.withValues(alpha: 0.65)
+        : (isDark
+              ? Colors.white.withValues(alpha: 0.14)
+              : (isLiquidGlass
+                    ? Colors.white.withValues(alpha: 0.60)
+                    : cs.outlineVariant.withValues(alpha: 0.32)));
     final selectedItem = _selectedItem();
-    final enabled = onChanged != null && items.any((item) => item.enabled);
+    final enabled =
+        dropdown.onChanged != null && dropdown.items.any((item) => item.enabled);
     final textColor = enabled
         ? cs.onSurface
         : cs.onSurface.withValues(alpha: 0.38);
     final controlRadius =
-        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final effectiveRadius = BorderRadius.circular(controlRadius);
-    return SizedBox(
-      width: width,
+    final triggerContent = ScrollbarTheme(
+      data: theme.scrollbarTheme.copyWith(
+        thumbVisibility: WidgetStatePropertyAll<bool>(dropdown.items.length > 6),
+      ),
       child: Builder(
         builder: (anchorContext) {
-          return Material(
+          final compactTrigger = Material(
             color: Colors.transparent,
-            child: InkWell(
-              borderRadius: effectiveRadius,
-              onTapDown: enabled
-                  ? (_) {
-                      if (isInteractionAllowed?.call() == false) return;
-                      _beginDropdownKeyboardDismiss(anchorContext);
-                    }
-                  : null,
-              onTap: enabled ? () => _openPicker(anchorContext) : null,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: effectiveRadius,
-                  border: Border.all(color: borderColor, width: 0.45),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        selectedLabel ??
-                            (selectedItem == null
-                                ? value.toString()
-                                : _dropdownItemLabel(selectedItem)),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: appSecondaryControlTextStyle(context).copyWith(
-                          color: textColor,
-                          fontWeight: FontWeight.normal,
+            child: Ink(
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: effectiveRadius,
+                border: Border.all(color: borderColor, width: 0.55),
+              ),
+              child: InkWell(
+                excludeFromSemantics: true,
+                borderRadius: effectiveRadius,
+                overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
+                  if (!enabled) return Colors.transparent;
+                  if (states.contains(WidgetState.pressed)) {
+                    return cs.primary.withValues(alpha: isDark ? 0.14 : 0.08);
+                  }
+                  if (states.contains(WidgetState.hovered) ||
+                      states.contains(WidgetState.focused)) {
+                    return cs.primary.withValues(alpha: isDark ? 0.09 : 0.05);
+                  }
+                  return Colors.transparent;
+                }),
+                onTapDown: enabled
+                    ? (_) {
+                        if (!_isAllowed()) return;
+                        _beginDropdownKeyboardDismiss(anchorContext);
+                      }
+                    : null,
+                onTap: enabled ? () => _openPicker(anchorContext) : null,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          dropdown.selectedLabel ??
+                              (selectedItem == null
+                                  ? dropdown.value.toString()
+                                  : _dropdownItemLabel(selectedItem)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: appSecondaryControlTextStyle(context).copyWith(
+                            color: textColor,
+                            fontWeight: FontWeight.normal,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 18,
-                      color: enabled
-                          ? cs.onSurfaceVariant
-                          : cs.onSurface.withValues(alpha: 0.38),
-                    ),
-                  ],
+                      const SizedBox(width: 4),
+                      AnimatedRotation(
+                        turns: isOpen ? 0.5 : 0.0,
+                        duration: DesignTokens.durationFast,
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 15,
+                          color: enabled
+                              ? (isOpen ? cs.primary : cs.onSurfaceVariant)
+                              : cs.onSurface.withValues(alpha: 0.38),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ),
+          );
+          return MergeSemantics(
+            child: Semantics(
+              button: true,
+              enabled: enabled,
+              expanded: isOpen,
+              onTap: enabled
+                  ? () {
+                      if (!_isAllowed()) return;
+                      _beginDropdownKeyboardDismiss(anchorContext);
+                      _openPicker(anchorContext);
+                    }
+                  : null,
+              child: compactTrigger,
             ),
           );
         },
       ),
     );
-  }
-
-  DropdownMenuItem<T>? _selectedItem() {
-    for (final item in items) {
-      if (item.value == value) return item;
+    if (dropdown.minWidth != null) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+          minWidth: dropdown.minWidth!,
+          maxWidth: math.max(dropdown.width, dropdown.minWidth!),
+        ),
+        child: triggerContent,
+      );
     }
-    return null;
-  }
-
-  Future<void> _openPicker(BuildContext anchorContext) async {
-    if (onChanged == null || isInteractionAllowed?.call() == false) return;
-    await _hideKeyboardBeforePicker(anchorContext);
-    if (!anchorContext.mounted) return;
-    if (isInteractionAllowed?.call() == false) return;
-
-    final picked = await _showAnchoredDropdownMenu<T>(
-      context: anchorContext,
-      items: items,
-      selectedValue: value,
-      menuMaxHeight: 320,
-      shiftForKeyboard: false,
-      isSelectionAllowed: isSelectionAllowed,
-      onRouteCreated: onMenuRouteCreated,
-      menuOwnerToken: menuOwnerToken,
-    );
-    if (picked == null) return;
-    // A locale/layout change may recycle a sliver anchor while its menu stays
-    // open. An explicit caller-origin guard can still authorize completion.
-    if (!anchorContext.mounted && isInteractionAllowed == null) return;
-    if (isInteractionAllowed?.call() == false) return;
-    onChanged?.call(picked);
+    return SizedBox(width: dropdown.width, child: triggerContent);
   }
 }
 
-class AppDropdownField<T> extends StatelessWidget {
+class AppDropdownField<T> extends StatefulWidget {
   final T? initialValue;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?> onChanged;
@@ -3821,104 +4155,99 @@ class AppDropdownField<T> extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final inputDecoration =
-        decoration ??
-        InputDecoration(
-          labelText: labelText,
-          hintText: hintText,
-          prefixIcon: prefixIcon,
-          isDense: true,
-        );
-    final controlRadius =
-        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
-    final effectiveBorderRadius =
-        borderRadius ?? BorderRadius.circular(controlRadius);
-    return FormField<T>(
-      initialValue: initialValue,
-      validator: validator,
-      onSaved: onSaved,
-      autovalidateMode: autovalidateMode,
-      builder: (field) {
-        final selectedItem = _selectedItem(field.value);
-        final iconColor = enabled
-            ? iconEnabledColor ?? cs.onSurfaceVariant
-            : iconDisabledColor ?? cs.onSurface.withValues(alpha: 0.38);
-        final effectiveDecoration = inputDecoration
-            .applyDefaults(theme.inputDecorationTheme)
-            .copyWith(
-              enabled: enabled,
-              errorText: field.errorText,
-              suffixIcon:
-                  inputDecoration.suffixIcon ??
-                  icon ??
-                  Icon(Icons.keyboard_arrow_down_rounded, color: iconColor),
-            );
-        final canOpen = enabled && items.any((item) => item.enabled);
-        return Builder(
-          builder: (anchorContext) {
-            final content = selectedItem == null
-                ? const SizedBox.shrink()
-                : Builder(
-                    builder: (textContext) {
-                      final inheritedText = DefaultTextStyle.of(textContext);
-                      return DefaultTextStyle(
-                        maxLines: wrapSelectedText ? null : 1,
-                        overflow: wrapSelectedText
-                            ? TextOverflow.clip
-                            : TextOverflow.ellipsis,
-                        softWrap: wrapSelectedText || inheritedText.softWrap,
-                        textAlign: inheritedText.textAlign,
-                        textWidthBasis: inheritedText.textWidthBasis,
-                        textHeightBehavior: inheritedText.textHeightBehavior,
-                        style: inheritedText.style.merge(
-                          appSecondaryControlTextStyle(context).copyWith(
-                            color: enabled
-                                ? cs.onSurface
-                                : cs.onSurface.withValues(alpha: 0.38),
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                        child: IconTheme.merge(
-                          data: IconThemeData(color: cs.onSurfaceVariant),
-                          child: selectedItem.child,
-                        ),
-                      );
-                    },
-                  );
-            return Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: effectiveBorderRadius,
-                onTapDown: canOpen
-                    ? (_) {
-                        if (isInteractionAllowed?.call() == false) return;
-                        _beginDropdownKeyboardDismiss(anchorContext);
-                      }
-                    : null,
-                onTap: canOpen
-                    ? () => _openPicker(anchorContext, field, inputDecoration)
-                    : null,
-                child: InputDecorator(
-                  decoration: effectiveDecoration,
-                  isEmpty: selectedItem == null,
-                  child: content,
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
+  State<AppDropdownField<T>> createState() => _AppDropdownFieldState<T>();
+}
+
+class _AppDropdownFieldState<T> extends State<AppDropdownField<T>> {
+  final GlobalKey<FormFieldState<T>> _fieldKey = GlobalKey<FormFieldState<T>>();
+  bool _isOpen = false;
+  bool _isHovered = false;
+
+  @override
+  void didUpdateWidget(covariant AppDropdownField<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialValue != oldWidget.initialValue) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final fieldState = _fieldKey.currentState;
+        if (fieldState != null && fieldState.value != widget.initialValue) {
+          fieldState.didChange(widget.initialValue);
+        }
+      });
+    }
   }
 
+  void _handleOpenChanged(bool open) {
+    if (mounted && _isOpen != open) {
+      setState(() => _isOpen = open);
+    }
+  }
+
+  void _handleHoverChanged(bool hovered) {
+    if (mounted && _isHovered != hovered) {
+      setState(() => _isHovered = hovered);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: _AppDropdownFieldTrigger<T>(
+        dropdown: widget,
+        fieldKey: _fieldKey,
+        isOpen: _isOpen,
+        isHovered: _isHovered,
+        isOpenCheck: () => _isOpen,
+        onOpenChanged: _handleOpenChanged,
+        onHoverChanged: _handleHoverChanged,
+        currentInteractionAllowed: () =>
+            mounted ? widget.isInteractionAllowed : null,
+        currentSelectionAllowed: () =>
+            mounted ? widget.isSelectionAllowed : null,
+      ),
+    );
+  }
+}
+
+class _AppDropdownFieldTrigger<T> extends StatelessWidget {
+  final AppDropdownField<T> dropdown;
+  final GlobalKey<FormFieldState<T>> fieldKey;
+  final bool isOpen;
+  final bool isHovered;
+  final bool Function() isOpenCheck;
+  final ValueChanged<bool> onOpenChanged;
+  final ValueChanged<bool> onHoverChanged;
+  final bool Function()? Function() currentInteractionAllowed;
+  final bool Function()? Function() currentSelectionAllowed;
+
+  const _AppDropdownFieldTrigger({
+    required this.dropdown,
+    required this.fieldKey,
+    required this.isOpen,
+    required this.isHovered,
+    required this.isOpenCheck,
+    required this.onOpenChanged,
+    required this.onHoverChanged,
+    required this.currentInteractionAllowed,
+    required this.currentSelectionAllowed,
+  });
+
   DropdownMenuItem<T>? _selectedItem(T? value) {
-    for (final item in items) {
+    for (final item in dropdown.items) {
       if (item.value == value) return item;
     }
     return null;
+  }
+
+  InputBorder? _withBorderRadius(InputBorder? border, BorderRadius? radius) {
+    if (radius == null || border is! OutlineInputBorder) return border;
+    return border.copyWith(borderRadius: radius);
+  }
+
+  bool _isAllowed() {
+    if (dropdown.isInteractionAllowed?.call() == false) return false;
+    if (currentInteractionAllowed()?.call() == false) return false;
+    return true;
   }
 
   Future<void> _openPicker(
@@ -3926,26 +4255,210 @@ class AppDropdownField<T> extends StatelessWidget {
     FormFieldState<T> field,
     InputDecoration decoration,
   ) async {
-    if (isInteractionAllowed?.call() == false) return;
-    onTap?.call();
-    if (isInteractionAllowed?.call() == false) return;
-    await _hideKeyboardBeforePicker(anchorContext);
-    if (!anchorContext.mounted || !field.mounted) return;
-    if (isInteractionAllowed?.call() == false) return;
+    if (isOpenCheck()) return;
+    if (!_isAllowed()) return;
+    dropdown.onTap?.call();
+    if (!_isAllowed()) return;
+    onOpenChanged(true);
+    try {
+      await _hideKeyboardBeforePicker(anchorContext);
+      if (!anchorContext.mounted || !field.mounted) return;
+      if (!_isAllowed()) return;
 
-    final picked = await _showAnchoredDropdownMenu<T>(
-      context: anchorContext,
-      items: items,
-      selectedValue: field.value,
-      menuMaxHeight: menuMaxHeight,
-      shiftForKeyboard: false,
-      isSelectionAllowed: isSelectionAllowed ?? isInteractionAllowed,
-      onRouteCreated: onMenuRouteCreated,
-      menuOwnerToken: menuOwnerToken,
+      final openingSelectionGuard =
+          dropdown.isSelectionAllowed ?? dropdown.isInteractionAllowed;
+      final currentSelectionGuard =
+          currentSelectionAllowed() ?? currentInteractionAllowed();
+      final hasSelectionGuard =
+          openingSelectionGuard != null || currentSelectionGuard != null;
+      final picked = await _showAnchoredDropdownMenu<T>(
+        context: anchorContext,
+        items: dropdown.items,
+        selectedValue: field.value,
+        menuMaxHeight: dropdown.menuMaxHeight,
+        shiftForKeyboard: false,
+        dropdownColor: dropdown.dropdownColor,
+        isSelectionAllowed: hasSelectionGuard
+            ? () {
+                if (openingSelectionGuard?.call() == false) return false;
+                if ((currentSelectionAllowed() ?? currentInteractionAllowed())
+                        ?.call() ==
+                    false) {
+                  return false;
+                }
+                return true;
+              }
+            : null,
+        onRouteCreated: dropdown.onMenuRouteCreated,
+        menuOwnerToken: dropdown.menuOwnerToken,
+      );
+      if (!field.mounted || picked == null) return;
+      if (!_isAllowed()) return;
+      field.didChange(picked);
+      dropdown.onChanged(picked);
+    } finally {
+      onOpenChanged(false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final inputDecoration =
+        dropdown.decoration ??
+        InputDecoration(
+          labelText: dropdown.labelText,
+          hintText: dropdown.hintText,
+          prefixIcon: dropdown.prefixIcon,
+          isDense: true,
+        );
+    final controlRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
+    final effectiveBorderRadius =
+        dropdown.borderRadius ?? BorderRadius.circular(controlRadius);
+    return ScrollbarTheme(
+      data: theme.scrollbarTheme.copyWith(
+        thumbVisibility: WidgetStatePropertyAll<bool>(dropdown.items.length > 6),
+      ),
+      child: FormField<T>(
+        key: fieldKey,
+        initialValue: dropdown.initialValue,
+        validator: dropdown.validator,
+        onSaved: dropdown.onSaved,
+        autovalidateMode: dropdown.autovalidateMode,
+        builder: (field) {
+          final selectedItem = _selectedItem(field.value);
+          final iconColor = dropdown.enabled
+              ? dropdown.iconEnabledColor ?? cs.onSurfaceVariant
+              : dropdown.iconDisabledColor ?? cs.onSurface.withValues(alpha: 0.38);
+          final appliedDecoration = inputDecoration.applyDefaults(
+            theme.inputDecorationTheme,
+          );
+          final effectiveDecoration = appliedDecoration.copyWith(
+            enabled: dropdown.enabled,
+            errorText: field.errorText,
+            border: _withBorderRadius(
+              appliedDecoration.border,
+              dropdown.borderRadius,
+            ),
+            enabledBorder: _withBorderRadius(
+              appliedDecoration.enabledBorder,
+              dropdown.borderRadius,
+            ),
+            disabledBorder: _withBorderRadius(
+              appliedDecoration.disabledBorder,
+              dropdown.borderRadius,
+            ),
+            focusedBorder: _withBorderRadius(
+              appliedDecoration.focusedBorder,
+              dropdown.borderRadius,
+            ),
+            errorBorder: _withBorderRadius(
+              appliedDecoration.errorBorder,
+              dropdown.borderRadius,
+            ),
+            focusedErrorBorder: _withBorderRadius(
+              appliedDecoration.focusedErrorBorder,
+              dropdown.borderRadius,
+            ),
+            suffixIcon:
+                inputDecoration.suffixIcon ??
+                dropdown.icon ??
+                AnimatedRotation(
+                  turns: isOpen ? 0.5 : 0.0,
+                  duration: DesignTokens.durationFast,
+                  curve: Curves.easeOutCubic,
+                  child: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: isOpen && dropdown.enabled ? cs.primary : iconColor,
+                  ),
+                ),
+          );
+          final canOpen =
+              dropdown.enabled && dropdown.items.any((item) => item.enabled);
+          return Builder(
+            builder: (anchorContext) {
+              final content = selectedItem == null
+                  ? const SizedBox.shrink()
+                  : Builder(
+                      builder: (textContext) {
+                        final inheritedText = DefaultTextStyle.of(textContext);
+                        final styledChild = DefaultTextStyle(
+                          maxLines: dropdown.wrapSelectedText ? null : 1,
+                          overflow: dropdown.wrapSelectedText
+                              ? TextOverflow.clip
+                              : TextOverflow.ellipsis,
+                          softWrap:
+                              dropdown.wrapSelectedText || inheritedText.softWrap,
+                          textAlign: inheritedText.textAlign,
+                          textWidthBasis: inheritedText.textWidthBasis,
+                          textHeightBehavior: inheritedText.textHeightBehavior,
+                          style: inheritedText.style.merge(
+                            appSecondaryControlTextStyle(context).copyWith(
+                              color: dropdown.enabled
+                                  ? cs.onSurface
+                                  : cs.onSurface.withValues(alpha: 0.38),
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
+                          child: IconTheme.merge(
+                            data: IconThemeData(color: cs.onSurfaceVariant),
+                            child: selectedItem.child,
+                          ),
+                        );
+                        if (!dropdown.isExpanded) {
+                          return Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            widthFactor: 1.0,
+                            child: styledChild,
+                          );
+                        }
+                        return styledChild;
+                      },
+                    );
+              final fieldTrigger = Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  excludeFromSemantics: true,
+                  borderRadius: effectiveBorderRadius,
+                  onHover: canOpen ? onHoverChanged : null,
+                  onTapDown: canOpen
+                      ? (_) {
+                          if (!_isAllowed()) return;
+                          _beginDropdownKeyboardDismiss(anchorContext);
+                        }
+                      : null,
+                  onTap: canOpen
+                    ? () => _openPicker(anchorContext, field, inputDecoration)
+                    : null,
+                  child: InputDecorator(
+                    decoration: effectiveDecoration,
+                    isEmpty: selectedItem == null,
+                    isFocused: isOpen,
+                    isHovering: isHovered,
+                    child: content,
+                  ),
+                ),
+              );
+              return Semantics(
+                button: true,
+                enabled: dropdown.enabled,
+                expanded: isOpen,
+                onTap: canOpen
+                    ? () {
+                        if (!_isAllowed()) return;
+                        _beginDropdownKeyboardDismiss(anchorContext);
+                        _openPicker(anchorContext, field, inputDecoration);
+                      }
+                    : null,
+                child: fieldTrigger,
+              );
+            },
+          );
+        },
+      ),
     );
-    if (!field.mounted || picked == null) return;
-    if (isInteractionAllowed?.call() == false) return;
-    field.didChange(picked);
-    onChanged(picked);
   }
 }

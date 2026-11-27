@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -358,13 +360,51 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
     }
   }
 
-  Future<void> _pickToolbarDate() async {
-    final picked = await AppDatePicker.pickSolar(
-      context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2099, 12, 31),
-      titleKey: 'picker.date.title',
+  Future<void> _pickToolbarDate(
+    BuildContext anchorContext, {
+    bool startInYearMode = false,
+  }) async {
+    final navigator = Navigator.of(anchorContext);
+    final renderBox = anchorContext.findRenderObject() as RenderBox?;
+    final overlayBox =
+        navigator.overlay?.context.findRenderObject() as RenderBox?;
+    if (renderBox == null || overlayBox == null || !renderBox.hasSize) {
+      final picked = await AppDatePicker.pickSolar(
+        context,
+        initialDate: _selectedDate,
+        firstDate: DateTime(1900),
+        lastDate: DateTime(2099, 12, 31),
+        titleKey: 'picker.date.title',
+      );
+      if (picked != null && mounted) _selectDay(picked);
+      return;
+    }
+    final tokens = DesktopWebTokens.of(anchorContext);
+    final locale = I18n.current;
+    final topLeft = renderBox.localToGlobal(Offset.zero, ancestor: overlayBox);
+    final bottomRight = renderBox.localToGlobal(
+      renderBox.size.bottomRight(Offset.zero),
+      ancestor: overlayBox,
+    );
+    final picked = await navigator.push<DateTime>(
+      _CalendarAnchoredPopoverRoute<DateTime>(
+        anchorRect: Rect.fromPoints(topLeft, bottomRight),
+        overlaySize: overlayBox.size,
+        popoverWidth: 296,
+        popoverMaxHeight: 382,
+        tokens: tokens,
+        popoverKey: const ValueKey('calendar_gregorian_popover'),
+        barrierLabel: MaterialLocalizations.of(
+          anchorContext,
+        ).modalBarrierDismissLabel,
+        builder: (routeCtx) => _CalendarGregorianPopoverBody(
+          initialDate: _selectedDate,
+          startInYearMode: startInYearMode,
+          locale: locale,
+          tokens: tokens,
+          onSelect: (date) => Navigator.of(routeCtx).pop(date),
+        ),
+      ),
     );
     if (picked == null || !mounted) return;
     _selectDay(picked);
@@ -520,36 +560,46 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
     return '${date.month}月${date.day}日 · $wd';
   }
 
-  String? _cellLunarBadge(DateTime day, AppLocale locale, bool showLunar) {
+  ({String? tag, bool highlighted}) _resolveCellLunarMeta(
+    DateTime day,
+    AppLocale locale,
+    bool showLunar,
+  ) {
     if (!showLunar || !LunarCalendar.isWithinDocumentedSolarRange(day)) {
-      return null;
+      return (tag: null, highlighted: false);
     }
     final lunar = LunarCalendar.tryFromSolar(day);
-    if (lunar == null) return null;
+    if (lunar == null) return (tag: null, highlighted: false);
     final term = LunarCalendar.solarTerm(day);
     final sFest = LunarCalendar.solarFestival(day);
     final lFest = LunarCalendar.lunarFestival(lunar);
 
     if (sFest != null) {
-      return AlmanacLocaleFormat.formatFestival(sFest, locale) ?? sFest;
+      return (
+        tag: AlmanacLocaleFormat.formatFestival(sFest, locale) ?? sFest,
+        highlighted: true,
+      );
     }
     if (lFest != null) {
-      return AlmanacLocaleFormat.formatFestival(lFest, locale) ?? lFest;
+      return (
+        tag: AlmanacLocaleFormat.formatFestival(lFest, locale) ?? lFest,
+        highlighted: true,
+      );
     }
     if (term != null) {
-      return AlmanacLocaleFormat.formatSolarTerm(term, locale) ?? term;
+      return (
+        tag: AlmanacLocaleFormat.formatSolarTerm(term, locale) ?? term,
+        highlighted: true,
+      );
     }
-    return AlmanacLocaleFormat.formatLunarDay(lunar, locale);
+    return (
+      tag: AlmanacLocaleFormat.formatLunarDay(lunar, locale),
+      highlighted: false,
+    );
   }
 
-  bool _isHighlightedLunarTag(DateTime day) {
-    if (!LunarCalendar.isWithinDocumentedSolarRange(day)) return false;
-    final lunar = LunarCalendar.tryFromSolar(day);
-    if (lunar == null) return false;
-    return LunarCalendar.solarTerm(day) != null ||
-        LunarCalendar.solarFestival(day) != null ||
-        LunarCalendar.lunarFestival(lunar) != null;
-  }
+  String? _cellLunarBadge(DateTime day, AppLocale locale, bool showLunar) =>
+      _resolveCellLunarMeta(day, locale, showLunar).tag;
 
   Future<void> _saveInlineDiary({Mood? overrideMood}) async {
     final diaries = _maybeRead<DiaryProvider>(context);
@@ -919,34 +969,40 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
           final leftControls = Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              InkWell(
-                onTap: _pickToolbarDate,
-                borderRadius: BorderRadius.circular(
-                  DesktopWebTokens.radiusSm,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+              Builder(
+                builder: (periodCtx) => InkWell(
+                  key: const ValueKey('calendar_toolbar_period_button'),
+                  onTap: () => _pickToolbarDate(
+                    periodCtx,
+                    startInYearMode: _mode == _CalendarWorkspaceMode.year,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        _toolbarPeriodTitle(locale),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tokens.pageTitleStyle.copyWith(
-                          fontSize: 16,
+                  borderRadius: BorderRadius.circular(
+                    DesktopWebTokens.radiusSm,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _toolbarPeriodTitle(locale),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tokens.pageTitleStyle.copyWith(
+                            fontSize: 16,
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 16,
-                        color: tokens.textMuted,
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 16,
+                          color: tokens.textMuted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -1052,6 +1108,24 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
             children: [
               // Right: Compact category filter popover + Inspector toggle + Primary + New Event
               MenuAnchor(
+                style: MenuStyle(
+                  backgroundColor: WidgetStatePropertyAll<Color>(
+                    tokens.elevatedSurface,
+                  ),
+                  surfaceTintColor: const WidgetStatePropertyAll<Color>(
+                    Colors.transparent,
+                  ),
+                  shadowColor: WidgetStatePropertyAll<Color>(
+                    tokens.modalShadow.first.color,
+                  ),
+                  elevation: const WidgetStatePropertyAll<double>(8),
+                  shape: WidgetStatePropertyAll<OutlinedBorder>(
+                    tokens.popupShape(radius: DesktopWebTokens.radiusLg),
+                  ),
+                  padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                    EdgeInsets.zero,
+                  ),
+                ),
                 builder: (context, menuController, child) {
                   return InkWell(
                     onTap: () {
@@ -1102,6 +1176,14 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                               ),
                             ),
                           ],
+                          const SizedBox(width: 3),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 14,
+                            color: filtered
+                                ? tokens.accent
+                                : tokens.textMuted,
+                          ),
                         ],
                       ),
                     ),
@@ -1109,92 +1191,127 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                 },
                 menuChildren: [
                   StatefulBuilder(
-                    builder: (menuCtx, menuSetState) => Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: SizedBox(
-                        width: 240,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  isEn ? 'Calendar Categories' : '日程分类筛选',
-                                  style: tokens.cardTitleStyle.copyWith(
-                                    fontSize: 13.5,
-                                  ),
-                                ),
-                                const Spacer(),
-                                TextButton(
-                                  onPressed: () {
-                                    setState(() {
-                                      _activeTypes
-                                        ..clear()
-                                        ..addAll(CalendarEventType.values);
-                                    });
-                                    menuSetState(() {});
-                                  },
-                                  style: TextButton.styleFrom(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 2,
-                                    ),
-                                    minimumSize: Size.zero,
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: Text(
-                                    CalendarUiCopy.filterAll,
-                                    style: tokens.captionStyle.copyWith(
-                                      color: tokens.accent,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                for (final type in CalendarEventType.values)
-                                  FilterChip(
-                                    selected: _activeTypes.contains(type),
-                                    showCheckmark: false,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    visualDensity: VisualDensity.compact,
-                                    avatar: Icon(
-                                      _eventTypeIcon(type),
-                                      size: 14,
-                                      color: _activeTypes.contains(type)
-                                          ? tokens.accent
-                                          : tokens.textMuted,
-                                    ),
-                                    label: Text(
-                                      _eventTypeLabel(type, locale),
-                                      style: tokens.captionStyle.copyWith(
-                                        color: _activeTypes.contains(type)
-                                            ? tokens.accent
-                                            : tokens.textSecondary,
-                                      ),
-                                    ),
-                                    onSelected: (checked) {
-                                      setState(() {
-                                        if (checked) {
-                                          _activeTypes.add(type);
-                                        } else if (_activeTypes.length > 1) {
-                                          _activeTypes.remove(type);
-                                        }
-                                      });
-                                      menuSetState(() {});
-                                    },
-                                  ),
-                              ],
-                            ),
-                          ],
+                    builder: (menuCtx, menuSetState) => Container(
+                      width: 256,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: tokens.elevatedSurface,
+                        borderRadius: BorderRadius.circular(
+                          DesktopWebTokens.radiusLg,
                         ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                isEn ? 'Calendar Categories' : '日程分类筛选',
+                                style: tokens.cardTitleStyle.copyWith(
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              const Spacer(),
+                              TextButton(
+                                onPressed: () {
+                                  setState(() {
+                                    _activeTypes
+                                      ..clear()
+                                      ..addAll(CalendarEventType.values);
+                                  });
+                                  menuSetState(() {});
+                                },
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 2,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(
+                                  CalendarUiCopy.filterAll,
+                                  style: tokens.captionStyle.copyWith(
+                                    color: tokens.accent,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final type in CalendarEventType.values)
+                                Builder(
+                                  builder: (_) {
+                                    final active = _activeTypes.contains(type);
+                                    return InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        DesktopWebTokens.radiusPill,
+                                      ),
+                                      onTap: () {
+                                        setState(() {
+                                          if (!active) {
+                                            _activeTypes.add(type);
+                                          } else if (_activeTypes.length > 1) {
+                                            _activeTypes.remove(type);
+                                          }
+                                        });
+                                        menuSetState(() {});
+                                      },
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 9,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: active
+                                              ? tokens.accentSoft
+                                              : tokens.mutedSurface,
+                                          borderRadius: BorderRadius.circular(
+                                            DesktopWebTokens.radiusPill,
+                                          ),
+                                          border: Border.all(
+                                            color: active
+                                                ? tokens.accentBorder
+                                                : tokens.hairlineBorder,
+                                            width: DesktopWebTokens
+                                                .hairlineWidth,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              _eventTypeIcon(type),
+                                              size: 13,
+                                              color: active
+                                                  ? tokens.accent
+                                                  : tokens.textMuted,
+                                            ),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              _eventTypeLabel(type, locale),
+                                              style: tokens.captionStyle
+                                                  .copyWith(
+                                                    color: active
+                                                        ? tokens.accent
+                                                        : tokens.textSecondary,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -1447,60 +1564,57 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                             ),
                             for (var col = 0; col < 7; col++)
                               Expanded(
-                                child: _MonthDayCell(
-                                  day: days[week * 7 + col],
-                                  isFirstCol: false,
-                                  isInCurrentMonth:
-                                      days[week * 7 + col]?.month ==
-                                          _focusedMonth.month &&
-                                      days[week * 7 + col]?.year ==
-                                          _focusedMonth.year,
-                                  isToday:
-                                      days[week * 7 + col] != null &&
-                                      _isSameCivilDay(
-                                        days[week * 7 + col]!,
-                                        today,
-                                      ),
-                                  isSelected:
-                                      days[week * 7 + col] != null &&
-                                      _isSameCivilDay(
-                                        days[week * 7 + col]!,
-                                        _selectedDate,
-                                      ),
-                                  isHoliday:
-                                      days[week * 7 + col] != null &&
-                                      HolidayCalendar.isHoliday(
-                                        days[week * 7 + col]!,
-                                      ),
-                                  isWorkMakeupDay:
-                                      days[week * 7 + col] != null &&
-                                      HolidayCalendar.isWorkMakeupDay(
-                                        days[week * 7 + col]!,
-                                      ),
-                                  lunarTag: days[week * 7 + col] == null
-                                      ? null
-                                      : _cellLunarBadge(
-                                          days[week * 7 + col]!,
-                                          locale,
-                                          showLunar,
-                                        ),
-                                  isLunarHighlighted:
-                                      days[week * 7 + col] != null &&
-                                      _isHighlightedLunarTag(
-                                        days[week * 7 + col]!,
-                                      ),
-                                  events: days[week * 7 + col] == null
-                                      ? const <CalendarEvent>[]
-                                      : (calendar?.getEventsForDate(
-                                              days[week * 7 + col]!,
-                                              activeTypes: _activeTypes,
-                                            ) ??
-                                            const <CalendarEvent>[]),
-                                  locale: locale,
-                                  tokens: tokens,
-                                  onSelectDay: (d) => _selectDay(d),
-                                  onCreateForDay: (d) => _createEvent(date: d),
-                                  onTapEvent: _openEventSheet,
+                                child: Builder(
+                                  builder: (_) {
+                                    final cellDay = days[week * 7 + col];
+                                    final lunarMeta = cellDay == null
+                                        ? (tag: null, highlighted: false)
+                                        : _resolveCellLunarMeta(
+                                            cellDay,
+                                            locale,
+                                            showLunar,
+                                          );
+                                    return _MonthDayCell(
+                                      day: cellDay,
+                                      isFirstCol: false,
+                                      isInCurrentMonth:
+                                          cellDay?.month ==
+                                              _focusedMonth.month &&
+                                          cellDay?.year == _focusedMonth.year,
+                                      isToday:
+                                          cellDay != null &&
+                                          _isSameCivilDay(cellDay, today),
+                                      isSelected:
+                                          cellDay != null &&
+                                          _isSameCivilDay(
+                                            cellDay,
+                                            _selectedDate,
+                                          ),
+                                      isHoliday:
+                                          cellDay != null &&
+                                          HolidayCalendar.isHoliday(cellDay),
+                                      isWorkMakeupDay:
+                                          cellDay != null &&
+                                          HolidayCalendar.isWorkMakeupDay(
+                                            cellDay,
+                                          ),
+                                      lunarTag: lunarMeta.tag,
+                                      isLunarHighlighted: lunarMeta.highlighted,
+                                      events: cellDay == null
+                                          ? const <CalendarEvent>[]
+                                          : (calendar?.getEventsForDate(
+                                                  cellDay,
+                                                  activeTypes: _activeTypes,
+                                                ) ??
+                                                const <CalendarEvent>[]),
+                                      locale: locale,
+                                      tokens: tokens,
+                                      onSelectDay: (d) => _selectDay(d),
+                                      onCreateForDay: (d) =>
+                                          _createEvent(date: d),
+                                      onTapEvent: _openEventSheet,
+                                    );
+                                  },
                                 ),
                               ),
                           ],
@@ -1537,161 +1651,51 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
           color: tokens.hairlineBorder,
           width: DesktopWebTokens.hairlineWidth,
         ),
-        boxShadow: tokens.cardShadow,
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-        child: Column(
-          children: [
-            // Header + All-day strip
-            Container(
-              decoration: BoxDecoration(
-                color: tokens.mutedSurface,
-                border: Border(
-                  bottom: BorderSide(
-                    color: tokens.hairlineBorder,
-                    width: DesktopWebTokens.hairlineWidth,
-                  ),
+      child: Column(
+        children: [
+          // Header + All-day strip
+          Container(
+            decoration: BoxDecoration(
+              color: tokens.mutedSurface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(DesktopWebTokens.radiusLg),
+              ),
+              border: Border(
+                bottom: BorderSide(
+                  color: tokens.hairlineBorder,
+                  width: DesktopWebTokens.hairlineWidth,
                 ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    height: 44,
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 54,
-                          child: Center(
-                            child: Text(
-                              locale == AppLocale.en ? 'All' : '全天',
-                              style: tokens.captionStyle,
-                            ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 44,
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 54,
+                        child: Center(
+                          child: Text(
+                            locale == AppLocale.en ? 'All' : '全天',
+                            style: tokens.captionStyle,
                           ),
                         ),
-                        for (final day in days)
-                          Expanded(
-                            child: InkWell(
-                              onTap: day == null ? null : () => _selectDay(day),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: day != null &&
-                                          _isSameCivilDay(day, _selectedDate)
-                                      ? tokens.accentSoft
-                                      : null,
-                                  border: Border(
-                                    left: BorderSide(
-                                      color: tokens.hairlineBorder,
-                                      width: DesktopWebTokens.hairlineWidth,
-                                    ),
-                                  ),
-                                ),
-                                child: day == null
-                                    ? const SizedBox.shrink()
-                                    : FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: [
-                                              Text(
-                                                _weekdayName(
-                                                  day.weekday,
-                                                  locale,
-                                                ),
-                                                style: tokens.captionStyle
-                                                    .copyWith(
-                                                      color:
-                                                          _isSameCivilDay(
-                                                            day,
-                                                            today,
-                                                          )
-                                                          ? tokens.accent
-                                                          : tokens
-                                                                .textSecondary,
-                                                    ),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              Container(
-                                                width: 24,
-                                                height: 24,
-                                                alignment: Alignment.center,
-                                                decoration:
-                                                    _isSameCivilDay(day, today)
-                                                    ? BoxDecoration(
-                                                        color: tokens.accent,
-                                                        shape: BoxShape.circle,
-                                                      )
-                                                    : null,
-                                                child: Text(
-                                                  '${day.day}',
-                                                  style: tokens.bodyStyle
-                                                      .copyWith(
-                                                        fontSize: 13,
-                                                        fontFeatures: const [
-                                                          FontFeature
-                                                              .tabularFigures(),
-                                                        ],
-                                                        color:
-                                                            _isSameCivilDay(
-                                                              day,
-                                                              today,
-                                                            )
-                                                            ? tokens
-                                                                  .accentForeground
-                                                            : tokens
-                                                                  .textPrimary,
-                                                      ),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(
-                    height: 52,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(
-                          width: 54,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              border: Border(
-                                top: BorderSide(
-                                  color: tokens.hairlineBorder,
-                                  width: DesktopWebTokens.hairlineWidth,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        for (final day in days)
-                          Expanded(
+                      ),
+                      for (final day in days)
+                        Expanded(
+                          child: InkWell(
+                            onTap: day == null ? null : () => _selectDay(day),
                             child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 4,
-                                vertical: 3,
-                              ),
                               decoration: BoxDecoration(
+                                color: day != null &&
+                                        _isSameCivilDay(day, _selectedDate)
+                                    ? tokens.accentSoft
+                                    : null,
                                 border: Border(
                                   left: BorderSide(
-                                    color: tokens.hairlineBorder,
-                                    width: DesktopWebTokens.hairlineWidth,
-                                  ),
-                                  top: BorderSide(
                                     color: tokens.hairlineBorder,
                                     width: DesktopWebTokens.hairlineWidth,
                                   ),
@@ -1699,38 +1703,179 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                               ),
                               child: day == null
                                   ? const SizedBox.shrink()
-                                  : _AllDayMiniColumn(
-                                      events:
-                                          (calendar?.getEventsForDate(
-                                                    day,
-                                                    activeTypes: _activeTypes,
-                                                  ) ??
-                                                  const <CalendarEvent>[])
-                                              .where((e) => e.time == null)
-                                              .toList(growable: false),
-                                      tokens: tokens,
-                                      onTapEvent: _openEventSheet,
+                                  : Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 18,
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                Text(
+                                                  _weekdayName(
+                                                    day.weekday,
+                                                    locale,
+                                                  ),
+                                                  style: tokens.captionStyle
+                                                      .copyWith(
+                                                        color: _isSameCivilDay(
+                                                              day,
+                                                              today,
+                                                            )
+                                                            ? tokens.accent
+                                                            : tokens
+                                                                  .textSecondary,
+                                                      ),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Container(
+                                                  width: 24,
+                                                  height: 24,
+                                                  alignment: Alignment.center,
+                                                  decoration: _isSameCivilDay(
+                                                          day,
+                                                          today,
+                                                        )
+                                                      ? BoxDecoration(
+                                                          color: tokens.accent,
+                                                          shape: BoxShape.circle,
+                                                        )
+                                                      : null,
+                                                  child: Text(
+                                                    '${day.day}',
+                                                    style: tokens.bodyStyle
+                                                        .copyWith(
+                                                          fontSize: 13,
+                                                          fontFeatures: const [
+                                                            FontFeature
+                                                                .tabularFigures(),
+                                                          ],
+                                                          color:
+                                                              _isSameCivilDay(
+                                                                day,
+                                                                today,
+                                                              )
+                                                              ? tokens
+                                                                    .accentForeground
+                                                              : tokens
+                                                                    .textPrimary,
+                                                        ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        if (_isSameCivilDay(day, _selectedDate))
+                                          Positioned(
+                                            right: 4,
+                                            child: Tooltip(
+                                              message: locale == AppLocale.en
+                                                  ? 'Add event'
+                                                  : '添加日程',
+                                              child: InkWell(
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                                onTap: () =>
+                                                    _createEvent(date: day),
+                                                child: Padding(
+                                                  padding:
+                                                      const EdgeInsets.all(2),
+                                                  child: Icon(
+                                                    Icons.add_rounded,
+                                                    size: 14,
+                                                    color: tokens.accent,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
                                     ),
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-
-            // 24-Hour Scrollable Grid
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _timelineScrollCtrl,
-                child: SizedBox(
-                  height: 24 * _hourRowHeight,
+                ),
+                SizedBox(
+                  height: 52,
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Hour axis
                       SizedBox(
+                        width: 54,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(
+                                color: tokens.hairlineBorder,
+                                width: DesktopWebTokens.hairlineWidth,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      for (final day in days)
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                left: BorderSide(
+                                  color: tokens.hairlineBorder,
+                                  width: DesktopWebTokens.hairlineWidth,
+                                ),
+                                top: BorderSide(
+                                  color: tokens.hairlineBorder,
+                                  width: DesktopWebTokens.hairlineWidth,
+                                ),
+                              ),
+                            ),
+                            child: day == null
+                                ? const SizedBox.shrink()
+                                : _AllDayMiniColumn(
+                                    events:
+                                        (calendar?.getEventsForDate(
+                                                  day,
+                                                  activeTypes: _activeTypes,
+                                                ) ??
+                                                const <CalendarEvent>[])
+                                            .where((e) => e.time == null)
+                                            .toList(growable: false),
+                                    tokens: tokens,
+                                    onTapEvent: _openEventSheet,
+                                  ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 24-Hour Scrollable Grid
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _timelineScrollCtrl,
+              child: SizedBox(
+                height: 24 * _hourRowHeight,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Hour axis
+                    RepaintBoundary(
+                      child: SizedBox(
                         width: 54,
                         child: Column(
                           children: [
@@ -1759,39 +1904,38 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                           ],
                         ),
                       ),
-                      for (final day in days)
-                        Expanded(
-                          child: _HourlyEventColumn(
-                            day: day,
-                            isSelected:
-                                day != null &&
-                                _isSameCivilDay(day, _selectedDate),
-                            isToday:
-                                day != null && _isSameCivilDay(day, today),
-                            now: now,
-                            hourHeight: _hourRowHeight,
-                            timedEvents: day == null
-                                ? const <CalendarEvent>[]
-                                : (calendar?.getEventsForDate(
-                                            day,
-                                            activeTypes: _activeTypes,
-                                          ) ??
-                                          const <CalendarEvent>[])
-                                      .where((e) => e.time != null)
-                                      .toList(growable: false),
-                            tokens: tokens,
-                            onSelectDay: (d) => _selectDay(d),
-                            onTapEvent: _openEventSheet,
-                            onDoubleTapEmpty: (d) => _createEvent(date: d),
-                          ),
+                    ),
+                    for (final day in days)
+                      Expanded(
+                        child: _HourlyEventColumn(
+                          day: day,
+                          isSelected:
+                              day != null &&
+                              _isSameCivilDay(day, _selectedDate),
+                          isToday:
+                              day != null && _isSameCivilDay(day, today),
+                          now: now,
+                          hourHeight: _hourRowHeight,
+                          timedEvents: day == null
+                              ? const <CalendarEvent>[]
+                              : (calendar?.getEventsForDate(
+                                          day,
+                                          activeTypes: _activeTypes,
+                                        ) ??
+                                        const <CalendarEvent>[])
+                                    .where((e) => e.time != null)
+                                    .toList(growable: false),
+                          tokens: tokens,
+                          onSelectDay: (d) => _selectDay(d),
+                          onTapEvent: _openEventSheet,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1823,124 +1967,212 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
           color: tokens.hairlineBorder,
           width: DesktopWebTokens.hairlineWidth,
         ),
-        boxShadow: tokens.cardShadow,
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color: tokens.mutedSurface,
-                border: Border(
-                  bottom: BorderSide(
-                    color: tokens.hairlineBorder,
-                    width: DesktopWebTokens.hairlineWidth,
-                  ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            decoration: BoxDecoration(
+              color: tokens.mutedSurface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(DesktopWebTokens.radiusLg),
+              ),
+              border: Border(
+                bottom: BorderSide(
+                  color: tokens.hairlineBorder,
+                  width: DesktopWebTokens.hairlineWidth,
                 ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 10,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              _formatDateSummary(_selectedDate, locale),
-                              style: tokens.pageTitleStyle.copyWith(
-                                fontSize: 16,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Builder(
+                            builder: (dayHeaderCtx) => InkWell(
+                              key: const ValueKey(
+                                'calendar_day_header_picker',
                               ),
-                            ),
-                            if (lunarText != null)
-                              Container(
+                              borderRadius: BorderRadius.circular(
+                                DesktopWebTokens.radiusSm,
+                              ),
+                              onTap: () => _pickToolbarDate(dayHeaderCtx),
+                              child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
+                                  horizontal: 4,
                                   vertical: 2,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: tokens.accentSoft,
-                                  borderRadius: BorderRadius.circular(
-                                    DesktopWebTokens.radiusPill,
-                                  ),
-                                ),
-                                child: Text(
-                                  lunarText,
-                                  style: tokens.captionStyle.copyWith(
-                                    color: tokens.accent,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        locale == AppLocale.en
-                            ? '${timedEvents.length} scheduled · ${allDayEvents.length} all-day'
-                            : '${timedEvents.length} 项定时 · ${allDayEvents.length} 项全天',
-                        style: tokens.captionStyle,
-                      ),
-                    ],
-                  ),
-                  if (allDayEvents.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final e in allDayEvents)
-                          InkWell(
-                            onTap: () => _openEventSheet(e),
-                            borderRadius: BorderRadius.circular(
-                              DesktopWebTokens.radiusXs,
-                            ),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: e.color.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(
-                                  DesktopWebTokens.radiusXs,
-                                ),
-                                border: Border(
-                                  left: BorderSide(color: e.color, width: 3),
-                                ),
-                              ),
-                              child: Text(
-                                CalendarEventDisplayText.resolveTitle(e),
-                                style: tokens.captionStyle.copyWith(
-                                  color: tokens.textPrimary,
-                                  decoration: e.isCompleted
-                                      ? TextDecoration.lineThrough
-                                      : null,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      _formatDateSummary(
+                                        _selectedDate,
+                                        locale,
+                                      ),
+                                      style: tokens.pageTitleStyle.copyWith(
+                                        fontSize: 16,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.keyboard_arrow_down_rounded,
+                                      size: 16,
+                                      color: tokens.textMuted,
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
                           ),
-                      ],
+                          if (lunarText != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.accentSoft,
+                                borderRadius: BorderRadius.circular(
+                                  DesktopWebTokens.radiusPill,
+                                ),
+                              ),
+                              child: Text(
+                                lunarText,
+                                style: tokens.captionStyle.copyWith(
+                                  color: tokens.accent,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      locale == AppLocale.en
+                          ? '${timedEvents.length} scheduled · ${allDayEvents.length} all-day'
+                          : '${timedEvents.length} 项定时 · ${allDayEvents.length} 项全天',
+                      style: tokens.captionStyle,
+                    ),
+                    const SizedBox(width: 8),
+                    Tooltip(
+                      message: locale == AppLocale.en
+                          ? 'Add event on this day'
+                          : '为该日添加日程',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(
+                          DesktopWebTokens.radiusXs,
+                        ),
+                        onTap: () => _createEvent(date: _selectedDate),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.accentSoft,
+                            borderRadius: BorderRadius.circular(
+                              DesktopWebTokens.radiusXs,
+                            ),
+                            border: Border.all(
+                              color: tokens.accentBorder,
+                              width: DesktopWebTokens.hairlineWidth,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.add_rounded,
+                                size: 14,
+                                color: tokens.accent,
+                              ),
+                              const SizedBox(width: 2),
+                              Text(
+                                locale == AppLocale.en ? 'Add' : '新建',
+                                style: tokens.captionStyle.copyWith(
+                                  color: tokens.accent,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ],
-                ],
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                controller: _timelineScrollCtrl,
-                child: SizedBox(
-                  height: 24 * _hourRowHeight,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                ),
+                if (allDayEvents.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
-                      SizedBox(
+                      for (final e in allDayEvents)
+                        InkWell(
+                          onTap: () => _openEventSheet(e),
+                          borderRadius: BorderRadius.circular(
+                            DesktopWebTokens.radiusXs,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: e.color.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(
+                                DesktopWebTokens.radiusXs,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 3,
+                                  height: 12,
+                                  decoration: BoxDecoration(
+                                    color: e.color,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  CalendarEventDisplayText.resolveTitle(e),
+                                  style: tokens.captionStyle.copyWith(
+                                    color: tokens.textPrimary,
+                                    decoration: e.isCompleted
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _timelineScrollCtrl,
+              child: SizedBox(
+                height: 24 * _hourRowHeight,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    RepaintBoundary(
+                      child: SizedBox(
                         width: 62,
                         child: Column(
                           children: [
@@ -1968,28 +2200,27 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                           ],
                         ),
                       ),
-                      Expanded(
-                        child: _HourlyEventColumn(
-                          day: _selectedDate,
-                          isSelected: false,
-                          isToday: _isSameCivilDay(_selectedDate, today),
-                          now: now,
-                          hourHeight: _hourRowHeight,
-                          timedEvents: timedEvents,
-                          tokens: tokens,
-                          showExtendedDetails: true,
-                          onSelectDay: (_) {},
-                          onTapEvent: _openEventSheet,
-                          onDoubleTapEmpty: (d) => _createEvent(date: d),
-                        ),
+                    ),
+                    Expanded(
+                      child: _HourlyEventColumn(
+                        day: _selectedDate,
+                        isSelected: false,
+                        isToday: _isSameCivilDay(_selectedDate, today),
+                        now: now,
+                        hourHeight: _hourRowHeight,
+                        timedEvents: timedEvents,
+                        tokens: tokens,
+                        showExtendedDetails: true,
+                        onSelectDay: (_) {},
+                        onTapEvent: _openEventSheet,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -2441,11 +2672,41 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  isEn
-                      ? '${_weekdayName(_selectedDate.weekday, locale)}, ${I18nDateFormat.monthDay(_selectedDate)}'
-                      : '${_selectedDate.month}月${_selectedDate.day}日 · ${_weekdayName(_selectedDate.weekday, locale)}',
-                  style: tokens.heroTitleStyle.copyWith(fontSize: 20),
+                Builder(
+                  builder: (inspDateCtx) => InkWell(
+                    key: const ValueKey('calendar_inspector_date_picker'),
+                    borderRadius: BorderRadius.circular(
+                      DesktopWebTokens.radiusSm,
+                    ),
+                    onTap: () => _pickToolbarDate(inspDateCtx),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              isEn
+                                  ? '${_weekdayName(_selectedDate.weekday, locale)}, ${I18nDateFormat.monthDay(_selectedDate)}'
+                                  : '${_selectedDate.month}月${_selectedDate.day}日 · ${_weekdayName(_selectedDate.weekday, locale)}',
+                              style: tokens.heroTitleStyle.copyWith(
+                                fontSize: 20,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 18,
+                            color: tokens.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
                 if (showLunar && lunarDisplayParts.isNotEmpty) ...[
                   const SizedBox(height: 4),
@@ -2800,91 +3061,109 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        isEn ? 'Day Agenda' : '当日议程',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tokens.cardTitleStyle.copyWith(fontSize: 14),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: tokens.mutedSurface,
-                        borderRadius: BorderRadius.circular(
-                          DesktopWebTokens.radiusPill,
-                        ),
-                      ),
-                      child: Text(
-                        '${events.length}',
-                        style: tokens.captionStyle,
-                      ),
-                    ),
-                    const Spacer(),
-                    InkWell(
-                      onTap: () => setState(() {
-                        _showQuickTodoInput = !_showQuickTodoInput;
-                        if (_showQuickTodoInput) {
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) _quickTodoFocus.requestFocus();
-                          });
-                        }
-                      }),
-                      borderRadius: BorderRadius.circular(
-                        DesktopWebTokens.radiusXs,
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: tokens.mutedSurface,
-                          borderRadius: BorderRadius.circular(
-                            DesktopWebTokens.radiusXs,
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              isEn ? 'Day Agenda' : '当日议程',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tokens.cardTitleStyle.copyWith(
+                                fontSize: 14,
+                              ),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          isEn ? '+ Task' : '+ 待办',
-                          style: tokens.captionStyle.copyWith(
-                            color: tokens.textPrimary,
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tokens.mutedSurface,
+                              borderRadius: BorderRadius.circular(
+                                DesktopWebTokens.radiusPill,
+                              ),
+                            ),
+                            child: Text(
+                              '${events.length}',
+                              style: tokens.captionStyle,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 4),
-                    InkWell(
-                      onTap: () => _createEvent(date: _selectedDate),
-                      borderRadius: BorderRadius.circular(
-                        DesktopWebTokens.radiusXs,
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: tokens.accentSoft,
-                          borderRadius: BorderRadius.circular(
-                            DesktopWebTokens.radiusXs,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          InkWell(
+                            onTap: () => setState(() {
+                              _showQuickTodoInput = !_showQuickTodoInput;
+                              if (_showQuickTodoInput) {
+                                WidgetsBinding.instance.addPostFrameCallback((_) {
+                                  if (mounted) _quickTodoFocus.requestFocus();
+                                });
+                              }
+                            }),
+                            borderRadius: BorderRadius.circular(
+                              DesktopWebTokens.radiusXs,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.mutedSurface,
+                                borderRadius: BorderRadius.circular(
+                                  DesktopWebTokens.radiusXs,
+                                ),
+                              ),
+                              child: Text(
+                                isEn ? '+ Task' : '+ 待办',
+                                style: tokens.captionStyle.copyWith(
+                                  color: tokens.textPrimary,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                        child: Text(
-                          isEn ? '+ Event' : '+ 日程',
-                          style: tokens.captionStyle.copyWith(
-                            color: tokens.accent,
+                          const SizedBox(width: 4),
+                          InkWell(
+                            onTap: () => _createEvent(date: _selectedDate),
+                            borderRadius: BorderRadius.circular(
+                              DesktopWebTokens.radiusXs,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tokens.accentSoft,
+                                borderRadius: BorderRadius.circular(
+                                  DesktopWebTokens.radiusXs,
+                                ),
+                              ),
+                              child: Text(
+                                isEn ? '+ Event' : '+ 日程',
+                                style: tokens.captionStyle.copyWith(
+                                  color: tokens.accent,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
 
                 if (_showQuickTodoInput) ...[
@@ -3135,179 +3414,195 @@ class _MonthDayCellState extends State<_MonthDayCell> {
               ? tokens.mutedSurface
               : Colors.transparent);
 
-    return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => widget.onSelectDay(day),
-        onDoubleTap: () => widget.onCreateForDay(day),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: bgColor,
-            border: widget.isSelected
-                ? Border.all(color: tokens.accent, width: 1.0)
-                : baseBorder,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Day number + holiday badge + lunar/festival tag + hover '+'
-              Row(
-                children: [
-                  Container(
-                    width: 22,
-                    height: 22,
-                    alignment: Alignment.center,
-                    decoration: widget.isToday
-                        ? BoxDecoration(
-                            color: tokens.accent,
-                            shape: BoxShape.circle,
-                          )
-                        : null,
-                    child: Text(
-                      '${day.day}',
-                      style: tokens.bodyStyle.copyWith(
-                        fontSize: 12.5,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: widget.isToday
-                            ? tokens.accentForeground
-                            : widget.isInCurrentMonth
-                            ? (widget.isSelected
-                                  ? tokens.accent
-                                  : tokens.textPrimary)
-                            : tokens.textMuted,
+    return RepaintBoundary(
+      child: MouseRegion(
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => widget.onSelectDay(day),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: widget.isSelected
+                  ? BorderRadius.circular(DesktopWebTokens.radiusXs)
+                  : null,
+              border: widget.isSelected
+                  ? Border.all(
+                      color: tokens.accent,
+                      width: DesktopWebTokens.hairlineWidth,
+                    )
+                  : baseBorder,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Day number + holiday badge + lunar/festival tag + hover '+'
+                Row(
+                  children: [
+                    Container(
+                      width: 22,
+                      height: 22,
+                      alignment: Alignment.center,
+                      decoration: widget.isToday
+                          ? BoxDecoration(
+                              color: tokens.accent,
+                              shape: BoxShape.circle,
+                            )
+                          : null,
+                      child: Text(
+                        '${day.day}',
+                        style: tokens.bodyStyle.copyWith(
+                          fontSize: 12.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: widget.isToday
+                              ? tokens.accentForeground
+                              : widget.isInCurrentMonth
+                              ? (widget.isSelected
+                                    ? tokens.accent
+                                    : tokens.textPrimary)
+                              : tokens.textMuted,
+                        ),
                       ),
                     ),
-                  ),
-                  if (widget.isHoliday || widget.isWorkMakeupDay) ...[
-                    const SizedBox(width: 2),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 3,
-                        vertical: 0.5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: (widget.isHoliday
-                                ? tokens.success
-                                : tokens.warning)
-                            .withValues(
-                              alpha: widget.isInCurrentMonth
-                                  ? (tokens.isDark ? 0.22 : 0.14)
-                                  : 0.08,
-                            ),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        widget.isHoliday
-                            ? AlmanacUiCopy.holidayTag
-                            : AlmanacUiCopy.makeupWorkdayTag,
-                        style: tokens.captionStyle.copyWith(
-                          fontSize: 9.0,
-                          height: 1.1,
+                    if (widget.isHoliday || widget.isWorkMakeupDay) ...[
+                      const SizedBox(width: 2),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 3,
+                          vertical: 0.5,
+                        ),
+                        decoration: BoxDecoration(
                           color: (widget.isHoliday
                                   ? tokens.success
                                   : tokens.warning)
                               .withValues(
-                                alpha: widget.isInCurrentMonth ? 1.0 : 0.65,
+                                alpha: widget.isInCurrentMonth
+                                    ? (tokens.isDark ? 0.22 : 0.14)
+                                    : 0.08,
                               ),
+                          borderRadius: BorderRadius.circular(4),
                         ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 3),
-                  if (widget.lunarTag != null)
-                    Expanded(
-                      child: Text(
-                        widget.lunarTag!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: tokens.captionStyle.copyWith(
-                          fontSize: 10.5,
-                          color: widget.isLunarHighlighted
-                              ? tokens.accent
-                              : (widget.isInCurrentMonth
-                                    ? tokens.textMuted
-                                    : tokens.textMuted.withValues(alpha: 0.55)),
-                        ),
-                      ),
-                    )
-                  else
-                    const Spacer(),
-                  if (_hovered)
-                    InkWell(
-                      onTap: () => widget.onCreateForDay(day),
-                      borderRadius: BorderRadius.circular(4),
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 2),
-                        child: Icon(
-                          Icons.add_rounded,
-                          size: 14,
-                          color: tokens.textMuted,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    if (constraints.maxHeight < 18 ||
-                        widget.events.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    const pillHeight = 17.0;
-                    const gap = 2.0;
-                    final maxSlots =
-                        ((constraints.maxHeight + gap) / (pillHeight + gap))
-                            .floor()
-                            .clamp(0, 4);
-                    if (maxSlots == 0) return const SizedBox.shrink();
-
-                    final hasOverflow = widget.events.length > maxSlots;
-                    final visibleCount = hasOverflow
-                        ? (maxSlots - 1).clamp(0, widget.events.length)
-                        : widget.events.length.clamp(0, maxSlots);
-                    final remaining = widget.events.length - visibleCount;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < visibleCount; i++) ...[
-                          if (i > 0) const SizedBox(height: gap),
-                          _MonthEventPill(
-                            event: widget.events[i],
-                            tokens: tokens,
-                            dimmed: !widget.isInCurrentMonth,
-                            onTap: () {
-                              widget.onSelectDay(day);
-                              widget.onTapEvent(widget.events[i]);
-                            },
+                        child: Text(
+                          widget.isHoliday
+                              ? AlmanacUiCopy.holidayTag
+                              : AlmanacUiCopy.makeupWorkdayTag,
+                          style: tokens.captionStyle.copyWith(
+                            fontSize: 9.0,
+                            height: 1.1,
+                            color: (widget.isHoliday
+                                    ? tokens.success
+                                    : tokens.warning)
+                                .withValues(
+                                  alpha: widget.isInCurrentMonth ? 1.0 : 0.65,
+                                ),
                           ),
-                        ],
-                        if (hasOverflow && remaining > 0) ...[
-                          const SizedBox(height: gap),
-                          Text(
-                            widget.locale == AppLocale.en
-                                ? '+$remaining more'
-                                : '+$remaining 项',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tokens.captionStyle.copyWith(
-                              fontSize: 10,
-                              color: tokens.textMuted,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 3),
+                    if (widget.lunarTag != null)
+                      Expanded(
+                        child: Text(
+                          widget.lunarTag!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.right,
+                          style: tokens.captionStyle.copyWith(
+                            fontSize: 10.5,
+                            color: widget.isLunarHighlighted
+                                ? tokens.accent
+                                : (widget.isInCurrentMonth
+                                      ? tokens.textMuted
+                                      : tokens.textMuted.withValues(
+                                          alpha: 0.55,
+                                        )),
+                          ),
+                        ),
+                      )
+                    else
+                      const Spacer(),
+                    if (_hovered || widget.isSelected)
+                      Tooltip(
+                        message: widget.locale == AppLocale.en
+                            ? 'Add event'
+                            : '添加日程',
+                        child: InkWell(
+                          onTap: () => widget.onCreateForDay(day),
+                          borderRadius: BorderRadius.circular(4),
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 2),
+                            child: Icon(
+                              Icons.add_rounded,
+                              size: 14,
+                              color: widget.isSelected
+                                  ? tokens.accent
+                                  : tokens.textMuted,
                             ),
                           ),
-                        ],
-                      ],
-                    );
-                  },
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 3),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      if (constraints.maxHeight < 18 ||
+                          widget.events.isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      const pillHeight = 17.0;
+                      const gap = 2.0;
+                      final maxSlots =
+                          ((constraints.maxHeight + gap) / (pillHeight + gap))
+                              .floor()
+                              .clamp(0, 4);
+                      if (maxSlots == 0) return const SizedBox.shrink();
+
+                      final hasOverflow = widget.events.length > maxSlots;
+                      final visibleCount = hasOverflow
+                          ? (maxSlots - 1).clamp(0, widget.events.length)
+                          : widget.events.length.clamp(0, maxSlots);
+                      final remaining = widget.events.length - visibleCount;
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var i = 0; i < visibleCount; i++) ...[
+                            if (i > 0) const SizedBox(height: gap),
+                            _MonthEventPill(
+                              event: widget.events[i],
+                              tokens: tokens,
+                              dimmed: !widget.isInCurrentMonth,
+                              onTap: () {
+                                widget.onSelectDay(day);
+                                widget.onTapEvent(widget.events[i]);
+                              },
+                            ),
+                          ],
+                          if (hasOverflow && remaining > 0) ...[
+                            const SizedBox(height: gap),
+                            Text(
+                              widget.locale == AppLocale.en
+                                  ? '+$remaining more'
+                                  : '+$remaining 项',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tokens.captionStyle.copyWith(
+                                fontSize: 10,
+                                color: tokens.textMuted,
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -3340,32 +3635,42 @@ class _MonthEventPill extends StatelessWidget {
       borderRadius: BorderRadius.circular(4),
       child: Container(
         height: 17,
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.only(left: 2, right: 4),
         decoration: BoxDecoration(
           color: event.color.withValues(
             alpha: (tokens.isDark ? 0.22 : 0.13) * alphaFactor,
           ),
           borderRadius: BorderRadius.circular(4),
-          border: Border(
-            left: BorderSide(
-              color: event.color.withValues(alpha: alphaFactor),
-              width: 2.5,
-            ),
-          ),
         ),
-        alignment: Alignment.centerLeft,
-        child: Text(
-          display,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: tokens.captionStyle.copyWith(
-            fontSize: 10.5,
-            height: 1.15,
-            color: tokens.textPrimary.withValues(
-              alpha: event.isCompleted ? 0.55 : alphaFactor,
+        child: Row(
+          children: [
+            Container(
+              width: 2.5,
+              height: 11,
+              decoration: BoxDecoration(
+                color: event.color.withValues(alpha: alphaFactor),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-            decoration: event.isCompleted ? TextDecoration.lineThrough : null,
-          ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                display,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tokens.captionStyle.copyWith(
+                  fontSize: 10.5,
+                  height: 1.15,
+                  color: tokens.textPrimary.withValues(
+                    alpha: event.isCompleted ? 0.55 : alphaFactor,
+                  ),
+                  decoration: event.isCompleted
+                      ? TextDecoration.lineThrough
+                      : null,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -3399,20 +3704,67 @@ class _AllDayMiniColumn extends StatelessWidget {
             decoration: BoxDecoration(
               color: e.color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(3),
-              border: Border(left: BorderSide(color: e.color, width: 2.5)),
             ),
-            child: Text(
-              CalendarEventDisplayText.resolveTitle(e),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tokens.captionStyle.copyWith(
-                fontSize: 10,
-                color: tokens.textPrimary,
-              ),
+            child: Row(
+              children: [
+                Container(
+                  width: 2.5,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: e.color,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    CalendarEventDisplayText.resolveTitle(e),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tokens.captionStyle.copyWith(
+                      fontSize: 10,
+                      color: tokens.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _TimelineHourRow extends StatelessWidget {
+  final double height;
+  final bool showTopBorder;
+  final DesktopWebTokens tokens;
+
+  const _TimelineHourRow({
+    required this.height,
+    required this.showTopBorder,
+    required this.tokens,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return RepaintBoundary(
+      child: Container(
+        height: height,
+        decoration: showTopBorder
+            ? BoxDecoration(
+                border: Border(
+                  top: BorderSide(
+                    color: tokens.hairlineBorder.withValues(
+                      alpha: tokens.hairlineBorder.a * 0.7,
+                    ),
+                    width: DesktopWebTokens.hairlineWidth,
+                  ),
+                ),
+              )
+            : null,
+      ),
     );
   }
 }
@@ -3428,7 +3780,6 @@ class _HourlyEventColumn extends StatelessWidget {
   final bool showExtendedDetails;
   final ValueChanged<DateTime> onSelectDay;
   final ValueChanged<CalendarEvent> onTapEvent;
-  final ValueChanged<DateTime> onDoubleTapEmpty;
 
   const _HourlyEventColumn({
     required this.day,
@@ -3441,7 +3792,6 @@ class _HourlyEventColumn extends StatelessWidget {
     this.showExtendedDetails = false,
     required this.onSelectDay,
     required this.onTapEvent,
-    required this.onDoubleTapEmpty,
   });
 
   double _durationHours(CalendarEvent event) {
@@ -3469,7 +3819,6 @@ class _HourlyEventColumn extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onTap: day == null ? null : () => onSelectDay(day!),
-      onDoubleTap: day == null ? null : () => onDoubleTapEmpty(day!),
       child: Container(
         decoration: BoxDecoration(
           color: isSelected
@@ -3491,20 +3840,10 @@ class _HourlyEventColumn extends StatelessWidget {
                 Column(
                   children: [
                     for (var h = 0; h < 24; h++)
-                      Container(
+                      _TimelineHourRow(
                         height: hourHeight,
-                        decoration: h > 0
-                            ? BoxDecoration(
-                                border: Border(
-                                  top: BorderSide(
-                                    color: tokens.hairlineBorder.withValues(
-                                      alpha: tokens.hairlineBorder.a * 0.7,
-                                    ),
-                                    width: DesktopWebTokens.hairlineWidth,
-                                  ),
-                                ),
-                              )
-                            : null,
+                        showTopBorder: h > 0,
+                        tokens: tokens,
                       ),
                   ],
                 ),
@@ -3595,46 +3934,60 @@ class _HourlyEventColumn extends StatelessWidget {
           decoration: BoxDecoration(
             color: event.color.withValues(alpha: tokens.isDark ? 0.28 : 0.16),
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-            border: Border(left: BorderSide(color: event.color, width: 3)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '$timeStr $title',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: tokens.captionStyle.copyWith(
-                        fontSize: 11,
-                        color: tokens.textPrimary,
-                        decoration: event.isCompleted
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
-                    ),
-                  ),
-                  if (event.hasConflict)
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      size: 12,
-                      color: tokens.warning,
-                    ),
-                ],
-              ),
-              if (showExtendedDetails && height >= 40 && sub != null)
-                Text(
-                  sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tokens.captionStyle.copyWith(
-                    fontSize: 10.5,
-                    color: tokens.textSecondary,
-                  ),
+              Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: event.color,
+                  borderRadius: BorderRadius.circular(2),
                 ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '$timeStr $title',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tokens.captionStyle.copyWith(
+                              fontSize: 11,
+                              color: tokens.textPrimary,
+                              decoration: event.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
+                            ),
+                          ),
+                        ),
+                        if (event.hasConflict)
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 12,
+                            color: tokens.warning,
+                          ),
+                      ],
+                    ),
+                    if (showExtendedDetails && height >= 40 && sub != null)
+                      Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tokens.captionStyle.copyWith(
+                          fontSize: 10.5,
+                          color: tokens.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -4019,4 +4372,572 @@ class _YearDayCellMeta {
     required this.holidayTitle,
     required this.tagText,
   });
+}
+
+class _CalendarAnchoredPopoverRoute<T> extends PopupRoute<T> {
+  final Rect anchorRect;
+  final Size overlaySize;
+  final double popoverWidth;
+  final double popoverMaxHeight;
+  final DesktopWebTokens tokens;
+  final Key? popoverKey;
+  final String _barrierLabel;
+  final Widget Function(BuildContext routeCtx) builder;
+
+  _CalendarAnchoredPopoverRoute({
+    required this.anchorRect,
+    required this.overlaySize,
+    required this.popoverWidth,
+    required this.popoverMaxHeight,
+    required this.tokens,
+    this.popoverKey,
+    required String barrierLabel,
+    required this.builder,
+  }) : _barrierLabel = barrierLabel;
+
+  @override
+  Color get barrierColor => Colors.transparent;
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String get barrierLabel => _barrierLabel;
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 120);
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    const edgePadding = 8.0;
+    const gap = 4.0;
+    final clampedWidth = math.min(
+      popoverWidth,
+      math.max(200.0, overlaySize.width - edgePadding * 2),
+    );
+    final left = anchorRect.left.clamp(
+      edgePadding,
+      math.max(edgePadding, overlaySize.width - clampedWidth - edgePadding),
+    ).toDouble();
+    final spaceBelow =
+        overlaySize.height - anchorRect.bottom - gap - edgePadding;
+    final spaceAbove = anchorRect.top - gap - edgePadding;
+    final showAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
+    final availHeight = math.max(
+      180.0,
+      math.min(popoverMaxHeight, showAbove ? spaceAbove : spaceBelow),
+    );
+    final top = showAbove
+        ? math.max(edgePadding, anchorRect.top - gap - availHeight)
+        : anchorRect.bottom + gap;
+
+    return Stack(
+      children: [
+        Positioned(
+          left: left,
+          top: top,
+          width: clampedWidth,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: availHeight),
+            child: FadeTransition(
+              opacity: animation,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Container(
+                  key: popoverKey,
+                  decoration: tokens.menuDecoration(
+                    radius: DesktopWebTokens.radiusLg,
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(
+                      DesktopWebTokens.radiusLg,
+                    ),
+                    child: builder(context),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+enum _GregorianPopoverTab { day, month, year }
+
+class _CalendarGregorianPopoverBody extends StatefulWidget {
+  final DateTime initialDate;
+  final bool startInYearMode;
+  final AppLocale locale;
+  final DesktopWebTokens tokens;
+  final ValueChanged<DateTime> onSelect;
+
+  const _CalendarGregorianPopoverBody({
+    required this.initialDate,
+    required this.startInYearMode,
+    required this.locale,
+    required this.tokens,
+    required this.onSelect,
+  });
+
+  @override
+  State<_CalendarGregorianPopoverBody> createState() =>
+      _CalendarGregorianPopoverBodyState();
+}
+
+class _CalendarGregorianPopoverBodyState
+    extends State<_CalendarGregorianPopoverBody> {
+  static const int _minYear = 1900;
+  static const int _maxYear = 2099;
+  static const double _yearGridHeight = 236.0;
+  static const double _yearRowExtent = 32.0;
+  static const double _yearRowSpacing = 6.0;
+  static const double _yearRowPitch = _yearRowExtent + _yearRowSpacing;
+
+  late _GregorianPopoverTab _tab;
+  late int _viewYear;
+  late int _viewMonth;
+  late ScrollController _yearGridCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = widget.startInYearMode
+        ? _GregorianPopoverTab.year
+        : _GregorianPopoverTab.day;
+    _viewYear = widget.initialDate.year.clamp(_minYear, _maxYear);
+    _viewMonth = widget.initialDate.month;
+    _yearGridCtrl = ScrollController(
+      initialScrollOffset: _yearScrollOffset(_viewYear),
+    );
+  }
+
+  @override
+  void dispose() {
+    _yearGridCtrl.dispose();
+    super.dispose();
+  }
+
+  double _yearScrollOffset(int year) {
+    final totalRows = ((_maxYear - _minYear + 1) + 3) ~/ 4;
+    final maxScroll = math.max(
+      0.0,
+      totalRows * _yearRowPitch - _yearRowSpacing - _yearGridHeight,
+    );
+    final row = (year.clamp(_minYear, _maxYear) - _minYear) ~/ 4;
+    return (row * _yearRowPitch - (_yearGridHeight - _yearRowExtent) / 2)
+        .clamp(0.0, maxScroll);
+  }
+
+  void _openYearTab() {
+    _yearGridCtrl.dispose();
+    _yearGridCtrl = ScrollController(
+      initialScrollOffset: _yearScrollOffset(_viewYear),
+    );
+    setState(() => _tab = _GregorianPopoverTab.year);
+  }
+
+  void _jumpToDecade(int decade) {
+    if (!_yearGridCtrl.hasClients) return;
+    final row = ((decade - _minYear).clamp(0, 199)) ~/ 4;
+    final target = (row * _yearRowPitch - 6.0).clamp(
+      0.0,
+      _yearGridCtrl.position.maxScrollExtent,
+    );
+    _yearGridCtrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 160),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _stepMonth(int delta) {
+    final shifted = DateTime(_viewYear, _viewMonth + delta, 1);
+    if (shifted.year < _minYear || shifted.year > _maxYear) return;
+    setState(() {
+      _viewYear = shifted.year;
+      _viewMonth = shifted.month;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = widget.tokens;
+    final isEn = widget.locale == AppLocale.en;
+    final today = DateTime.now();
+    final todayOnly = DateTime(today.year, today.month, today.day);
+    final activeDecade = (_viewYear ~/ 10) * 10;
+
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _PopoverChipBtn(
+                key: const ValueKey('calendar_popover_year_toggle'),
+                label: isEn ? '$_viewYear' : '$_viewYear年',
+                selected: _tab == _GregorianPopoverTab.year,
+                tokens: tokens,
+                showChevron: true,
+                onTap: () {
+                  if (_tab == _GregorianPopoverTab.year) {
+                    setState(() => _tab = _GregorianPopoverTab.day);
+                  } else {
+                    _openYearTab();
+                  }
+                },
+              ),
+              const SizedBox(width: 6),
+              _PopoverChipBtn(
+                key: const ValueKey('calendar_popover_month_toggle'),
+                label: AlmanacUiCopy.monthHeader(_viewMonth, widget.locale),
+                selected: _tab == _GregorianPopoverTab.month,
+                tokens: tokens,
+                showChevron: true,
+                onTap: () {
+                  setState(() {
+                    _tab = _tab == _GregorianPopoverTab.month
+                        ? _GregorianPopoverTab.day
+                        : _GregorianPopoverTab.month;
+                  });
+                },
+              ),
+              const Spacer(),
+              _PopoverIconBtn(
+                icon: Icons.chevron_left_rounded,
+                tokens: tokens,
+                onTap: () => _stepMonth(-1),
+              ),
+              const SizedBox(width: 2),
+              _PopoverChipBtn(
+                label: isEn ? 'Today' : '今天',
+                selected: false,
+                tokens: tokens,
+                onTap: () => widget.onSelect(todayOnly),
+              ),
+              const SizedBox(width: 2),
+              _PopoverIconBtn(
+                icon: Icons.chevron_right_rounded,
+                tokens: tokens,
+                onTap: () => _stepMonth(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (_tab == _GregorianPopoverTab.year) ...[
+            SizedBox(
+              height: 26,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: 20,
+                separatorBuilder: (_, _) => const SizedBox(width: 4),
+                itemBuilder: (context, idx) {
+                  final decade = _minYear + idx * 10;
+                  return _PopoverChipBtn(
+                    label: '$decade',
+                    selected: decade == activeDecade,
+                    tokens: tokens,
+                    onTap: () => _jumpToDecade(decade),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            SizedBox(
+              height: _yearGridHeight,
+              child: Scrollbar(
+                controller: _yearGridCtrl,
+                thumbVisibility: true,
+                child: GridView.builder(
+                  controller: _yearGridCtrl,
+                  padding: const EdgeInsets.only(right: 6),
+                  itemCount: _maxYear - _minYear + 1,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 4,
+                    mainAxisSpacing: _yearRowSpacing,
+                    crossAxisSpacing: 6,
+                    mainAxisExtent: _yearRowExtent,
+                  ),
+                  itemBuilder: (context, idx) {
+                    final year = _minYear + idx;
+                    return _PopoverChipBtn(
+                      key: ValueKey('calendar_popover_year_$year'),
+                      label: '$year',
+                      selected: year == _viewYear,
+                      tokens: tokens,
+                      centered: true,
+                      onTap: () {
+                        if (widget.startInYearMode) {
+                          final daysInMonth = DateTime(
+                            year,
+                            _viewMonth + 1,
+                            0,
+                          ).day;
+                          widget.onSelect(
+                            DateTime(
+                              year,
+                              _viewMonth,
+                              widget.initialDate.day.clamp(1, daysInMonth),
+                            ),
+                          );
+                        } else {
+                          setState(() {
+                            _viewYear = year;
+                            _tab = _GregorianPopoverTab.month;
+                          });
+                        }
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+          ] else if (_tab == _GregorianPopoverTab.month) ...[
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: 12,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+                mainAxisExtent: 36,
+              ),
+              itemBuilder: (context, idx) {
+                final m = idx + 1;
+                return _PopoverChipBtn(
+                  key: ValueKey('calendar_popover_month_$m'),
+                  label: AlmanacUiCopy.monthHeader(m, widget.locale),
+                  selected: m == _viewMonth,
+                  tokens: tokens,
+                  centered: true,
+                  onTap: () {
+                    setState(() {
+                      _viewMonth = m;
+                      _tab = _GregorianPopoverTab.day;
+                    });
+                  },
+                );
+              },
+            ),
+          ] else ...[
+            _buildSolarDayGrid(tokens, isEn, todayOnly),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSolarDayGrid(
+    DesktopWebTokens tokens,
+    bool isEn,
+    DateTime todayOnly,
+  ) {
+    final firstOfMonth = DateTime(_viewYear, _viewMonth, 1);
+    final leading = (firstOfMonth.weekday - DateTime.monday) % 7;
+    final daysInMonth = DateTime(_viewYear, _viewMonth + 1, 0).day;
+    final rows = ((leading + daysInMonth + 6) ~/ 7).clamp(5, 6);
+    const weekdaysEn = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    const weekdaysZh = ['一', '二', '三', '四', '五', '六', '日'];
+    final labels = isEn ? weekdaysEn : weekdaysZh;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            for (final label in labels)
+              Expanded(
+                child: Center(
+                  child: Text(
+                    label,
+                    style: tokens.captionStyle.copyWith(
+                      fontSize: 11,
+                      color: tokens.textMuted,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (var r = 0; r < rows; r++)
+          Padding(
+            padding: EdgeInsets.only(bottom: r == rows - 1 ? 0 : 4),
+            child: Row(
+              children: [
+                for (var c = 0; c < 7; c++)
+                  Expanded(
+                    child: Builder(
+                      builder: (_) {
+                        final dayNum = r * 7 + c - leading + 1;
+                        if (dayNum < 1 || dayNum > daysInMonth) {
+                          return const SizedBox(height: 30);
+                        }
+                        final date = DateTime(_viewYear, _viewMonth, dayNum);
+                        final isSel =
+                            date.year == widget.initialDate.year &&
+                            date.month == widget.initialDate.month &&
+                            date.day == widget.initialDate.day;
+                        final isToday = date == todayOnly;
+                        return InkWell(
+                          key: ValueKey(
+                            'calendar_popover_day_${date.year}-${date.month}-${date.day}',
+                          ),
+                          onTap: () => widget.onSelect(date),
+                          borderRadius: BorderRadius.circular(
+                            DesktopWebTokens.radiusXs,
+                          ),
+                          child: Container(
+                            height: 30,
+                            margin: const EdgeInsets.symmetric(horizontal: 1),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: isToday
+                                  ? tokens.accent
+                                  : (isSel
+                                        ? tokens.accentSoft
+                                        : Colors.transparent),
+                              borderRadius: BorderRadius.circular(
+                                DesktopWebTokens.radiusXs,
+                              ),
+                              border: isSel && !isToday
+                                  ? Border.all(
+                                      color: tokens.accentBorder,
+                                      width: DesktopWebTokens.hairlineWidth,
+                                    )
+                                  : null,
+                            ),
+                            child: Text(
+                              '$dayNum',
+                              style: tokens.captionStyle.copyWith(
+                                color: isToday
+                                    ? tokens.accentForeground
+                                    : (isSel
+                                          ? tokens.accent
+                                          : tokens.textPrimary),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _PopoverChipBtn extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final bool showChevron;
+  final bool centered;
+  final DesktopWebTokens tokens;
+  final VoidCallback onTap;
+
+  const _PopoverChipBtn({
+    super.key,
+    required this.label,
+    required this.selected,
+    this.showChevron = false,
+    this.centered = false,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        alignment: centered ? Alignment.center : null,
+        decoration: BoxDecoration(
+          color: selected ? tokens.accentSoft : tokens.mutedSurface,
+          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+          border: Border.all(
+            color: selected ? tokens.accentBorder : tokens.hairlineBorder,
+            width: DesktopWebTokens.hairlineWidth,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: centered ? MainAxisSize.max : MainAxisSize.min,
+          mainAxisAlignment: centered
+              ? MainAxisAlignment.center
+              : MainAxisAlignment.start,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: tokens.captionStyle.copyWith(
+                  color: selected ? tokens.accent : tokens.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (showChevron) ...[
+              const SizedBox(width: 2),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 14,
+                color: selected ? tokens.accent : tokens.textMuted,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PopoverIconBtn extends StatelessWidget {
+  final IconData icon;
+  final DesktopWebTokens tokens;
+  final VoidCallback onTap;
+
+  const _PopoverIconBtn({
+    required this.icon,
+    required this.tokens,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+      child: Container(
+        width: 24,
+        height: 24,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: tokens.mutedSurface,
+          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
+          border: Border.all(
+            color: tokens.hairlineBorder,
+            width: DesktopWebTokens.hairlineWidth,
+          ),
+        ),
+        child: Icon(icon, size: 15, color: tokens.textSecondary),
+      ),
+    );
+  }
 }

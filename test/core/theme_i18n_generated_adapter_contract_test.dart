@@ -132,8 +132,8 @@ const _themeOutputs = <String, _LocalizedOutput>{
   ),
   'theme.style.default.name': (zh: '多仪', en: 'Duoyi'),
   'theme.style.default.description': (
-    zh: '简洁原版 · 暖橙基调',
-    en: 'Clean original · warm orange base',
+    zh: '简洁原版 · 清透蓝基调',
+    en: 'Clean original · crisp blue base',
   ),
   'theme.style.re0.name': (zh: '从零开始', en: 'Re:Zero'),
   'theme.style.re0.description': (

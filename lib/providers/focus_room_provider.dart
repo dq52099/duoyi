@@ -231,7 +231,7 @@ class FocusRoomProvider extends ChangeNotifier {
       name: '深度工作自习室',
       description: '适合写作、开发和高强度脑力任务。',
       weeklyTargetSeconds: 8 * 60 * 60,
-      accentColor: 0xFFE53935,
+      accentColor: 0xFF0066D6,
       createdAt: DateTime(2026, 1, 1),
       members: const [
         FocusRoomMemberSeed(

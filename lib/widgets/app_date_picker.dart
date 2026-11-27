@@ -519,7 +519,7 @@ class _AppDatePickerSheetState extends State<_AppDatePickerSheet> {
   }
 }
 
-class _SolarCalendar extends StatelessWidget {
+class _SolarCalendar extends StatefulWidget {
   final DateTime focusedDay;
   final DateTime selectedDay;
   final DateTime firstDay;
@@ -536,6 +536,11 @@ class _SolarCalendar extends StatelessWidget {
     required this.onPageChanged,
   });
 
+  @override
+  State<_SolarCalendar> createState() => _SolarCalendarState();
+}
+
+class _SolarCalendarState extends State<_SolarCalendar> {
   static const _weekdayKeys = <String>[
     'picker.weekday.mon',
     'picker.weekday.tue',
@@ -556,13 +561,72 @@ class _SolarCalendar extends StatelessWidget {
     'weekday.sun',
   ];
 
+  static const _enShortMonths = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  bool _showYearMonthPicker = false;
+  late int _yearPageStart;
+
+  @override
+  void initState() {
+    super.initState();
+    _yearPageStart = _pageStartForYear(widget.focusedDay.year);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SolarCalendar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusedDay.year != oldWidget.focusedDay.year &&
+        (widget.focusedDay.year < _yearPageStart ||
+            widget.focusedDay.year > _yearPageStart + 11)) {
+      _yearPageStart = _pageStartForYear(widget.focusedDay.year);
+    }
+  }
+
+  int _pageStartForYear(int year) {
+    final firstYear = widget.firstDay.year;
+    final lastYear = widget.lastDay.year;
+    final clampedYear = year.clamp(firstYear, lastYear);
+    final rawStart = firstYear + ((clampedYear - firstYear) ~/ 12) * 12;
+    return rawStart.clamp(firstYear, lastYear);
+  }
+
+  DateTime _clampMonth(int year, int month) {
+    final target = DateTime(year, month);
+    final firstMonth = DateTime(widget.firstDay.year, widget.firstDay.month);
+    final lastMonth = DateTime(widget.lastDay.year, widget.lastDay.month);
+    if (target.isBefore(firstMonth)) return firstMonth;
+    if (target.isAfter(lastMonth)) return lastMonth;
+    return target;
+  }
+
+  static String _monthChipLabel(int month) {
+    if (I18n.current == AppLocale.en) {
+      return _enShortMonths[(month - 1).clamp(0, 11)];
+    }
+    return '$month月';
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final theme = Theme.of(context);
-    final month = DateTime(focusedDay.year, focusedDay.month);
-    final firstMonth = DateTime(firstDay.year, firstDay.month);
-    final lastMonth = DateTime(lastDay.year, lastDay.month);
+    final isDark = theme.brightness == Brightness.dark;
+    final month = DateTime(widget.focusedDay.year, widget.focusedDay.month);
+    final firstMonth = DateTime(widget.firstDay.year, widget.firstDay.month);
+    final lastMonth = DateTime(widget.lastDay.year, widget.lastDay.month);
     final canGoPrevious = month.isAfter(firstMonth);
     final canGoNext = month.isBefore(lastMonth);
     final firstOfMonth = DateTime.utc(month.year, month.month, 1);
@@ -574,9 +638,7 @@ class _SolarCalendar extends StatelessWidget {
     final weekdayOrder = CalendarDateNavigation.orderedWeekdays(firstDayOfWeek);
     final leadingBlankCount = (firstOfMonth.weekday - firstDayOfWeek) % 7;
     final calendarFill = Color.alphaBlend(
-      cs.primary.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.06 : 0.025,
-      ),
+      cs.primary.withValues(alpha: isDark ? 0.06 : 0.025),
       cs.surface,
     );
     const rows = 6;
@@ -623,6 +685,17 @@ class _SolarCalendar extends StatelessWidget {
       measure('$day', dayStyle, 6, day: true);
     }
 
+    final headerTextStyle =
+        theme.textTheme.titleMedium?.copyWith(
+          color: cs.onSurface,
+          fontWeight: FontWeight.normal,
+        ) ??
+        TextStyle(
+          color: cs.onSurface,
+          fontSize: 16,
+          fontWeight: FontWeight.normal,
+        );
+
     return DecoratedBox(
       decoration: BoxDecoration(
         color: calendarFill,
@@ -649,7 +722,7 @@ class _SolarCalendar extends StatelessWidget {
                             -1,
                           );
                           if (prev != null) {
-                            onPageChanged(DateTime(prev.year, prev.month));
+                            widget.onPageChanged(DateTime(prev.year, prev.month));
                           }
                         }
                       : null,
@@ -657,18 +730,81 @@ class _SolarCalendar extends StatelessWidget {
                 ),
                 Expanded(
                   child: Center(
-                    child: Text(
-                      I18nDateFormat.yearMonth(month),
-                      style:
-                          theme.textTheme.titleMedium?.copyWith(
-                            color: cs.onSurface,
-                            fontWeight: FontWeight.normal,
-                          ) ??
-                          TextStyle(
-                            color: cs.onSurface,
-                            fontSize: 16,
-                            fontWeight: FontWeight.normal,
+                    child: Semantics(
+                      button: true,
+                      toggled: _showYearMonthPicker,
+                      label: I18nDateFormat.yearMonth(month),
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: BorderRadius.circular(
+                          DesignTokens.radiusPill,
+                        ),
+                        child: InkWell(
+                          key: const ValueKey('solar_picker_ym_toggle'),
+                          borderRadius: BorderRadius.circular(
+                            DesignTokens.radiusPill,
                           ),
+                          onTap: () {
+                            setState(() {
+                              _showYearMonthPicker = !_showYearMonthPicker;
+                              if (_showYearMonthPicker) {
+                                _yearPageStart = _pageStartForYear(month.year);
+                              }
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _showYearMonthPicker
+                                  ? Color.alphaBlend(
+                                      cs.primary.withValues(
+                                        alpha: isDark ? 0.20 : 0.13,
+                                      ),
+                                      cs.surface,
+                                    )
+                                  : cs.surfaceContainerHighest.withValues(
+                                      alpha: isDark ? 0.24 : 0.42,
+                                    ),
+                              borderRadius: BorderRadius.circular(
+                                DesignTokens.radiusPill,
+                              ),
+                              border: Border.all(
+                                color: (_showYearMonthPicker
+                                        ? cs.primary
+                                        : cs.outlineVariant)
+                                    .withValues(
+                                      alpha: _showYearMonthPicker ? 0.34 : 0.24,
+                                    ),
+                                width: 0.45,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    I18nDateFormat.yearMonth(month),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: headerTextStyle,
+                                  ),
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  _showYearMonthPicker
+                                      ? Icons.keyboard_arrow_up_rounded
+                                      : Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: cs.primary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -682,7 +818,7 @@ class _SolarCalendar extends StatelessWidget {
                             1,
                           );
                           if (next != null) {
-                            onPageChanged(DateTime(next.year, next.month));
+                            widget.onPageChanged(DateTime(next.year, next.month));
                           }
                         }
                       : null,
@@ -691,60 +827,283 @@ class _SolarCalendar extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 2),
-            LayoutBuilder(
-              builder: (context, constraints) => SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SizedBox(
-                  width: math.max(constraints.maxWidth, minimumColumnWidth * 7),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Row(
-                        children: [
-                          for (var i = 0; i < 7; i++)
-                            Expanded(
-                              child: Center(
-                                child: _WeekdayLabel(
-                                  label: I18n.tr(
-                                    _weekdayKeys[weekdayOrder[i] - 1],
-                                  ),
-                                  semanticsLabel: I18n.tr(
-                                    _weekdayFullKeys[weekdayOrder[i] - 1],
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      for (var row = 0; row < rows; row++)
+            if (_showYearMonthPicker)
+              _buildYearMonthSelector(
+                context,
+                cs: cs,
+                isDark: isDark,
+                month: month,
+                firstMonth: firstMonth,
+                lastMonth: lastMonth,
+              )
+            else
+              LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: math.max(
+                      constraints.maxWidth,
+                      minimumColumnWidth * 7,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                         Row(
                           children: [
-                            for (var col = 0; col < 7; col++)
+                            for (var i = 0; i < 7; i++)
                               Expanded(
-                                child: _SolarDayCell(
-                                  cell: _dateForCell(
-                                    month: month,
-                                    index: row * 7 + col,
-                                    leadingBlankCount: leadingBlankCount,
+                                child: Center(
+                                  child: _WeekdayLabel(
+                                    label: I18n.tr(
+                                      _weekdayKeys[weekdayOrder[i] - 1],
+                                    ),
+                                    semanticsLabel: I18n.tr(
+                                      _weekdayFullKeys[weekdayOrder[i] - 1],
+                                    ),
                                   ),
-                                  selectedDay: selectedDay,
-                                  firstDay: firstDay,
-                                  lastDay: lastDay,
-                                  onSelected: onDaySelected,
-                                  height: dayHeight,
                                 ),
                               ),
                           ],
                         ),
-                    ],
+                        const SizedBox(height: 4),
+                        for (var row = 0; row < rows; row++)
+                          Row(
+                            children: [
+                              for (var col = 0; col < 7; col++)
+                                Expanded(
+                                  child: _SolarDayCell(
+                                    cell: _dateForCell(
+                                      month: month,
+                                      index: row * 7 + col,
+                                      leadingBlankCount: leadingBlankCount,
+                                    ),
+                                    selectedDay: widget.selectedDay,
+                                    firstDay: widget.firstDay,
+                                    lastDay: widget.lastDay,
+                                    onSelected: widget.onDaySelected,
+                                    height: dayHeight,
+                                  ),
+                                ),
+                            ],
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildYearMonthSelector(
+    BuildContext context, {
+    required ColorScheme cs,
+    required bool isDark,
+    required DateTime month,
+    required DateTime firstMonth,
+    required DateTime lastMonth,
+  }) {
+    final firstYear = widget.firstDay.year;
+    final lastYear = widget.lastDay.year;
+    final pageEnd = math.min(_yearPageStart + 11, lastYear);
+    final canPrevPage = _yearPageStart > firstYear;
+    final canNextPage = pageEnd < lastYear;
+    final selectedFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.20 : 0.13),
+      cs.surface,
+    );
+    final itemFill = cs.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.22 : 0.36,
+    );
+    final pillRadius = BorderRadius.circular(DesignTokens.radiusSm);
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxWidth = constraints.maxWidth;
+        final colCount = maxWidth < 220 ? 3 : 4;
+        const gap = 6.0;
+        final itemWidth = math.max(
+          48.0,
+          (maxWidth - gap * (colCount - 1) - 4.0) / colCount,
+        );
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(2, 6, 2, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    key: const ValueKey('solar_picker_year_prev'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: canPrevPage
+                        ? () => setState(() {
+                            _yearPageStart = math.max(
+                              firstYear,
+                              _yearPageStart - 12,
+                            );
+                          })
+                        : null,
+                    icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                  ),
+                  Text(
+                    '$_yearPageStart–$pageEnd',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: cs.onSurfaceVariant,
+                      fontWeight: FontWeight.normal,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('solar_picker_year_next'),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: canNextPage
+                        ? () => setState(() {
+                            _yearPageStart = math.min(
+                              lastYear,
+                              _yearPageStart + 12,
+                            );
+                          })
+                        : null,
+                    icon: const Icon(Icons.chevron_right_rounded, size: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (var y = _yearPageStart; y <= pageEnd; y++)
+                    SizedBox(
+                      width: itemWidth,
+                      child: Material(
+                        color: Colors.transparent,
+                        borderRadius: pillRadius,
+                        child: InkWell(
+                          key: ValueKey('solar_picker_year_$y'),
+                          borderRadius: pillRadius,
+                          onTap: () {
+                            widget.onPageChanged(_clampMonth(y, month.month));
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: y == month.year ? selectedFill : itemFill,
+                              borderRadius: pillRadius,
+                              border: Border.all(
+                                color: y == month.year
+                                    ? cs.primary.withValues(alpha: 0.34)
+                                    : cs.outlineVariant.withValues(alpha: 0.18),
+                                width: 0.45,
+                              ),
+                            ),
+                            child: Text(
+                              '$y',
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: cs.onSurface,
+                                fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Divider(
+                  height: 1,
+                  thickness: 0.45,
+                  color: cs.outlineVariant.withValues(alpha: 0.24),
+                ),
+              ),
+              Wrap(
+                spacing: gap,
+                runSpacing: gap,
+                children: [
+                  for (var m = 1; m <= 12; m++)
+                    Builder(
+                      builder: (context) {
+                        final candidate = DateTime(month.year, m);
+                        final enabled =
+                            !candidate.isBefore(firstMonth) &&
+                            !candidate.isAfter(lastMonth);
+                        final isCurrent = m == month.month;
+                        return SizedBox(
+                          width: itemWidth,
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: pillRadius,
+                            child: InkWell(
+                              key: ValueKey('solar_picker_month_$m'),
+                              borderRadius: pillRadius,
+                              onTap: enabled
+                                  ? () {
+                                      widget.onPageChanged(candidate);
+                                      setState(
+                                        () => _showYearMonthPicker = false,
+                                      );
+                                    }
+                                  : null,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 7,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: isCurrent
+                                      ? selectedFill
+                                      : (enabled
+                                            ? itemFill
+                                            : Colors.transparent),
+                                  borderRadius: pillRadius,
+                                  border: Border.all(
+                                    color: isCurrent
+                                        ? cs.primary.withValues(alpha: 0.34)
+                                        : cs.outlineVariant.withValues(
+                                            alpha: enabled ? 0.18 : 0.08,
+                                          ),
+                                    width: 0.45,
+                                  ),
+                                ),
+                                child: Text(
+                                  _monthChipLabel(m),
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: enabled
+                                        ? cs.onSurface
+                                        : cs.onSurface.withValues(alpha: 0.32),
+                                    fontWeight: FontWeight.normal,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

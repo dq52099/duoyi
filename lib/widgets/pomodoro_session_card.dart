@@ -39,7 +39,7 @@ class PomodoroSessionCard extends StatelessWidget {
     final time = I18nDateFormat.time(session.startTime);
     final isFocus = session.type == PomodoroType.focus;
     final color = isFocus
-        ? (isDark ? DesignTokens.todoOverdueDark : DesignTokens.defaultError)
+        ? (isDark ? const Color(0xFF0A84FF) : DesignTokens.defaultPrimary)
         : (isDark
               ? DesignTokens.todoCompletedDark
               : DesignTokens.defaultSuccess);

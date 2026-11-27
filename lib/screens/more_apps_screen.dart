@@ -430,6 +430,7 @@ class _MoreApplicationsBody extends StatelessWidget {
                       vertical: DesignTokens.spaceXl,
                     ),
                     borderRadius: DesignTokens.borderRadiusLg,
+                    border: _moreAppsCardBorder(context),
                     child: Row(
                       children: [
                         Icon(
@@ -557,6 +558,26 @@ class _MoreApplicationsBody extends StatelessWidget {
   }
 }
 
+Border _moreAppsCardBorder(BuildContext context) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final cs = theme.colorScheme;
+  final fallback = Border.all(
+    color: isDark
+        ? cs.outlineVariant.withValues(alpha: 0.28)
+        : const Color(0xFFD6DDE8),
+    width: 0.5,
+  );
+  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    return surfaceStyle?.cardBorder ?? fallback;
+  }
+  if (!isDark && surfaceStyle != null) {
+    return surfaceStyle.cardBorder ?? fallback;
+  }
+  return fallback;
+}
+
 class _MoreAppsIntroCard extends StatelessWidget {
   final int appCount;
 
@@ -568,6 +589,10 @@ class _MoreAppsIntroCard extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textDirection = Directionality.maybeOf(context) ?? TextDirection.ltr;
     final textScaler = MediaQuery.textScalerOf(context);
+    final heroStart = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+      cs.surface,
+    );
 
     final titleStyle =
         Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -583,7 +608,7 @@ class _MoreAppsIntroCard extends StatelessWidget {
         const TextStyle();
     final emptyStyle =
         Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: cs.primary,
+          color: appReadableForeground(heroStart, cs.primary),
           fontWeight: FontWeight.normal,
         ) ??
         const TextStyle();
@@ -602,7 +627,7 @@ class _MoreAppsIntroCard extends StatelessWidget {
 
     final iconWidget = DecoratedBox(
       decoration: BoxDecoration(
-        color: cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
+        color: cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
         borderRadius: DesignTokens.borderRadiusLg,
       ),
       child: Padding(
@@ -627,18 +652,14 @@ class _MoreAppsIntroCard extends StatelessWidget {
     return AppSurfaceCard(
       padding: EdgeInsets.zero,
       borderRadius: DesignTokens.borderRadiusXl,
+      border: _moreAppsCardBorder(context),
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: DesignTokens.borderRadiusXl,
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [
-              cs.primaryContainer.withValues(alpha: isDark ? 0.72 : 0.92),
-              cs.surfaceContainerHighest.withValues(
-                alpha: isDark ? 0.52 : 0.62,
-              ),
-            ],
+            colors: [heroStart, cs.surface],
           ),
         ),
         child: Padding(

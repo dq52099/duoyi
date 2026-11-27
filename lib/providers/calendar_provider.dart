@@ -37,6 +37,9 @@ class CalendarProvider extends ChangeNotifier {
   int _sourceRevision = 0;
   int _storageGeneration = 0;
   int _cacheEpoch = 0;
+  Map<String, List<CalendarEvent>>? _cachedEventsByDayKey;
+  int? _cachedEventsByDayKeyEpoch;
+  int? _cachedEventsByDayKeyLength;
   Set<DateTime>? _cachedDatesWithEvents;
   int? _cachedDatesEpoch;
   Map<String, List<CalendarEventType>>? _cachedDateEventTypes;
@@ -58,9 +61,11 @@ class CalendarProvider extends ChangeNotifier {
   List<CalendarEvent> get events => _events;
   List<CalendarEvent> get localEvents => List.unmodifiable(_localEvents);
   int get sourceRevision => _sourceRevision;
+  int get cacheEpoch => _cacheEpoch;
 
   void _invalidateDerivedCaches() {
     _cacheEpoch++;
+    _cachedEventsByDayKey = null;
     _cachedDatesWithEvents = null;
     _cachedDateEventTypes = null;
     _cachedFilteredDateEventTypes.clear();
@@ -728,6 +733,51 @@ class CalendarProvider extends ChangeNotifier {
     return a.hour == b.hour && a.minute == b.minute;
   }
 
+  Map<String, List<CalendarEvent>> get _eventsByDayKey {
+    final cached = _cachedEventsByDayKey;
+    if (cached != null &&
+        _cachedEventsByDayKeyEpoch == _cacheEpoch &&
+        _cachedEventsByDayKeyLength == _events.length) {
+      return cached;
+    }
+    final map = <String, List<CalendarEvent>>{};
+    for (final e in _events) {
+      for (final key in _eventDateKeys(e)) {
+        map.putIfAbsent(key, () => <CalendarEvent>[]).add(e);
+      }
+    }
+    final frozen = <String, List<CalendarEvent>>{
+      for (final entry in map.entries)
+        entry.key: List<CalendarEvent>.unmodifiable(entry.value),
+    };
+    _cachedEventsByDayKey = frozen;
+    _cachedEventsByDayKeyEpoch = _cacheEpoch;
+    _cachedEventsByDayKeyLength = _events.length;
+    return frozen;
+  }
+
+  bool hasEventsOnDate(
+    DateTime date, {
+    Set<CalendarEventType>? activeTypes,
+    String? projectKey,
+    String? workspaceId,
+  }) {
+    final civilQuery = _tryCivilQuery(date);
+    if (civilQuery == null) return false;
+    final candidates = _eventsByDayKey[_dateKey(civilQuery)];
+    if (candidates == null || candidates.isEmpty) return false;
+    if (activeTypes == null && projectKey == null && workspaceId == null) {
+      return true;
+    }
+    for (final e in candidates) {
+      if (activeTypes != null && !activeTypes.contains(e.type)) continue;
+      if (!_matchesProject(e, projectKey)) continue;
+      if (!_matchesWorkspace(e, workspaceId)) continue;
+      return true;
+    }
+    return false;
+  }
+
   List<CalendarEvent> getEventsForDate(
     DateTime date, {
     Set<CalendarEventType>? activeTypes,
@@ -736,8 +786,15 @@ class CalendarProvider extends ChangeNotifier {
   }) {
     final civilQuery = _tryCivilQuery(date);
     if (civilQuery == null) return <CalendarEvent>[];
-    return _events.where((e) {
-      if (!_eventOccursOnDate(e, civilQuery)) return false;
+    final candidates = _eventsByDayKey[_dateKey(civilQuery)];
+    if (candidates == null || candidates.isEmpty) {
+      return <CalendarEvent>[];
+    }
+    if (activeTypes == null && projectKey == null && workspaceId == null) {
+      return List<CalendarEvent>.of(candidates);
+    }
+    return candidates.where((e) {
+      // Fast path precomputed daily index matches _eventOccursOnDate(e, civilQuery)
       if (activeTypes != null && !activeTypes.contains(e.type)) return false;
       if (!_matchesProject(e, projectKey)) return false;
       if (!_matchesWorkspace(e, workspaceId)) return false;
@@ -778,9 +835,13 @@ class CalendarProvider extends ChangeNotifier {
       };
     }
     final map = <String, Set<CalendarEventType>>{};
-    for (final e in _events) {
-      for (final key in _eventDateKeys(e)) {
-        map.putIfAbsent(key, () => {}).add(e.type);
+    for (final entry in _eventsByDayKey.entries) {
+      final types = <CalendarEventType>{};
+      for (final e in entry.value) {
+        types.add(e.type);
+      }
+      if (types.isNotEmpty) {
+        map[entry.key] = types;
       }
     }
     _cachedDateEventTypes = {

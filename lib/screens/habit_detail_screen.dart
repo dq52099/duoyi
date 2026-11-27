@@ -23,6 +23,7 @@ import '../providers/notification_service.dart';
 import '../services/account_local_data_cleaner.dart';
 import '../services/alarm_service.dart';
 import '../services/app_update_service.dart';
+import '../widgets/app_date_picker.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/controller_dialog.dart';
 import '../widgets/habit_active_weekday_picker.dart';
@@ -61,7 +62,10 @@ ButtonStyle _habitDetailActionButtonStyle(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
   return OutlinedButton.styleFrom(
     foregroundColor: cs.onSurface,
-    side: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.32)),
+    side: BorderSide(
+      color: cs.outlineVariant.withValues(alpha: 0.32),
+      width: 0.5,
+    ),
     textStyle: appSecondaryControlTextStyle(context),
     visualDensity: VisualDensity.compact,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -78,6 +82,21 @@ ButtonStyle _habitDangerOutlinedButtonStyle(BuildContext context) {
     visualDensity: VisualDensity.compact,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+  );
+}
+
+ShapeBorder _habitDetailPopupMenuShape(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  return RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(12),
+    side: BorderSide(
+      color: isDark
+          ? cs.outlineVariant.withValues(alpha: 0.28)
+          : cs.outlineVariant.withValues(alpha: 0.45),
+      width: 0.55,
+    ),
   );
 }
 
@@ -1274,6 +1293,9 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
             actions: [
               PopupMenuButton<String>(
                 tooltip: HabitUiCopy.moreActions(locale),
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 4),
+                shape: _habitDetailPopupMenuShape(context),
                 onSelected: (value) async {
                   if (origin == null ||
                       !origin.isValid(context, checkCurrentRoute: true)) {
@@ -1292,18 +1314,26 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                       value: 'end',
                       child: ListTile(
                         dense: true,
-                        leading: const Icon(Icons.event_busy_outlined),
+                        titleTextStyle: appSecondaryMenuItemTextStyle(
+                          context,
+                        ).copyWith(color: cs.onSurface),
+                        leading: const Icon(Icons.event_busy_outlined, size: 18),
                         title: Text(HabitUiCopy.endHabitAction(locale)),
                       ),
                     ),
+                    const PopupMenuDivider(height: 1),
                     PopupMenuItem(
                       value: 'delete',
                       child: ListTile(
                         dense: true,
-                        leading: Icon(Icons.delete_outline, color: cs.error),
-                        title: Text(
+                        leading: Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: cs.error,
+                        ),
+                        title: AppSecondaryMenuText(
                           HabitUiCopy.deleteHabitAction(locale),
-                          style: TextStyle(color: cs.error),
+                          color: cs.error,
                         ),
                       ),
                     ),
@@ -1568,22 +1598,52 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 8),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Text(
-                  I18n.tr('habit.heatmap.title'),
-                  style: TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                    color: cs.onSurface,
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: AppSurfaceCard(
+                  key: const ValueKey('habit_detail_heatmap_card'),
+                  padding: const EdgeInsets.all(14),
+                  border: Border.all(
+                    color: color.withValues(
+                      alpha: Theme.of(context).brightness == Brightness.dark
+                          ? 0.24
+                          : 0.18,
+                    ),
+                    width: 0.5,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_month_outlined,
+                            size: 18,
+                            color: color,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              I18n.tr('habit.heatmap.title'),
+                              style: TextStyle(
+                                fontWeight: FontWeight.normal,
+                                fontSize: 14,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      HabitHeatmap(
+                        heatmapData: heatmapData,
+                        weeks: 20,
+                        today: heatmapToday,
+                        showTitle: false,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-              HabitHeatmap(
-                heatmapData: heatmapData,
-                weeks: 20,
-                today: heatmapToday,
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
@@ -1609,8 +1669,8 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                       onPressed: () async {
                         final now = DateTime.now();
                         final today = DateTime(now.year, now.month, now.day);
-                        final picked = await showDatePicker(
-                          context: context,
+                        final picked = await AppDatePicker.pickSolar(
+                          context,
                           initialDate: _pickedBackfillDate ?? today,
                           firstDate: DateTime(2000),
                           lastDate: today,

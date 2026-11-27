@@ -1589,8 +1589,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get themeStyleDefaultName => 'Duoyi';
 
   @override
-  String get themeStyleDefaultDescription =>
-      'Clean original · warm orange base';
+  String get themeStyleDefaultDescription => 'Clean original · crisp blue base';
 
   @override
   String get themeStyleRe0Name => 'Re:Zero';
@@ -2279,6 +2278,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get anniversaryEmpty => 'No anniversaries yet';
+
+  @override
+  String get anniversaryBirthdayEmpty => 'No birthdays yet';
 
   @override
   String get anniversaryUpcomingEmpty => 'No events in the next 30 days';

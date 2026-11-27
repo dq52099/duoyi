@@ -78,6 +78,7 @@ class ActivityHeatmapCard extends StatelessWidget {
               today: window.today,
               metric: HeatmapMetric.activity,
               showSummary: false,
+              showTitle: false,
             ),
           ],
         ),

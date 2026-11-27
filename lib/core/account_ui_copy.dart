@@ -1,4 +1,5 @@
 import 'i18n.dart';
+import '../services/ai_service.dart';
 import '../services/api_client.dart';
 
 /// 账号相关页面（登录、我的、个人资料）专用文案字典与异常本地化格式化工具。
@@ -84,15 +85,18 @@ class AccountUiCopy {
       return isEn ? 'Operation failed, please try again.' : '操作未成功，请稍后重试';
     }
 
-    if (error is! ApiException && error is! String) {
+    if (error is! ApiException && error is! AiException && error is! String) {
       return isEn
           ? (defaultAction ?? 'Operation failed. Please try again.')
           : (defaultAction ?? '操作未能完成，请重试');
     }
 
-    final String rawMessage = error is ApiException
-        ? userVisibleApiError(error)
-        : error as String;
+    final String rawMessage = switch (error) {
+      ApiException() => userVisibleApiError(error),
+      AiException() => error.message,
+      String() => error,
+      _ => '',
+    };
     final lower = rawMessage.toLowerCase();
 
     // Account changes need a new page intent, even if the new session is valid.
@@ -185,11 +189,69 @@ class AccountUiCopy {
           : '该账号已被停用，请联系管理员';
     }
 
+    // AI 代理或服务错误
+    if (lower.contains('请先登录账号后再使用 ai') ||
+        lower.contains('please log in to use ai') ||
+        lower.contains('please log in before using ai')) {
+      return isEn
+          ? 'Please log in before using AI features.'
+          : '请先登录账号后再使用 AI 功能';
+    }
+    if (lower.contains('ai 功能未启用')) {
+      return isEn
+          ? 'AI features are not enabled. Contact an administrator.'
+          : rawMessage.trim();
+    }
+    if (lower.contains('管理员尚未配置 ai api key')) {
+      return isEn
+          ? 'AI API key is not configured by the administrator.'
+          : '管理员尚未配置 AI API Key';
+    }
+    if (lower.contains('今日 ai 额度已用尽')) {
+      return isEn ? 'Daily AI quota has been reached.' : '今日 AI 额度已用尽';
+    }
+    if (lower.contains('ai 密钥无效或没有模型权限')) {
+      return isEn
+          ? 'AI API key is invalid or lacks model access.'
+          : 'AI 密钥无效或没有模型权限';
+    }
+    if (lower.contains('ai 服务响应超时')) {
+      return isEn
+          ? 'AI service timed out. Please try again later.'
+          : 'AI 服务响应超时，请稍后重试';
+    }
+    if (lower.contains('ai 上游服务不可达')) {
+      return isEn
+          ? 'AI upstream service is unreachable. Please check configuration or network.'
+          : rawMessage.trim();
+    }
+    if (lower.contains('ai 代理或上游模型不可用')) {
+      return isEn
+          ? 'AI proxy or model is unavailable. Please check backend configuration.'
+          : rawMessage.trim();
+    }
+    if (lower.contains('ai 服务暂不可用')) {
+      return isEn
+          ? 'AI service is temporarily unavailable. Check administrator settings.'
+          : rawMessage.trim();
+    }
+    if (lower.contains('ai 服务没有返回有效内容')) {
+      return isEn
+          ? 'AI service returned an empty response. Please try again.'
+          : 'AI 服务没有返回有效内容';
+    }
+    if (lower.contains('ai 上游服务返回错误')) {
+      return isEn
+          ? 'AI upstream service returned an error. Please try again later.'
+          : rawMessage.trim();
+    }
+
     // 认证凭据与 Token 失效
     if (lower.contains('invalid or expired token') ||
         lower.contains('invalid token') ||
         lower.contains('token expired') ||
         lower.contains('unauthorized') ||
+        lower.contains('登录状态已失效') ||
         lower.contains('登录已过期') ||
         lower.contains('未登录') ||
         lower.contains('请先登录')) {

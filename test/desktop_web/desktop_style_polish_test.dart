@@ -10,7 +10,12 @@ import 'package:duoyi/desktop_web/desktop_topbar.dart';
 import 'package:duoyi/desktop_web/desktop_web_nav.dart';
 import 'package:duoyi/desktop_web/desktop_web_tokens.dart';
 import 'package:duoyi/desktop_web/desktop_web_workspace.dart';
+import 'package:duoyi/desktop_web/views/desktop_almanac_view.dart';
+import 'package:duoyi/desktop_web/views/desktop_calendar_view.dart';
 import 'package:duoyi/desktop_web/views/desktop_embedded_page.dart';
+import 'package:duoyi/desktop_web/views/desktop_habit_view.dart';
+import 'package:duoyi/desktop_web/views/desktop_today_view.dart';
+import 'package:duoyi/desktop_web/views/desktop_todo_view.dart';
 import 'package:duoyi/l10n/generated/app_localizations.dart';
 import 'package:duoyi/models/todo.dart';
 import 'package:duoyi/providers/achievement_provider.dart';
@@ -729,7 +734,7 @@ void main() {
     );
 
     test(
-      'Desktop shell files obey zero bold weight, <= 0.6 borders, and zero Opacity saveLayers in workspace',
+      'Desktop shell and view files obey zero bold weight, <= 0.6 borders, zero literal ▾, and zero BackdropFilter in views',
       () {
         final ownedFiles = <String>[
           'lib/desktop_web/desktop_embedded_scope.dart',
@@ -739,6 +744,12 @@ void main() {
           'lib/desktop_web/desktop_topbar.dart',
           'lib/desktop_web/desktop_command_palette.dart',
           'lib/desktop_web/views/desktop_embedded_page.dart',
+          'lib/desktop_web/views/desktop_almanac_view.dart',
+          'lib/desktop_web/views/desktop_calendar_view.dart',
+          'lib/desktop_web/views/desktop_today_view.dart',
+          'lib/desktop_web/views/desktop_todo_view.dart',
+          'lib/desktop_web/views/desktop_habit_view.dart',
+          'lib/desktop_web/views/desktop_focus_view.dart',
         ];
         final bannedWeight = RegExp(
           r'FontWeight\.(bold|w[5-9]00)|DesignTokens\.fontWeightMedium',
@@ -752,6 +763,18 @@ void main() {
             isFalse,
             reason: '$path must not use banned bold weights',
           );
+          expect(
+            source.contains(' ▾'),
+            isFalse,
+            reason: '$path must use vector chevron icons instead of literal ▾',
+          );
+          if (path.contains('/views/') && !path.endsWith('desktop_embedded_page.dart')) {
+            expect(
+              source.contains('BackdropFilter'),
+              isFalse,
+              reason: '$path must not contain BackdropFilter',
+            );
+          }
           for (final call in [
             ..._extractCalls(source, 'Border.all('),
             ..._extractCalls(source, 'BorderSide('),
@@ -771,6 +794,548 @@ void main() {
           'lib/desktop_web/desktop_web_workspace.dart',
         ).readAsStringSync();
         expect(RegExp(r'\bOpacity\s*\(').hasMatch(workspaceSrc), isFalse);
+      },
+    );
+
+    testWidgets(
+      'Desktop Dark & Glass workspace themes provide dark elevated surfaces and complete hairline borders for menus, dialogs, sheets, and inputs',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final defaultDark = DesktopWebTokens.buildWorkspaceTheme(
+          brand: AppBrands.defaultBrand,
+          darkOverride: true,
+          frostedOverride: false,
+        );
+        final glassDark = DesktopWebTokens.buildWorkspaceTheme(
+          brand: AppBrands.liquidGlass,
+          darkOverride: true,
+          frostedOverride: true,
+        );
+        final glassLight = DesktopWebTokens.buildWorkspaceTheme(
+          brand: AppBrands.liquidGlass,
+          darkOverride: false,
+          frostedOverride: true,
+        );
+
+        for (final theme in [defaultDark, glassDark]) {
+          expect(
+            theme.popupMenuTheme.color!.computeLuminance(),
+            lessThan(0.15),
+          );
+          expect(theme.popupMenuTheme.surfaceTintColor, Colors.transparent);
+          expect(
+            theme.popupMenuTheme.textStyle!.color!.computeLuminance(),
+            greaterThan(0.7),
+          );
+          final popupShape = theme.popupMenuTheme.shape! as RoundedRectangleBorder;
+          expect(
+            popupShape.borderRadius,
+            BorderRadius.circular(DesktopWebTokens.radiusLg),
+          );
+          expect(
+            popupShape.side.width,
+            lessThanOrEqualTo(DesktopWebTokens.hairlineWidth),
+          );
+          expect(
+            theme.menuTheme.style!.backgroundColor!.resolve({})!.computeLuminance(),
+            lessThan(0.15),
+          );
+          expect(
+            theme.dropdownMenuTheme.menuStyle!.backgroundColor!
+                .resolve({})!
+                .computeLuminance(),
+            lessThan(0.15),
+          );
+          expect(
+            theme.dialogTheme.backgroundColor!.computeLuminance(),
+            lessThan(0.15),
+          );
+          expect(
+            theme.bottomSheetTheme.backgroundColor!.computeLuminance(),
+            lessThan(0.15),
+          );
+        }
+
+        expect(
+          glassLight.popupMenuTheme.color!.computeLuminance(),
+          greaterThan(0.85),
+        );
+        expect(
+          glassLight.popupMenuTheme.textStyle!.color!.computeLuminance(),
+          lessThan(0.15),
+        );
+
+        for (final theme in [defaultDark, glassDark, glassLight]) {
+          final inp = theme.inputDecorationTheme;
+          for (final b in [
+            inp.border,
+            inp.enabledBorder,
+            inp.disabledBorder,
+            inp.errorBorder,
+            inp.focusedErrorBorder,
+          ]) {
+            expect(b, isA<OutlineInputBorder>());
+            final ob = b! as OutlineInputBorder;
+            expect(
+              ob.borderRadius,
+              BorderRadius.circular(DesktopWebTokens.radiusSm),
+            );
+            expect(
+              ob.borderSide.width,
+              lessThanOrEqualTo(DesktopWebTokens.hairlineWidth),
+            );
+          }
+        }
+
+        // Verify live Calendar filter MenuAnchor renders dark elevated surface in Dark Glass.
+        final fixture = await _StylePolishFixture.create(
+          brandId: AppBrands.liquidGlass.id,
+          locale: AppLocale.zh,
+        );
+        final controller = DesktopWebNavController(
+          initialDestination: DesktopWebDestination.calendar,
+        )
+          ..setDarkModeOverride(true)
+          ..setFrostedOverride(true);
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(DesktopWebWorkspace(controller: controller)),
+        );
+        await _pumpBounded(tester);
+
+        await tester.tap(
+          find.descendant(
+            of: find.byType(DesktopCalendarView),
+            matching: find.byIcon(Icons.filter_list_rounded),
+          ),
+        );
+        await _pumpBounded(tester);
+
+        final menuHeading = find.text('日程分类筛选');
+        expect(menuHeading, findsOneWidget);
+        final menuContainer = tester.widget<Container>(
+          find
+              .ancestor(of: menuHeading, matching: find.byType(Container))
+              .first,
+        );
+        final menuDeco = menuContainer.decoration! as BoxDecoration;
+        expect(menuDeco.color!.computeLuminance(), lessThan(0.15));
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'Desktop Almanac and Calendar open bounded anchored popovers auto-centered near active year',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final fixture = await _StylePolishFixture.create(locale: AppLocale.zh);
+        final controller = DesktopWebNavController(
+          initialDestination: DesktopWebDestination.almanac,
+        )..focusCalendarDate(DateTime(2026, 6, 15));
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(
+            Scaffold(body: DesktopAlmanacView(controller: controller)),
+          ),
+        );
+        await _pumpBounded(tester);
+
+        await tester.tap(
+          find.byKey(const ValueKey('almanac_year_picker_button')),
+        );
+        await _pumpBounded(tester);
+
+        final yearPopover = find.byKey(const ValueKey('almanac_year_popover'));
+        expect(yearPopover, findsOneWidget);
+        expect(find.byType(AlertDialog), findsNothing);
+        final yearPopoverRect = tester.getRect(yearPopover);
+        expect(yearPopoverRect.width, lessThanOrEqualTo(300));
+        expect(yearPopoverRect.height, lessThanOrEqualTo(380));
+
+        expect(
+          find.byKey(const ValueKey('almanac_year_decade_2020')),
+          findsOneWidget,
+        );
+        final year2026 = find.byKey(const ValueKey('almanac_year_option_2026'));
+        expect(year2026, findsOneWidget);
+        expect(
+          yearPopoverRect.contains(tester.getCenter(year2026)),
+          isTrue,
+        );
+        final gridView = tester.widget<GridView>(
+          find.descendant(of: yearPopover, matching: find.byType(GridView)),
+        );
+        expect(gridView.controller!.offset, greaterThan(0));
+
+        await tester.tap(
+          find.byKey(const ValueKey('almanac_year_option_2025')),
+        );
+        await _pumpBounded(tester);
+        expect(yearPopover, findsNothing);
+        expect(find.text('2025年'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const ValueKey('almanac_month_picker_button')),
+        );
+        await _pumpBounded(tester);
+
+        final monthPopover = find.byKey(
+          const ValueKey('almanac_month_popover'),
+        );
+        expect(monthPopover, findsOneWidget);
+        expect(tester.getRect(monthPopover).width, lessThanOrEqualTo(260));
+        await tester.tap(
+          find.byKey(const ValueKey('almanac_month_option_10')),
+        );
+        await _pumpBounded(tester);
+        expect(monthPopover, findsNothing);
+        expect(find.text('10月'), findsOneWidget);
+
+        // Verify Calendar Gregorian anchored popover & clickable headers.
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(
+            Scaffold(
+              body: DesktopCalendarView(initialDate: DateTime(2026, 6, 15)),
+            ),
+          ),
+        );
+        await _pumpBounded(tester);
+
+        expect(
+          find.byKey(const ValueKey('calendar_inspector_date_picker')),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('calendar_toolbar_period_button')),
+        );
+        await _pumpBounded(tester);
+
+        final calPopover = find.byKey(
+          const ValueKey('calendar_gregorian_popover'),
+        );
+        expect(calPopover, findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('calendar_popover_year_toggle')),
+        );
+        await _pumpBounded(tester);
+        expect(
+          find.byKey(const ValueKey('calendar_popover_year_2026')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'Desktop Today, Todo, and Habit empty states render unified DesktopPanelCard and inset slot framing',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final fixture = await _StylePolishFixture.create(locale: AppLocale.en);
+
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(const Scaffold(body: DesktopTodayView())),
+        );
+        await _pumpBounded(tester);
+
+        expect(
+          find.descendant(
+            of: find.byType(DesktopTodayView),
+            matching: find.text(
+              'Nothing scheduled for today yet. Use the bar above to add a task.',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(DesktopTodayView),
+            matching: find.text(
+              'Build consistent daily routines from Habit templates.',
+            ),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(DesktopTodayView),
+            matching: find.text(
+              'No active goals yet. Set long-term milestones to stay aligned.',
+            ),
+          ),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(const Scaffold(body: DesktopTodoView())),
+        );
+        await _pumpBounded(tester);
+        final todoEmpty = find.byKey(const ValueKey('desktop_todo_empty_state'));
+        expect(todoEmpty, findsOneWidget);
+        expect(tester.widget(todoEmpty), isA<DesktopPanelCard>());
+
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(const Scaffold(body: DesktopHabitView())),
+        );
+        await _pumpBounded(tester);
+        final habitEmpty = find.byKey(
+          const ValueKey('desktop_habit_empty_state'),
+        );
+        expect(habitEmpty, findsOneWidget);
+        expect(
+          find.descendant(
+            of: habitEmpty,
+            matching: find.byType(DesktopPanelCard),
+          ),
+          findsWidgets,
+        );
+
+        await tester.tap(
+          find.byKey(const ValueKey('desktop_habit_starter_habit.water')),
+        );
+        await _pumpBounded(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('desktop_habit_filter_heatmap')),
+        );
+        await _pumpBounded(tester);
+        expect(
+          find.byKey(const ValueKey('desktop_habit_heatmap_card')),
+          findsOneWidget,
+        );
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'Dark Glass overrides OutlinedButton, SegmentedButton, FilledButton, TabBar, AppBar contrast and Calendar Day Agenda stays untruncated',
+      (tester) async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final glassDark = DesktopWebTokens.buildWorkspaceTheme(
+          brand: AppBrands.liquidGlass,
+          darkOverride: true,
+          frostedOverride: true,
+        );
+        final defaultDark = DesktopWebTokens.buildWorkspaceTheme(
+          brand: AppBrands.defaultBrand,
+          darkOverride: true,
+          frostedOverride: false,
+        );
+
+        for (final theme in [glassDark, defaultDark]) {
+          expect(theme.brightness, Brightness.dark);
+          expect(theme.colorScheme.onSurface.computeLuminance(), greaterThan(0.7));
+          expect(
+            theme.colorScheme.onSurfaceVariant.computeLuminance(),
+            greaterThan(0.42),
+          );
+          expect(
+            theme.appBarTheme.iconTheme!.color!.computeLuminance(),
+            greaterThan(0.7),
+          );
+          expect(
+            theme.appBarTheme.actionsIconTheme!.color!.computeLuminance(),
+            greaterThan(0.7),
+          );
+          expect(
+            theme.tabBarTheme.labelColor!.computeLuminance(),
+            greaterThan(0.7),
+          );
+          expect(
+            theme.tabBarTheme.unselectedLabelColor!.computeLuminance(),
+            greaterThan(0.42),
+          );
+          expect(
+            theme.outlinedButtonTheme.style!.foregroundColor!
+                .resolve({})!
+                .computeLuminance(),
+            greaterThan(0.7),
+          );
+          expect(
+            theme.outlinedButtonTheme.style!.iconColor!
+                .resolve({})!
+                .computeLuminance(),
+            greaterThan(0.7),
+          );
+          expect(
+            theme.segmentedButtonTheme.style!.backgroundColor!
+                .resolve({WidgetState.selected})!
+                .computeLuminance(),
+            lessThan(0.20),
+          );
+          expect(
+            theme.segmentedButtonTheme.style!.backgroundColor!
+                .resolve({})!
+                .computeLuminance(),
+            lessThan(0.10),
+          );
+          expect(
+            theme.segmentedButtonTheme.style!.foregroundColor!
+                .resolve({WidgetState.selected})!
+                .computeLuminance(),
+            greaterThan(0.7),
+          );
+          expect(
+            theme.segmentedButtonTheme.style!.foregroundColor!
+                .resolve({})!
+                .computeLuminance(),
+            greaterThan(0.42),
+          );
+          final filledBg = theme.filledButtonTheme.style!.backgroundColor!.resolve(
+            {},
+          )!;
+          final filledFg = theme.filledButtonTheme.style!.foregroundColor!.resolve(
+            {},
+          )!;
+          final l1 = filledBg.computeLuminance();
+          final l2 = filledFg.computeLuminance();
+          final ratio = (l1 > l2 ? l1 + 0.05 : l2 + 0.05) /
+              (l1 > l2 ? l2 + 0.05 : l1 + 0.05);
+          expect(ratio, greaterThanOrEqualTo(4.5));
+        }
+
+        // Pump live Dark Glass workspace on Settings & Calendar to verify rendered contrast + untruncated Day Agenda.
+        final fixture = await _StylePolishFixture.create(
+          brandId: AppBrands.liquidGlass.id,
+          locale: AppLocale.en,
+        );
+        final controller = DesktopWebNavController(
+          initialDestination: DesktopWebDestination.settings,
+        )
+          ..setDarkModeOverride(true)
+          ..setFrostedOverride(true);
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(DesktopWebWorkspace(controller: controller)),
+        );
+        await _pumpBounded(tester);
+
+        for (final label in ['Light Mode', 'Default Surface', 'Open']) {
+          final textWidget = tester.widget<Text>(find.text(label));
+          final renderParagraph = tester.renderObject<RenderParagraph>(
+            find.text(label),
+          );
+          final color = renderParagraph.text.style?.color ??
+              textWidget.style?.color ??
+              Colors.black;
+          expect(
+            color.computeLuminance(),
+            greaterThan(0.65),
+            reason: 'Dark Glass OutlinedButton "$label" text must be bright',
+          );
+        }
+        for (final segLabel in ['简体中文', 'English']) {
+          final renderParagraph = tester.renderObject<RenderParagraph>(
+            find.text(segLabel),
+          );
+          expect(
+            renderParagraph.text.style!.color!.computeLuminance(),
+            greaterThan(0.45),
+            reason: 'Dark Glass SegmentedButton "$segLabel" must be bright',
+          );
+        }
+        final signInParagraph = tester.renderObject<RenderParagraph>(
+          find.text('Sign In'),
+        );
+        expect(
+          signInParagraph.text.style!.color!.computeLuminance(),
+          greaterThan(0.75),
+          reason: 'Dark Glass FilledButton "Sign In" must use crisp bright text',
+        );
+
+        // Verify TabBar & AppBar action contrast inside Dark Glass.
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(
+            Theme(
+              data: glassDark,
+              child: DefaultTabController(
+                length: 3,
+                child: Scaffold(
+                  appBar: AppBar(
+                    title: const Text('Milestones'),
+                    actions: [
+                      IconButton(
+                        onPressed: () {},
+                        icon: const Icon(Icons.today),
+                      ),
+                    ],
+                    bottom: const TabBar(
+                      tabs: [
+                        Tab(text: 'All'),
+                        Tab(text: 'Birthday'),
+                        Tab(text: 'Anniversary'),
+                      ],
+                    ),
+                  ),
+                  body: const TabBarView(
+                    children: [
+                      SizedBox.shrink(),
+                      SizedBox.shrink(),
+                      SizedBox.shrink(),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await _pumpBounded(tester);
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text('Birthday'))
+              .text
+              .style!
+              .color!
+              .computeLuminance(),
+          greaterThan(0.45),
+        );
+        final todayIconText = tester.widget<RichText>(
+          find.descendant(
+            of: find.byIcon(Icons.today),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          todayIconText.text.style!.color!.computeLuminance(),
+          greaterThan(0.7),
+          reason: 'Dark Glass AppBar action icon must be bright',
+        );
+
+        // Verify Calendar Day Agenda does not truncate inside 340px inspector at 1440px.
+        controller.navigateTo(DesktopWebDestination.calendar);
+        await tester.pumpWidget(
+          fixture.wrapWithProviders(DesktopWebWorkspace(controller: controller)),
+        );
+        await _pumpBounded(tester);
+
+        final dayAgendaFinder = find.text('Day Agenda');
+        expect(dayAgendaFinder, findsOneWidget);
+        final dayAgendaPara = tester.renderObject<RenderParagraph>(
+          dayAgendaFinder,
+        );
+        expect(dayAgendaPara.didExceedMaxLines, isFalse);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
       },
     );
   });

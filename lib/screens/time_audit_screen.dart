@@ -470,61 +470,111 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
             entries: entries,
           ),
           const SizedBox(height: 8),
-          _HorizontalSegmentStrip(
-            child: SegmentedButton<_AuditRange>(
-              segments: [
-                ButtonSegment(
-                  value: _AuditRange.today,
-                  label: Text(I18n.tr('time_audit.segment.today')),
-                ),
-                ButtonSegment(
-                  value: _AuditRange.week,
-                  label: Text(I18n.tr('time_audit.range.week')),
-                ),
-                ButtonSegment(
-                  value: _AuditRange.month,
-                  label: Text(I18n.tr('time_audit.range.month')),
-                ),
-                ButtonSegment(
-                  value: _AuditRange.all,
-                  label: Text(I18n.tr('time_audit.range.all')),
-                ),
-              ],
-              selected: {_range},
-              onSelectionChanged: (value) =>
-                  setState(() => _range = value.first),
-            ),
-          ),
-          const SizedBox(height: 8),
-          _HorizontalSegmentStrip(
-            child: SegmentedButton<_AuditView>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(
-                  value: _AuditView.timeline,
-                  icon: const Icon(Icons.view_agenda_outlined),
-                  label: Text(I18n.tr('time_audit.view.timeline')),
-                ),
-                ButtonSegment(
-                  value: _AuditView.category,
-                  icon: const Icon(Icons.donut_small_outlined),
-                  label: Text(I18n.tr('time_audit.view.category')),
-                ),
-                ButtonSegment(
-                  value: _AuditView.calendar,
-                  icon: const Icon(Icons.calendar_month_outlined),
-                  label: Text(I18n.tr('time_audit.view.calendar')),
-                ),
-                ButtonSegment(
-                  value: _AuditView.trend,
-                  icon: const Icon(Icons.bar_chart_outlined),
-                  label: Text(I18n.tr('time_audit.view.trend')),
-                ),
-              ],
-              selected: {_view},
-              onSelectionChanged: (value) =>
-                  setState(() => _view = value.first),
-            ),
+          Builder(
+            builder: (context) {
+              final compactSegments =
+                  MediaQuery.sizeOf(context).width < 430 &&
+                  MediaQuery.textScalerOf(context).scale(14) / 14 <= 1.25;
+              final compactStyle = compactSegments
+                  ? SegmentedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    )
+                  : null;
+              ButtonSegment<_AuditView> viewSegment(
+                _AuditView value,
+                IconData iconData,
+                String labelKey,
+              ) {
+                final text = I18n.tr(labelKey);
+                if (compactSegments) {
+                  return ButtonSegment<_AuditView>(
+                    value: value,
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(iconData, size: 14),
+                        const SizedBox(width: 3),
+                        Text(
+                          text,
+                          maxLines: 1,
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return ButtonSegment<_AuditView>(
+                  value: value,
+                  icon: Icon(iconData),
+                  label: Text(text),
+                );
+              }
+
+              return Column(
+                children: [
+                  _HorizontalSegmentStrip(
+                    child: SegmentedButton<_AuditRange>(
+                      style: compactStyle,
+                      segments: [
+                        ButtonSegment(
+                          value: _AuditRange.today,
+                          label: Text(I18n.tr('time_audit.segment.today')),
+                        ),
+                        ButtonSegment(
+                          value: _AuditRange.week,
+                          label: Text(I18n.tr('time_audit.range.week')),
+                        ),
+                        ButtonSegment(
+                          value: _AuditRange.month,
+                          label: Text(I18n.tr('time_audit.range.month')),
+                        ),
+                        ButtonSegment(
+                          value: _AuditRange.all,
+                          label: Text(I18n.tr('time_audit.range.all')),
+                        ),
+                      ],
+                      selected: {_range},
+                      onSelectionChanged: (value) =>
+                          setState(() => _range = value.first),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _HorizontalSegmentStrip(
+                    child: SegmentedButton<_AuditView>(
+                      style: compactStyle,
+                      showSelectedIcon: false,
+                      segments: [
+                        viewSegment(
+                          _AuditView.timeline,
+                          Icons.view_agenda_outlined,
+                          'time_audit.view.timeline',
+                        ),
+                        viewSegment(
+                          _AuditView.category,
+                          Icons.donut_small_outlined,
+                          'time_audit.view.category',
+                        ),
+                        viewSegment(
+                          _AuditView.calendar,
+                          Icons.calendar_month_outlined,
+                          'time_audit.view.calendar',
+                        ),
+                        viewSegment(
+                          _AuditView.trend,
+                          Icons.bar_chart_outlined,
+                          'time_audit.view.trend',
+                        ),
+                      ],
+                      selected: {_view},
+                      onSelectionChanged: (value) =>
+                          setState(() => _view = value.first),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 8),
           if (entries.isEmpty)
@@ -979,34 +1029,31 @@ class _StopwatchTrackerCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                for (final item in TimeEntryCategory.values) ...[
-                  ChoiceChip(
-                    key: ValueKey('time_audit_stopwatch_cat_${item.name}'),
-                    avatar: Icon(
-                      _iconFor(item),
-                      size: 14,
-                      color: _colorFor(item, cs),
-                    ),
-                    label: Text(
-                      item.label,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                    selected: category == item,
-                    onSelected: (_) => onSelectCategory(item),
-                    visualDensity: VisualDensity.compact,
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in TimeEntryCategory.values)
+                ChoiceChip(
+                  key: ValueKey('time_audit_stopwatch_cat_${item.name}'),
+                  avatar: Icon(
+                    _iconFor(item),
+                    size: 14,
+                    color: _colorFor(item, cs),
                   ),
-                  const SizedBox(width: 6),
-                ],
-              ],
-            ),
+                  label: Text(
+                    item.label,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                  selected: category == item,
+                  onSelected: (_) => onSelectCategory(item),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+            ],
           ),
         ],
       ),
@@ -2252,7 +2299,7 @@ String _labelSeparator() {
 
 Color _colorFor(TimeEntryCategory category, ColorScheme cs) =>
     switch (category) {
-      TimeEntryCategory.focus => DesignTokens.defaultError,
+      TimeEntryCategory.focus => cs.primary,
       TimeEntryCategory.todo => cs.primary,
       TimeEntryCategory.habit => DesignTokens.defaultSuccess,
       TimeEntryCategory.goal => cs.tertiary,

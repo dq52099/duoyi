@@ -1,6 +1,7 @@
 import '../widgets/app_date_format.dart';
 import '../core/i18n_date_format.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:duoyi/desktop_web/desktop_embedded_scope.dart';
 import 'package:flutter/material.dart';
@@ -339,7 +340,102 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
         ),
         body: AppSecondaryControlTheme(
           child: history.isEmpty
-              ? Center(child: Text(NotificationUiCopy.emptyHistory))
+              ? LayoutBuilder(
+                  builder: (context, constraints) {
+                    final cs = Theme.of(context).colorScheme;
+                    final narrow =
+                        constraints.maxWidth.isFinite &&
+                        constraints.maxWidth < 320;
+                    final compact =
+                        narrow ||
+                        (constraints.maxHeight.isFinite &&
+                            constraints.maxHeight < 280);
+                    final outerPadding = narrow ? 8.0 : (compact ? 12.0 : 24.0);
+                    final cardPadding = narrow
+                        ? const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 14,
+                          )
+                        : compact
+                        ? const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          )
+                        : const EdgeInsets.symmetric(
+                            horizontal: 32,
+                            vertical: 28,
+                          );
+                    final iconSize = compact ? 44.0 : 72.0;
+                    final iconGlyphSize = compact ? 24.0 : 36.0;
+                    final gap = compact ? 10.0 : 20.0;
+                    final cardWidth = constraints.maxWidth.isFinite
+                        ? math.max(
+                            0.0,
+                            math.min(520.0, constraints.maxWidth - outerPadding * 2),
+                          )
+                        : 520.0;
+                    final maxAvailableHeight = constraints.maxHeight.isFinite
+                        ? math.max(0.0, constraints.maxHeight - outerPadding * 2)
+                        : double.infinity;
+                    final minHeight = constraints.maxHeight.isFinite
+                        ? math.max(
+                            0.0,
+                            math.min(
+                              EmptyState.defaultMinCardHeight,
+                              maxAvailableHeight,
+                            ),
+                          )
+                        : EmptyState.defaultMinCardHeight;
+                    return Center(
+                      child: SingleChildScrollView(
+                        padding: EdgeInsets.all(outerPadding),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minWidth: math.min(280.0, cardWidth),
+                            maxWidth: cardWidth,
+                            minHeight: minHeight,
+                          ),
+                          child: AppSurfaceCard(
+                            padding: cardPadding,
+                            border: _notificationCardBorder(context),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Container(
+                                  width: iconSize,
+                                  height: iconSize,
+                                  decoration: BoxDecoration(
+                                    color: cs.primary.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(
+                                      compact ? 14 : 20,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.notifications_none_outlined,
+                                    size: iconGlyphSize,
+                                    color: cs.primary,
+                                  ),
+                                ),
+                                SizedBox(height: gap),
+                                DefaultTextStyle.merge(
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: cs.onSurface.withValues(alpha: 0.72),
+                                    fontSize: compact ? 13 : 15,
+                                    height: compact ? 1.35 : 1.55,
+                                    fontWeight: FontWeight.normal,
+                                  ),
+                                  child: Center(child: Text(NotificationUiCopy.emptyHistory)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                )
               : Column(
                   children: [
                     Padding(
@@ -499,6 +595,7 @@ class _NotificationHistoryFilters extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
+      border: _notificationCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -625,9 +722,10 @@ class _NotificationRecordCard extends StatelessWidget {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
       color: item.isRead ? null : cs.primary.withValues(alpha: 0.06),
-      border: item.isRead
-          ? null
-          : Border.all(color: cs.primary.withValues(alpha: 0.22), width: 0.45),
+      border: _notificationCardBorder(
+        context,
+        accent: item.isRead ? null : cs.primary,
+      ),
       onTap: onOpenRelated ?? (item.isRead ? null : onToggleRead),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1987,7 +2085,10 @@ class _NotificationSettingsScreenState
           : MaterialTapTargetSize.shrinkWrap,
       minimumSize: hasSurfaceStyle ? const Size(44, 44) : const Size(0, 30),
       padding: hasSurfaceStyle
-          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 6)
+          ? EdgeInsets.symmetric(
+              horizontal: plain ? 10 : 12,
+              vertical: 6,
+            )
           : const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       foregroundColor: foreground,
       disabledForegroundColor: cs.onSurfaceVariant.withValues(alpha: 0.44),
@@ -1995,6 +2096,9 @@ class _NotificationSettingsScreenState
       disabledBackgroundColor: plain
           ? Colors.transparent
           : cs.surfaceContainerHighest.withValues(alpha: 0.18),
+      side: !plain && !filled
+          ? BorderSide(color: tone.withValues(alpha: 0.24), width: 0.5)
+          : null,
       shape: const StadiumBorder(),
       textStyle: appSecondaryMenuItemTextStyle(
         context,
@@ -2036,11 +2140,11 @@ class _NotificationSettingsScreenState
     if (embedded) return button;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.28),
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
         border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.22),
-          width: 0.45,
+          color: cs.outlineVariant.withValues(alpha: 0.28),
+          width: 0.5,
         ),
       ),
       child: button,
@@ -2056,11 +2160,11 @@ class _NotificationSettingsScreenState
       constraints: hasSurfaceStyle ? const BoxConstraints(minHeight: 44) : null,
       padding: const EdgeInsets.symmetric(horizontal: 2),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.22),
+        color: cs.surfaceContainerHighest.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
         border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.24),
-          width: 0.45,
+          color: cs.outlineVariant.withValues(alpha: 0.28),
+          width: 0.5,
         ),
       ),
       child: Row(
@@ -2075,7 +2179,7 @@ class _NotificationSettingsScreenState
     final cs = Theme.of(context).colorScheme;
     final surfaceStyle = appSurfaceStyleOf(context);
     return Container(
-      width: 0.6,
+      width: 0.5,
       height: surfaceStyle != null ? 20 : 16,
       color: cs.outlineVariant.withValues(alpha: 0.45),
     );
@@ -2212,9 +2316,26 @@ class _NotificationSettingsScreenState
             constraints: const BoxConstraints(
               maxWidth: _notificationSettingsContentMaxWidth,
             ),
-            child: RefreshIndicator(
-              onRefresh: _refreshStatus,
-              child: CustomScrollView(
+            child: Builder(
+              builder: (context) {
+                final innerCs = Theme.of(context).colorScheme;
+                final innerDark =
+                    Theme.of(context).brightness == Brightness.dark;
+                return Theme(
+                  data: Theme.of(context).copyWith(
+                    hoverColor: innerCs.primary.withValues(
+                      alpha: innerDark ? 0.06 : 0.03,
+                    ),
+                    focusColor: innerCs.primary.withValues(
+                      alpha: innerDark ? 0.08 : 0.04,
+                    ),
+                    highlightColor: innerCs.primary.withValues(
+                      alpha: innerDark ? 0.08 : 0.04,
+                    ),
+                  ),
+                  child: RefreshIndicator(
+                    onRefresh: _refreshStatus,
+                    child: CustomScrollView(
                 key: const ValueKey('notification_settings_scroll_view'),
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: ClampingScrollPhysics(),
@@ -2229,10 +2350,7 @@ class _NotificationSettingsScreenState
                         children: [
                           AppSurfaceCard(
                             padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
-                            border: Border.all(
-                              color: cs.outlineVariant.withValues(alpha: 0.12),
-                              width: 0.35,
-                            ),
+                            border: _notificationCardBorder(context),
                             child: Row(
                               children: [
                                 Container(
@@ -2315,6 +2433,7 @@ class _NotificationSettingsScreenState
                                 ? NotificationUiCopy.permissionGrantedFeedback
                                 : NotificationUiCopy.permissionDeniedFeedback,
                             showDividers: true,
+                            border: _notificationCardBorder(context),
                             children: [
                               AppSettingsTile(
                                 key: const ValueKey(
@@ -2325,7 +2444,7 @@ class _NotificationSettingsScreenState
                                     : Icons.notifications_off_outlined,
                                 color: service.permissionGranted
                                     ? DesignTokens.defaultSuccess
-                                    : cs.error,
+                                    : DesignTokens.defaultWarning,
                                 title: NotificationUiCopy.permissionTileTitle,
                                 subtitle:
                                     NotificationUiCopy.permissionTileSubtitle(
@@ -2334,10 +2453,8 @@ class _NotificationSettingsScreenState
                                 trailing: TextButton(
                                   style: _settingsTextActionStyle(
                                     context,
-                                    color: service.permissionGranted
-                                        ? cs.primary
-                                        : cs.error,
-                                    filled: !service.permissionGranted,
+                                    color: cs.primary,
+                                    filled: false,
                                   ),
                                   onPressed: _busy ? null : _requestPermission,
                                   child: Text(
@@ -2421,6 +2538,7 @@ class _NotificationSettingsScreenState
                                 ? 'Send instant or delayed tests to verify push, popup, and alarm channels'
                                 : '即时或延迟发送测试，验证推送、弹窗与闹钟通道',
                             showDividers: true,
+                            border: _notificationCardBorder(context),
                             children: [
                               AppSettingsTile(
                                 icon: Icons.notifications_active_outlined,
@@ -2505,6 +2623,7 @@ class _NotificationSettingsScreenState
                                 ? 'Inspect queued notifications, exact alarms, and registered reminders'
                                 : '查看待发送通知、精确闹钟与已登记提醒队列',
                             showDividers: true,
+                            border: _notificationCardBorder(context),
                             children: [
                               AppSettingsTile(
                                 key: const ValueKey(
@@ -2605,6 +2724,7 @@ class _NotificationSettingsScreenState
                             subtitle:
                                 NotificationUiCopy.sectionShortcutsSubtitle,
                             showDividers: true,
+                            border: _notificationCardBorder(context),
                             children: [
                               if (PlatformInfo.isAndroid) ...[
                                 AppSettingsTile(
@@ -2718,8 +2838,8 @@ class _NotificationSettingsScreenState
                                   width:
                                       MediaQuery.textScalerOf(
                                         context,
-                                      ).scale(112) +
-                                      32,
+                                      ).scale(88) +
+                                      28,
                                   selectedLabel:
                                       NotificationUiCopy.historyRetentionItem(
                                         prefs.notificationHistoryLimit,
@@ -2773,6 +2893,8 @@ class _NotificationSettingsScreenState
                             subtitle: I18n.tr(
                               'preferences.section.daily_reminder.subtitle',
                             ),
+                            showDividers: true,
+                            border: _notificationCardBorder(context),
                             children: [
                               for (
                                 var i = 0;
@@ -2806,6 +2928,9 @@ class _NotificationSettingsScreenState
                   ),
                 ],
               ),
+            ),
+                );
+              },
             ),
           ),
         ),
@@ -2845,8 +2970,8 @@ class _RegisteredReminderDetailRow extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.22),
-            width: 0.4,
+            color: cs.outlineVariant.withValues(alpha: 0.24),
+            width: 0.5,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -4499,7 +4624,7 @@ class _SettingsExpansionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 54),
         child: Row(
@@ -4538,8 +4663,8 @@ class _SettingsExpansionHeader extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            SizedBox(
-              height: 40,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
               child: Align(alignment: Alignment.centerRight, child: trailing),
             ),
           ],
@@ -4757,55 +4882,45 @@ class _NotificationReminderSlotTileState
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 5),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.16),
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.22),
-          width: 0.4,
-        ),
-      ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: ExpansionTile(
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+          ),
+          collapsedShape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+          ),
+          initiallyExpanded: index == 0,
+          tilePadding: EdgeInsets.zero,
+          showTrailingIcon: false,
+          title: _SettingsExpansionHeader(
+            key: ValueKey('daily_reminder_slot_${index}_header'),
+            iconKey: ValueKey('daily_reminder_slot_${index}_header_icon'),
+            titleKey: ValueKey('daily_reminder_slot_${index}_header_title'),
+            subtitleKey: ValueKey(
+              'daily_reminder_slot_${index}_header_subtitle',
             ),
-            collapsedShape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
+            icon: Icons.notifications_active_outlined,
+            color: cs.primary,
+            title: _title,
+            subtitle: slot.enabled
+                ? '${_kindLabel(slot.kind)} · $_time · ${_repeatDaysLabel(slot.repeatDays)} · ${_taskScopeText(slot)}'
+                : '${I18n.tr('preferences.daily_reminder.disabled')} · $_time',
+            trailing: _CompactSettingsSwitch(
+              key: ValueKey('daily_reminder_slot_${index}_enabled_switch'),
+              value: slot.enabled,
+              onChanged: _saving
+                  ? null
+                  : (value) => _save(context, slot.copyWith(enabled: value)),
             ),
-            initiallyExpanded: index == 0,
-            tilePadding: EdgeInsets.zero,
-            showTrailingIcon: false,
-            title: _SettingsExpansionHeader(
-              key: ValueKey('daily_reminder_slot_${index}_header'),
-              iconKey: ValueKey('daily_reminder_slot_${index}_header_icon'),
-              titleKey: ValueKey('daily_reminder_slot_${index}_header_title'),
-              subtitleKey: ValueKey(
-                'daily_reminder_slot_${index}_header_subtitle',
-              ),
-              icon: Icons.notifications_active_outlined,
-              color: cs.primary,
-              title: _title,
-              subtitle: slot.enabled
-                  ? '${_kindLabel(slot.kind)} · $_time · ${_repeatDaysLabel(slot.repeatDays)} · ${_taskScopeText(slot)}'
-                  : '${I18n.tr('preferences.daily_reminder.disabled')} · $_time',
-              trailing: _CompactSettingsSwitch(
-                key: ValueKey('daily_reminder_slot_${index}_enabled_switch'),
-                value: slot.enabled,
-                onChanged: _saving
-                    ? null
-                    : (value) => _save(context, slot.copyWith(enabled: value)),
-              ),
-            ),
-            childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
-            children: [
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
+          children: [
               _ReminderKindSettingsTile(
                 value: slot.kind,
                 subtitle: _kindDescription(slot.kind),
@@ -4927,8 +5042,7 @@ class _NotificationReminderSlotTileState
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _scopeChip(
@@ -5233,7 +5347,7 @@ class _ReminderKindOptionButton extends StatelessWidget {
         color: buttonFill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: borderColor, width: 0.45),
+          side: BorderSide(color: borderColor, width: 0.5),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -5369,6 +5483,27 @@ DateTime? _nextSlotTrigger(DailyReminderSlot slot) {
   return null;
 }
 
+Border _notificationCardBorder(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final cs = theme.colorScheme;
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.28)
+      : const Color(0xFFD6DDE8);
+  final fallback = Border.all(
+    color: accent == null ? base : Color.lerp(base, accent, 0.28)!,
+    width: 0.5,
+  );
+  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    return surfaceStyle?.cardBorder ?? fallback;
+  }
+  if (!isDark && surfaceStyle != null && accent == null) {
+    return surfaceStyle.cardBorder ?? fallback;
+  }
+  return fallback;
+}
+
 class _CompactSettingsSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -5381,13 +5516,10 @@ class _CompactSettingsSwitch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 46,
-      height: 30,
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: Switch(value: value, onChanged: onChanged),
-      ),
+    return Switch(
+      value: value,
+      onChanged: onChanged,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
     );
   }
 }
@@ -5419,7 +5551,7 @@ Widget _compactFilterChip(
       color: selected
           ? cs.primary.withValues(alpha: 0.36)
           : cs.outlineVariant.withValues(alpha: 0.36),
-      width: 0.45,
+      width: 0.5,
     ),
     onSelected: onSelected,
   );
@@ -5806,6 +5938,8 @@ class _NotificationRingtoneSectionState
       return AppSettingsSection(
         title: I18n.tr('preferences.ringtone.section'),
         subtitle: I18n.tr(_policy.sectionSubtitleKey),
+        showDividers: true,
+        border: _notificationCardBorder(context),
         children: [
           AppSettingsTile(
             icon: Icons.notifications_active_outlined,
@@ -5821,6 +5955,8 @@ class _NotificationRingtoneSectionState
     return AppSettingsSection(
       title: I18n.tr('preferences.ringtone.section'),
       subtitle: I18n.tr(_policy.sectionSubtitleKey),
+      showDividers: true,
+      border: _notificationCardBorder(context),
       children: [
         _RingtoneControlTile(
           icon: Icons.notifications_active_outlined,
@@ -5874,8 +6010,8 @@ class _RingtoneControlTile extends StatelessWidget {
         builder: (context, constraints) {
           final availableWidth = constraints.maxWidth;
           final targetControlWidth = availableWidth < 360
-              ? 116.0
-              : (availableWidth * 0.44).clamp(150.0, 220.0).toDouble();
+              ? (availableWidth * 0.48).clamp(124.0, 168.0).toDouble()
+              : (availableWidth * 0.48).clamp(168.0, 232.0).toDouble();
           final maxControlWidth = (availableWidth - 96).clamp(
             0.0,
             availableWidth,
@@ -5968,7 +6104,7 @@ class _RingtoneSoundControl extends StatelessWidget {
             : 122.0;
         final previewSize = maxWidth < 144 ? 32.0 : 36.0;
         final dropdownWidth = (maxWidth - previewSize - 4)
-            .clamp(76.0, 132.0)
+            .clamp(76.0, 148.0)
             .toDouble();
         return Row(
           key: const ValueKey('notification_ringtone_sound_control'),
@@ -6069,7 +6205,7 @@ class _RingtoneVolumeButton extends StatelessWidget {
             color: selected
                 ? cs.primary.withValues(alpha: 0.36)
                 : cs.outlineVariant.withValues(alpha: 0.38),
-            width: 0.45,
+            width: 0.5,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -6179,6 +6315,8 @@ class _QuietHoursSectionState extends State<_QuietHoursSection> {
       subtitle: isEn
           ? 'Defer or silence non-alarm reminders during quiet hours'
           : '在设定时段内延后或静音非紧急提醒',
+      showDividers: true,
+      border: _notificationCardBorder(context),
       children: [
         AppSettingsTile(
           icon: Icons.bedtime_outlined,
@@ -6289,6 +6427,7 @@ class _ReportReminderSection extends StatelessWidget {
       title: NotificationUiCopy.reportRemindersTitle,
       subtitle: NotificationUiCopy.reportRemindersSubtitle,
       showDividers: true,
+      border: _notificationCardBorder(context),
       children: [
         _ReportReminderTile(
           title: NotificationUiCopy.reportDailyTitle,
@@ -6436,55 +6575,42 @@ class _ReportReminderTileState extends State<_ReportReminderTile> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.22),
+    return Theme(
+      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+      child: Material(
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.28),
-          width: 0.45,
-        ),
-      ),
-      child: Theme(
-        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          clipBehavior: Clip.antiAlias,
-          child: ExpansionTile(
-            shape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: ExpansionTile(
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+          ),
+          collapsedShape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(12)),
+          ),
+          tilePadding: EdgeInsets.zero,
+          showTrailingIcon: false,
+          title: _SettingsExpansionHeader(
+            key: ValueKey('report_reminder_${cadence.name}_header'),
+            iconKey: ValueKey('report_reminder_${cadence.name}_header_icon'),
+            titleKey: ValueKey('report_reminder_${cadence.name}_header_title'),
+            subtitleKey: ValueKey(
+              'report_reminder_${cadence.name}_header_subtitle',
             ),
-            collapsedShape: const RoundedRectangleBorder(
-              borderRadius: BorderRadius.all(Radius.circular(12)),
+            icon: icon,
+            color: color,
+            title: title,
+            subtitle: _subtitle,
+            trailing: _CompactSettingsSwitch(
+              key: ValueKey('report_reminder_${cadence.name}_enabled_switch'),
+              value: config.enabled,
+              onChanged: _saving
+                  ? null
+                  : (v) => _save(context, config.copyWith(enabled: v)),
             ),
-            tilePadding: EdgeInsets.zero,
-            showTrailingIcon: false,
-            title: _SettingsExpansionHeader(
-              key: ValueKey('report_reminder_${cadence.name}_header'),
-              iconKey: ValueKey('report_reminder_${cadence.name}_header_icon'),
-              titleKey: ValueKey(
-                'report_reminder_${cadence.name}_header_title',
-              ),
-              subtitleKey: ValueKey(
-                'report_reminder_${cadence.name}_header_subtitle',
-              ),
-              icon: icon,
-              color: color,
-              title: title,
-              subtitle: _subtitle,
-              trailing: _CompactSettingsSwitch(
-                key: ValueKey('report_reminder_${cadence.name}_enabled_switch'),
-                value: config.enabled,
-                onChanged: _saving
-                    ? null
-                    : (v) => _save(context, config.copyWith(enabled: v)),
-              ),
-            ),
-            childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            children: [
+          ),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          children: [
               AppSettingsTile(
                 icon: Icons.schedule,
                 color: color,
@@ -6539,8 +6665,7 @@ class _ReportReminderTileState extends State<_ReportReminderTile> {
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   List<Widget> _cadenceChips(BuildContext context) {

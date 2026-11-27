@@ -382,7 +382,7 @@ class TodayScreen extends StatelessWidget
                     value: '$todayFocusCount',
                     unit: I18n.tr('today.unit.times'),
                     icon: Icons.timer,
-                    color: DesignTokens.defaultError,
+                    color: cs.primary,
                     onTap: () => _go(
                       context,
                       const PomodoroScreen(useShellBackground: true),
@@ -597,10 +597,10 @@ class TodayScreen extends StatelessWidget
                   )
                 : TodayDetailRouter.open(context, TodaySectionKind.goals),
             child: activeGoals.isEmpty
-                ? ListTile(
-                    leading: const Icon(Icons.flag_circle_outlined),
-                    title: Text(I18n.tr('goal.new')),
-                    subtitle: Text(I18n.tr('today.goal.create.subtitle')),
+                ? _TodayEmptyActionSlot(
+                    icon: Icons.flag_circle_outlined,
+                    title: I18n.tr('goal.new'),
+                    subtitle: I18n.tr('today.goal.create.subtitle'),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const GoalEditScreen()),
@@ -923,7 +923,7 @@ class _QuickAccessPanel extends StatelessWidget {
       _QuickAction(
         icon: Icons.timer_outlined,
         label: TodayUiCopy.quickAccessPomodoro,
-        color: DesignTokens.defaultError,
+        color: cs.primary,
         onTap: () => Navigator.pushNamed(context, '/pomodoro'),
       ),
       _QuickAction(
@@ -2622,17 +2622,43 @@ class _TodayTodoEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final strings = context.select<ThemeProvider, BrandStrings>(
       (t) => t.brand.strings,
     );
+    return _TodayEmptyActionSlot(
+      icon: Icons.add_task_rounded,
+      title: strings.todoAddAction,
+      subtitle: I18n.tr('today.todos.empty'),
+      onTap: onTap,
+    );
+  }
+}
+
+class _TodayEmptyActionSlot extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _TodayEmptyActionSlot({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final tileRadius = BorderRadius.circular(
       surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
     );
-    final cardRadius = BorderRadius.circular(
-      surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+    final tonalFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.08 : 0.045),
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.36),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2641,7 +2667,7 @@ class _TodayTodoEmptyState extends StatelessWidget {
         final rightPadding = narrowCard ? 12.0 : 16.0;
         final leftPadding = narrowCard ? 12.0 : 16.0;
         final innerWidth = constraints.maxWidth.isFinite
-            ? constraints.maxWidth - leftPadding - rightPadding - 22.0 - 1.4
+            ? constraints.maxWidth - leftPadding - rightPadding - 22.0
             : double.infinity;
         final stackContent = innerWidth < 160.0;
 
@@ -2653,7 +2679,7 @@ class _TodayTodoEmptyState extends StatelessWidget {
             color: cs.primary.withValues(alpha: 0.12),
             borderRadius: tileRadius,
           ),
-          child: Icon(Icons.add_task_rounded, size: 19, color: cs.primary),
+          child: Icon(icon, size: 19, color: cs.primary),
         );
         final trailingArrow = Container(
           width: 30,
@@ -2670,7 +2696,7 @@ class _TodayTodoEmptyState extends StatelessWidget {
           ),
         );
         final titleText = Text(
-          strings.todoAddAction,
+          title,
           maxLines: stackContent ? null : 1,
           softWrap: stackContent,
           overflow: stackContent ? TextOverflow.visible : TextOverflow.ellipsis,
@@ -2680,7 +2706,7 @@ class _TodayTodoEmptyState extends StatelessWidget {
           ),
         );
         final subtitleText = Text(
-          I18n.tr('today.todos.empty'),
+          subtitle,
           maxLines: stackContent ? null : 2,
           softWrap: true,
           overflow: stackContent ? TextOverflow.visible : TextOverflow.ellipsis,
@@ -2692,70 +2718,60 @@ class _TodayTodoEmptyState extends StatelessWidget {
 
         return Padding(
           padding: EdgeInsets.fromLTRB(leftPadding, 0, rightPadding, 10),
-          child: InkWell(
-            borderRadius: cardRadius,
-            onTap: onTap,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    Color.alphaBlend(
-                      cs.primary.withValues(alpha: 0.075),
-                      cs.surface,
-                    ),
-                    cs.surfaceContainerHighest.withValues(alpha: 0.30),
-                  ],
-                ),
-                borderRadius: cardRadius,
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.20),
-                  width: 0.6,
+          child: Material(
+            color: tonalFill,
+            borderRadius: tileRadius,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              borderRadius: tileRadius,
+              onTap: onTap,
+              child: SizedBox(
+                width: double.infinity,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                  child: stackContent
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (innerWidth >= 78)
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [leadingIcon, trailingArrow],
+                              )
+                            else
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [leadingIcon, trailingArrow],
+                              ),
+                            const SizedBox(height: 10),
+                            titleText,
+                            const SizedBox(height: 3),
+                            subtitleText,
+                          ],
+                        )
+                      : Row(
+                          children: [
+                            leadingIcon,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  titleText,
+                                  const SizedBox(height: 3),
+                                  subtitleText,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            trailingArrow,
+                          ],
+                        ),
                 ),
               ),
-              child: stackContent
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (innerWidth >= 78)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [leadingIcon, trailingArrow],
-                          )
-                        else
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [leadingIcon, trailingArrow],
-                          ),
-                        const SizedBox(height: 10),
-                        titleText,
-                        const SizedBox(height: 3),
-                        subtitleText,
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        leadingIcon,
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              titleText,
-                              const SizedBox(height: 3),
-                              subtitleText,
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        trailingArrow,
-                      ],
-                    ),
             ),
           ),
         );

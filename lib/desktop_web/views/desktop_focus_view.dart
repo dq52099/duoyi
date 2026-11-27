@@ -3316,7 +3316,10 @@ class _StudyRoomCardTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEn = locale == AppLocale.en;
-    final roomColor = Color(room.accentColor);
+    final roomColor =
+        (room.accentColor == 0xFFE53935 || room.accentColor == 0xFFC64747)
+        ? tokens.accent
+        : Color(room.accentColor);
     return DesktopHoverTile(
       selected: isActive,
       padding: const EdgeInsets.all(10),

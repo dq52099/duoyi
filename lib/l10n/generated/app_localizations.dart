@@ -3077,7 +3077,7 @@ abstract class AppLocalizations {
   /// No description provided for @themeStyleDefaultDescription.
   ///
   /// In zh, this message translates to:
-  /// **'简洁原版 · 暖橙基调'**
+  /// **'简洁原版 · 清透蓝基调'**
   String get themeStyleDefaultDescription;
 
   /// No description provided for @themeStyleRe0Name.
@@ -4393,6 +4393,12 @@ abstract class AppLocalizations {
   /// In zh, this message translates to:
   /// **'还没有任何纪念'**
   String get anniversaryEmpty;
+
+  /// No description provided for @anniversaryBirthdayEmpty.
+  ///
+  /// In zh, this message translates to:
+  /// **'还没有生日记录'**
+  String get anniversaryBirthdayEmpty;
 
   /// No description provided for @anniversaryUpcomingEmpty.
   ///

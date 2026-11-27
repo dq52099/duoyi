@@ -363,6 +363,27 @@ ThemeData _withSharedControls(
   }
 
   final surfaceStyle = theme.extension<AppSurfaceStyle>();
+  final isBotw =
+      isDark &&
+      theme.cardTheme.shape is RoundedRectangleBorder &&
+      (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius ==
+          BorderRadius.circular(4);
+  final menuRadius = isBotw ? 8.0 : feel.controlRadius;
+  final menuSurface = isDark
+      ? Color.alphaBlend(const Color(0xFFFFFFFF).withValues(alpha: 0.06), surface)
+      : surface;
+  final menuBorderColor = isDark
+      ? (isBotw
+            ? cs.primary.withValues(alpha: 0.32)
+            : const Color(0xFFFFFFFF).withValues(alpha: 0.14))
+      : (surfaceStyle != null
+            ? const Color(0xFFDCE2EC)
+            : cs.outlineVariant.withValues(alpha: 0.42));
+  final menuShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(menuRadius),
+    side: BorderSide(color: menuBorderColor, width: 0.55),
+  );
+  final menuShadowColor = Colors.black.withValues(alpha: isDark ? 0.32 : 0.10);
   final isPriorityTheme = !isDark &&
       (surfaceStyle == AppSurfaceStyle.ios ||
           surfaceStyle == AppSurfaceStyle.liquidGlass);
@@ -491,14 +512,21 @@ ThemeData _withSharedControls(
       insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      elevation: 4,
-      shadowColor: Colors.black.withValues(alpha: isDark ? 0.22 : 0.08),
+      color: menuSurface,
+      shape: menuShape,
+      elevation: isDark ? 6 : 5,
+      shadowColor: menuShadowColor,
       surfaceTintColor: surfaceTint,
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
       textStyle: secondaryControlText?.copyWith(
         color: cs.onSurface,
         fontWeight: FontWeight.normal,
+      ),
+      labelTextStyle: WidgetStatePropertyAll(
+        secondaryControlText?.copyWith(
+          color: cs.onSurface,
+          fontWeight: FontWeight.normal,
+        ),
       ),
       iconColor: cs.onSurfaceVariant,
     ),
@@ -509,34 +537,32 @@ ThemeData _withSharedControls(
       ),
       inputDecorationTheme: inputTheme,
       menuStyle: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(surface),
-        shadowColor: WidgetStatePropertyAll(
-          Colors.black.withValues(alpha: isDark ? 0.22 : 0.08),
-        ),
+        backgroundColor: WidgetStatePropertyAll(menuSurface),
+        shadowColor: WidgetStatePropertyAll(menuShadowColor),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(4),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        elevation: WidgetStatePropertyAll(isDark ? 6 : 5),
+        shape: WidgetStatePropertyAll(menuShape),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: menuBorderColor, width: 0.55),
         ),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(vertical: 8),
+          EdgeInsets.symmetric(vertical: 6),
         ),
       ),
       disabledColor: cs.onSurface.withValues(alpha: 0.38),
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(surface),
-        shadowColor: WidgetStatePropertyAll(
-          Colors.black.withValues(alpha: isDark ? 0.22 : 0.08),
-        ),
+        backgroundColor: WidgetStatePropertyAll(menuSurface),
+        shadowColor: WidgetStatePropertyAll(menuShadowColor),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(4),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        elevation: WidgetStatePropertyAll(isDark ? 6 : 5),
+        shape: WidgetStatePropertyAll(menuShape),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: menuBorderColor, width: 0.55),
         ),
         padding: const WidgetStatePropertyAll(
-          EdgeInsets.symmetric(vertical: 8),
+          EdgeInsets.symmetric(vertical: 6),
         ),
       ),
     ),
@@ -1079,7 +1105,7 @@ ThemeData _lightTheme({
                 color: DesignTokens.defaultBorder.withValues(alpha: 0.72),
                 width: 0.55,
               )
-            : BorderSide.none,
+            : (surfaceStyle.cardBorder?.top ?? BorderSide.none),
       ),
     ),
     appBarTheme: AppBarTheme(

@@ -398,6 +398,28 @@ class DesktopWebTokens {
     color: textMuted,
   );
 
+  static RoundedRectangleBorder buildPopupShape({
+    required Color borderColor,
+    double radius = radiusLg,
+  }) => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(radius),
+    side: BorderSide(color: borderColor, width: hairlineWidth),
+  );
+
+  RoundedRectangleBorder popupShape({double radius = radiusLg}) =>
+      buildPopupShape(borderColor: hairlineBorder, radius: radius);
+
+  BoxDecoration menuDecoration({
+    Color? color,
+    double radius = radiusLg,
+    bool includeShadow = true,
+  }) => BoxDecoration(
+    color: color ?? elevatedSurface,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: hairlineBorder, width: hairlineWidth),
+    boxShadow: includeShadow ? modalShadow : null,
+  );
+
   /// Shared panel decoration producing matching pseudo-glass sheen, dark
   /// specular depth, hairline highlight borders, and optional keyboard focus ring.
   BoxDecoration panelDecoration({
@@ -507,6 +529,9 @@ class DesktopWebTokens {
     final wantDark = darkOverride ?? (base.brightness == Brightness.dark);
     final wantFrosted =
         frostedOverride ?? (brand.style == BrandStyle.liquidGlass);
+    final matchesBase =
+        wantDark == (base.brightness == Brightness.dark) &&
+        wantFrosted == (brand.style == BrandStyle.liquidGlass);
 
     final AppSurfaceStyle? effectiveSurfaceStyle;
     if (wantFrosted) {
@@ -536,67 +561,587 @@ class DesktopWebTokens {
       effectiveSurfaceStyle = base.extension<AppSurfaceStyle>();
     }
 
-    if (wantDark == (base.brightness == Brightness.dark) &&
-        wantFrosted == (brand.style == BrandStyle.liquidGlass)) {
-      return base;
+    final isDefaultLike =
+        brand.style == BrandStyle.defaultBrand ||
+        brand.style == BrandStyle.liquidGlass;
+
+    final primary = matchesBase
+        ? base.colorScheme.primary
+        : (wantFrosted
+              ? (wantDark ? const Color(0xFF4EA1FF) : const Color(0xFF0A6CDB))
+              : (isDefaultLike
+                    ? (wantDark
+                          ? const Color(0xFF0A84FF)
+                          : DesignTokens.defaultPrimary)
+                    : base.colorScheme.primary));
+
+    final secondary = matchesBase
+        ? base.colorScheme.secondary
+        : (wantFrosted
+              ? const Color(0xFF5AC8FA)
+              : base.colorScheme.secondary);
+
+    final Color bg = matchesBase
+        ? base.scaffoldBackgroundColor
+        : (wantDark
+              ? (wantFrosted
+                    ? const Color(0xFF0D1320)
+                    : const Color(0xFF0F1218))
+              : (wantFrosted
+                    ? const Color(0xFFE9EEF6)
+                    : DesignTokens.defaultPageBackground));
+
+    final Color baseSurface = matchesBase
+        ? base.colorScheme.surface
+        : (wantDark
+              ? (wantFrosted
+                    ? const Color(0xFF182234)
+                    : const Color(0xFF171B24))
+              : (wantFrosted
+                    ? const Color(0xFFF7F9FC)
+                    : DesignTokens.defaultSurface));
+
+    final Color elevatedSurface;
+    final Color hairlineBorder;
+    final Color hoverSurface;
+    final Color textColor;
+    final Color secondaryTextColor;
+    final Color mutedTextColor;
+    if (wantFrosted) {
+      if (wantDark) {
+        elevatedSurface = const Color(0xFF1E293D).withValues(alpha: 0.92);
+        hairlineBorder = Colors.white.withValues(alpha: 0.16);
+        hoverSurface = Colors.white.withValues(alpha: 0.08);
+        textColor = const Color(0xFFF1F5FB);
+        secondaryTextColor = const Color(0xFFB5C2D8);
+        mutedTextColor = const Color(0xFF8896AE);
+      } else {
+        elevatedSurface = Colors.white.withValues(alpha: 0.92);
+        hairlineBorder = Colors.white.withValues(alpha: 0.72);
+        hoverSurface = const Color(0xFF17233B).withValues(alpha: 0.06);
+        textColor = const Color(0xFF131E33);
+        secondaryTextColor = const Color(0xFF475770);
+        mutedTextColor = const Color(0xFF6B7A92);
+      }
+    } else if (wantDark) {
+      elevatedSurface = Color.alphaBlend(
+        Colors.white.withValues(alpha: 0.045),
+        baseSurface,
+      );
+      hairlineBorder = Colors.white.withValues(alpha: 0.09);
+      hoverSurface = Colors.white.withValues(alpha: 0.07);
+      textColor = const Color(0xFFF2F4F8);
+      secondaryTextColor = const Color(0xFFB5BECE);
+      mutedTextColor = const Color(0xFF8690A2);
+    } else {
+      elevatedSurface = baseSurface;
+      hairlineBorder = const Color(0xFF181C24).withValues(alpha: 0.085);
+      hoverSurface = const Color(0xFF181C24).withValues(alpha: 0.07);
+      textColor = const Color(0xFF181C24);
+      secondaryTextColor = const Color(0xFF4F5969);
+      mutedTextColor = const Color(0xFF7B8496);
     }
 
-    final primary = wantFrosted
-        ? (wantDark ? const Color(0xFF4EA1FF) : const Color(0xFF0A6CDB))
-        : (brand.style == BrandStyle.defaultBrand ||
-                  brand.style == BrandStyle.liquidGlass
-              ? (wantDark
-                    ? const Color(0xFF0A84FF)
-                    : DesignTokens.defaultPrimary)
-              : base.colorScheme.primary);
+    final errorColor = matchesBase
+        ? base.colorScheme.error
+        : (wantDark ? const Color(0xFFF87171) : DesignTokens.defaultError);
 
-    final secondary = wantFrosted
-        ? const Color(0xFF5AC8FA)
-        : base.colorScheme.secondary;
-
-    final Color bg = wantDark
-        ? (wantFrosted ? const Color(0xFF0D1320) : const Color(0xFF0F1218))
-        : (wantFrosted
-              ? const Color(0xFFE9EEF6)
-              : DesignTokens.defaultPageBackground);
-
-    final Color surface = wantDark
-        ? (wantFrosted ? const Color(0xFF182234) : const Color(0xFF171B24))
-        : (wantFrosted
-              ? const Color(0xFFF7F9FC)
-              : DesignTokens.defaultSurface);
-
-    final ColorScheme scheme = wantDark
-        ? ColorScheme.dark(
-            primary: primary,
-            secondary: secondary,
-            surface: surface,
-            error: const Color(0xFFF87171),
-            onSurface: const Color(0xFFF2F4F8),
-          )
-        : ColorScheme.light(
-            primary: primary,
-            secondary: secondary,
-            surface: surface,
-            error: DesignTokens.defaultError,
-            onSurface: const Color(0xFF181C24),
+    final onPrimaryColor = _contrastRatio(primary, Colors.white) >= 4.5
+        ? Colors.white
+        : const Color(0xFF0F172A);
+    final onSecondaryColor = _contrastRatio(secondary, Colors.white) >= 4.5
+        ? Colors.white
+        : const Color(0xFF0F172A);
+    final onErrorColor = _contrastRatio(errorColor, Colors.white) >= 4.5
+        ? Colors.white
+        : const Color(0xFF0F172A);
+    final outlineColor = wantDark
+        ? Colors.white.withValues(alpha: 0.20)
+        : const Color(0xFF181C24).withValues(alpha: 0.16);
+    final surfaceHighestColor = wantDark
+        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.08), baseSurface)
+        : Color.alphaBlend(
+            const Color(0xFF181C24).withValues(alpha: 0.06),
+            baseSurface,
           );
 
-    final textColor = scheme.onSurface;
-    final mutedTextColor = wantDark
-        ? const Color(0xFF9AA5BA)
-        : const Color(0xFF5B667A);
+    final ColorScheme scheme = matchesBase
+        ? base.colorScheme
+        : (wantDark
+              ? ColorScheme.dark(
+                  primary: primary,
+                  onPrimary: onPrimaryColor,
+                  secondary: secondary,
+                  onSecondary: onSecondaryColor,
+                  surface: baseSurface,
+                  onSurface: textColor,
+                  onSurfaceVariant: secondaryTextColor,
+                  surfaceContainerLowest: bg,
+                  surfaceContainerLow: baseSurface,
+                  surfaceContainer: baseSurface,
+                  surfaceContainerHigh: elevatedSurface,
+                  surfaceContainerHighest: surfaceHighestColor,
+                  outline: outlineColor,
+                  outlineVariant: wantDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : const Color(0xFF181C24).withValues(alpha: 0.10),
+                  error: errorColor,
+                  onError: onErrorColor,
+                )
+              : ColorScheme.light(
+                  primary: primary,
+                  onPrimary: onPrimaryColor,
+                  secondary: secondary,
+                  onSecondary: onSecondaryColor,
+                  surface: baseSurface,
+                  onSurface: textColor,
+                  onSurfaceVariant: secondaryTextColor,
+                  surfaceContainerLowest: bg,
+                  surfaceContainerLow: baseSurface,
+                  surfaceContainer: baseSurface,
+                  surfaceContainerHigh: elevatedSurface,
+                  surfaceContainerHighest: surfaceHighestColor,
+                  outline: outlineColor,
+                  outlineVariant: const Color(
+                    0xFF181C24,
+                  ).withValues(alpha: 0.10),
+                  error: errorColor,
+                  onError: onErrorColor,
+                ));
 
-    final adjustedTextTheme = base.textTheme.apply(
-      bodyColor: textColor,
-      displayColor: textColor,
-    ).copyWith(
-      bodySmall: base.textTheme.bodySmall?.copyWith(color: mutedTextColor),
-    );
+    final adjustedTextTheme = matchesBase
+        ? base.textTheme
+        : base.textTheme
+              .apply(bodyColor: scheme.onSurface, displayColor: scheme.onSurface)
+              .copyWith(
+                bodySmall: base.textTheme.bodySmall?.copyWith(
+                  color: mutedTextColor,
+                ),
+              );
 
     final outline = wantDark
         ? Colors.white.withValues(alpha: 0.12)
         : const Color(0xFF181C24).withValues(alpha: 0.10);
+    final modalShadowColor = Colors.black.withValues(
+      alpha: wantDark ? 0.50 : 0.16,
+    );
+    final popupShape = buildPopupShape(
+      borderColor: hairlineBorder,
+      radius: radiusLg,
+    );
+    final menuTextStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.normal,
+      color: textColor,
+    );
+
+    OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(radiusSm),
+      borderSide: BorderSide(color: color, width: hairlineWidth),
+    );
+
+    final desktopInputTheme = base.inputDecorationTheme.copyWith(
+      filled: true,
+      fillColor: wantDark
+          ? Colors.white.withValues(alpha: 0.05)
+          : DesignTokens.defaultSurfaceMuted,
+      border: inputBorder(hairlineBorder),
+      enabledBorder: inputBorder(hairlineBorder),
+      disabledBorder: inputBorder(
+        hairlineBorder.withValues(alpha: hairlineBorder.a * 0.55),
+      ),
+      focusedBorder: inputBorder(primary.withValues(alpha: 0.55)),
+      errorBorder: inputBorder(errorColor.withValues(alpha: 0.55)),
+      focusedErrorBorder: inputBorder(errorColor.withValues(alpha: 0.85)),
+      hintStyle: (base.inputDecorationTheme.hintStyle ?? const TextStyle())
+          .copyWith(color: mutedTextColor, fontWeight: FontWeight.normal),
+      labelStyle: (base.inputDecorationTheme.labelStyle ?? const TextStyle())
+          .copyWith(color: secondaryTextColor, fontWeight: FontWeight.normal),
+      floatingLabelStyle:
+          (base.inputDecorationTheme.floatingLabelStyle ?? const TextStyle())
+              .copyWith(color: primary, fontWeight: FontWeight.normal),
+    );
+
+    final desktopMenuStyle = MenuStyle(
+      backgroundColor: WidgetStatePropertyAll<Color>(elevatedSurface),
+      surfaceTintColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+      shadowColor: WidgetStatePropertyAll<Color>(modalShadowColor),
+      elevation: const WidgetStatePropertyAll<double>(8),
+      shape: WidgetStatePropertyAll<OutlinedBorder>(popupShape),
+      padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+        EdgeInsets.symmetric(vertical: 6),
+      ),
+    );
+
+    final desktopPopupMenuTheme = PopupMenuThemeData(
+      color: elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shadowColor: modalShadowColor,
+      shape: popupShape,
+      position: PopupMenuPosition.under,
+      menuPadding: const EdgeInsets.symmetric(vertical: 6),
+      textStyle: menuTextStyle,
+      labelTextStyle: WidgetStatePropertyAll<TextStyle>(menuTextStyle),
+      iconColor: secondaryTextColor,
+    );
+
+    final desktopMenuTheme = MenuThemeData(style: desktopMenuStyle);
+
+    final desktopMenuButtonTheme = MenuButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : textColor,
+        ),
+        overlayColor: WidgetStatePropertyAll<Color>(hoverSurface),
+        textStyle: WidgetStatePropertyAll<TextStyle>(menuTextStyle),
+      ),
+    );
+
+    final desktopDropdownMenuTheme = DropdownMenuThemeData(
+      textStyle: menuTextStyle,
+      inputDecorationTheme: desktopInputTheme,
+      menuStyle: desktopMenuStyle,
+      disabledColor: mutedTextColor,
+    );
+
+    final desktopDialogTheme = DialogThemeData(
+      backgroundColor: elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shadowColor: modalShadowColor,
+      shape: popupShape,
+      barrierColor: Colors.black.withValues(alpha: wantDark ? 0.56 : 0.32),
+      titleTextStyle: (adjustedTextTheme.titleMedium ?? const TextStyle())
+          .copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.normal,
+            color: textColor,
+          ),
+      contentTextStyle: (adjustedTextTheme.bodyMedium ?? const TextStyle())
+          .copyWith(
+            fontSize: 13.5,
+            fontWeight: FontWeight.normal,
+            color: secondaryTextColor,
+          ),
+      iconColor: primary,
+      clipBehavior: Clip.antiAlias,
+    );
+
+    final desktopBottomSheetTheme = BottomSheetThemeData(
+      backgroundColor: elevatedSurface,
+      modalBackgroundColor: elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      modalElevation: 8,
+      shadowColor: modalShadowColor,
+      modalBarrierColor: Colors.black.withValues(alpha: wantDark ? 0.52 : 0.30),
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(radiusLg),
+        ),
+        side: BorderSide(color: hairlineBorder, width: hairlineWidth),
+      ),
+      dragHandleColor: hairlineBorder,
+      clipBehavior: Clip.antiAlias,
+    );
+
+    if (matchesBase) {
+      return base.copyWith(
+        inputDecorationTheme: desktopInputTheme,
+        popupMenuTheme: desktopPopupMenuTheme,
+        menuTheme: desktopMenuTheme,
+        menuButtonTheme: desktopMenuButtonTheme,
+        dropdownMenuTheme: desktopDropdownMenuTheme,
+        dialogTheme: desktopDialogTheme,
+        bottomSheetTheme: desktopBottomSheetTheme,
+      );
+    }
+
+    final filledActionBg = _accessibleActionBackground(primary);
+    final filledActionFg =
+        _contrastRatio(filledActionBg, Colors.white) >= 4.5
+            ? Colors.white
+            : const Color(0xFF0F172A);
+    final disabledControlBg = wantDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : const Color(0xFF181C24).withValues(alpha: 0.08);
+    final segSelectedBg = wantDark
+        ? Color.alphaBlend(primary.withValues(alpha: 0.24), baseSurface)
+        : Color.alphaBlend(primary.withValues(alpha: 0.12), baseSurface);
+    final segUnselectedBg = wantDark
+        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.045), baseSurface)
+        : Color.alphaBlend(
+            const Color(0xFF181C24).withValues(alpha: 0.035),
+            baseSurface,
+          );
+    final controlShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radiusSm),
+    );
+    const controlTextStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.normal,
+    );
+
+    final desktopFilledButtonTheme = FilledButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? disabledControlBg
+              : filledActionBg,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : filledActionFg,
+        ),
+        iconColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : filledActionFg,
+        ),
+        overlayColor: WidgetStatePropertyAll<Color>(
+          filledActionFg.withValues(alpha: 0.12),
+        ),
+        elevation: const WidgetStatePropertyAll<double>(0),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        ),
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 36)),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
+        textStyle: WidgetStatePropertyAll<TextStyle>(
+          controlTextStyle.copyWith(color: filledActionFg),
+        ),
+      ),
+    );
+
+    final desktopElevatedButtonTheme = ElevatedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? disabledControlBg
+              : filledActionBg,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : filledActionFg,
+        ),
+        iconColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : filledActionFg,
+        ),
+        surfaceTintColor: const WidgetStatePropertyAll<Color>(
+          Colors.transparent,
+        ),
+        shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
+        elevation: const WidgetStatePropertyAll<double>(0),
+        overlayColor: WidgetStatePropertyAll<Color>(
+          filledActionFg.withValues(alpha: 0.12),
+        ),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        ),
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 36)),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
+        textStyle: WidgetStatePropertyAll<TextStyle>(
+          controlTextStyle.copyWith(color: filledActionFg),
+        ),
+      ),
+    );
+
+    final desktopOutlinedButtonTheme = OutlinedButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : textColor,
+        ),
+        iconColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : textColor,
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.hovered)
+              ? hoverSurface
+              : (wantDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.transparent),
+        ),
+        overlayColor: WidgetStatePropertyAll<Color>(hoverSurface),
+        side: WidgetStateProperty.resolveWith<BorderSide>(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.focused)
+                ? primary.withValues(alpha: wantDark ? 0.55 : 0.45)
+                : hairlineBorder,
+            width: hairlineWidth,
+          ),
+        ),
+        elevation: const WidgetStatePropertyAll<double>(0),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        ),
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 34)),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
+        textStyle: WidgetStatePropertyAll<TextStyle>(
+          controlTextStyle.copyWith(color: textColor),
+        ),
+      ),
+    );
+
+    final desktopTextButtonTheme = TextButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : primary,
+        ),
+        iconColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : primary,
+        ),
+        overlayColor: WidgetStatePropertyAll<Color>(
+          primary.withValues(alpha: 0.10),
+        ),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        ),
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 34)),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
+        textStyle: const WidgetStatePropertyAll<TextStyle>(controlTextStyle),
+      ),
+    );
+
+    final desktopSegmentedButtonTheme = SegmentedButtonThemeData(
+      style: ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.selected)
+              ? segSelectedBg
+              : segUnselectedBg,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith<Color>((states) {
+          if (states.contains(WidgetState.disabled)) return mutedTextColor;
+          if (states.contains(WidgetState.selected)) return textColor;
+          return secondaryTextColor;
+        }),
+        iconColor: WidgetStateProperty.resolveWith<Color>((states) {
+          if (states.contains(WidgetState.disabled)) return mutedTextColor;
+          if (states.contains(WidgetState.selected)) return textColor;
+          return secondaryTextColor;
+        }),
+        overlayColor: WidgetStatePropertyAll<Color>(hoverSurface),
+        side: WidgetStateProperty.resolveWith<BorderSide>(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.selected)
+                ? primary.withValues(alpha: wantDark ? 0.52 : 0.38)
+                : hairlineBorder,
+            width: hairlineWidth,
+          ),
+        ),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        ),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
+        textStyle: const WidgetStatePropertyAll<TextStyle>(controlTextStyle),
+      ),
+    );
+
+    final desktopIconButtonTheme = IconButtonThemeData(
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : textColor,
+        ),
+        iconColor: WidgetStateProperty.resolveWith<Color>(
+          (states) => states.contains(WidgetState.disabled)
+              ? mutedTextColor
+              : textColor,
+        ),
+        overlayColor: WidgetStatePropertyAll<Color>(hoverSurface),
+        minimumSize: const WidgetStatePropertyAll<Size>(Size(36, 36)),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.all(8),
+        ),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
+      ),
+    );
+
+    final desktopIconTheme = IconThemeData(color: textColor, size: 20);
+
+    final desktopAppBarTheme = AppBarTheme(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: textColor,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      iconTheme: IconThemeData(color: textColor, size: 22),
+      actionsIconTheme: IconThemeData(color: textColor, size: 22),
+      titleTextStyle: (adjustedTextTheme.titleMedium ?? const TextStyle())
+          .copyWith(color: textColor, fontWeight: FontWeight.normal),
+      toolbarTextStyle: (adjustedTextTheme.bodyMedium ?? const TextStyle())
+          .copyWith(color: textColor, fontWeight: FontWeight.normal),
+    );
+
+    final desktopTabBarTheme = TabBarThemeData(
+      dividerColor: Colors.transparent,
+      indicatorSize: TabBarIndicatorSize.tab,
+      indicator: BoxDecoration(
+        color: segSelectedBg,
+        borderRadius: BorderRadius.circular(radiusPill),
+        border: Border.all(
+          color: primary.withValues(alpha: wantDark ? 0.44 : 0.28),
+          width: hairlineWidth,
+        ),
+      ),
+      labelColor: textColor,
+      unselectedLabelColor: secondaryTextColor,
+      labelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.normal,
+      ),
+      unselectedLabelStyle: const TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.normal,
+      ),
+      overlayColor: WidgetStatePropertyAll<Color>(hoverSurface),
+    );
+
+    final desktopChipTheme = ChipThemeData(
+      backgroundColor: segUnselectedBg,
+      selectedColor: segSelectedBg,
+      secondarySelectedColor: segSelectedBg,
+      disabledColor: wantDark
+          ? Colors.white.withValues(alpha: 0.04)
+          : const Color(0xFF181C24).withValues(alpha: 0.04),
+      deleteIconColor: secondaryTextColor,
+      checkmarkColor: textColor,
+      labelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+        color: textColor,
+      ),
+      secondaryLabelStyle: TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+        color: textColor,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      side: BorderSide(color: hairlineBorder, width: hairlineWidth),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radiusPill),
+      ),
+      showCheckmark: false,
+      iconTheme: IconThemeData(size: 16, color: secondaryTextColor),
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      pressElevation: 0,
+    );
 
     return base.copyWith(
       brightness: scheme.brightness,
@@ -607,45 +1152,175 @@ class DesktopWebTokens {
       extensions: effectiveSurfaceStyle == null
           ? const <ThemeExtension<dynamic>>[]
           : <ThemeExtension<dynamic>>[effectiveSurfaceStyle],
-      appBarTheme: base.appBarTheme.copyWith(
-        backgroundColor: Colors.transparent,
-        foregroundColor: textColor,
-        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
-          color: textColor,
-          fontWeight: FontWeight.normal,
-        ),
-      ),
+      iconTheme: desktopIconTheme,
+      primaryIconTheme: desktopIconTheme,
+      appBarTheme: desktopAppBarTheme,
       cardTheme: base.cardTheme.copyWith(
         color: wantFrosted
             ? effectiveSurfaceStyle?.cardFillColor
-            : surface,
+            : baseSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusLg),
+          side: BorderSide(color: hairlineBorder, width: hairlineWidth),
+        ),
+      ),
+      listTileTheme: base.listTileTheme.copyWith(
+        iconColor: primary,
+        textColor: textColor,
+        tileColor: Colors.transparent,
+      ),
+      outlinedButtonTheme: desktopOutlinedButtonTheme,
+      filledButtonTheme: desktopFilledButtonTheme,
+      elevatedButtonTheme: desktopElevatedButtonTheme,
+      textButtonTheme: desktopTextButtonTheme,
+      segmentedButtonTheme: desktopSegmentedButtonTheme,
+      iconButtonTheme: desktopIconButtonTheme,
+      tabBarTheme: desktopTabBarTheme,
+      chipTheme: desktopChipTheme,
+      floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
+        backgroundColor: primary,
+        foregroundColor: onPrimaryColor,
         elevation: 0,
       ),
-      inputDecorationTheme: base.inputDecorationTheme.copyWith(
-        filled: true,
-        fillColor: wantDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : DesignTokens.defaultSurfaceMuted,
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusSm),
-          borderSide: BorderSide(color: outline, width: hairlineWidth),
+      snackBarTheme: base.snackBarTheme.copyWith(
+        backgroundColor: elevatedSurface,
+        actionTextColor: primary,
+        contentTextStyle: TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.normal,
+          color: textColor,
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(radiusSm),
-          borderSide: BorderSide(
-            color: primary.withValues(alpha: 0.55),
-            width: hairlineWidth,
-          ),
+        shape: popupShape,
+      ),
+      switchTheme: base.switchTheme.copyWith(
+        thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.disabled)) return mutedTextColor;
+          if (states.contains(WidgetState.selected)) return primary;
+          return secondaryTextColor;
+        }),
+        trackColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.disabled)) return disabledControlBg;
+          if (states.contains(WidgetState.selected)) {
+            return Color.alphaBlend(
+              primary.withValues(alpha: wantDark ? 0.30 : 0.20),
+              baseSurface,
+            );
+          }
+          return segUnselectedBg;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
+          (states) => states.contains(WidgetState.selected)
+              ? primary.withValues(alpha: 0.32)
+              : hairlineBorder,
         ),
       ),
+      checkboxTheme: base.checkboxTheme.copyWith(
+        fillColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.disabled)) return disabledControlBg;
+          if (states.contains(WidgetState.selected)) return primary;
+          return Colors.transparent;
+        }),
+        checkColor: WidgetStatePropertyAll<Color>(onPrimaryColor),
+        side: BorderSide(color: hairlineBorder, width: hairlineWidth),
+      ),
+      radioTheme: base.radioTheme.copyWith(
+        fillColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.disabled)) return mutedTextColor;
+          if (states.contains(WidgetState.selected)) return primary;
+          return secondaryTextColor;
+        }),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: primary,
+        linearTrackColor: primary.withValues(alpha: 0.16),
+        circularTrackColor: primary.withValues(alpha: 0.16),
+      ),
+      dividerTheme: DividerThemeData(color: outline, thickness: 1, space: 1),
+      datePickerTheme: base.datePickerTheme.copyWith(
+        backgroundColor: elevatedSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: popupShape,
+        headerBackgroundColor: filledActionBg,
+        headerForegroundColor: filledActionFg,
+        weekdayStyle: TextStyle(fontSize: 12, color: secondaryTextColor),
+        dayStyle: TextStyle(fontSize: 13, color: textColor),
+        dayForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.disabled)) return mutedTextColor;
+          if (states.contains(WidgetState.selected)) return filledActionFg;
+          return textColor;
+        }),
+        dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.selected)) return filledActionBg;
+          return Colors.transparent;
+        }),
+        yearStyle: TextStyle(fontSize: 13.5, color: textColor),
+        yearForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.selected)) return filledActionFg;
+          return textColor;
+        }),
+        yearBackgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.selected)) return filledActionBg;
+          return Colors.transparent;
+        }),
+        cancelButtonStyle: desktopTextButtonTheme.style,
+        confirmButtonStyle: desktopFilledButtonTheme.style,
+      ),
+      timePickerTheme: base.timePickerTheme.copyWith(
+        backgroundColor: elevatedSurface,
+        shape: popupShape,
+        dialBackgroundColor: segUnselectedBg,
+        dialHandColor: primary,
+        dialTextColor: textColor,
+        hourMinuteColor: segSelectedBg,
+        hourMinuteTextColor: textColor,
+        dayPeriodColor: segSelectedBg,
+        dayPeriodTextColor: textColor,
+        cancelButtonStyle: desktopTextButtonTheme.style,
+        confirmButtonStyle: desktopFilledButtonTheme.style,
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: primary,
+        selectionColor: primary.withValues(alpha: 0.24),
+        selectionHandleColor: primary,
+      ),
+      inputDecorationTheme: desktopInputTheme,
+      popupMenuTheme: desktopPopupMenuTheme,
+      menuTheme: desktopMenuTheme,
+      menuButtonTheme: desktopMenuButtonTheme,
+      dropdownMenuTheme: desktopDropdownMenuTheme,
+      dialogTheme: desktopDialogTheme,
+      bottomSheetTheme: desktopBottomSheetTheme,
       scrollbarTheme: ScrollbarThemeData(
         thickness: WidgetStatePropertyAll<double>(wantDark ? 6 : 5),
         radius: const Radius.circular(999),
         thumbColor: WidgetStatePropertyAll<Color?>(
-          textColor.withValues(alpha: wantDark ? 0.30 : 0.22),
+          scheme.onSurface.withValues(alpha: wantDark ? 0.30 : 0.22),
         ),
       ),
     );
+  }
+
+  static Color _accessibleActionBackground(Color primary) {
+    if (_contrastRatio(primary, Colors.white) >= 4.5) return primary;
+    final target = primary.b >= primary.r
+        ? const Color(0xFF0A4EB2)
+        : Colors.black;
+    for (final amount in const <double>[
+      0.12,
+      0.22,
+      0.32,
+      0.42,
+      0.52,
+      0.62,
+    ]) {
+      final candidate = Color.lerp(primary, target, amount)!;
+      if (_contrastRatio(candidate, Colors.white) >= 4.5) {
+        return candidate;
+      }
+    }
+    return primary;
   }
 
   static double _contrastRatio(Color a, Color b) {

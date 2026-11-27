@@ -1453,6 +1453,35 @@ class _AlmanacDetailPageState extends State<_AlmanacDetailPage> {
     return day;
   }
 
+  Future<void> _pickDate() async {
+    final originGeneration = _originAccountGeneration;
+    final initial = _selectedDate ?? _gregorianDateForPage(_currentPage);
+    final picked = await AppDatePicker.pickSolar(
+      context,
+      initialDate: _clampDate(initial),
+      firstDate: _firstSupportedDate,
+      lastDate: _lastSupportedDate,
+      titleKey: 'today.almanac.title',
+    );
+    if (!mounted ||
+        !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
+          originGeneration,
+        ) ||
+        originGeneration != _originAccountGeneration ||
+        picked == null) {
+      return;
+    }
+    final targetDate = _clampDate(picked);
+    final targetPage = _pageForDate(targetDate);
+    setState(() {
+      _currentPage = targetPage;
+      _selectedDate = targetDate;
+    });
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(targetPage);
+    }
+  }
+
   int get _pageCount =>
       DateTime.utc(2099, 12, 31).difference(DateTime.utc(1900, 1, 1)).inDays +
       1;
@@ -1565,6 +1594,7 @@ class _AlmanacDetailPageState extends State<_AlmanacDetailPage> {
             title: title,
             backgroundColor: pageBackground,
             onBack: _popWithCurrentDate,
+            onTitleTap: _pickDate,
           ),
         ),
         body: ColoredBox(
@@ -1658,16 +1688,33 @@ class _AlmanacDetailNavBar extends StatelessWidget {
   final String title;
   final Color backgroundColor;
   final VoidCallback onBack;
+  final VoidCallback? onTitleTap;
 
   const _AlmanacDetailNavBar({
     required this.title,
     required this.backgroundColor,
     required this.onBack,
+    this.onTitleTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final showChevron =
+        onTitleTap != null &&
+        MediaQuery.textScalerOf(context).scale(14.0) / 14.0 <= 1.25 &&
+        MediaQuery.sizeOf(context).width >= 340;
+    final titleWidget = Text(
+      title,
+      textAlign: TextAlign.center,
+      softWrap: true,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+        fontSize: 18,
+        fontWeight: FontWeight.normal,
+        letterSpacing: 0,
+        color: cs.onSurface,
+      ),
+    );
     return SafeArea(
       bottom: false,
       child: Container(
@@ -1686,19 +1733,51 @@ class _AlmanacDetailNavBar extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  softWrap: true,
-                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.normal,
-                    letterSpacing: 0,
-                    color: cs.onSurface,
-                  ),
-                ),
+              child: Center(
+                child: onTitleTap == null
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: titleWidget,
+                      )
+                    : Semantics(
+                        button: true,
+                        label: AlmanacUiCopy.selectDateTooltip,
+                        child: Tooltip(
+                          message: AlmanacUiCopy.selectDateTooltip,
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(
+                              DesignTokens.radiusSm,
+                            ),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(
+                                DesignTokens.radiusSm,
+                              ),
+                              onTap: onTitleTap,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 3,
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Flexible(child: titleWidget),
+                                    if (showChevron) ...[
+                                      const SizedBox(width: 2),
+                                      Icon(
+                                        Icons.keyboard_arrow_down_rounded,
+                                        size: 16,
+                                        color: cs.primary,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
               ),
             ),
             const SizedBox(width: 48),
@@ -3703,44 +3782,95 @@ class _MonthCalendar extends StatelessWidget {
                       onPressed: onPreviousMonth,
                     ),
                     Expanded(
-                      child: Semantics(
-                        button: true,
-                        label: AlmanacUiCopy.selectDateTooltip,
-                        child: Tooltip(
-                          message: AlmanacUiCopy.selectDateTooltip,
-                          child: GestureDetector(
-                            onTap: onTitleTap,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.calendar_today_outlined,
-                                  size: 14,
-                                  color: cs.onSurface.withValues(alpha: 0.46),
+                      child: Center(
+                        child: Semantics(
+                          button: true,
+                          label: AlmanacUiCopy.selectDateTooltip,
+                          child: Tooltip(
+                            message: AlmanacUiCopy.selectDateTooltip,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: onTitleTap,
+                              child: Material(
+                                color: Colors.transparent,
+                                borderRadius: BorderRadius.circular(
+                                  DesignTokens.radiusSm,
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  AlmanacUiCopy.monthHeader(date.month),
-                                  style: Theme.of(context).textTheme.titleLarge
-                                      ?.copyWith(
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.normal,
-                                        letterSpacing: 0,
-                                        color: cs.onSurface,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    DesignTokens.radiusSm,
+                                  ),
+                                  onTap: onTitleTap,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                        DesignTokens.radiusSm,
                                       ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  AlmanacUiCopy.yearHeader(date.year),
-                                  style: appSecondaryControlLabelStyle(context)
-                                      .copyWith(
-                                        color: cs.onSurfaceVariant,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
+                                      border: Border.all(
+                                        color: cs.outlineVariant.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                        width: 0.45,
                                       ),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.calendar_today_outlined,
+                                          size: 14,
+                                          color: cs.onSurface.withValues(
+                                            alpha: 0.46,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          AlmanacUiCopy.monthHeader(date.month),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleLarge
+                                              ?.copyWith(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.normal,
+                                                letterSpacing: 0,
+                                                color: cs.onSurface,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              AlmanacUiCopy.yearHeader(
+                                                date.year,
+                                              ),
+                                              style:
+                                                  appSecondaryControlLabelStyle(
+                                                    context,
+                                                  ).copyWith(
+                                                    color: cs.onSurfaceVariant,
+                                                    fontFeatures: const [
+                                                      FontFeature.tabularFigures(),
+                                                    ],
+                                                  ),
+                                            ),
+                                            const SizedBox(width: 2),
+                                            Icon(
+                                              Icons.keyboard_arrow_down_rounded,
+                                              size: 16,
+                                              color: cs.primary,
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
                         ),

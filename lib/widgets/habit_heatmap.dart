@@ -13,6 +13,7 @@ class HabitHeatmap extends StatelessWidget {
   final DateTime? today;
   final HeatmapMetric metric;
   final bool showSummary;
+  final bool showTitle;
 
   const HabitHeatmap({
     super.key,
@@ -21,15 +22,18 @@ class HabitHeatmap extends StatelessWidget {
     this.today,
     this.metric = HeatmapMetric.progress,
     this.showSummary = true,
+    this.showTitle = true,
   });
 
   static Color levelColor(ColorScheme cs, bool isDark, int level) {
     final background = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.08 : 0.055),
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.20 : 0.44),
       cs.surface,
     );
-    if (level == 0) return background;
-    return Color.lerp(background, cs.primary, 0.18 + level.clamp(1, 5) * 0.16)!;
+    if (level <= 0) return background;
+    const stops = <double>[0.24, 0.40, 0.58, 0.78, 0.96];
+    final t = stops[(level - 1).clamp(0, 4)];
+    return Color.lerp(background, cs.primary, t)!;
   }
 
   @override
@@ -45,6 +49,7 @@ class HabitHeatmap extends StatelessWidget {
       return CalendarHeatmap(
         window: window,
         title: copy.metricTitle(metric),
+        showTitle: showTitle,
         describeDay: (date) => copy.levelLabel(
           metric,
           HeatmapCalendarWindow.level(

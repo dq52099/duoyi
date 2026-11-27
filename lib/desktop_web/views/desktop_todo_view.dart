@@ -917,7 +917,10 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                 decoration: BoxDecoration(
                   color: tokens.panelSurface,
                   borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-                  border: Border.all(color: tokens.accentBorder, width: 1.0),
+                  border: Border.all(
+                    color: tokens.accentBorder,
+                    width: DesktopWebTokens.hairlineWidth,
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -1261,7 +1264,20 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
           ),
           PopupMenuButton<TodoPriority>(
             enabled: hasSel,
+            initialValue: TodoPriority.none,
             tooltip: isEn ? 'Batch priority' : '批量优先级',
+            color: tokens.elevatedSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 6,
+            shadowColor: tokens.modalShadow.first.color,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 4),
+            shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+            constraints: const BoxConstraints(
+              minWidth: 156,
+              maxWidth: 220,
+              maxHeight: 280,
+            ),
             onSelected: (p) {
               final provider = todoProvider;
               if (provider == null) return;
@@ -1269,11 +1285,29 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             },
             itemBuilder: (ctx) => [
               for (final p in TodoPriority.values)
-                PopupMenuItem(value: p, child: Text(p.label)),
+                PopupMenuItem(
+                  value: p,
+                  height: 36,
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.flag_rounded,
+                        size: 15,
+                        color: _priorityColor(p, tokens),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        p.label,
+                        style: tokens.bodyStyle.copyWith(fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
             ],
             child: _InspectorPill(
-              label: isEn ? 'Priority ▾' : '优先级 ▾',
+              label: isEn ? 'Priority' : '优先级',
               selected: false,
+              showChevron: true,
               color: tokens.warning,
               tokens: tokens,
               onTap: null,
@@ -1282,6 +1316,18 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
           PopupMenuButton<String>(
             enabled: hasSel,
             tooltip: isEn ? 'Reschedule due date' : '批量改期',
+            color: tokens.elevatedSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 6,
+            shadowColor: tokens.modalShadow.first.color,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 4),
+            shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+            constraints: const BoxConstraints(
+              minWidth: 168,
+              maxWidth: 240,
+              maxHeight: 280,
+            ),
             onSelected: (choice) async {
               final provider = todoProvider;
               if (provider == null) return;
@@ -1328,28 +1374,83 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             itemBuilder: (ctx) => [
               PopupMenuItem(
                 value: 'today',
-                child: Text(isEn ? 'Today' : '今天'),
+                height: 36,
+                child: Row(
+                  children: [
+                    Icon(Icons.today_outlined, size: 15, color: tokens.accent),
+                    const SizedBox(width: 8),
+                    Text(
+                      isEn ? 'Today' : '今天',
+                      style: tokens.bodyStyle.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
               PopupMenuItem(
                 value: 'tomorrow',
-                child: Text(isEn ? 'Tomorrow' : '明天'),
+                height: 36,
+                child: Row(
+                  children: [
+                    Icon(Icons.wb_sunny_outlined, size: 15, color: tokens.info),
+                    const SizedBox(width: 8),
+                    Text(
+                      isEn ? 'Tomorrow' : '明天',
+                      style: tokens.bodyStyle.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
               PopupMenuItem(
                 value: 'next_week',
-                child: Text(isEn ? 'Next Week' : '下周'),
+                height: 36,
+                child: Row(
+                  children: [
+                    Icon(Icons.date_range_outlined, size: 15, color: tokens.success),
+                    const SizedBox(width: 8),
+                    Text(
+                      isEn ? 'Next Week' : '下周',
+                      style: tokens.bodyStyle.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
               PopupMenuItem(
                 value: 'pick',
-                child: Text(isEn ? 'Pick date...' : '选择日期...'),
+                height: 36,
+                child: Row(
+                  children: [
+                    Icon(Icons.event_outlined, size: 15, color: tokens.textSecondary),
+                    const SizedBox(width: 8),
+                    Text(
+                      isEn ? 'Pick date...' : '选择日期...',
+                      style: tokens.bodyStyle.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
+              const PopupMenuDivider(height: 6),
               PopupMenuItem(
                 value: 'clear',
-                child: Text(isEn ? 'Clear due date' : '清除日期'),
+                height: 36,
+                child: Row(
+                  children: [
+                    Icon(Icons.clear_rounded, size: 15, color: tokens.textMuted),
+                    const SizedBox(width: 8),
+                    Text(
+                      isEn ? 'Clear due date' : '清除日期',
+                      style: tokens.bodyStyle.copyWith(
+                        fontSize: 13,
+                        color: tokens.textSecondary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
             child: _InspectorPill(
-              label: isEn ? 'Due date ▾' : '改期 ▾',
+              label: isEn ? 'Due date' : '改期',
               selected: false,
+              showChevron: true,
               color: tokens.accent,
               tokens: tokens,
               onTap: null,
@@ -1358,6 +1459,18 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
           PopupMenuButton<String>(
             enabled: hasSel,
             tooltip: isEn ? 'Assign list' : '分配清单',
+            color: tokens.elevatedSurface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 6,
+            shadowColor: tokens.modalShadow.first.color,
+            position: PopupMenuPosition.under,
+            offset: const Offset(0, 4),
+            shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+            constraints: const BoxConstraints(
+              minWidth: 168,
+              maxWidth: 240,
+              maxHeight: 280,
+            ),
             onSelected: (name) {
               final provider = todoProvider;
               if (provider == null) return;
@@ -1371,17 +1484,49 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             itemBuilder: (ctx) => [
               PopupMenuItem(
                 value: '',
-                child: Text(isEn ? 'Inbox / None' : '未分组'),
+                height: 36,
+                child: Row(
+                  children: [
+                    Icon(Icons.inbox_outlined, size: 15, color: tokens.textMuted),
+                    const SizedBox(width: 8),
+                    Text(
+                      isEn ? 'Inbox / None' : '未分组',
+                      style: tokens.bodyStyle.copyWith(fontSize: 13),
+                    ),
+                  ],
+                ),
               ),
               for (final name in listOptions)
                 PopupMenuItem(
                   value: name,
-                  child: Text(_localizedListName(name, isEn)),
+                  height: 36,
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _colorForListName(name, tokens),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _localizedListName(name, isEn),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tokens.bodyStyle.copyWith(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
             ],
             child: _InspectorPill(
-              label: isEn ? 'List ▾' : '清单 ▾',
+              label: isEn ? 'List' : '清单',
               selected: false,
+              showChevron: true,
               color: tokens.textSecondary,
               tokens: tokens,
               onTap: null,
@@ -1557,7 +1702,22 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             children: [
               if (showNarrowListPicker)
                 PopupMenuButton<String>(
+                  initialValue: _selectedListName != null
+                      ? 'list:$_selectedListName'
+                      : 'filter:${_smartFilter.name}',
                   tooltip: isEn ? 'Switch list' : '切换清单',
+                  color: tokens.elevatedSurface,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 6,
+                  shadowColor: tokens.modalShadow.first.color,
+                  position: PopupMenuPosition.under,
+                  offset: const Offset(0, 4),
+                  shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+                  constraints: const BoxConstraints(
+                    minWidth: 184,
+                    maxWidth: 256,
+                    maxHeight: 300,
+                  ),
                   icon: Icon(Icons.menu_rounded, size: 18, color: tokens.textPrimary),
                   onSelected: (value) {
                     setState(() {
@@ -1573,12 +1733,61 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                     for (final f in _TodoSmartFilter.values)
                       PopupMenuItem(
                         value: 'filter:${f.name}',
-                        child: Text(_smartFilterLabel(f, isEn)),
+                        height: 36,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.check_rounded,
+                              size: 15,
+                              color: (_selectedListName == null && _smartFilter == f)
+                                  ? tokens.accent
+                                  : Colors.transparent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _smartFilterLabel(f, isEn),
+                                style: tokens.bodyStyle.copyWith(
+                                  fontSize: 13,
+                                  color: (_selectedListName == null && _smartFilter == f)
+                                      ? tokens.accent
+                                      : tokens.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                    if (listNames.isNotEmpty) const PopupMenuDivider(height: 6),
                     for (final name in listNames)
                       PopupMenuItem(
                         value: 'list:$name',
-                        child: Text(_localizedListName(name, isEn)),
+                        height: 36,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.check_rounded,
+                              size: 15,
+                              color: _selectedListName == name
+                                  ? tokens.accent
+                                  : Colors.transparent,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _localizedListName(name, isEn),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tokens.bodyStyle.copyWith(
+                                  fontSize: 13,
+                                  color: _selectedListName == name
+                                      ? tokens.accent
+                                      : tokens.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                   ],
                 ),
@@ -1711,20 +1920,45 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
               PopupMenuButton<_TodoSortMode>(
                 tooltip: isEn ? 'Sort order' : '排序方式',
                 initialValue: _sortMode,
+                color: tokens.elevatedSurface,
+                surfaceTintColor: Colors.transparent,
+                elevation: 6,
+                shadowColor: tokens.modalShadow.first.color,
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 4),
+                shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+                constraints: const BoxConstraints(
+                  minWidth: 168,
+                  maxWidth: 230,
+                  maxHeight: 280,
+                ),
                 onSelected: (mode) => setState(() => _sortMode = mode),
                 itemBuilder: (context) => [
                   for (final m in _TodoSortMode.values)
                     PopupMenuItem(
                       value: m,
+                      height: 36,
                       child: Row(
                         children: [
                           Icon(
-                            m == _sortMode ? Icons.check_rounded : Icons.sort_rounded,
+                            Icons.check_rounded,
                             size: 15,
-                            color: m == _sortMode ? tokens.accent : tokens.textMuted,
+                            color: m == _sortMode
+                                ? tokens.accent
+                                : Colors.transparent,
                           ),
                           const SizedBox(width: 8),
-                          Text(_sortModeLabel(m, isEn), style: tokens.bodyStyle),
+                          Expanded(
+                            child: Text(
+                              _sortModeLabel(m, isEn),
+                              style: tokens.bodyStyle.copyWith(
+                                fontSize: 13,
+                                color: m == _sortMode
+                                    ? tokens.accent
+                                    : tokens.textPrimary,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1744,7 +1978,18 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                     children: [
                       Icon(Icons.swap_vert_rounded, size: 15, color: tokens.textSecondary),
                       const SizedBox(width: 4),
-                      Text(_sortModeLabel(_sortMode, isEn), style: tokens.captionStyle),
+                      Text(
+                        _sortModeLabel(_sortMode, isEn),
+                        style: tokens.captionStyle.copyWith(
+                          color: tokens.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 14,
+                        color: tokens.textMuted,
+                      ),
                     ],
                   ),
                 ),
@@ -1771,7 +2016,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
         border: Border.all(
           color: _quickAddFocused ? tokens.accentBorder : tokens.hairlineBorder,
-          width: _quickAddFocused ? 1.0 : DesktopWebTokens.hairlineWidth,
+          width: DesktopWebTokens.hairlineWidth,
         ),
         boxShadow: tokens.cardShadow,
       ),
@@ -1949,23 +2194,52 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.check_circle_outline_rounded, size: 36, color: tokens.textMuted),
-              const SizedBox(height: 10),
-              Text(
-                isEn ? 'No tasks in this view' : '当前视图暂无待办',
-                style: tokens.cardTitleStyle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: DesktopPanelCard(
+              key: const ValueKey('desktop_todo_empty_state'),
+              frosted: tokens.isLiquidGlass,
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 32),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: tokens.accentSoft,
+                      borderRadius: BorderRadius.circular(
+                        DesktopWebTokens.radiusMd,
+                      ),
+                      border: Border.all(
+                        color: tokens.accentBorder,
+                        width: DesktopWebTokens.hairlineWidth,
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.check_circle_outline_rounded,
+                      size: 24,
+                      color: tokens.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    isEn ? 'No tasks in this view' : '当前视图暂无待办',
+                    style: tokens.cardTitleStyle,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isEn
+                        ? 'Use the quick-add input above and press Enter.'
+                        : '在上方输入框键入标题并按 Enter 即可立即创建。',
+                    style: tokens.bodyMutedStyle,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              Text(
-                isEn
-                    ? 'Use the quick-add input above and press Enter.'
-                    : '在上方输入框键入标题并按 Enter 即可立即创建。',
-                style: tokens.bodyMutedStyle,
-              ),
-            ],
+            ),
           ),
         ),
       );
@@ -2096,7 +2370,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
             border: Border.all(
               color: draggingOver ? tokens.accentBorder : tokens.hairlineBorder,
-              width: draggingOver ? 1.2 : DesktopWebTokens.hairlineWidth,
+              width: DesktopWebTokens.hairlineWidth,
             ),
           ),
           child: Column(
@@ -2341,7 +2615,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
             border: Border.all(
               color: activeDrop ? color : tokens.hairlineBorder,
-              width: activeDrop ? 1.2 : DesktopWebTokens.hairlineWidth,
+              width: DesktopWebTokens.hairlineWidth,
             ),
           ),
           child: Column(
@@ -2762,7 +3036,10 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-              borderSide: BorderSide(color: tokens.accentBorder, width: 1.0),
+              borderSide: BorderSide(
+                color: tokens.accentBorder,
+                width: DesktopWebTokens.hairlineWidth,
+              ),
             ),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -2791,7 +3068,10 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-              borderSide: BorderSide(color: tokens.accentBorder, width: 1.0),
+              borderSide: BorderSide(
+                color: tokens.accentBorder,
+                width: DesktopWebTokens.hairlineWidth,
+              ),
             ),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -3091,7 +3371,10 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-                      borderSide: BorderSide(color: tokens.accentBorder, width: 1.0),
+                      borderSide: BorderSide(
+                color: tokens.accentBorder,
+                width: DesktopWebTokens.hairlineWidth,
+              ),
                     ),
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -3400,7 +3683,10 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-                        borderSide: BorderSide(color: tokens.accentBorder, width: 1.0),
+                        borderSide: BorderSide(
+                color: tokens.accentBorder,
+                width: DesktopWebTokens.hairlineWidth,
+              ),
                       ),
                       isDense: true,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -3883,7 +4169,7 @@ class _DesktopTodoRowState extends State<_DesktopTodoRow> {
                         color: boxChecked
                             ? tokens.accent
                             : (t.priority != TodoPriority.none ? prioColor : tokens.strongBorder),
-                        width: 1.4,
+                        width: DesktopWebTokens.hairlineWidth,
                       ),
                     ),
                     child: boxChecked
@@ -4185,6 +4471,18 @@ class _KanbanTodoCard extends StatelessWidget {
                 if (canEdit && allColumns.length > 1)
                   PopupMenuButton<String>(
                     tooltip: isEn ? 'Move column' : '移动到列',
+                    color: tokens.elevatedSurface,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 6,
+                    shadowColor: tokens.modalShadow.first.color,
+                    position: PopupMenuPosition.under,
+                    offset: const Offset(0, 4),
+                    shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
+                    constraints: const BoxConstraints(
+                      minWidth: 152,
+                      maxWidth: 220,
+                      maxHeight: 280,
+                    ),
                     padding: EdgeInsets.zero,
                     icon: Icon(Icons.more_horiz_rounded, size: 15, color: tokens.textMuted),
                     onSelected: onMoveColumn,
@@ -4193,9 +4491,25 @@ class _KanbanTodoCard extends StatelessWidget {
                         if (c.id != currentColumnId)
                           PopupMenuItem(
                             value: c.id,
-                            child: Text(
-                              _DesktopTodoViewState._localizedKanbanTitle(c, isEn),
-                              style: tokens.bodyStyle,
+                            height: 36,
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Color(c.colorValue),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    _DesktopTodoViewState._localizedKanbanTitle(c, isEn),
+                                    style: tokens.bodyStyle.copyWith(fontSize: 13),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                     ],
@@ -4265,6 +4579,7 @@ class _KanbanTodoCard extends StatelessWidget {
 class _InspectorPill extends StatelessWidget {
   final String label;
   final bool selected;
+  final bool showChevron;
   final Color color;
   final DesktopWebTokens tokens;
   final VoidCallback? onTap;
@@ -4272,6 +4587,7 @@ class _InspectorPill extends StatelessWidget {
   const _InspectorPill({
     required this.label,
     required this.selected,
+    this.showChevron = false,
     required this.color,
     required this.tokens,
     this.onTap,
@@ -4292,11 +4608,24 @@ class _InspectorPill extends StatelessWidget {
             width: DesktopWebTokens.hairlineWidth,
           ),
         ),
-        child: Text(
-          label,
-          style: tokens.captionStyle.copyWith(
-            color: selected ? color : tokens.textSecondary,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: tokens.captionStyle.copyWith(
+                color: selected ? color : tokens.textSecondary,
+              ),
+            ),
+            if (showChevron) ...[
+              const SizedBox(width: 2),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 14,
+                color: selected ? color : tokens.textMuted,
+              ),
+            ],
+          ],
         ),
       ),
     );

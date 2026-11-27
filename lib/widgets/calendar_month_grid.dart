@@ -465,40 +465,61 @@ class CalendarMonthGrid extends StatelessWidget {
           ),
         );
 
-        final monthRows = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(rows, (row) {
-            return SizedBox(
-              height: rowSlotHeight,
-              child: Row(
-                children: List.generate(7, (col) {
-                  final dayNum = row * 7 + col - startOffset + 1;
-                  if (dayNum < 1 || dayNum > daysInMonth) {
-                    return const Expanded(child: SizedBox.expand());
-                  }
-                  final meta = monthMeta[dayNum - 1];
-                  final date = meta.date;
-                  if (date == null) {
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 2,
-                          vertical: 2,
-                        ),
-                        child: Semantics(
-                          label: CalendarUiCopy.unavailable,
-                          enabled: false,
-                          button: false,
-                          child: SizedBox(
-                            width: double.infinity,
-                            height: cellHeight,
+        final cellRadius = BorderRadius.circular(DesignTokens.radiusControl);
+        final selectedDecoration = BoxDecoration(
+          color: selectedBackground,
+          borderRadius: cellRadius,
+          border: Border.all(
+            color: cs.primary.withValues(alpha: 0.26),
+            width: 0.45,
+          ),
+        );
+        final todayDecoration = BoxDecoration(
+          color: cs.primary.withValues(alpha: 0.1),
+          borderRadius: cellRadius,
+        );
+        final defaultDecoration = BoxDecoration(
+          color: Colors.transparent,
+          borderRadius: cellRadius,
+        );
+        const emptyTypes = <CalendarEventType>[];
+
+        final monthRows = RepaintBoundary(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: List.generate(rows, (row) {
+              return RepaintBoundary(
+                child: SizedBox(
+                  height: rowSlotHeight,
+                  child: Row(
+                    children: List.generate(7, (col) {
+                      final dayNum = row * 7 + col - startOffset + 1;
+                      if (dayNum < 1 || dayNum > daysInMonth) {
+                        return const Expanded(child: SizedBox.expand());
+                      }
+                      final meta = monthMeta[dayNum - 1];
+                      final date = meta.date;
+                      if (date == null) {
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 2,
+                              vertical: 2,
+                            ),
+                            child: Semantics(
+                              label: CalendarUiCopy.unavailable,
+                              enabled: false,
+                              button: false,
+                              child: SizedBox(
+                                width: double.infinity,
+                                height: cellHeight,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    );
-                  }
-                  final key = meta.dateKey;
-                  final types = dateEventTypes[key] ?? [];
+                        );
+                      }
+                      final key = meta.dateKey;
+                      final types = dateEventTypes[key] ?? emptyTypes;
                   final eventCount = dateEventCounts[key] ?? types.length;
                   final hasTodo = types.contains(CalendarEventType.todo);
                   final isSelected =
@@ -567,9 +588,7 @@ class CalendarMonthGrid extends StatelessWidget {
                       child: Material(
                         color: Colors.transparent,
                         child: InkWell(
-                          borderRadius: BorderRadius.circular(
-                            DesignTokens.radiusControl,
-                          ),
+                          borderRadius: cellRadius,
                           onTap: () => onDaySelected(date),
                           child: Center(
                             child: Container(
@@ -579,24 +598,11 @@ class CalendarMonthGrid extends StatelessWidget {
                                 horizontal: 2,
                                 vertical: 2,
                               ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? selectedBackground
-                                    : (isToday
-                                          ? cs.primary.withValues(alpha: 0.1)
-                                          : Colors.transparent),
-                                borderRadius: BorderRadius.circular(
-                                  DesignTokens.radiusControl,
-                                ),
-                                border: isSelected
-                                    ? Border.all(
-                                        color: cs.primary.withValues(
-                                          alpha: 0.26,
-                                        ),
-                                        width: 0.45,
-                                      )
-                                    : null,
-                              ),
+                              decoration: isSelected
+                                  ? selectedDecoration
+                                  : (isToday
+                                        ? todayDecoration
+                                        : defaultDecoration),
                               child: Stack(
                                 children: [
                                   Center(
@@ -744,9 +750,11 @@ class CalendarMonthGrid extends StatelessWidget {
                     ),
                   );
                 }),
-              ),
-            );
-          }),
+                  ),
+                ),
+              );
+            }),
+          ),
         );
 
         if (needsScroll) {

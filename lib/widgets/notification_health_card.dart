@@ -293,19 +293,63 @@ class _HealthCheckTile extends StatelessWidget {
   }
 
   Widget _actionTrailing(BuildContext context, VoidCallback? action) {
-    final color = _statusColor(check.status, Theme.of(context).colorScheme);
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final color = _statusColor(check.status, cs);
     if (check.action == PermissionHealthAction.openAppSettings &&
         check.actionChannelIds.length > 1) {
+      final menuSurface = isDark
+          ? Color.alphaBlend(
+              Colors.white.withValues(alpha: 0.06),
+              cs.surface,
+            )
+          : cs.surface;
+      final menuBorderColor = isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : cs.outlineVariant.withValues(alpha: 0.36);
       return PopupMenuButton<String>(
         tooltip: NotificationUiCopy.channelSettingsAction,
         icon: Icon(Icons.tune_outlined, color: color),
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 4),
+        color: menuSurface,
+        surfaceTintColor: Colors.transparent,
+        elevation: isDark ? 6 : 5,
+        shadowColor: Colors.black.withValues(alpha: isDark ? 0.32 : 0.10),
+        menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: menuBorderColor, width: 0.55),
+        ),
         onSelected: onOpenNotificationChannelSettings,
         itemBuilder: (context) => [
           for (final id in check.actionChannelIds)
-            PopupMenuItem(
+            PopupMenuItem<String>(
               value: id,
-              child: AppSecondaryMenuText(
-                NotificationUiCopy.channelDisplayName(id),
+              height: 38,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.notifications_none_rounded,
+                    size: 16,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: AppSecondaryMenuText(
+                      NotificationUiCopy.channelDisplayName(id),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 15,
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.72),
+                  ),
+                ],
               ),
             ),
         ],

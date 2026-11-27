@@ -374,7 +374,9 @@ class _AnniversaryList extends StatelessWidget {
     return items.isEmpty
         ? EmptyState(
             key: ValueKey('anniversary_fixed_$name'),
-            icon: Icons.event,
+            icon: fixedType == AnniversaryType.birthday
+                ? Icons.cake_outlined
+                : Icons.event,
             message: I18n.tr('anniversary.empty'),
             actionLabel: onAdd == null ? null : I18n.tr('action.add'),
             onAction: onAdd,
@@ -395,6 +397,7 @@ class _AnniversaryList extends StatelessWidget {
                     children: [
                       AppSurfaceCard(
                         padding: const EdgeInsets.all(16),
+                        border: _anniversaryCardBorder(context),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -575,6 +578,27 @@ class _AnniversarySummaryStat extends StatelessWidget {
   }
 }
 
+Border _anniversaryCardBorder(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final cs = theme.colorScheme;
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.28)
+      : const Color(0xFFD6DDE8);
+  final fallback = Border.all(
+    color: accent == null ? base : Color.lerp(base, accent, 0.24)!,
+    width: 0.5,
+  );
+  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    return surfaceStyle?.cardBorder ?? fallback;
+  }
+  if (!isDark && surfaceStyle != null && accent == null) {
+    return surfaceStyle.cardBorder ?? fallback;
+  }
+  return fallback;
+}
+
 class _AnniversaryCard extends StatefulWidget {
   final Anniversary item;
 
@@ -660,6 +684,17 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
       context,
     ).copyWith(color: cs.onSurface);
 
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBorder = surfaceStyle == AppSurfaceStyle.liquidGlass
+        ? surfaceStyle?.cardBorder
+        : (!isDark && surfaceStyle != null
+              ? (surfaceStyle.cardBorder ??
+                    Border.all(
+                      color: color.withValues(alpha: 0.12),
+                      width: 0.45,
+                    ))
+              : Border.all(color: color.withValues(alpha: 0.12), width: 0.45));
     final content = InkWell(
       onTap: _swipeOpen
           ? _closeSwipe
@@ -673,7 +708,7 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.zero,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.12), width: 0.45),
+        border: cardBorder,
         child: Stack(
           children: [
             Positioned.fill(
@@ -981,7 +1016,7 @@ class _AnniversaryPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: color.withValues(alpha: 0.10), width: 0.45),
+          border: Border.all(color: color.withValues(alpha: 0.22), width: 0.45),
         ),
         child: Text(
           label,

@@ -125,6 +125,7 @@ class MoodHeatmap extends StatelessWidget {
           CalendarHeatmap(
             window: window,
             title: copy.moodTitle,
+            showTitle: false,
             summary: Text(
               copy.loggedDays(loggedDays),
               style: TextStyle(

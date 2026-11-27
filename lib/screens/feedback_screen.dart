@@ -1167,6 +1167,15 @@ class _FeedbackCategoryMenu extends StatelessWidget {
                 enabled: enabled,
                 tooltip: FeedbackUiCopy.categoryLabelTooltip(locale),
                 initialValue: selected,
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: cs.outlineVariant.withValues(alpha: 0.42),
+                    width: 0.5,
+                  ),
+                ),
                 onSelected: onSelected,
                 itemBuilder: (context) => [
                   for (final category in const ['feature', 'bug', 'wish'])
@@ -1183,7 +1192,11 @@ class _FeedbackCategoryMenu extends StatelessWidget {
                                 ),
                               ),
                               if (selected == category)
-                                Icon(Icons.check, size: 16, color: cs.primary),
+                                Icon(
+                                  Icons.check_rounded,
+                                  size: 16,
+                                  color: cs.primary,
+                                ),
                             ],
                           );
                         },
@@ -1202,7 +1215,7 @@ class _FeedbackCategoryMenu extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: selectedBg,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: selectedBorder, width: 0.45),
+                    border: Border.all(color: selectedBorder, width: 0.5),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -1218,7 +1231,11 @@ class _FeedbackCategoryMenu extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      Icon(Icons.arrow_drop_down, color: iconColor, size: 18),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: iconColor,
+                        size: 16,
+                      ),
                     ],
                   ),
                 ),

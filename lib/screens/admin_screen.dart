@@ -181,6 +181,15 @@ class _AdminScreenState extends State<AdminScreen>
               tooltip: AdminUiCopy.selectModuleTooltip,
               icon: const Icon(Icons.grid_view_outlined),
               initialValue: _activeTabIndex,
+              position: PopupMenuPosition.under,
+              offset: const Offset(0, 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: 0.42),
+                  width: 0.5,
+                ),
+              ),
               onSelected: (index) {
                 if (index != _tabs.index) {
                   _tabs.animateTo(index);
@@ -2293,6 +2302,7 @@ class _AdminPaginationBar extends StatelessWidget {
                       label: AdminUiCopy.perPageFor(locale),
                       child: AppCompactDropdown<int>(
                         width: 54,
+                        minWidth: 74,
                         value: pageSize,
                         items: _adminPageSizeOptions
                             .map(
@@ -2313,6 +2323,7 @@ class _AdminPaginationBar extends StatelessWidget {
                       label: AdminUiCopy.pageNumberFor(locale),
                       child: AppCompactDropdown<int>(
                         width: 76,
+                        minWidth: 102,
                         value: currentPage.clamp(1, totalPages).toInt(),
                         items: List.generate(
                           totalPages > 200 ? 200 : totalPages,
@@ -7987,6 +7998,17 @@ class _UsersTabState extends State<_UsersTab> {
     return PopupMenuButton<String>(
       tooltip: _userText('账号操作', 'Account actions'),
       enabled: !_busy,
+      position: PopupMenuPosition.under,
+      offset: const Offset(0, 4),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: Theme.of(
+            context,
+          ).colorScheme.outlineVariant.withValues(alpha: 0.42),
+          width: 0.5,
+        ),
+      ),
       onSelected: (action) async {
         if (!_current(origin)) return;
         switch (action) {
@@ -9771,6 +9793,15 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
               PopupMenuButton<String>(
                 enabled: !_mutationPending,
                 tooltip: AdminAnnouncementUiCopy.menuTooltipFor(),
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 4),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: cs.outlineVariant.withValues(alpha: 0.42),
+                    width: 0.5,
+                  ),
+                ),
                 onSelected: (action) async {
                   if (!_isCurrent(origin)) return;
                   switch (action) {

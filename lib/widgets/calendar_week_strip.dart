@@ -13,7 +13,15 @@ import '../core/calendar_event_display_text.dart';
 import 'calendar_event_sheet.dart';
 import 'surface_components.dart';
 
+class _WeekEventsCache {
+  String signature = '';
+  List<_WeekDayEvents> weekEvents = const <_WeekDayEvents>[];
+}
+
 class CalendarWeekStrip extends StatelessWidget {
+  static final Expando<_WeekEventsCache> _weekEventsCache =
+      Expando<_WeekEventsCache>('calendar_week_strip_events');
+
   final DateTime selectedDay;
   final Map<String, List<CalendarEventType>> dateEventTypes;
   final CalendarProvider calendarProvider;
@@ -36,6 +44,52 @@ class CalendarWeekStrip extends StatelessWidget {
     this.hasActiveFilters,
     this.firstDayOfWeek = DateTime.monday,
   });
+
+  List<_WeekDayEvents> _resolveWeekEvents(List<DateTime?> days) {
+    if (calendarProvider.runtimeType == CalendarProvider) {
+      final firstDay = days.whereType<DateTime>().firstOrNull;
+      final typesKey = activeTypes == null
+          ? '*'
+          : (activeTypes!.map((t) => t.index).toList()..sort()).join(',');
+      final sig =
+          '${calendarProvider.cacheEpoch}|${firstDay?.year}-${firstDay?.month}-${firstDay?.day}|$typesKey|${projectKey ?? ''}|${workspaceId ?? ''}';
+      final cache =
+          _weekEventsCache[calendarProvider] ??
+          (_weekEventsCache[calendarProvider] = _WeekEventsCache());
+      if (cache.signature == sig) {
+        return cache.weekEvents;
+      }
+      final grouped = List<_WeekDayEvents>.unmodifiable([
+        for (final d in days.whereType<DateTime>())
+          _WeekDayEvents(
+            date: d,
+            events: List<CalendarEvent>.unmodifiable(
+              calendarProvider.getEventsForDate(
+                d,
+                activeTypes: activeTypes,
+                projectKey: projectKey,
+                workspaceId: workspaceId,
+              )..sort(_compareEvents),
+            ),
+          ),
+      ]);
+      cache.signature = sig;
+      cache.weekEvents = grouped;
+      return grouped;
+    }
+    return [
+      for (final d in days.whereType<DateTime>())
+        _WeekDayEvents(
+          date: d,
+          events: calendarProvider.getEventsForDate(
+            d,
+            activeTypes: activeTypes,
+            projectKey: projectKey,
+            workspaceId: workspaceId,
+          )..sort(_compareEvents),
+        ),
+    ];
+  }
 
   static Color _colorFor(CalendarEventType t, ColorScheme cs) {
     final isDark = cs.brightness == Brightness.dark;
@@ -83,18 +137,7 @@ class CalendarWeekStrip extends StatelessWidget {
       I18n.tr('weekday.sun'),
     ];
     final today = DateTime.now();
-    final weekEvents = [
-      for (final d in days.whereType<DateTime>())
-        _WeekDayEvents(
-          date: d,
-          events: calendarProvider.getEventsForDate(
-            d,
-            activeTypes: activeTypes,
-            projectKey: projectKey,
-            workspaceId: workspaceId,
-          )..sort(_compareEvents),
-        ),
-    ];
+    final weekEvents = _resolveWeekEvents(days);
 
     final textScaler = MediaQuery.textScalerOf(context);
     final scale = textScaler.scale(14) / 14;
@@ -116,125 +159,135 @@ class CalendarWeekStrip extends StatelessWidget {
       tileWidth = (contentWidth + 16.0).clamp(48.0, 96.0);
     }
 
-    final stripCard = AppSurfaceCard(
-      key: const ValueKey('calendar_week_strip_skin_card'),
-      margin: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      borderRadius: BorderRadius.circular(12),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: Row(
-          children: days.asMap().entries.map((slot) {
-                final d = slot.value;
-                if (d == null) {
-                  return Semantics(
-                    key: ValueKey('calendar_week_unavailable_${slot.key}'),
-                    label:
-                        '${labels[weekdayOrder[slot.key] - 1]}, ${CalendarUiCopy.unavailable}',
-                    enabled: false,
-                    button: false,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 2),
-                      child: SizedBox(width: tileWidth, height: tileHeight),
-                    ),
-                  );
-                }
-                final key =
-                    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-                final types = dateEventTypes[key] ?? [];
-                final isSelected =
-                    d.year == selectedDay.year &&
-                    d.month == selectedDay.month &&
-                    d.day == selectedDay.day;
-                final isToday =
-                    d.year == today.year &&
-                    d.month == today.month &&
-                    d.day == today.day;
-                final selectedBackground = Color.alphaBlend(
-                  cs.primary.withValues(
-                    alpha: Theme.of(context).brightness == Brightness.dark
-                        ? 0.20
-                        : 0.13,
-                  ),
-                  cs.surface,
-                );
-                final selectedForeground = cs.onSurface;
+    final selectedBackground = Color.alphaBlend(
+      cs.primary.withValues(
+        alpha: Theme.of(context).brightness == Brightness.dark ? 0.20 : 0.13,
+      ),
+      cs.surface,
+    );
+    final selectedForeground = cs.onSurface;
+    final tileRadius = BorderRadius.circular(10);
+    final selectedTileDecoration = BoxDecoration(
+      color: selectedBackground,
+      borderRadius: tileRadius,
+      border: Border.all(
+        color: cs.primary.withValues(alpha: 0.26),
+        width: 0.45,
+      ),
+    );
+    final todayTileDecoration = BoxDecoration(
+      color: cs.primary.withValues(alpha: 0.12),
+      borderRadius: tileRadius,
+    );
+    final selectedDayLabelStyle = TextStyle(
+      fontSize: 12,
+      color: selectedForeground.withValues(alpha: 0.70),
+    );
+    final defaultDayLabelStyle = TextStyle(
+      fontSize: 12,
+      color: cs.onSurfaceVariant,
+    );
+    final selectedDayNumStyle = TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.normal,
+      fontFeatures: const [FontFeature.tabularFigures()],
+      color: selectedForeground,
+    );
+    const defaultDayNumStyle = TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.normal,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    const emptyDayTypes = <CalendarEventType>[];
 
-                final semanticLabel = _weekDaySemanticLabel(
-                  d,
-                  pattern: AppDateFormat.patternOf(context),
-                  weekdayLabel: labels[d.weekday - 1],
-                  isToday: isToday,
-                  isSelected: isSelected,
-                  eventTypeCount: types.length,
-                );
-
+    final stripCard = RepaintBoundary(
+      child: AppSurfaceCard(
+        key: const ValueKey('calendar_week_strip_skin_card'),
+        margin: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        borderRadius: BorderRadius.circular(12),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            children: days.asMap().entries.map((slot) {
+              final d = slot.value;
+              if (d == null) {
                 return Semantics(
-                  button: true,
-                  selected: isSelected,
-                  label: semanticLabel,
+                  key: ValueKey('calendar_week_unavailable_${slot.key}'),
+                  label:
+                      '${labels[weekdayOrder[slot.key] - 1]}, ${CalendarUiCopy.unavailable}',
+                  enabled: false,
+                  button: false,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 2),
-                    child: SizedBox(
-                      width: tileWidth,
-                      height: tileHeight,
-                      child: Material(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.circular(10),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(10),
-                          onTap: () => onDaySelected(d),
-                          child: Ink(
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? selectedBackground
-                                  : (isToday
-                                        ? cs.primary.withValues(alpha: 0.12)
-                                        : null),
-                              borderRadius: BorderRadius.circular(10),
-                              border: isSelected
-                                  ? Border.all(
-                                      color: cs.primary.withValues(alpha: 0.26),
-                                      width: 0.45,
-                                    )
-                                  : null,
-                            ),
-                            child: Center(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    labels[d.weekday - 1],
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: isSelected
-                                          ? selectedForeground.withValues(
-                                              alpha: 0.70,
-                                            )
-                                          : cs.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${d.day}',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.normal,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                      color: isSelected
-                                          ? selectedForeground
-                                          : null,
-                                    ),
-                                  ),
-                                  if (types.isNotEmpty)
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: types
+                    child: SizedBox(width: tileWidth, height: tileHeight),
+                  ),
+                );
+              }
+              final key =
+                  '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+              final types = dateEventTypes[key] ?? emptyDayTypes;
+              final isSelected =
+                  d.year == selectedDay.year &&
+                  d.month == selectedDay.month &&
+                  d.day == selectedDay.day;
+              final isToday =
+                  d.year == today.year &&
+                  d.month == today.month &&
+                  d.day == today.day;
+
+              final semanticLabel = _weekDaySemanticLabel(
+                d,
+                pattern: AppDateFormat.patternOf(context),
+                weekdayLabel: labels[d.weekday - 1],
+                isToday: isToday,
+                isSelected: isSelected,
+                eventTypeCount: types.length,
+              );
+
+              return Semantics(
+                button: true,
+                selected: isSelected,
+                label: semanticLabel,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: SizedBox(
+                    width: tileWidth,
+                    height: tileHeight,
+                    child: Material(
+                      color: Colors.transparent,
+                      borderRadius: tileRadius,
+                      child: InkWell(
+                        borderRadius: tileRadius,
+                        onTap: () => onDaySelected(d),
+                        child: Ink(
+                          decoration: isSelected
+                              ? selectedTileDecoration
+                              : (isToday ? todayTileDecoration : null),
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  labels[d.weekday - 1],
+                                  maxLines: 1,
+                                  style: isSelected
+                                      ? selectedDayLabelStyle
+                                      : defaultDayLabelStyle,
+                                ),
+                                Text(
+                                  '${d.day}',
+                                  maxLines: 1,
+                                  style: isSelected
+                                      ? selectedDayNumStyle
+                                      : defaultDayNumStyle,
+                                ),
+                                if (types.isNotEmpty)
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: types
                                         .take(3)
                                         .map(
                                           (t) => Container(
@@ -250,26 +303,29 @@ class CalendarWeekStrip extends StatelessWidget {
                                           ),
                                         )
                                         .toList(),
-                                    ),
-                                ],
-                              ),
+                                  ),
+                              ],
                             ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                );
-              }).toList(),
-            ),
+                ),
+              );
+            }).toList(),
           ),
-        );
+        ),
+      ),
+    );
 
-    final agenda = _WeekAgendaList(
-      days: weekEvents,
-      onDaySelected: onDaySelected,
-      hasActiveFilters:
-          hasActiveFilters ?? (activeTypes != null || projectKey != null),
+    final agenda = RepaintBoundary(
+      child: _WeekAgendaList(
+        days: weekEvents,
+        onDaySelected: onDaySelected,
+        hasActiveFilters:
+            hasActiveFilters ?? (activeTypes != null || projectKey != null),
+      ),
     );
 
     return LayoutBuilder(
@@ -417,7 +473,9 @@ class _WeekAgendaList extends StatelessWidget {
         itemCount: visibleDays.length,
         itemBuilder: (context, index) {
           final day = visibleDays[index];
-          return _WeekDaySection(day: day, onDaySelected: onDaySelected);
+          return RepaintBoundary(
+            child: _WeekDaySection(day: day, onDaySelected: onDaySelected),
+          );
         },
       ),
     );
@@ -514,12 +572,13 @@ class _WeekEventTile extends StatelessWidget {
       (_, final s?) when s.isNotEmpty => s,
       _ => null,
     };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => showCalendarEventSheet(context, event),
-        child: Container(
+    return RepaintBoundary(
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => showCalendarEventSheet(context, event),
+          child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           decoration: BoxDecoration(
             color: statusColor == null
@@ -601,6 +660,7 @@ class _WeekEventTile extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

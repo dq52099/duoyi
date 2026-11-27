@@ -141,20 +141,20 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
     final toolbarActions = [
       IconButton(
         icon: const Icon(Icons.chevron_left),
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => provider.setViewingWeek(week - 1),
       ),
       IconButton(
         icon: const Icon(Icons.chevron_right),
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => provider.setViewingWeek(week + 1),
       ),
       IconButton(
         icon: const Icon(Icons.today),
         tooltip: I18n.tr('course.week.current_tooltip'),
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => provider.setViewingWeek(provider.currentWeek),
       ),
@@ -162,13 +162,13 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
         key: const ValueKey('course_import_timetable_btn'),
         icon: const Icon(Icons.file_upload_outlined),
         tooltip: CourseScheduleUiCopy.importTooltip,
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => _showImportDialog(context, provider),
       ),
       IconButton(
         icon: const Icon(Icons.settings_outlined),
-        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => _editSettings(context, provider),
       ),
@@ -184,23 +184,44 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : null,
       appBar: AppBar(
+        centerTitle: needsStackedToolbar,
         titleTextStyle: appSecondaryRouteTitleTextStyle(context),
-        title: GestureDetector(
-          onTap: () => _pickWeek(context, provider),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  _courseWeekLabel(week),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: titleStyle,
+        title: Material(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.36),
+          borderRadius: BorderRadius.circular(999),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _pickWeek(context, provider),
+            borderRadius: BorderRadius.circular(999),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.36),
+                  width: 0.5,
                 ),
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.arrow_drop_down, size: 18),
-            ],
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: Text(
+                      _courseWeekLabel(week),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: titleStyle,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 16,
+                    color: cs.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
         actions: needsStackedToolbar ? null : toolbarActions,

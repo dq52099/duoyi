@@ -235,7 +235,7 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.timer,
                             label: I18n.tr('mine.tile.pomodoro'),
-                            color: DesignTokens.defaultError,
+                            color: DesignTokens.defaultPrimary,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -1392,9 +1392,8 @@ class _MineHeaderSection extends StatelessWidget {
             final headerHeight = textScale > 1.15
                 ? baseHeaderHeight * textScale.clamp(1.0, 1.55)
                 : baseHeaderHeight;
-            final avatar = SizedBox(
-              width: avatarSize + 30,
-              height: avatarSize + 6,
+            final avatar = SizedBox.square(
+              dimension: avatarSize + 6,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -1458,8 +1457,8 @@ class _MineHeaderSection extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    right: 0,
-                    bottom: 0,
+                    right: -18,
+                    bottom: -18,
                     child: SizedBox.square(
                       key: const ValueKey('mine_avatar_edit_button'),
                       dimension: 44,
@@ -1479,24 +1478,45 @@ class _MineHeaderSection extends StatelessWidget {
                                 }
                               },
                               child: Center(
-                                child: Container(
-                                  width: 20,
-                                  height: 20,
-                                  decoration: BoxDecoration(
-                                    color: Color.alphaBlend(
-                                      cs.primary.withValues(alpha: 0.90),
-                                      cs.surface,
-                                    ),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: cs.surface.withValues(alpha: 0.92),
-                                      width: 0.45,
-                                    ),
-                                  ),
-                                  child: const Icon(
-                                    Icons.edit_outlined,
-                                    size: 10,
-                                    color: Colors.white,
+                                child: Transform.translate(
+                                  offset: const Offset(-9, -9),
+                                  child: Builder(
+                                    builder: (context) {
+                                      final badgeBg = Color.alphaBlend(
+                                        cs.primary.withValues(alpha: 0.90),
+                                        cs.surface,
+                                      );
+                                      final badgeInk = appReadableForeground(
+                                        badgeBg,
+                                        cs.onPrimary,
+                                      );
+                                      return Container(
+                                        padding: const EdgeInsets.all(1.5),
+                                        decoration: BoxDecoration(
+                                          color: cs.surface,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: cs.outlineVariant.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        child: Container(
+                                          width: 22,
+                                          height: 22,
+                                          decoration: BoxDecoration(
+                                            color: badgeBg,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Icon(
+                                            Icons.edit_rounded,
+                                            size: 12,
+                                            color: badgeInk,
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   ),
                                 ),
                               ),
@@ -2630,10 +2650,17 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
       _busy = false;
     }
     final cached = _savedReview(ai, DateTime.now());
+    final sameContent =
+        cached != null &&
+        _review != null &&
+        cached.id == _review!.id &&
+        cached.content == _review!.content;
     if (ownerChanged || !identical(cached, _review)) {
       _review = cached;
       _generatedToday = cached != null;
-      _reviewExpanded = false;
+      if (ownerChanged || !sameContent) {
+        _reviewExpanded = false;
+      }
       _error = null;
     }
   }
@@ -2715,6 +2742,8 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
       _reviewExpanded = true;
     } on AiReviewDiscardedException {
       // The account/service boundary invalidated this request.
+    } on AiException catch (e) {
+      if (isCurrent() && sequence == _runSequence) _error = e;
     } catch (e) {
       if (isCurrent() && sequence == _runSequence) _error = e;
     } finally {
@@ -2837,10 +2866,52 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
           ),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                AccountUiCopy.formatError(_error!),
-                style: TextStyle(color: cs.error, fontSize: 12),
+              padding: const EdgeInsets.only(top: 6),
+              child: Builder(
+                builder: (context) {
+                  final err = _error!;
+                  final message = err is AiException
+                      ? err.message
+                      : AccountUiCopy.formatError(err);
+                  final isEn = I18n.current == AppLocale.en;
+                  final showLogin =
+                      _authOwner != null && !_authOwner!.state.isLoggedIn;
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          message,
+                          style: TextStyle(color: cs.error, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(44, 44),
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        onPressed: _busy
+                            ? null
+                            : showLogin
+                            ? () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => const LoginScreen(),
+                                  ),
+                                );
+                              }
+                            : () => _run(actionOrigin, ai, historyGeneration),
+                        child: Text(
+                          showLogin
+                              ? (isEn ? 'Sign in' : '去登录')
+                              : I18n.tr('action.retry'),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             )
           else if (_result != null)

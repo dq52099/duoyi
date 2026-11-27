@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/domain_event_bus.dart';
 import '../core/app_brand.dart';
+import '../core/design_tokens.dart';
 import '../core/account_preference_writes.dart';
 import '../services/account_local_data_cleaner.dart';
 import 'achievement_provider.dart';
@@ -79,7 +80,7 @@ class ThemeProvider extends ChangeNotifier {
       description: '简洁的番茄钟渐变背景',
       cost: 0,
       icon: Icons.timer_outlined,
-      colors: [Color(0xFFE53935), Color(0xFFFFFFFF)],
+      colors: [DesignTokens.defaultPrimary, Color(0xFFFFFFFF)],
     ),
     FocusBackdropReward(
       id: 'morning_focus',
