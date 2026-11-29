@@ -249,25 +249,21 @@ class _ProfileAvatarEditBadge extends StatelessWidget {
     );
     final badgeInk = appReadableForeground(badgeBg, cs.onPrimary);
     return Container(
-      padding: const EdgeInsets.all(1.5),
+      width: 24,
+      height: 24,
+      padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
         color: cs.surface,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.35),
-          width: 0.5,
-        ),
         boxShadow: [
           BoxShadow(
-            color: cs.shadow.withValues(alpha: 0.08),
-            blurRadius: 5,
+            color: cs.shadow.withValues(alpha: 0.10),
+            blurRadius: 4,
             offset: const Offset(0, 1),
           ),
         ],
       ),
-      child: Container(
-        width: 22,
-        height: 22,
+      child: DecoratedBox(
         decoration: BoxDecoration(
           color: badgeBg,
           shape: BoxShape.circle,
@@ -280,7 +276,9 @@ class _ProfileAvatarEditBadge extends StatelessWidget {
                   color: badgeInk,
                 ),
               )
-            : Icon(Icons.edit_outlined, color: badgeInk, size: 12),
+            : Center(
+                child: Icon(Icons.edit_rounded, color: badgeInk, size: 12),
+              ),
       ),
     );
   }
@@ -304,8 +302,10 @@ class _ProfileAvatarWithEdit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final hitOffset = size / 2 + 1.0;
+    final badgeInset = (size - 14.0) - hitOffset - 12.0;
     return SizedBox.square(
-      dimension: size + 8,
+      dimension: size,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -329,8 +329,8 @@ class _ProfileAvatarWithEdit extends StatelessWidget {
             ),
           ),
           Positioned(
-            right: -4,
-            bottom: -4,
+            left: hitOffset,
+            top: hitOffset,
             child: Tooltip(
               message: I18n.tr('profile.avatar.edit'),
               child: Semantics(
@@ -345,7 +345,16 @@ class _ProfileAvatarWithEdit extends StatelessWidget {
                     child: InkWell(
                       customBorder: const CircleBorder(),
                       onTap: busy ? null : onEdit,
-                      child: Center(child: _ProfileAvatarEditBadge(busy: busy)),
+                      child: Align(
+                        alignment: Alignment.topLeft,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            left: badgeInset,
+                            top: badgeInset,
+                          ),
+                          child: _ProfileAvatarEditBadge(busy: busy),
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -2018,8 +2027,10 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
       _message = null;
       _error = feedback;
     });
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      SnackBar(
+    ScaffoldMessenger.maybeOf(context)
+      ?..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
         content: ValueListenableBuilder<AppLocale>(
           valueListenable: I18n.localeListenable,
           builder: (context, _, _) {

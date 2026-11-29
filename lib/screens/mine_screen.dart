@@ -1383,6 +1383,10 @@ class _MineHeaderSection extends StatelessWidget {
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 360;
             final avatarSize = compact ? 50.0 : 56.0;
+            final hitOffset = avatarSize / 2 + 2.0;
+            final badgeInset = (avatarSize - 10.0) - hitOffset - 11.0;
+            final hasAvatarFrame =
+                avatarFrame.id != ThemeProvider.defaultAvatarFrameId;
             final textScaler = MediaQuery.textScalerOf(context);
             final textScale = textScaler.scale(14) / 14;
             final stackAccountAction = compact && textScale > 1.15;
@@ -1393,7 +1397,7 @@ class _MineHeaderSection extends StatelessWidget {
                 ? baseHeaderHeight * textScale.clamp(1.0, 1.55)
                 : baseHeaderHeight;
             final avatar = SizedBox.square(
-              dimension: avatarSize + 6,
+              dimension: avatarSize + 2,
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -1414,16 +1418,11 @@ class _MineHeaderSection extends StatelessWidget {
                           child: Container(
                             width: avatarSize,
                             height: avatarSize,
-                            padding:
-                                avatarFrame.id ==
-                                    ThemeProvider.defaultAvatarFrameId
-                                ? EdgeInsets.zero
-                                : const EdgeInsets.all(3),
-                            decoration:
-                                avatarFrame.id ==
-                                    ThemeProvider.defaultAvatarFrameId
-                                ? null
-                                : BoxDecoration(
+                            padding: hasAvatarFrame
+                                ? const EdgeInsets.all(3)
+                                : EdgeInsets.zero,
+                            decoration: hasAvatarFrame
+                                ? BoxDecoration(
                                     shape: BoxShape.circle,
                                     gradient: LinearGradient(
                                       colors: avatarFrame.colors,
@@ -1438,13 +1437,16 @@ class _MineHeaderSection extends StatelessWidget {
                                         offset: const Offset(0, 2),
                                       ),
                                     ],
-                                  ),
+                                  )
+                                : null,
                             child: Hero(
                               tag: 'mine-avatar-preview',
                               child: _ProfileAvatar(
                                 avatar: avatarValue,
                                 displayName: realDisplayName,
-                                radius: compact ? 26 : 30,
+                                radius: hasAvatarFrame
+                                    ? (avatarSize / 2) - 3
+                                    : avatarSize / 2,
                                 cacheKey: _avatarCacheKey(
                                   avatarValue,
                                   auth.userId,
@@ -1457,8 +1459,8 @@ class _MineHeaderSection extends StatelessWidget {
                     ),
                   ),
                   Positioned(
-                    right: -18,
-                    bottom: -18,
+                    left: hitOffset,
+                    top: hitOffset,
                     child: SizedBox.square(
                       key: const ValueKey('mine_avatar_edit_button'),
                       dimension: 44,
@@ -1477,9 +1479,13 @@ class _MineHeaderSection extends StatelessWidget {
                                   onPickAndSaveAvatar(actionContext);
                                 }
                               },
-                              child: Center(
-                                child: Transform.translate(
-                                  offset: const Offset(-9, -9),
+                              child: Align(
+                                alignment: Alignment.topLeft,
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                    left: badgeInset,
+                                    top: badgeInset,
+                                  ),
                                   child: Builder(
                                     builder: (context) {
                                       final badgeBg = Color.alphaBlend(
@@ -1491,28 +1497,33 @@ class _MineHeaderSection extends StatelessWidget {
                                         cs.onPrimary,
                                       );
                                       return Container(
-                                        padding: const EdgeInsets.all(1.5),
+                                        width: 22,
+                                        height: 22,
+                                        padding: const EdgeInsets.all(2),
                                         decoration: BoxDecoration(
                                           color: cs.surface,
                                           shape: BoxShape.circle,
-                                          border: Border.all(
-                                            color: cs.outlineVariant.withValues(
-                                              alpha: 0.35,
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: cs.shadow.withValues(
+                                                alpha: 0.10,
+                                              ),
+                                              blurRadius: 4,
+                                              offset: const Offset(0, 1),
                                             ),
-                                            width: 0.5,
-                                          ),
+                                          ],
                                         ),
-                                        child: Container(
-                                          width: 22,
-                                          height: 22,
+                                        child: DecoratedBox(
                                           decoration: BoxDecoration(
                                             color: badgeBg,
                                             shape: BoxShape.circle,
                                           ),
-                                          child: Icon(
-                                            Icons.edit_rounded,
-                                            size: 12,
-                                            color: badgeInk,
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.edit_rounded,
+                                              size: 12,
+                                              color: badgeInk,
+                                            ),
                                           ),
                                         ),
                                       );
