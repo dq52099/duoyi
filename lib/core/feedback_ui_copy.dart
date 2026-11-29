@@ -25,8 +25,8 @@ class FeedbackUiCopy {
       isEn(locale) ? 'Submit Feedback' : '提交许愿与反馈';
 
   static String submitHeaderSubtitle([AppLocale? locale]) => isEn(locale)
-      ? 'Choose a feedback category and submit; updates will appear in your feedback history'
-      : '选择反馈类型后提交，处理进度会回到记录列表';
+      ? 'Track updates in feedback history'
+      : '提交后可在记录列表查看进度';
 
   static String historySectionTitle([AppLocale? locale]) =>
       isEn(locale) ? 'Feedback History' : '反馈记录';
@@ -66,17 +66,13 @@ class FeedbackUiCopy {
   static String categoryHelp(String category, [AppLocale? locale]) {
     return switch (normalizeCategory(category)) {
       'bug' => isEn(locale)
-          ? 'Describe reproduction steps, current behavior, and expected behavior'
-          : '说明复现路径、当前表现和期望表现',
+          ? 'Describe steps, actual vs. expected'
+          : '描述问题现象与复现步骤',
       'wish' => isEn(locale)
-          ? 'Describe the scenario or capability you want added'
-          : '写下你希望增加的场景或能力',
-      'other' => isEn(locale)
-          ? 'Add anything else you want the team to know'
-          : '补充其他想让团队知道的信息',
-      _ => isEn(locale)
-          ? 'Describe the feature you want to add or improve'
-          : '描述你想新增或优化的功能',
+          ? 'Describe the scenario or need'
+          : '描述使用场景与需求',
+      'other' => isEn(locale) ? 'Share any other notes or context' : '补充其他说明',
+      _ => isEn(locale) ? 'Describe what to add or improve' : '描述希望新增或优化的功能',
     };
   }
 

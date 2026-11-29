@@ -61,21 +61,20 @@ class AccountUiCopy {
   static String get tooltipHidePassword => isEn ? 'Hide password' : '隐藏密码';
 
   // --- 页面文本与提示 ---
-  static String get loginHeaderHint => isEn
-      ? 'Log in to sync your habits, todos and data.'
-      : '登录后可跨设备同步习惯、待办与专注数据';
-  static String get registerHeaderHint =>
-      isEn ? 'Create your account to start cloud sync.' : '注册多仪账号，开启多端数据自动同步';
-  static String get emailLoginHeaderHint => isEn
-      ? 'Quick log in with your email verification code.'
-      : '使用已绑定的邮箱验证码快捷安全登录';
+  static String get loginHeaderHint =>
+      isEn ? 'Sign in to sync your data' : '登录后同步习惯、待办与专注';
+  static String get registerHeaderHint => isEn
+      ? 'Create an account to sync across devices'
+      : '注册账号，开启云端同步';
+  static String get emailLoginHeaderHint =>
+      isEn ? 'Sign in with a bound email code' : '使用绑定邮箱验证码登录';
 
   static String get profileLocalHint =>
-      isEn ? 'Profile stored locally on this device.' : '当前为本地资料，登录账号后可同步至云端';
+      isEn ? 'Local profile; sign in to sync' : '本地资料，登录后可同步';
   static String get profileAccountSecuritySubtitle =>
-      isEn ? 'Manage password and account protection' : '密码保护与身份安全设置';
+      isEn ? 'Password & account security' : '密码与安全设置';
   static String get profileEmailBindingSubtitle =>
-      isEn ? 'Used for login, verification and recovery' : '用于验证码登录、安全校验与密码找回';
+      isEn ? 'For code login and recovery' : '用于验证码登录与找回';
 
   // --- 错误提示格式化 ---
   /// 将任意异常（ApiException、网络异常、本地异常）格式化为语义明确、可操作的用户友好文案。

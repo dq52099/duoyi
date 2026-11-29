@@ -139,12 +139,7 @@ void main() {
     expect(screen, contains('DataSettingsUiCopy.importProductivityFileButton'));
     expect(screen, contains('DataSettingsUiCopy.competitorImportPasteHint'));
     final copy = File('lib/core/data_settings_ui_copy.dart').readAsStringSync();
-    expect(
-      copy,
-      contains(
-        'type=task/habit/note/event/birthday/anniversary/countdown/time_entry',
-      ),
-    );
+    expect(copy, contains('粘贴 Todoist、滴答清单或指尖时光的 CSV / JSON'));
     expect(screen, contains('DataSettingsUiCopy.moduleTimeEntry'));
     expect(screen, contains('DataSettingsUiCopy.restoreSectionSubtitle'));
   });

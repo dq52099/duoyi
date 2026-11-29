@@ -63,7 +63,7 @@ class NotificationHealthCard extends StatelessWidget {
                 ? NotificationUiCopy.healthReportSummarySubtitle(report)
                 : (loading
                       ? NotificationUiCopy.healthCheckingSubtitle
-                      : NotificationUiCopy.healthIntroSubtitle),
+                      : null),
             actionLabel: NotificationUiCopy.refreshActionShort,
             actionIcon: Icons.refresh_rounded,
             onAction: onRefresh,
@@ -299,6 +299,8 @@ class _HealthCheckTile extends StatelessWidget {
     final color = _statusColor(check.status, cs);
     if (check.action == PermissionHealthAction.openAppSettings &&
         check.actionChannelIds.length > 1) {
+      final surfaceStyle = appSurfaceStyleOf(context);
+      final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
       final menuSurface = isDark
           ? Color.alphaBlend(
               Colors.white.withValues(alpha: 0.06),
@@ -307,7 +309,11 @@ class _HealthCheckTile extends StatelessWidget {
           : cs.surface;
       final menuBorderColor = isDark
           ? Colors.white.withValues(alpha: 0.14)
-          : cs.outlineVariant.withValues(alpha: 0.36);
+          : (isLiquidGlass
+                ? const Color(0xFFDCE2EC)
+                : cs.outlineVariant.withValues(alpha: 0.36));
+      final menuRadius =
+          surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
       return PopupMenuButton<String>(
         tooltip: NotificationUiCopy.channelSettingsAction,
         icon: Icon(Icons.tune_outlined, color: color),
@@ -318,8 +324,13 @@ class _HealthCheckTile extends StatelessWidget {
         elevation: isDark ? 6 : 5,
         shadowColor: Colors.black.withValues(alpha: isDark ? 0.32 : 0.10),
         menuPadding: const EdgeInsets.symmetric(vertical: 6),
+        constraints: const BoxConstraints(
+          minWidth: 112,
+          maxWidth: 300,
+          maxHeight: 320,
+        ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(menuRadius),
           side: BorderSide(color: menuBorderColor, width: 0.55),
         ),
         onSelected: onOpenNotificationChannelSettings,
@@ -329,27 +340,14 @@ class _HealthCheckTile extends StatelessWidget {
               value: id,
               height: 38,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.notifications_none_rounded,
-                    size: 16,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: AppSecondaryMenuText(
-                      NotificationUiCopy.channelDisplayName(id),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    size: 15,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.72),
-                  ),
-                ],
+              child: AppPopupMenuItemRow(
+                icon: Icons.notifications_none_rounded,
+                label: NotificationUiCopy.channelDisplayName(id),
+                trailing: Icon(
+                  Icons.chevron_right_rounded,
+                  size: 15,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.72),
+                ),
               ),
             ),
         ],

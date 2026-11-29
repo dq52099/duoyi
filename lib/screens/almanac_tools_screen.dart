@@ -284,15 +284,6 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                   },
                                   icon: const Icon(Icons.close_rounded, size: 18),
                                 ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(
-                              DesignTokens.radiusControl,
-                            ),
-                            borderSide: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.35),
-                              width: 0.5,
-                            ),
-                          ),
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -405,19 +396,8 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                             key: const ValueKey('auspicious_zodiac_filter'),
                             position: PopupMenuPosition.under,
                             offset: const Offset(0, 4),
-                            color: cs.surfaceContainerHigh,
+                            constraints: const BoxConstraints(maxHeight: 320),
                             surfaceTintColor: Colors.transparent,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                DesignTokens.radiusCard,
-                              ),
-                              side: BorderSide(
-                                color: cs.outlineVariant.withValues(
-                                  alpha: 0.24,
-                                ),
-                                width: 0.5,
-                              ),
-                            ),
                             onSelected: (value) {
                               setState(() {
                                 _avoidZodiac = value.isEmpty ? null : value;
@@ -469,16 +449,18 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                 ),
                             ],
                             child: Container(
+                              constraints: const BoxConstraints(minHeight: 44),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
-                                vertical: 6,
+                                vertical: 8,
                               ),
                               decoration: BoxDecoration(
                                 color: _avoidZodiac != null
                                     ? cs.primary.withValues(alpha: 0.12)
                                     : cs.surface,
                                 borderRadius: BorderRadius.circular(
-                                  DesignTokens.radiusSm,
+                                  appSurfaceStyleOf(context)?.smallTileRadius ??
+                                      DesignTokens.radiusSm,
                                 ),
                                 border: Border.all(
                                   color: cs.outlineVariant.withValues(alpha: 0.35),
@@ -498,8 +480,9 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                     _avoidZodiac == null
                                         ? '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacUiCopy.noZodiacFilterLabel}'
                                         : '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacLocaleFormat.formatZodiac(_avoidZodiac!)}',
-                                    style: TextStyle(
-                                      fontSize: 12,
+                                    style: appSecondaryControlTextStyle(
+                                      context,
+                                    ).copyWith(
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
                                     ),
@@ -1278,11 +1261,6 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                               decoration: InputDecoration(
                                 isDense: true,
                                 labelText: AlmanacUiCopy.deltaDaysLabel,
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(
-                                    DesignTokens.radiusControl,
-                                  ),
-                                ),
                               ),
                             ),
                           ),

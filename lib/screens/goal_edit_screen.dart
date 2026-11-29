@@ -1656,8 +1656,8 @@ class _SkipHolidaysSection extends StatelessWidget {
           title: Text(_goalText('遇法定节假日顺延', 'Move past public holidays')),
           subtitle: Text(
             _goalText(
-              '派发日遇节假日时自动跳到下一个工作日',
-              'Schedule on the next working day after a holiday',
+              '节假日顺延至工作日',
+              'Move to next workday on holidays',
             ),
           ),
           onChanged: onChange,
@@ -1716,8 +1716,8 @@ class _FocusSection extends StatelessWidget {
           title: Text(_goalText('开启专注联动', 'Enable focus integration')),
           subtitle: Text(
             _goalText(
-              '派发时自动跳转番茄钟,并播放白噪音',
-              'Open the focus timer and play white noise when scheduled',
+              '派发时打开番茄钟并播放白噪音',
+              'Open focus timer with white noise',
             ),
           ),
           onChanged: onToggle,
@@ -1759,7 +1759,7 @@ class _FocusSection extends StatelessWidget {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: _goalText('留空 = 未设定', 'Blank = unset'),
+                    hintText: _goalText('未设定', 'Unset'),
                   ),
                   onChanged: onMinutesChange,
                 ),
@@ -1840,7 +1840,7 @@ class _TimeTargetSection extends StatelessWidget {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: _goalText('0 或留空 = 清除', '0 or blank = clear'),
+                  hintText: _goalText('0 为清除', '0 to clear'),
                 ),
               ),
             ),

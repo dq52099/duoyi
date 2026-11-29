@@ -58,12 +58,8 @@ void main() {
       final help = WidgetUiCopy.hostHelpMessage(WidgetHostPlatform.ios);
       expect(help, contains('widget gallery'));
       expect(help, contains('Duoyi'));
-      expect(help, contains('Small, medium and large'));
-      expect(help, contains('supported iPads'));
-      expect(help, contains('iPhone (iOS 16+)'));
-      expect(help, contains('iPad (iPadOS 17+)'));
-      expect(help, contains('Lock Screen'));
-      expect(help, contains('Customize'));
+      expect(help, contains('Home or Lock Screen'));
+      expect(help, contains('pick your size'));
       expect(help, isNot(contains('Android')));
       expect(help, isNot(contains('2×2')));
       expect(
@@ -76,10 +72,10 @@ void main() {
       );
       I18n.setLocale(AppLocale.zh);
       final chinese = WidgetUiCopy.hostHelpMessage(WidgetHostPlatform.ios);
-      expect(chinese, contains('iPhone（iOS 16 及以上）'));
-      expect(chinese, contains('iPad（iPadOS 17 及以上）'));
+      expect(chinese, contains('主屏幕'));
       expect(chinese, contains('锁定屏幕'));
       expect(chinese, contains('自定'));
+      expect(chinese, contains('iPad 超大尺寸'));
     },
   );
 
@@ -134,17 +130,21 @@ void main() {
   });
 
   test(
-    'Android style descriptions allow content to fit the available space',
+    'Android style descriptions stay concise without line-count bloat',
     () {
       for (final locale in AppLocale.values) {
         I18n.setLocale(locale);
         final isZh = locale == AppLocale.zh;
+        final standard = WidgetUiCopy.hostStyleDescription(
+          'standard',
+          WidgetHostPlatform.android,
+        );
+        expect(standard, contains(isZh ? '自适应空间' : 'available space'));
         for (final mode in ['standard', 'detailed']) {
           final description = WidgetUiCopy.hostStyleDescription(
             mode,
             WidgetHostPlatform.android,
           );
-          expect(description, contains(isZh ? '可用空间' : 'available space'));
           expect(description, isNot(contains(isZh ? '两行' : 'two lines')));
           expect(description, isNot(contains(isZh ? '三行' : 'three lines')));
         }
@@ -160,20 +160,20 @@ void main() {
         final isZh = locale == AppLocale.zh;
         for (final id in ['compact', 'detailed']) {
           final description = WidgetUiCopy.displayModeDescription(id);
-          expect(description, contains(isZh ? '固定尺寸' : 'fixed size'));
+          expect(description, contains(isZh ? '固定尺寸' : 'Fixed size'));
           expect(description, isNot(contains(isZh ? '长按' : 'Touch and hold')));
         }
         expect(
           WidgetUiCopy.displayModeDescription('standard'),
-          contains(isZh ? '桌面支持时' : 'if your launcher supports it'),
+          contains(isZh ? '部分桌面可调尺寸' : 'resizable where supported'),
         );
         final tips = WidgetUiCopy.widgetTipsBannerMessage;
         expect(tips, contains(isZh ? '固定尺寸' : 'fixed sizes'));
         expect(
           tips,
-          contains(isZh ? '移除后重新添加' : 'remove the widget and add it again'),
+          contains(isZh ? '移除后重新添加' : 'remove and re-add'),
         );
-        expect(tips, contains(isZh ? '桌面支持时' : 'if your launcher supports it'));
+        expect(tips, contains(isZh ? '按桌面支持缩放' : 'resizes where supported'));
         for (final feedback in [
           WidgetUiCopy.pinInitiatedSnackBar('Custom label'),
           WidgetUiCopy.styleSyncSuccess('Custom label'),

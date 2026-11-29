@@ -57,7 +57,7 @@ void main() {
     expect(source, contains('flexTargetCtrl.text = t.flexTarget!'));
     expect(source, contains('t.localizedFrequencyLabel'));
     expect(source, contains("labelText: '分组'"));
-    expect(source, contains("hintText: '例如 身体健康、学习提升'"));
+    expect(source, contains("hintText: '如：健康、学习'"));
   });
 
   test('习惯详情编辑支持修改或清空分组', () {
@@ -115,7 +115,10 @@ void main() {
     expect(copy, contains('static String endConfirmTitle('));
     expect(source, contains('HabitUiCopy.moreActions(locale)'));
     expect(source, contains("value: 'end'"));
-    expect(source, contains('title: Text(HabitUiCopy.endHabitAction(locale))'));
+    expect(
+      source,
+      matches(RegExp(r'AppSecondaryMenuText\(\s*HabitUiCopy\.endHabitAction\(locale\)')),
+    );
     expect(source, contains("value: 'delete'"));
     expect(source, contains('HabitUiCopy.deleteHabitAction(locale)'));
     expect(source, isNot(contains("value == 'detail'")));

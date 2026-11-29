@@ -188,15 +188,15 @@ class ShareUiCopy {
       : '登录后可以创建共享空间并邀请成员';
 
   static String heroDescription([AppLocale? locale]) => isEn(locale)
-      ? 'Create a space to share to-dos with family, friends, or teammates.'
-      : '创建空间后，把待办清单共享给家人、朋友或团队成员。';
+      ? 'Share to-do lists with family or teammates.'
+      : '共享待办清单给家人或团队';
 
   static String myWorkspacesTitle([AppLocale? locale]) =>
       isEn(locale) ? 'My Spaces' : '我的空间';
 
   static String myWorkspacesSubtitle([AppLocale? locale]) => isEn(locale)
-      ? 'Owners can invite members. Viewers are read-only; editors can edit.'
-      : '拥有者可邀请成员，只读成员仅查看，可编辑成员可编辑';
+      ? 'Owners invite; editors edit; viewers view.'
+      : '拥有者可邀请，编辑/只读按权限区分';
 
   static String emptyWorkspacesMessage([AppLocale? locale]) =>
       isEn(locale) ? 'No shared spaces yet' : '还没有共享空间';
@@ -315,9 +315,8 @@ class ShareUiCopy {
     AppLocale? locale,
   ]) => isEn(locale) ? '$workspaceName · Collaboration' : '$workspaceName · 协作';
 
-  static String commentInputHint([AppLocale? locale]) => isEn(locale)
-      ? 'Write a comment, @username to notify members'
-      : '写评论，@用户名/邮箱/昵称 可提醒成员';
+  static String commentInputHint([AppLocale? locale]) =>
+      isEn(locale) ? 'Write a comment, @ to notify' : '写评论，@ 提醒成员';
 
   static String mentionContextTitle([AppLocale? locale]) =>
       isEn(locale) ? 'Mention Context' : '提及上下文';

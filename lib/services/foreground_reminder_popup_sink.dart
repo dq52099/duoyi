@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/i18n.dart';
+import '../widgets/surface_components.dart';
 import 'reminder_sinks.dart';
 
 typedef ReminderPopupContextGetter = BuildContext? Function();
@@ -632,23 +634,31 @@ class ForegroundReminderPopupSink implements ReminderInAppOnlyPopupSink {
       context: context,
       builder: (ctx) {
         _visibleNavigators[id] = Navigator.of(ctx, rootNavigator: true);
-        return AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('关闭'),
-            ),
-            if (payload != null && payload.isNotEmpty && onOpenPayload != null)
-              FilledButton(
-                onPressed: () {
-                  Navigator.of(ctx).pop();
-                  onOpenPayload!(payload);
-                },
-                child: const Text('查看'),
-              ),
-          ],
+        return ValueListenableBuilder<AppLocale>(
+          valueListenable: I18n.localeListenable,
+          builder: (dialogCtx, locale, child) {
+            return AppDialog(
+              icon: const Icon(Icons.notifications_active_outlined),
+              title: Text(title),
+              content: Text(body),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(I18n.tr('action.close')),
+                ),
+                if (payload != null &&
+                    payload.isNotEmpty &&
+                    onOpenPayload != null)
+                  FilledButton(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      onOpenPayload!(payload);
+                    },
+                    child: Text(I18n.tr('today.view')),
+                  ),
+              ],
+            );
+          },
         );
       },
     ).whenComplete(() {

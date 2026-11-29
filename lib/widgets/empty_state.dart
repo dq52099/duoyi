@@ -69,6 +69,9 @@ class EmptyState extends StatelessWidget {
                   ? math.max(0.0, math.min(minCardHeight!, maxAvailableHeight))
                   : math.max(0.0, minCardHeight!))
             : 0.0;
+        final surfaceStyle = appSurfaceStyleOf(context);
+        final buttonRadius =
+            surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
         final content = Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -79,6 +82,10 @@ class EmptyState extends StatelessWidget {
               decoration: BoxDecoration(
                 color: cs.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(compact ? 14 : 20),
+                border: Border.all(
+                  color: cs.primary.withValues(alpha: 0.12),
+                  width: 0.45,
+                ),
               ),
               child:
                   iconWidget ??
@@ -89,7 +96,7 @@ class EmptyState extends StatelessWidget {
               message,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: cs.onSurface.withValues(alpha: 0.72),
+                color: cs.onSurface.withValues(alpha: 0.78),
                 fontSize: compact ? 13 : 15,
                 height: compact ? 1.35 : 1.55,
                 fontWeight: FontWeight.normal,
@@ -101,6 +108,11 @@ class EmptyState extends StatelessWidget {
                 width: narrow ? double.infinity : null,
                 child: FilledButton.tonalIcon(
                   onPressed: onAction,
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(buttonRadius),
+                    ),
+                  ),
                   icon: const Icon(Icons.add, size: 18),
                   label: Text(
                     actionLabel!,
@@ -112,7 +124,6 @@ class EmptyState extends StatelessWidget {
           ],
         );
 
-        final surfaceStyle = appSurfaceStyleOf(context);
         final effectiveRadius = BorderRadius.circular(
           surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
         );
@@ -122,7 +133,7 @@ class EmptyState extends StatelessWidget {
                 ? styleBorder
                 : Border.all(
                     color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.24 : 0.30,
+                      alpha: isDark ? 0.20 : 0.24,
                     ),
                     width: 0.5,
                   );

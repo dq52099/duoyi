@@ -1353,7 +1353,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                 ),
                 builder: (ctx, _, _) {
                   final provider = ctx.read<PomodoroProvider>();
-                  final cs = Theme.of(ctx).colorScheme;
                   final today = provider.todayPenalties;
                   final recent = provider.penalties.take(8).toList();
               return AppModalSheet(
@@ -1448,30 +1447,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                         ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest.withValues(
-                          alpha: 0.42,
-                        ),
-                        borderRadius: BorderRadius.circular(
-                          appSurfaceStyleOf(ctx)?.smallTileRadius ??
-                              DesignTokens.radiusControl,
-                        ),
-                        border: Border.all(
-                          color: cs.outlineVariant.withValues(alpha: 0.5),
-                          width: 0.45,
-                        ),
-                      ),
-                      child: Text(
-                        FocusRoomUiCopy.strictFocusExplanation(locale),
-                        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: cs.onSurface.withValues(alpha: 0.68),
-                        ),
-                      ),
-                    ),
                     const SizedBox(height: 12),
                     AppSectionHeader(
                       title: FocusRoomUiCopy.recentPenaltiesHeader(locale),
@@ -1483,18 +1458,12 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                             ),
                       padding: EdgeInsets.zero,
                     ),
-                    const SizedBox(height: 6),
-                    if (recent.isEmpty)
-                      Text(
-                        FocusRoomUiCopy.emptyPenaltiesHint(locale),
-                        style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                          color: cs.onSurface.withValues(alpha: 0.62),
-                        ),
-                      )
-                    else
+                    if (recent.isNotEmpty) ...[
+                      const SizedBox(height: 6),
                       ...recent.map(
                         (penalty) => _PenaltyListTile(penalty, locale: locale),
                       ),
+                    ],
                   ],
                 ),
               );
@@ -1812,7 +1781,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
         valueListenable: I18n.localeListenable,
         builder: (ctx, locale, _) => AppModalSheet(
           title: FocusRoomUiCopy.selectWhiteNoiseTitle(locale),
-          subtitle: FocusRoomUiCopy.selectWhiteNoiseSubtitle(locale),
           actions: [
             if (!kIsWeb)
               TextButton.icon(
@@ -1916,19 +1884,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          FocusRoomUiCopy.soundPreviewHint(locale),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.58),
-                              ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: Wrap(
@@ -2195,7 +2150,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
           final presets = FocusRoomUiCopy.taskPresets(locale);
           return AppModalSheet(
             title: FocusRoomUiCopy.focusTaskLabel(locale),
-            subtitle: FocusRoomUiCopy.focusTaskPresetsSubtitle(locale),
             actions: [
               TextButton(
                 onPressed: () {
@@ -2374,10 +2328,8 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
           ),
           builder: (ctx, _, _) {
             final provider = ctx.read<PomodoroProvider>();
-            final cs = Theme.of(ctx).colorScheme;
             return AppModalSheet(
               title: FocusRoomUiCopy.focusDndSheetTitle(locale),
-              subtitle: FocusRoomUiCopy.focusDndSheetSubtitle(locale),
               actions: [
                 TextButton(
                   onPressed: () async {
@@ -2408,30 +2360,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                     ),
                     value: provider.config.autoEnableDnd,
                     onChanged: provider.setAutoEnableDnd,
-                  ),
-                  const SizedBox(height: 8),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: cs.surfaceContainerHighest.withValues(alpha: 0.42),
-                      borderRadius: BorderRadius.circular(
-                        appSurfaceStyleOf(ctx)?.smallTileRadius ??
-                            DesignTokens.radiusControl,
-                      ),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.5),
-                        width: 0.45,
-                      ),
-                    ),
-                    child: Text(
-                      provider.focusDndStatus.supported
-                          ? FocusRoomUiCopy.dndSupportedExplanation(locale)
-                          : FocusRoomUiCopy.dndUnsupportedExplanation(locale),
-                      style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                        color: cs.onSurface.withValues(alpha: 0.68),
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -2517,7 +2445,7 @@ class _FocusRoomTile extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   fontSize: 11,
-                                  height: 1.05,
+                                  height: 1.22,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
                                 ),
@@ -2530,7 +2458,7 @@ class _FocusRoomTile extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   fontSize: compact ? 12 : 13,
-                                  height: 1.08,
+                                  height: 1.25,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
                                 ),
@@ -2897,7 +2825,7 @@ class _StrictFocusTile extends StatelessWidget {
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       fontSize: 11,
-                                      height: 1.05,
+                                      height: 1.22,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
                                     ),
@@ -2909,7 +2837,7 @@ class _StrictFocusTile extends StatelessWidget {
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       fontSize: compact ? 12 : 13,
-                                      height: 1.08,
+                                      height: 1.25,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
                                     ),
@@ -3187,7 +3115,12 @@ class _FocusRoomTabState extends State<_FocusRoomTab>
             ),
             child: ListView(
               key: const PageStorageKey<String>('focus_room_tab_scroll'),
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 18),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                12,
+                12,
+                88 + MediaQuery.paddingOf(context).bottom,
+              ),
               children: [
                 _FocusSocialLeaderboardSection(
                   displayName: displayName,
@@ -5476,7 +5409,7 @@ class _FocusDndTile extends StatelessWidget {
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
                                       fontSize: 11,
-                                      height: 1.05,
+                                      height: 1.22,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
                                     ),
@@ -5488,7 +5421,7 @@ class _FocusDndTile extends StatelessWidget {
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
                                       fontSize: compact ? 12 : 13,
-                                      height: 1.08,
+                                      height: 1.25,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
                                     ),
@@ -5589,7 +5522,7 @@ class _FocusControlTile extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   fontSize: 11,
-                                  height: 1.05,
+                                  height: 1.22,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
                                 ),
@@ -5605,7 +5538,7 @@ class _FocusControlTile extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
                                   fontSize: compact ? 12 : 13,
-                                  height: 1.08,
+                                  height: 1.25,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
                                 ),
@@ -5850,10 +5783,6 @@ class _HistoryTabState extends State<_HistoryTab> {
                               AppSectionHeader(
                                 title: FocusRoomUiCopy.last7DaysTitle(locale),
                                 // 最近 7 天
-                                subtitle: FocusRoomUiCopy.last7DaysSubtitle(
-                                  locale,
-                                ),
-                                // 按专注分钟统计
                                 padding: EdgeInsets.zero,
                               ),
                               const SizedBox(height: 8),
@@ -6027,7 +5956,12 @@ class _HistoryTabState extends State<_HistoryTab> {
                   ),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    0,
+                    12,
+                    88 + MediaQuery.paddingOf(context).bottom,
+                  ),
                   sliver: SliverList.builder(
                     itemCount: rows.length,
                     itemBuilder: (context, index) {

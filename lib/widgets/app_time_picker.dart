@@ -176,9 +176,32 @@ class _AppTimePickerSheetState extends State<_AppTimePickerSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pillRadius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusLg,
+    );
+    final pillBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+      cs.surface,
+    );
+    final pillForeground = appReadableForeground(pillBg, cs.primary);
+    final wheelContainerBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.14 : 0.22),
+      cs.surface,
+    );
+    final wheelBorderColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.22 : 0.30,
+    );
+    final dividerColor = cs.primary.withValues(alpha: isDark ? 0.28 : 0.20);
+    final isZh = I18n.current == AppLocale.zh;
+    final captionStyle = theme.textTheme.labelSmall?.copyWith(
+      color: cs.onSurfaceVariant,
+      fontWeight: FontWeight.normal,
+    );
     return AppModalSheet(
       title: _resolveTitle(),
       subtitle: _resolveSubtitle(),
+      maxWidth: 400,
       actions: [
         TextButton(
           onPressed: _handleCancel,
@@ -197,33 +220,35 @@ class _AppTimePickerSheetState extends State<_AppTimePickerSheet> {
             label: AppTimePicker.format(_value),
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 18),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               decoration: BoxDecoration(
-                color: cs.primaryContainer.withValues(alpha: 0.42),
-                borderRadius: DesignTokens.borderRadiusLg,
+                color: pillBg,
+                borderRadius: pillRadius,
                 border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.12),
-                  width: 0.45,
+                  color: cs.primary.withValues(alpha: isDark ? 0.24 : 0.16),
+                  width: 0.5,
                 ),
               ),
               alignment: Alignment.center,
               child: Text(
                 AppTimePicker.format(_value),
                 style: theme.textTheme.headlineSmall?.copyWith(
-                  fontSize: 24,
+                  fontSize: 28,
+                  letterSpacing: 1.5,
                   fontWeight: FontWeight.normal,
                   fontFeatures: const [FontFeature.tabularFigures()],
-                  color: cs.primary,
+                  color: pillForeground,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _TimeShiftButtons(onShift: _shiftMinutes),
           const SizedBox(height: 8),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
             children: [
               _PresetChip(
                 label: I18n.tr('picker.time.preset_morning'),
@@ -247,7 +272,7 @@ class _AppTimePickerSheetState extends State<_AppTimePickerSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           Builder(
             builder: (context) {
               final metrics = _wheelMetrics(context);
@@ -256,53 +281,125 @@ class _AppTimePickerSheetState extends State<_AppTimePickerSheet> {
                 ':',
                 theme.textTheme.headlineSmall,
               ).width;
+              final wheelHeight = math.max(180.0, metrics.height * 4);
               return Container(
-                height: math.max(190, metrics.height * 4),
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.32),
+                  color: wheelContainerBg,
                   borderRadius: DesignTokens.borderRadiusLg,
+                  border: Border.all(color: wheelBorderColor, width: 0.45),
                 ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) => SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: SizedBox(
-                      width: math.max(
-                        constraints.maxWidth,
-                        metrics.width * 2 + colonWidth + 16,
-                      ),
-                      child: Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: Text(isZh ? '时' : 'Hr', style: captionStyle),
+                          ),
+                        ),
+                        SizedBox(width: colonWidth + 4),
+                        Expanded(
+                          child: Center(
+                            child: Text(
+                              isZh ? '分' : 'Min',
+                              style: captionStyle,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    SizedBox(
+                      height: wheelHeight,
+                      child: Stack(
                         children: [
-                          Expanded(
-                            child: _Wheel(
-                              controller: _hourController,
-                              itemExtent: metrics.height,
-                              count: 24,
-                              labelBuilder: (i) => i.toString().padLeft(2, '0'),
-                              onSelectedItemChanged: (i) =>
-                                  setState(() => _hour = i),
+                          IgnorePointer(
+                            child: Center(
+                              child: Container(
+                                height: metrics.height,
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.primary.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Divider(
+                                      height: 0.5,
+                                      thickness: 0.5,
+                                      color: dividerColor,
+                                    ),
+                                    Divider(
+                                      height: 0.5,
+                                      thickness: 0.5,
+                                      color: dividerColor,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
                           ),
-                          Text(
-                            ':',
-                            style: theme.textTheme.headlineSmall?.copyWith(
-                              color: cs.onSurface.withValues(alpha: 0.55),
-                            ),
-                          ),
-                          Expanded(
-                            child: _Wheel(
-                              controller: _minuteController,
-                              itemExtent: metrics.height,
-                              count: _minutes.length,
-                              labelBuilder: (i) =>
-                                  _minutes[i].toString().padLeft(2, '0'),
-                              onSelectedItemChanged: (i) =>
-                                  setState(() => _minute = _minutes[i]),
-                            ),
+                          LayoutBuilder(
+                            builder: (context, constraints) =>
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: SizedBox(
+                                    width: math.max(
+                                      constraints.maxWidth,
+                                      metrics.width * 2 + colonWidth + 16,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: _Wheel(
+                                            controller: _hourController,
+                                            itemExtent: metrics.height,
+                                            count: 24,
+                                            labelBuilder: (i) =>
+                                                i.toString().padLeft(2, '0'),
+                                            onSelectedItemChanged: (i) =>
+                                                setState(() => _hour = i),
+                                          ),
+                                        ),
+                                        Text(
+                                          ':',
+                                          style: theme.textTheme.headlineSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.normal,
+                                                color: cs.onSurface.withValues(
+                                                  alpha: 0.55,
+                                                ),
+                                              ),
+                                        ),
+                                        Expanded(
+                                          child: _Wheel(
+                                            controller: _minuteController,
+                                            itemExtent: metrics.height,
+                                            count: _minutes.length,
+                                            labelBuilder: (i) => _minutes[i]
+                                                .toString()
+                                                .padLeft(2, '0'),
+                                            onSelectedItemChanged: (i) =>
+                                                setState(
+                                                  () => _minute = _minutes[i],
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                           ),
                         ],
                       ),
                     ),
-                  ),
+                  ],
                 ),
               );
             },
@@ -370,6 +467,7 @@ class _TimeShiftButtons extends StatelessWidget {
     final requiredWidth = widths.reduce(math.max) + padding.horizontal + 24 + 8;
     Widget button(int index) => OutlinedButton.icon(
       onPressed: () => onShift(index == 0 ? -30 : 30),
+      style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
       icon: Icon(
         index == 0
             ? Icons.keyboard_arrow_left_rounded
@@ -407,7 +505,7 @@ class _PresetChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return ActionChip(
       label: Text(label),
-      avatar: const Icon(Icons.schedule, size: 16),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
       onPressed: onTap,
     );
   }

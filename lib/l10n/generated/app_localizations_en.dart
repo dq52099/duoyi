@@ -706,8 +706,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickTemplateTitle => 'Quick templates';
 
   @override
-  String get quickTemplateSubtitle =>
-      'Apply saved defaults for common tasks or habits';
+  String get quickTemplateSubtitle => 'Apply saved defaults';
 
   @override
   String get quickTemplateSave => 'Save template';
@@ -833,15 +832,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authRegister => 'Register';
 
   @override
-  String get authLoginSubtitlePassword =>
-      'Sign in with username or email for cloud sync and announcements';
+  String get authLoginSubtitlePassword => 'Sign in for cloud sync';
 
   @override
   String get authLoginSubtitleEmailCode => 'Sign in with a verified email code';
 
   @override
-  String get authRegisterSubtitle =>
-      'Create an account to enable sync across devices';
+  String get authRegisterSubtitle => 'Create an account for sync';
 
   @override
   String get authMaintenance => 'Service is under maintenance';
@@ -868,8 +865,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authEmailOptional => 'Email (optional)';
 
   @override
-  String get authEmailRequiredHelper =>
-      'This site requires email verification to register';
+  String get authEmailRequiredHelper => 'Email verification required';
 
   @override
   String get authEmailCode => 'Email code';
@@ -938,8 +934,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authResetAccount => 'Username or bound email';
 
   @override
-  String get authResetAccountHelper =>
-      'The code will be sent to the email bound to this account';
+  String get authResetAccountHelper => 'Code sent to bound email';
 
   @override
   String get authErrorEmailRequired => 'Enter your email first';
@@ -1042,12 +1037,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEmailBinding => 'Email binding';
 
   @override
-  String get profileEmailLocalDisplay =>
-      'Email (local display only, not for sign-in or recovery)';
+  String get profileEmailLocalDisplay => 'Email (local only)';
 
   @override
-  String get profileEmailCodeHelper =>
-      'Required when changing or verifying email';
+  String get profileEmailCodeHelper => 'Code sent to bound email';
 
   @override
   String get profileAvatarUrlOrText => 'Avatar URL or text';
@@ -1087,8 +1080,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileAccountId => 'Account';
 
   @override
-  String get profileUsernameLocked =>
-      'Username is the account identifier and cannot be changed here';
+  String get profileUsernameLocked => 'Username cannot be changed';
 
   @override
   String get profileAccountSecurity => 'Account security';
@@ -1413,8 +1405,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noteAttachmentDefaultName => 'Attachment';
 
   @override
-  String get noteEditorHint =>
-      'Write something. Markdown, checklists, and attachments are supported...';
+  String get noteEditorHint => 'Write a note...';
 
   @override
   String get noteToolbarHeading => 'Heading';
@@ -1549,8 +1540,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get announcementCenter => 'Announcement Center';
 
   @override
-  String get announcementSubtitle =>
-      'System notices, maintenance updates, and release notes appear here first';
+  String get announcementSubtitle => 'Notices & release updates';
 
   @override
   String get announcementLatest => 'Latest announcements';
@@ -1692,8 +1682,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportHeroTitle => 'Calendar export';
 
   @override
-  String get exportHeroSubtitle =>
-      'Generate an iCalendar file for system calendars, Google Calendar, or Outlook.';
+  String get exportHeroSubtitle => 'Export as standard .ics calendar';
 
   @override
   String get exportRangeTitle => 'Export range';
@@ -1755,15 +1744,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockHeroTitle => 'Local PIN lock';
 
   @override
-  String get appLockHeroSubtitle =>
-      'Protect local data and require verification when returning or restarting';
+  String get appLockHeroSubtitle => 'Verify PIN on launch or return';
 
   @override
   String get appLockSectionStatus => 'Lock status';
 
   @override
-  String get appLockSectionStatusSubtitle =>
-      'Require a PIN at startup or when returning to the foreground';
+  String get appLockSectionStatusSubtitle => 'Require PIN on launch or resume';
 
   @override
   String get appLockEnable => 'Enable app lock';
@@ -1772,8 +1759,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appLockEnabled => 'Enabled';
 
   @override
-  String get appLockDisabledSubtitle =>
-      'No PIN will be required while disabled';
+  String get appLockDisabledSubtitle => 'No PIN required when off';
 
   @override
   String get appLockChangePin => 'Change PIN';
@@ -1813,7 +1799,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appLockTip =>
-      'Tip: App lock only protects this device. Cloud data is not affected. If you forget the PIN, clearing app data is the only recovery path.';
+      'Protects this device only. Clearing app data resets a forgotten PIN.';
 
   @override
   String get appLockDialogSetPin => 'Set PIN (4-8 digits)';
@@ -1926,8 +1912,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todaySuggestions => 'Today suggestions';
 
   @override
-  String get todaySuggestionsSubtitle =>
-      'Recommended by due time, priority, and Eisenhower quadrant';
+  String get todaySuggestionsSubtitle => 'Smart picks';
 
   @override
   String get todayAddedPrefix => 'Added to today: ';
@@ -1963,8 +1948,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayActiveGoals => 'Active goals';
 
   @override
-  String get todayGoalCreateSubtitle =>
-      'Create directly from Today without opening goal management';
+  String get todayGoalCreateSubtitle => 'Quickly create a goal';
 
   @override
   String get todayView => 'View';
@@ -2139,8 +2123,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get countdownEditorEditTitle => 'Edit countdown';
 
   @override
-  String get countdownEditorSubtitle =>
-      'Category, target date, and reminders sync to calendar';
+  String get countdownEditorSubtitle => 'Syncs dates & reminders to Calendar';
 
   @override
   String get countdownFieldTitle => 'Event name';
@@ -2492,7 +2475,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get courseFieldFirstSessionTimeSubtitle =>
-      'Later sessions are calculated from this time';
+      'Used to calculate later classes';
 
   @override
   String get courseFieldBreakMinutes => 'Break minutes';
@@ -2875,11 +2858,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get habitActiveWeekdaysHint =>
-      'Pick the days this habit is active; unchecked days are excluded from stats';
+      'Unchecked days don’t count toward stats';
 
   @override
-  String get habitActiveWeekdaysReminderHint =>
-      'Weekly reminder days are independent of active weekdays; neither changes the other';
+  String get habitActiveWeekdaysReminderHint => 'Independent of reminder days';
 
   @override
   String get syncStatusTitle => 'Cloud sync';
@@ -2920,7 +2902,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get todayNoDueDate => 'No due date';
 
   @override
-  String get todayTodosEmpty => 'No tasks today. Tap to view or add one';
+  String get todayTodosEmpty => 'No tasks today';
 
   @override
   String get todoStatusOverdue => 'Overdue';
@@ -3093,7 +3075,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mineTileNotificationSettingsSubtitle =>
-      'Reminder times, permissions, sounds, registered reminders, and log retention';
+      'Permissions, sounds & log';
 
   @override
   String get mineTileAdmin => 'Admin console';
@@ -3113,7 +3095,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mineLogoutConfirmContent =>
-      'Signing out clears local account data (coins, theme, habits, tasks, and other caches). Data re-syncs from the current account after you sign in again.';
+      'Signing out clears local caches; data syncs back on sign-in.';
 
   @override
   String get mineLogoutDone => 'Signed out. Local account data was cleared.';
@@ -3235,7 +3217,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mineAiAssistantDisabledMessage =>
-      'Once AI is configured in the admin console, weekly reviews, task breakdowns, and suggestion tools appear here.';
+      'Enable AI in admin settings to use reviews and breakdowns.';
 
   @override
   String get mineAiReviewTitle => 'AI weekly review';
@@ -3418,18 +3400,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiScheduleAiDisabledMessage =>
-      'Local time parsing will create a draft you can review before saving.';
+      'Using local parser for drafts; you can still review and save.';
 
   @override
   String get aiScheduleInputTitle => 'Describe your plan';
 
   @override
   String get aiScheduleInputSubtitle =>
-      'For example: Meet the product team tomorrow at 3 pm and remind me beforehand';
+      'e.g. Meet team tomorrow at 3 PM and remind me';
 
   @override
-  String get aiScheduleInputHint =>
-      'Describe an event, task or reminder in natural language';
+  String get aiScheduleInputHint => 'Describe an event, task, or reminder';
 
   @override
   String get aiScheduleEmptyInput =>
@@ -3449,11 +3430,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiScheduleDraftAiMessage =>
-      'Review the type, title, time and reminder before creating it.';
+      'Check date, time, and reminder before saving.';
 
   @override
   String get aiScheduleDraftFallbackMessage =>
-      'This is a local fallback draft. Confirm it before saving.';
+      'Local fallback draft ready; review before saving.';
 
   @override
   String get aiScheduleWarningAiIncomplete => 'The AI result is incomplete.';
@@ -3463,8 +3444,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'AI recognition was unavailable.';
 
   @override
-  String get aiScheduleWarningAppendix =>
-      'Review the local draft below before creating it.';
+  String get aiScheduleWarningAppendix => 'Review the local draft below.';
 
   @override
   String get aiScheduleConfirmCardTitle => 'What will be created';
@@ -3596,8 +3576,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aiScheduleCalendarReminderTitle => 'Event reminder';
 
   @override
-  String get aiScheduleSourceAi =>
-      'AI recognized the input. Confirm it before creating.';
+  String get aiScheduleSourceAi => 'Parsed by AI; review before creating';
 
   @override
   String get aiScheduleSourceAiWithLocalFallback =>
@@ -3605,7 +3584,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiScheduleSourceLocalParser =>
-      'This uses local parsing. Confirm the time and type.';
+      'Local parse result; please confirm';
 
   @override
   String get aiScheduleWarningReminderNotice => 'Reminder notice';
@@ -3615,27 +3594,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiScheduleWarningUnavailable =>
-      'The AI service was unavailable, so a local draft was prepared.';
+      'AI unavailable; switched to local draft.';
 
   @override
   String get aiScheduleWarningNoUsableDraft =>
-      'The AI did not return a usable draft, so a local draft was prepared.';
+      'AI returned no draft; switched to local draft.';
 
   @override
   String get aiScheduleWarningInvalidResponse =>
-      'The AI response could not be read, so a local draft was prepared.';
+      'Invalid AI response; switched to local draft.';
 
   @override
   String get aiScheduleWarningMissingReminderTime =>
       'Specific reminder time was not recognized. Reminder is turned off.';
 
   @override
-  String get aiScheduleWarningReviewDraft =>
-      'Please review the draft details before creating.';
+  String get aiScheduleWarningReviewDraft => 'Review draft before creating.';
 
   @override
-  String get aiScheduleWarningGenericFallback =>
-      'A local draft was prepared for review.';
+  String get aiScheduleWarningGenericFallback => 'Local draft prepared.';
 
   @override
   String get aiScheduleErrorNotEnabled =>
@@ -3668,11 +3645,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetHostSupportIosMessage =>
-      'Touch and hold an empty area on your Home Screen, open the widget gallery, then choose Duoyi.';
+      'Touch and hold the Home Screen, open the widget gallery, and pick Duoyi.';
 
   @override
   String get widgetHostSupportMobileMessage =>
-      'Preview widget styles here. To add home screen widgets, use Duoyi on Android or iOS.';
+      'Add Home Screen widgets using Duoyi on Android or iOS.';
 
   @override
   String get widgetHostAddIosAction => 'How to add';
@@ -3688,39 +3665,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetHostHelpIosMessage =>
-      'Touch and hold an empty area on your Home Screen. Tap Edit or + to open the widget gallery. Search for Duoyi, choose a size, then tap Add Widget. Small, medium and large sizes are available; supported iPads also offer extra large. Choose the size in the system gallery.\n\nOn iPhone (iOS 16+) or iPad (iPadOS 17+), touch and hold the Lock Screen, tap Customize, tap a widget area, then choose Duoyi.';
+      'Touch and hold the Home or Lock Screen, open the widget gallery, choose Duoyi, and pick your size.';
 
   @override
   String get widgetHostHelpMobileMessage =>
-      'This page previews widget styles. Install and open Duoyi on Android or iOS to use home screen widgets. On Android, add from the app or your home screen widget picker. On iOS, find Duoyi in the Home Screen widget gallery.';
+      'Style preview only. Add widgets from Duoyi on Android or iOS.';
 
   @override
   String get widgetHostTipsIosMessage =>
-      'Choose the actual size in the system widget gallery. Widgets show the latest synced content; open Duoyi and refresh if it looks out of date.';
+      'Pick sizes in the system gallery; open Duoyi to refresh widget content.';
 
   @override
   String get widgetHostTipsPreviewMessage =>
-      'A preview here does not add a home screen widget. Add and use widgets in Duoyi on Android or iOS.';
+      'Preview only; add widgets in Duoyi on Android or iOS.';
 
   @override
   String get widgetTipsBannerMessage =>
-      'Compact and Detailed have fixed sizes. Touch and hold Standard to resize if your launcher supports it. To change size presets, remove the widget and add it again. Confirm additions in the system dialog; if it does not appear, check Duoyi permissions.';
+      'Compact and Detailed use fixed sizes; Standard resizes where supported. To switch, remove and re-add.';
 
   @override
   String get widgetHostStyleCompactDescription =>
-      'Compact highlights key information.';
+      'Compact layout focused on essentials';
 
   @override
   String get widgetHostStyleDetailedDescription =>
-      'Detailed shows more context.';
+      'Detailed layout showing more info';
 
   @override
   String get widgetHostStyleStandardDescription =>
-      'Standard balances information and space.';
+      'Balanced layout for daily glance';
 
   @override
   String widgetHostStyleDescriptionIos(String description) {
-    return '$description Choose the actual size in the system gallery.';
+    return '$description Size chosen in system gallery.';
   }
 
   @override
@@ -3820,15 +3797,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetDisplayModeCompactDescription =>
-      'Compact highlights key information at a fixed size.';
+      'Fixed size, key info first';
 
   @override
-  String get widgetDisplayModeDetailedDescription =>
-      'Detailed uses a fixed size; content adapts to available space.';
+  String get widgetDisplayModeDetailedDescription => 'Fixed size, full details';
 
   @override
   String get widgetDisplayModeStandardDescription =>
-      'Standard adapts content to available space. Touch and hold to resize if your launcher supports it.';
+      'Adapts to available space; resizable where supported';
 
   @override
   String get widgetStyleSyncFailed =>
@@ -3851,7 +3827,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetPinSupportCheckingMessage =>
-      'Checking whether current launcher supports adding widgets directly.';
+      'Checking launcher pin support…';
 
   @override
   String get widgetPinSupportSupportedTitle =>
@@ -3859,7 +3835,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetPinSupportSupportedMessage =>
-      'Add from the app, then confirm in the system dialog.';
+      'Tap to pin; confirm in the system prompt.';
 
   @override
   String get widgetPinSupportUnsupportedPlatformTitle =>
@@ -3886,27 +3862,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetPinSupportUnsupportedPlatformMessage =>
-      'Please add Duoyi via the system widget picker on Android.';
+      'Add from the Android widget picker.';
 
   @override
   String get widgetPinSupportUnsupportedLauncherMessage =>
-      'Current launcher has not enabled in-app pinning. Please add from system widget picker.';
+      'Launcher doesn’t support in-app pinning; add from the widget picker.';
 
   @override
   String get widgetPinSupportPermissionDeniedMessage =>
-      'System did not allow Duoyi to add widgets. Enable permission in settings and retry.';
+      'Widget permission denied; enable it in Settings and retry.';
 
   @override
   String get widgetPinSupportConfirmationBlockedMessage =>
-      'Confirmation dialog may be blocked. Please check background pop-up permissions.';
+      'Prompt may be blocked; check pop-up permissions.';
 
   @override
   String get widgetPinSupportInvalidKindMessage =>
-      'Please update the app and retry.';
+      'Update the app and try again.';
 
   @override
   String get widgetPinSupportFallbackMessage =>
-      'If no dialog appears, check widget and pop-up permissions in system settings, or add via system widget picker.';
+      'If no prompt appears, check widget permissions or use the widget picker.';
 
   @override
   String get widgetActionAppSettings => 'App Settings';
@@ -3922,62 +3898,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetPinHelpUnsupportedMessage =>
-      'Current launcher does not support direct pinning. Long press an empty area on your home screen to add from the widget picker.';
+      'Direct pinning unsupported; long press the home screen to use the widget picker.';
 
   @override
   String get widgetPinHelpUnsupportedPlatformMessage =>
-      'Current platform does not support adding Android widgets. Please add Duoyi from the system widget picker on Android.';
+      'Available on Android via the system widget picker.';
 
   @override
   String get widgetPinHelpUnsupportedLauncherMessage =>
-      'Current launcher has not enabled in-app pinning. Long press an empty area on home screen to add from widget picker.';
+      'In-app pinning unavailable; long press the home screen to add.';
 
   @override
   String get widgetPinHelpPermissionDeniedMessage =>
-      'System did not allow Duoyi to add widgets. Enable permission in system settings and retry, or add from widget picker.';
+      'Enable widget permission in Settings, or add from the home screen.';
 
   @override
   String get widgetPinHelpConfirmationBlockedMessage =>
-      'System confirmation dialog may be blocked. Please check background pop-up permissions.';
+      'Confirmation may be blocked; check pop-up permissions and retry.';
 
   @override
   String get widgetPinHelpInvalidKindMessage =>
-      'This widget type is not supported yet. Update the app and try again.';
+      'Widget type unsupported; update the app and retry.';
 
   @override
   String get widgetPinHelpUnavailableMessage =>
-      'Failed to send request. Check home screen permissions and retry, or add from widget picker.';
+      'Unable to start pinning; check permissions or add from home screen.';
 
   @override
   String get widgetPinHelpRequestedMessage =>
-      'Pin request initiated. Please confirm in the system dialog.';
+      'Pin request sent; confirm in the system prompt.';
 
   @override
   String get widgetPinConfirmationInvalidWidgetIdTitle => 'Addition Incomplete';
 
   @override
   String get widgetPinConfirmationInvalidWidgetIdMessage =>
-      'Widget was not created on home screen. Retry or add from system widget picker.';
+      'Widget not created; retry or use the widget picker.';
 
   @override
   String get widgetPinConfirmationTimeoutTitle => 'Awaiting Confirmation';
 
   @override
   String get widgetPinConfirmationTimeoutMessage =>
-      'Request sent, but system confirmation not received. Check home screen for dialog or verify permissions.';
+      'Timed out waiting for launcher confirmation; check prompt or permissions.';
 
   @override
   String get widgetPinConfirmationUnavailableTitle => 'Addition Error';
 
   @override
   String get widgetPinConfirmationUnavailableMessage =>
-      'No result returned by launcher. Retry or add from system widget picker.';
+      'No launcher response; retry or add from the widget picker.';
 
   @override
   String get widgetPinConfirmationSuccessTitle => 'Added';
 
   @override
-  String get widgetPinConfirmationSuccessMessage => 'Home screen widget added.';
+  String get widgetPinConfirmationSuccessMessage =>
+      'Widget added to Home Screen.';
 
   @override
   String get widgetCheckingDesktopSupport => 'Checking support';
@@ -4034,11 +4011,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get widgetDesktopWebMessage =>
-      'Home screen widgets require Android or iOS. Web desktop hides widget pinning and preserves monthly calendar preview and entry.';
+      'Desktop web shows the calendar view; use Android or iOS for home widgets.';
 
   @override
   String get widgetDesktopWebTileSubtitle =>
-      'Web desktop displays calendar by default without widget pin controls';
+      'Desktop web shows Calendar instead of widget pinning';
 
   @override
   String get widgetDesktopWebOpenCalendar => 'Open Calendar';

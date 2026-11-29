@@ -47,10 +47,6 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.element(_modal('course.week_picker.title')), same(sheet));
         expect(
-          find.text(I18n.tr('course.week_picker.subtitle')),
-          findsOneWidget,
-        );
-        expect(
           tester.element(
             find.byKey(const ValueKey('course_week_picker_adaptive_grid')),
           ),
@@ -208,10 +204,6 @@ void main() {
               findsOneWidget,
             );
           } else {
-            expect(
-              find.text(I18n.tr('course.field.first_session_time_subtitle')),
-              findsOneWidget,
-            );
             final current = tester
                 .widgetList<ListWheelScrollView>(
                   find.descendant(

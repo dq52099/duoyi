@@ -105,7 +105,7 @@ void main() {
     expect(find.text('测试强提醒铃声'), findsOneWidget);
     expect(find.text('30 秒后强提醒'), findsNothing);
     expect(find.text('疑难设置入口'), findsOneWidget);
-    expect(find.textContaining('先按上方检查项逐项确认'), findsOneWidget);
+    expect(find.textContaining('无法直达开关时再打开应用页'), findsOneWidget);
     expect(find.text('3 条待触发'), findsOneWidget);
     expect(find.text('去设置'), findsNothing);
 

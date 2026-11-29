@@ -175,211 +175,232 @@ class _LocalEventEditorDialogState extends State<_LocalEventEditorDialog> {
     final allDay = _allDay;
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
-      builder: (context, _, _) => AppDialog(
-        title: Text(
-          CalendarEventSheetUiCopy.editorTitle(isEditing: event != null),
-        ),
-        content: AppSecondaryControlTheme(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: _titleCtrl,
-                  decoration: InputDecoration(
-                    labelText: CalendarEventSheetUiCopy.eventTitleLabel,
-                    prefixIcon: const Icon(Icons.event_note_outlined),
-                  ),
-                  autofocus: true,
-                ),
-                const SizedBox(height: 12),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: const Icon(Icons.today_outlined),
-                  title: Text(CalendarEventSheetUiCopy.allDay),
-                  subtitle: Text(CalendarEventSheetUiCopy.allDaySubtitle),
-                  value: _allDay,
-                  onChanged: (value) => setState(() => _allDay = value),
-                ),
-                _DatePickTile(
-                  icon: Icons.event_available_outlined,
-                  title: CalendarEventSheetUiCopy.startDate,
-                  value: _startDate,
-                  onTap: () async {
-                    final picked = await AppDatePicker.pickSolar(
-                      context,
-                      initialDate: _startDate,
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime(2100),
-                      title: CalendarEventSheetUiCopy.startDate,
-                      titleKey: 'calendar.picker.start_date',
-                    );
-                    if (picked == null ||
-                        !mounted ||
-                        !context.mounted ||
-                        !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
-                          widget.accountGeneration,
-                        )) {
-                      return;
-                    }
-                    setState(() {
-                      _startDate = _dateOnly(picked);
-                      if (_endDate.isBefore(_startDate)) {
-                        _endDate = _startDate;
-                      }
-                    });
-                  },
-                ),
-                _DatePickTile(
-                  icon: Icons.event_busy_outlined,
-                  title: CalendarEventSheetUiCopy.endDate,
-                  value: _endDate,
-                  onTap: () async {
-                    final picked = await AppDatePicker.pickSolar(
-                      context,
-                      initialDate: _endDate,
-                      firstDate: _startDate,
-                      lastDate: DateTime(2100),
-                      title: CalendarEventSheetUiCopy.endDate,
-                      titleKey: 'calendar.picker.end_date',
-                    );
-                    if (picked == null ||
-                        !mounted ||
-                        !context.mounted ||
-                        !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
-                          widget.accountGeneration,
-                        )) {
-                      return;
-                    }
-                    setState(() => _endDate = _dateOnly(picked));
-                  },
-                ),
-                if (!allDay) ...[
-                  _TimePickTile(
-                    icon: Icons.schedule_outlined,
-                    title: CalendarEventSheetUiCopy.startTime,
-                    value: _startTime,
-                    onTap: () async {
-                      final picked = await AppTimePicker.show(
-                        context,
-                        initialTime: _startTime,
-                        title: CalendarEventSheetUiCopy.startTime,
-                        titleKey: 'calendar.picker.start_time',
-                        minuteStep: 5,
-                      );
-                      if (picked == null ||
-                          !mounted ||
-                          !context.mounted ||
-                          !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
-                            widget.accountGeneration,
-                          )) {
-                        return;
-                      }
-                      setState(() => _startTime = picked);
-                    },
-                  ),
-                  _TimePickTile(
-                    icon: Icons.timelapse_outlined,
-                    title: CalendarEventSheetUiCopy.endTime,
-                    value: _endTime,
-                    onTap: () async {
-                      final picked = await AppTimePicker.show(
-                        context,
-                        initialTime: _endTime,
-                        title: CalendarEventSheetUiCopy.endTime,
-                        titleKey: 'calendar.picker.end_time',
-                        minuteStep: 5,
-                      );
-                      if (picked == null ||
-                          !mounted ||
-                          !context.mounted ||
-                          !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
-                            widget.accountGeneration,
-                          )) {
-                        return;
-                      }
-                      setState(() => _endTime = picked);
-                    },
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final option in _localEventColors)
-                        _ColorChoice(
-                          color: option,
-                          selected: _color == option,
-                          onTap: () => setState(() => _color = option),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _noteCtrl,
-                  decoration: InputDecoration(
-                    labelText: CalendarEventSheetUiCopy.noteLabel,
-                    prefixIcon: const Icon(Icons.notes_outlined),
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        I18n.current == AppLocale.en ? 'Reminder' : '提醒时间',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final option in _localEventReminderOptions)
-                            ChoiceChip(
-                              label: Text(_localEventReminderLabel(option)),
-                              selected: _reminderMinutes == option,
-                              onSelected: (selected) {
-                                if (!selected) return;
-                                setState(() => _reminderMinutes = option);
-                              },
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              if (!mounted) return;
-              final route = ModalRoute.of(context);
-              if (route != null && (!route.isCurrent || !route.isActive)) {
+      builder: (context, _, _) {
+        final controlText = appSecondaryControlTextStyle(context);
+        final startDateTile = _DatePickTile(
+          icon: Icons.event_available_outlined,
+          title: CalendarEventSheetUiCopy.startDate,
+          value: _startDate,
+          onTap: () async {
+            final picked = await AppDatePicker.pickSolar(
+              context,
+              initialDate: _startDate,
+              firstDate: DateTime(1900),
+              lastDate: DateTime(2100),
+              titleKey: 'calendar.picker.start_date',
+            );
+            if (picked == null ||
+                !mounted ||
+                !context.mounted ||
+                !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
+                  widget.accountGeneration,
+                )) {
+              return;
+            }
+            setState(() {
+              _startDate = _dateOnly(picked);
+              if (_endDate.isBefore(_startDate)) {
+                _endDate = _startDate;
+              }
+            });
+          },
+        );
+        final endDateTile = _DatePickTile(
+          icon: Icons.event_busy_outlined,
+          title: CalendarEventSheetUiCopy.endDate,
+          value: _endDate,
+          onTap: () async {
+            final picked = await AppDatePicker.pickSolar(
+              context,
+              initialDate: _endDate,
+              firstDate: _startDate,
+              lastDate: DateTime(2100),
+              titleKey: 'calendar.picker.end_date',
+            );
+            if (picked == null ||
+                !mounted ||
+                !context.mounted ||
+                !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
+                  widget.accountGeneration,
+                )) {
+              return;
+            }
+            setState(() => _endDate = _dateOnly(picked));
+          },
+        );
+        _TimePickTile? startTimeTile;
+        _TimePickTile? endTimeTile;
+        if (!allDay) {
+          startTimeTile = _TimePickTile(
+            icon: Icons.schedule_outlined,
+            title: CalendarEventSheetUiCopy.startTime,
+            value: _startTime,
+            onTap: () async {
+              final picked = await AppTimePicker.show(
+                context,
+                initialTime: _startTime,
+                titleKey: 'calendar.picker.start_time',
+                minuteStep: 5,
+              );
+              if (picked == null ||
+                  !mounted ||
+                  !context.mounted ||
+                  !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
+                    widget.accountGeneration,
+                  )) {
                 return;
               }
-              Navigator.pop(context, null);
+              setState(() => _startTime = picked);
             },
-            child: Text(CalendarEventSheetUiCopy.cancel),
+          );
+          endTimeTile = _TimePickTile(
+            icon: Icons.timelapse_outlined,
+            title: CalendarEventSheetUiCopy.endTime,
+            value: _endTime,
+            onTap: () async {
+              final picked = await AppTimePicker.show(
+                context,
+                initialTime: _endTime,
+                titleKey: 'calendar.picker.end_time',
+                minuteStep: 5,
+              );
+              if (picked == null ||
+                  !mounted ||
+                  !context.mounted ||
+                  !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
+                    widget.accountGeneration,
+                  )) {
+                return;
+              }
+              setState(() => _endTime = picked);
+            },
+          );
+        }
+        return AppDialog(
+          maxWidth: 460,
+          title: Text(
+            CalendarEventSheetUiCopy.editorTitle(isEditing: event != null),
           ),
-          FilledButton(
-            onPressed: _onSave,
-            child: Text(CalendarEventSheetUiCopy.save),
+          content: AppSecondaryControlTheme(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: _titleCtrl,
+                    decoration: InputDecoration(
+                      labelText: CalendarEventSheetUiCopy.eventTitleLabel,
+                      prefixIcon: const Icon(Icons.event_note_outlined),
+                    ),
+                    autofocus: true,
+                  ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    secondary: const Icon(Icons.today_outlined, size: 20),
+                    title: Text(CalendarEventSheetUiCopy.allDay),
+                    value: _allDay,
+                    onChanged: (value) => setState(() => _allDay = value),
+                  ),
+                  const SizedBox(height: 6),
+                  _PairedDateTimeRow(
+                    dateTile: startDateTile,
+                    timeTile: startTimeTile,
+                  ),
+                  const SizedBox(height: 8),
+                  _PairedDateTimeRow(
+                    dateTile: endDateTile,
+                    timeTile: endTimeTile,
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final option in _localEventColors)
+                          _ColorChoice(
+                            color: option,
+                            selected: _color == option,
+                            onTap: () => setState(() => _color = option),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: _noteCtrl,
+                    decoration: InputDecoration(
+                      labelText: CalendarEventSheetUiCopy.noteLabel,
+                      prefixIcon: const Icon(Icons.notes_outlined),
+                    ),
+                    maxLines: 2,
+                  ),
+                  const SizedBox(height: 10),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          I18n.current == AppLocale.en ? 'Reminder' : '提醒时间',
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            for (final option in _localEventReminderOptions)
+                              ChoiceChip(
+                                label: Text(_localEventReminderLabel(option)),
+                                labelStyle: controlText,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                selected: _reminderMinutes == option,
+                                onSelected: (selected) {
+                                  if (!selected) return;
+                                  setState(() => _reminderMinutes = option);
+                                },
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                if (!mounted) return;
+                final route = ModalRoute.of(context);
+                if (route != null && (!route.isCurrent || !route.isActive)) {
+                  return;
+                }
+                Navigator.pop(context, null);
+              },
+              child: Text(CalendarEventSheetUiCopy.cancel),
+            ),
+            FilledButton(
+              onPressed: _onSave,
+              child: Text(CalendarEventSheetUiCopy.save),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -552,7 +573,7 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
         );
         return AppModalSheet(
           title: displayTitle,
-          maxWidth: 860,
+          maxWidth: 540,
           scrollable: false,
           child: Flexible(
             child: Column(
@@ -589,6 +610,7 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
                             style: const TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.normal,
+                              fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
@@ -617,11 +639,43 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
                         if (displaySubtitle != null &&
                             displaySubtitle.isNotEmpty) ...[
                           const SizedBox(height: 12),
-                          Text(
-                            displaySubtitle,
-                            style: TextStyle(
-                              color: cs.onSurface.withValues(alpha: 0.68),
-                              fontSize: 13,
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Color.alphaBlend(
+                                cs.surfaceContainerHighest.withValues(
+                                  alpha: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? 0.16
+                                      : 0.24,
+                                ),
+                                cs.surface,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                appSurfaceStyleOf(context)?.smallTileRadius ??
+                                    DesignTokens.radiusControl,
+                              ),
+                              border: Border.all(
+                                color: cs.outlineVariant.withValues(
+                                  alpha: Theme.of(context).brightness ==
+                                          Brightness.dark
+                                      ? 0.18
+                                      : 0.24,
+                                ),
+                                width: 0.45,
+                              ),
+                            ),
+                            child: Text(
+                              displaySubtitle,
+                              style: TextStyle(
+                                color: cs.onSurface.withValues(alpha: 0.74),
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
                             ),
                           ),
                         ],
@@ -1200,7 +1254,6 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
         initialDate: widget.event.date,
         firstDate: DateTime(2000),
         lastDate: DateTime(2100),
-        title: CalendarEventSheetUiCopy.rescheduleDateTitle,
         titleKey: 'calendar.picker.reschedule_date',
       );
     } finally {
@@ -1276,7 +1329,6 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
       initialDate: widget.event.date,
       firstDate: DateTime(2000),
       lastDate: DateTime(2100),
-      title: CalendarEventSheetUiCopy.rescheduleDateTitle,
       titleKey: 'calendar.picker.reschedule_date',
     );
     if (picked == null ||
@@ -1372,7 +1424,6 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
         valueListenable: I18n.localeListenable,
         builder: (_, _, _) => AppPickerSheet<int>(
           title: CalendarEventSheetUiCopy.adjustDurationTitle,
-          subtitle: CalendarEventSheetUiCopy.adjustDurationSubtitle,
           selectedValue: (entry.durationSeconds / 60).round(),
           options: [
             AppPickerOption(
@@ -1438,10 +1489,7 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
     final picked = await AppTimePicker.show(
       context,
       initialTime: TimeOfDay.fromDateTime(entry.startAt),
-      title: CalendarEventSheetUiCopy.adjustStartTimeTitle,
-      subtitle: CalendarEventSheetUiCopy.adjustStartTimeSubtitle,
       titleKey: 'calendar.picker.adjust_start_time',
-      subtitleKey: 'calendar.picker.adjust_start_time_subtitle',
     );
     if (picked == null ||
         !context.mounted ||
@@ -1488,10 +1536,7 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
     final picked = await AppTimePicker.show(
       context,
       initialTime: TimeOfDay.fromDateTime(base),
-      title: CalendarEventSheetUiCopy.adjustDueTimeTitle,
-      subtitle: CalendarEventSheetUiCopy.adjustDueTimeSubtitle,
       titleKey: 'calendar.picker.adjust_due_time',
-      subtitleKey: 'calendar.picker.adjust_due_time_subtitle',
     );
     if (picked == null ||
         !context.mounted ||
@@ -1863,6 +1908,115 @@ class _LocalEventTimeRange {
   const _LocalEventTimeRange({required this.start, required this.end});
 }
 
+class _PairedDateTimeRow extends StatelessWidget {
+  final Widget dateTile;
+  final Widget? timeTile;
+
+  const _PairedDateTimeRow({required this.dateTile, this.timeTile});
+
+  @override
+  Widget build(BuildContext context) {
+    if (timeTile == null) return dateTile;
+    final mq = MediaQuery.of(context);
+    final screenWidth = mq.size.width;
+    final textScale = mq.textScaler.scale(14.0) / 14.0;
+    final hInset = screenWidth < 360 ? 12.0 : 20.0;
+    final innerWidth = (screenWidth - hInset * 2).clamp(0.0, 460.0) - 48.0;
+    if (innerWidth >= 290 && textScale <= 1.35) {
+      return Row(
+        children: [
+          Expanded(flex: 13, child: dateTile),
+          const SizedBox(width: 8),
+          Expanded(flex: 10, child: timeTile!),
+        ],
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [dateTile, const SizedBox(height: 6), timeTile!],
+    );
+  }
+}
+
+class _CompactPickPillTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String valueText;
+  final VoidCallback onTap;
+
+  const _CompactPickPillTile({
+    required this.icon,
+    required this.title,
+    required this.valueText,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final radius =
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControl;
+    final fill = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.18 : 0.28),
+      cs.surface,
+    );
+    final borderColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.20 : 0.28,
+    );
+    return Material(
+      color: fill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: borderColor, width: 0.45),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        dense: true,
+        visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
+        horizontalTitleGap: 4,
+        minVerticalPadding: 2,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+        title: Row(
+          children: [
+            Icon(icon, size: 13, color: cs.primary),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontWeight: DesignTokens.fontWeightRegular,
+                ),
+              ),
+            ),
+          ],
+        ),
+        subtitle: Text(
+          valueText,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: cs.onSurface,
+            fontWeight: DesignTokens.fontWeightRegular,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        trailing: Icon(
+          Icons.chevron_right_rounded,
+          size: 15,
+          color: cs.onSurfaceVariant,
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
 class _DatePickTile extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -1878,11 +2032,10 @@ class _DatePickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(AppDateFormat.date(context, value)),
+    return _CompactPickPillTile(
+      icon: icon,
+      title: title,
+      valueText: AppDateFormat.date(context, value),
       onTap: onTap,
     );
   }
@@ -1903,11 +2056,10 @@ class _TimePickTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(AppTimePicker.format(value)),
+    return _CompactPickPillTile(
+      icon: icon,
+      title: title,
+      valueText: AppTimePicker.format(value),
       onTap: onTap,
     );
   }
@@ -1926,27 +2078,26 @@ class _ColorChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
       child: Container(
-        width: 34,
-        height: 34,
+        width: 30,
+        height: 30,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: color,
           border: Border.all(
             color: selected
-                ? Theme.of(context).colorScheme.onSurface
-                : Colors.transparent,
-            width: 0.6,
+                ? cs.onSurface.withValues(alpha: 0.72)
+                : cs.outlineVariant.withValues(alpha: 0.35),
+            width: 0.55,
           ),
           boxShadow: selected
               ? [
                   BoxShadow(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurface.withValues(alpha: 0.28),
+                    color: cs.onSurface.withValues(alpha: 0.24),
                     blurRadius: 0,
                     spreadRadius: 1.5,
                   ),
@@ -1959,7 +2110,7 @@ class _ColorChoice extends StatelessWidget {
                 color: color.computeLuminance() > 0.55
                     ? Colors.black
                     : Colors.white,
-                size: 18,
+                size: 16,
               )
             : null,
       ),

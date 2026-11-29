@@ -88,7 +88,6 @@ void main() {
       'countdown.summary.total',
       'countdown.summary.within_7_days',
       'countdown.list.title',
-      'countdown.list.subtitle',
       'countdown.category.default',
       'countdown.editor.edit_title',
       'countdown.editor.subtitle',

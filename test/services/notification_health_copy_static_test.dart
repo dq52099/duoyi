@@ -53,15 +53,15 @@ void main() {
       expect(copy, contains("isEn ? 'Test strong reminder sound' : '测试强提醒铃声'"));
       expect(
         copy,
-        contains('Verify alarm reminders, built-in sounds, stop actions'),
+        contains('Tests alarm ringing & dismiss buttons (may ring).'),
       );
-      expect(copy, contains('验证闹钟提醒、内置铃声和通知停止按钮'));
+      expect(copy, contains('测试闹钟铃声与停止按钮（可能响铃）'));
       expect(copy, contains("isEn ? 'Troubleshooting settings' : '疑难设置入口'"));
       expect(
         copy,
-        contains('If the launcher cannot open vendor controls directly'),
+        contains('Open app info if vendor settings fail.'),
       );
-      expect(copy, contains('先按上方检查项逐项确认'));
+      expect(copy, contains('无法直达开关时再打开应用页'));
       expect(
         File('lib/screens/notification_history_screen.dart').readAsStringSync(),
         contains('AlarmService.instance.showFullScreenTest()'),
@@ -96,7 +96,7 @@ void main() {
       expect(service, contains("title: '系统闹钟音量'"));
       expect(service, contains("title: '勿扰模式'"));
       expect(service, contains('通知音量为 0'));
-      expect(copy, contains('系统闹钟音量和勿扰影响'));
+      expect(copy, contains('强提醒失败时降级为普通通知'));
       expect(
         service,
         contains('NotificationSettings.notificationChannelStatuses'),

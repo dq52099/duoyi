@@ -557,13 +557,11 @@ Future<void> _openKanbanSettings(WidgetTester tester) async {
 
 void _expectSettingsCopy(WidgetTester tester) {
   expect(find.text(TodoBoardUiCopy.kanbanSettingsTitle), findsOneWidget);
-  expect(find.text(TodoBoardUiCopy.kanbanSettingsSubtitle), findsOneWidget);
   expect(
     find.widgetWithText(FilledButton, TodoBoardUiCopy.save),
     findsOneWidget,
   );
   expect(find.text(TodoBoardUiCopy.defaultGroupingLabel), findsOneWidget);
-  expect(find.text(TodoBoardUiCopy.defaultGroupingHelper), findsOneWidget);
   expect(find.text(TodoBoardUiCopy.columnNameLabel), findsWidgets);
   expect(find.text(TodoBoardUiCopy.addColumn), findsOneWidget);
 }

@@ -23,7 +23,7 @@ void main() {
       expect(NotificationUiCopy.historyRetentionItem(limit), '$limit 条');
       expect(
         NotificationUiCopy.historyRetentionSubtitle(limit),
-        '最多保留 $limit 条历史，调低后会裁剪旧记录',
+        '最多保留 $limit 条，调低将清理旧记录',
       );
     }
     expect(I18n.current, AppLocale.zh);
@@ -35,7 +35,7 @@ void main() {
       expect(NotificationUiCopy.historyRetentionItem(limit), '$limit items');
       expect(
         NotificationUiCopy.historyRetentionSubtitle(limit),
-        'Retain up to $limit notifications. Lower values trim older logs.',
+        'Up to $limit logs; lowering trims older ones.',
       );
       expect(
         NotificationUiCopy.historyRetentionSubtitle(limit),

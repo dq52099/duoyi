@@ -49,12 +49,11 @@ class TodoUiCopy {
   static String get actionContinue => isEn ? 'Continue' : '继续';
 
   static String get recordDurationTitle => isEn ? 'Record duration' : '记录耗时';
-  static String recordDurationContent(String title) => isEn
-      ? 'Would you like to log how long you spent on "$title"?'
-      : '要不要顺手记录一下“$title”这次花了多久？';
+  static String recordDurationContent(String title) =>
+      isEn ? 'Log duration for "$title"?' : '要记录“$title”的耗时吗？';
   static String get durationLabel => isEn ? 'Duration' : '耗时';
   static String get durationMinutesSuffix => isEn ? 'min' : '分钟';
-  static String get durationHint => isEn ? 'Leave empty to skip' : '留空则跳过';
+  static String get durationHint => isEn ? 'Optional' : '耗时（可选）';
   static String get actionSkip => isEn ? 'Skip' : '跳过';
   static String get actionRecord => isEn ? 'Record' : '记录';
 

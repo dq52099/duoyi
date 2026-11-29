@@ -846,9 +846,7 @@ void _expectDurationCopy(
   expect(find.text(english ? 'Record duration' : '记录耗时'), findsOneWidget);
   expect(
     find.text(
-      english
-          ? 'Would you like to log how long you spent on "$title"?'
-          : '要不要顺手记录一下“$title”这次花了多久？',
+      english ? 'Log duration for "$title"?' : '要记录“$title”的耗时吗？',
     ),
     findsOneWidget,
   );
@@ -859,7 +857,7 @@ void _expectDurationCopy(
       .decoration!;
   expect(decoration.labelText, english ? 'Duration' : '耗时');
   expect(decoration.suffixText, english ? 'min' : '分钟');
-  expect(decoration.hintText, english ? 'Leave empty to skip' : '留空则跳过');
+  expect(decoration.hintText, english ? 'Optional' : '耗时（可选）');
 }
 
 void _expectMatrixCopy(WidgetTester tester, {required bool english}) {

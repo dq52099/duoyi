@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../widgets/app_date_format.dart';
 import 'package:flutter/material.dart';
 import '../services/app_haptics.dart';
@@ -82,21 +84,6 @@ ButtonStyle _habitDangerOutlinedButtonStyle(BuildContext context) {
     visualDensity: VisualDensity.compact,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-  );
-}
-
-ShapeBorder _habitDetailPopupMenuShape(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  return RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
-    side: BorderSide(
-      color: isDark
-          ? cs.outlineVariant.withValues(alpha: 0.28)
-          : cs.outlineVariant.withValues(alpha: 0.45),
-      width: 0.55,
-    ),
   );
 }
 
@@ -692,31 +679,105 @@ Future<void> showHabitEditor(
                     ),
                   ),
                   const SizedBox(height: DesignTokens.spaceMd),
-                  Row(
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: TextField(
-                          enabled: !saving,
-                          controller: targetCtrl,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          decoration: InputDecoration(
-                            labelText: I18n.tr(
-                              'habit.field.daily_target_count',
-                            ),
-                            prefixIcon: const Icon(
-                              Icons.track_changes,
-                              size: 20,
-                            ),
+                  LayoutBuilder(
+                    builder: (fieldCtx, constraints) {
+                      final fieldTheme = Theme.of(fieldCtx);
+                      final textScaler = MediaQuery.textScalerOf(fieldCtx);
+                      final direction = Directionality.of(fieldCtx);
+                      final maybeLocale = Localizations.maybeLocaleOf(fieldCtx);
+                      final inputTheme = fieldTheme.inputDecorationTheme;
+                      final defaultTextStyle =
+                          DefaultTextStyle.of(fieldCtx).style;
+                      final targetLabelStyle = inputTheme.labelStyle ??
+                          fieldTheme.textTheme.bodyLarge ??
+                          defaultTextStyle;
+                      final unitHintStyle = inputTheme.hintStyle ??
+                          fieldTheme.textTheme.bodyMedium ??
+                          defaultTextStyle;
+
+                      double measureTextWidth(String text, TextStyle style) {
+                        final painter = TextPainter(
+                          text: TextSpan(text: text, style: style),
+                          textDirection: direction,
+                          textScaler: textScaler,
+                          locale: maybeLocale,
+                        )..layout();
+                        final w = painter.width;
+                        painter.dispose();
+                        return w;
+                      }
+
+                      final targetLabel = I18n.tr(
+                        'habit.field.daily_target_count',
+                      );
+                      final naturalTargetLabelWidth = measureTextWidth(
+                        targetLabel,
+                        targetLabelStyle,
+                      );
+                      final targetPrefixWidth =
+                          inputTheme.prefixIconConstraints?.minWidth ?? 48.0;
+                      final targetPadding = inputTheme.contentPadding
+                              ?.resolve(direction)
+                              .horizontal ??
+                          24.0;
+                      final naturalTargetFieldWidth = targetPrefixWidth +
+                          naturalTargetLabelWidth +
+                          (targetPadding / 2) +
+                          8.0;
+
+                      final unitLabel = I18n.trForLocale(
+                        'habit.field.unit',
+                        locale,
+                      );
+                      var maxUnitContentWidth = measureTextWidth(
+                        unitLabel,
+                        targetLabelStyle,
+                      );
+                      for (final hint in const [
+                        'times',
+                        'cups',
+                        'time',
+                        'cup',
+                        '次',
+                        '杯',
+                      ]) {
+                        final w = measureTextWidth(hint, unitHintStyle);
+                        if (w > maxUnitContentWidth) {
+                          maxUnitContentWidth = w;
+                        }
+                      }
+                      final unitPadding = inputTheme.contentPadding
+                              ?.resolve(direction)
+                              .horizontal ??
+                          24.0;
+                      final measuredUnitWidth =
+                          maxUnitContentWidth + unitPadding + 12.0;
+                      final naturalUnitFieldWidth =
+                          math.max(104.0, measuredUnitWidth);
+
+                      final targetField = TextField(
+                        enabled: !saving,
+                        controller: targetCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: InputDecoration(
+                          labelText: targetLabel,
+                          prefixIcon: const Icon(
+                            Icons.track_changes,
+                            size: 20,
                           ),
                         ),
-                      ),
-                      const SizedBox(width: DesignTokens.spaceSm),
-                      SizedBox(
-                        width: 96,
+                      );
+                      final boundedUnitWidth = constraints.maxWidth.isFinite
+                          ? math.min(
+                              naturalUnitFieldWidth,
+                              constraints.maxWidth,
+                            )
+                          : naturalUnitFieldWidth;
+                      final unitField = SizedBox(
+                        width: boundedUnitWidth,
                         child: HabitUnitField(
                           draft: unitDraft,
                           targetController: targetCtrl,
@@ -725,8 +786,31 @@ Future<void> showHabitEditor(
                           onChanged: (value) =>
                               changeDraft(() => unitDraft.recordEdit(value)),
                         ),
-                      ),
-                    ],
+                      );
+
+                      final fitsInline = constraints.maxWidth.isFinite &&
+                          constraints.maxWidth >=
+                              (naturalTargetFieldWidth +
+                                  DesignTokens.spaceSm +
+                                  naturalUnitFieldWidth);
+                      if (fitsInline) {
+                        return Row(
+                          children: [
+                            Expanded(flex: 2, child: targetField),
+                            const SizedBox(width: DesignTokens.spaceSm),
+                            unitField,
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          targetField,
+                          const SizedBox(height: DesignTokens.spaceSm),
+                          unitField,
+                        ],
+                      );
+                    },
                   ),
                   const SizedBox(height: DesignTokens.spaceMd),
                   AppSurfaceCard(
@@ -1295,7 +1379,6 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                 tooltip: HabitUiCopy.moreActions(locale),
                 position: PopupMenuPosition.under,
                 offset: const Offset(0, 4),
-                shape: _habitDetailPopupMenuShape(context),
                 onSelected: (value) async {
                   if (origin == null ||
                       !origin.isValid(context, checkCurrentRoute: true)) {
@@ -1312,29 +1395,36 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                   return [
                     PopupMenuItem(
                       value: 'end',
-                      child: ListTile(
-                        dense: true,
-                        titleTextStyle: appSecondaryMenuItemTextStyle(
-                          context,
-                        ).copyWith(color: cs.onSurface),
-                        leading: const Icon(Icons.event_busy_outlined, size: 18),
-                        title: Text(HabitUiCopy.endHabitAction(locale)),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.event_busy_outlined, size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppSecondaryMenuText(
+                              HabitUiCopy.endHabitAction(locale),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const PopupMenuDivider(height: 1),
                     PopupMenuItem(
                       value: 'delete',
-                      child: ListTile(
-                        dense: true,
-                        leading: Icon(
-                          Icons.delete_outline,
-                          size: 18,
-                          color: cs.error,
-                        ),
-                        title: AppSecondaryMenuText(
-                          HabitUiCopy.deleteHabitAction(locale),
-                          color: cs.error,
-                        ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: cs.error,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppSecondaryMenuText(
+                              HabitUiCopy.deleteHabitAction(locale),
+                              color: cs.error,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ];
@@ -1353,7 +1443,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
           body: ListView(
             children: [
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                 child: AppSurfaceCard(
                   padding: const EdgeInsets.all(20),
                   child: Column(
@@ -1599,7 +1689,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: AppSurfaceCard(
                   key: const ValueKey('habit_detail_heatmap_card'),
                   padding: const EdgeInsets.all(14),
@@ -1646,12 +1736,18 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                 child: _HabitTrendCard(habit: habit),
               ),
-              const Divider(),
+              Divider(
+                height: 20,
+                thickness: 0.5,
+                indent: 16,
+                endIndent: 16,
+                color: cs.outlineVariant.withValues(alpha: 0.24),
+              ),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
                 child: Row(
                   children: [
                     Expanded(

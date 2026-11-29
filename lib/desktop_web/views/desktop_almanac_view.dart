@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/almanac_locale_format.dart';
@@ -18,6 +19,7 @@ import '../../providers/preferences_provider.dart';
 import '../../services/almanac_tools_service.dart';
 import '../../services/holiday_calendar.dart';
 import '../../widgets/app_date_picker.dart';
+import '../desktop_controls.dart';
 import '../desktop_web_nav.dart';
 import '../desktop_web_tokens.dart';
 
@@ -449,6 +451,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                               const SizedBox(height: 12),
                               Expanded(
                                 child: SingleChildScrollView(
+                                  key: ValueKey<int>(_activeTab),
                                   padding: const EdgeInsets.only(bottom: 16),
                                   child: rightWorkspace,
                                 ),
@@ -1578,7 +1581,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               ),
               const SizedBox(height: 12),
               Wrap(
-                spacing: 14,
+                spacing: 12,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
@@ -1588,7 +1591,10 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                       locale,
                       null,
                     ),
-                    style: tokens.heroTitleStyle.copyWith(fontSize: 22),
+                    style: tokens.heroTitleStyle.copyWith(
+                      fontSize: 22,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                   if (showLunar)
                     Container(
@@ -1695,7 +1701,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      isEn ? 'Daily Suitable & Avoid' : '每日宜忌（点击词条查白话释义）',
+                      isEn ? 'Daily Suitable & Avoid' : '每日宜忌',
                       style: tokens.cardTitleStyle.copyWith(fontSize: 14.5),
                     ),
                   ),
@@ -1899,16 +1905,6 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                     child: Text(
                       AlmanacUiCopy.shichenTitle,
                       style: tokens.cardTitleStyle.copyWith(fontSize: 14.5),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      isEn ? 'Click an hour for details' : '点击时辰查看宜忌与方位',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: tokens.captionStyle,
                     ),
                   ),
                 ],
@@ -2412,44 +2408,39 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      AlmanacUiCopy.selectActivityLabel,
-                      style: tokens.cardTitleStyle.copyWith(fontSize: 14.5),
-                    ),
-                  ),
-                  SizedBox(
-                    width: 240,
-                    child: TextField(
-                      key: const ValueKey('almanac_auspicious_search_field'),
-                      controller: _activitySearchCtrl,
-                      style: tokens.bodyStyle.copyWith(fontSize: 12.5),
-                      onChanged: (_) => setState(() {
-                        _auspiciousVisibleLimit = 40;
-                      }),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        hintText: AlmanacUiCopy.searchActivityHint,
-                        prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                        suffixIcon: _activitySearchCtrl.text.isNotEmpty
-                            ? IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 15),
-                                onPressed: () => setState(() {
-                                  _activitySearchCtrl.clear();
-                                  _auspiciousVisibleLimit = 40;
-                                }),
-                              )
-                            : null,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final searchWidth = math.min(240.0, constraints.maxWidth);
+                  return SizedBox(
+                    width: constraints.maxWidth,
+                    child: Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          AlmanacUiCopy.selectActivityLabel,
+                          style: tokens.cardTitleStyle.copyWith(fontSize: 14.5),
                         ),
-                      ),
+                        DesktopSearchField(
+                          width: searchWidth,
+                          fieldKey: const ValueKey(
+                            'almanac_auspicious_search_field',
+                          ),
+                          controller: _activitySearchCtrl,
+                          hintText: AlmanacUiCopy.searchActivityHint,
+                          onChanged: (_) => setState(() {
+                            _auspiciousVisibleLimit = 40;
+                          }),
+                          onClear: () => setState(() {
+                            _auspiciousVisibleLimit = 40;
+                          }),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
+                  );
+                },
               ),
               const SizedBox(height: 10),
               Wrap(
@@ -2488,10 +2479,11 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                     label:
                         '${AlmanacUiCopy.startDateLabel}: ${I18nDateFormat.date(_auspiciousStartDate, locale: locale)}',
                     tokens: tokens,
-                    onTap: () async {
+                    onTap: (anchorCtx) async {
                       final picked = await _pickSolarDate(
                         _auspiciousStartDate,
                         title: AlmanacUiCopy.startDateLabel,
+                        anchorContext: anchorCtx,
                       );
                       if (picked != null && mounted) {
                         setState(() {
@@ -2539,24 +2531,9 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
         const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                AlmanacUiCopy.auspiciousMatchesSummary(matches.length, locale),
-                style: tokens.captionStyle.copyWith(color: tokens.textSecondary),
-              ),
-              if (matches.isNotEmpty)
-                Text(
-                  isEn
-                      ? 'Click a row to focus on calendar'
-                      : '点击任意日期行即可在左侧日历定位查看',
-                  style: tokens.captionStyle,
-                ),
-            ],
+          child: Text(
+            AlmanacUiCopy.auspiciousMatchesSummary(matches.length, locale),
+            style: tokens.captionStyle.copyWith(color: tokens.textSecondary),
           ),
         ),
         const SizedBox(height: 8),
@@ -2817,10 +2794,11 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                 label:
                     '${AlmanacUiCopy.startDateLabel}: ${I18nDateFormat.date(_intervalStart, locale: locale)}',
                 tokens: tokens,
-                onTap: () async {
+                onTap: (anchorCtx) async {
                   final picked = await _pickSolarDate(
                     _intervalStart,
                     title: AlmanacUiCopy.startDateLabel,
+                    anchorContext: anchorCtx,
                   );
                   if (picked != null && mounted) {
                     setState(() => _intervalStart = _clampSupportedDate(picked));
@@ -2831,10 +2809,11 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                 label:
                     '${AlmanacUiCopy.endDateLabel}: ${I18nDateFormat.date(_intervalEnd, locale: locale)}',
                 tokens: tokens,
-                onTap: () async {
+                onTap: (anchorCtx) async {
                   final picked = await _pickSolarDate(
                     _intervalEnd,
                     title: AlmanacUiCopy.endDateLabel,
+                    anchorContext: anchorCtx,
                   );
                   if (picked != null && mounted) {
                     setState(() => _intervalEnd = _clampSupportedDate(picked));
@@ -2954,10 +2933,11 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                 label:
                     '${AlmanacUiCopy.baseDateLabel}: ${I18nDateFormat.date(_offsetBaseDate, locale: locale)}',
                 tokens: tokens,
-                onTap: () async {
+                onTap: (anchorCtx) async {
                   final picked = await _pickSolarDate(
                     _offsetBaseDate,
                     title: AlmanacUiCopy.baseDateLabel,
+                    anchorContext: anchorCtx,
                   );
                   if (picked != null && mounted) {
                     setState(
@@ -2974,6 +2954,9 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                   keyboardType: const TextInputType.numberWithOptions(
                     signed: true,
                   ),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'^-?\d*$')),
+                  ],
                   style: tokens.bodyStyle.copyWith(
                     fontSize: 13,
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -3148,10 +3131,11 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                   label:
                       '${isEn ? 'Solar Date' : '公历日期'}: ${I18nDateFormat.date(_convSolarInput, locale: locale)}',
                   tokens: tokens,
-                  onTap: () async {
+                  onTap: (anchorCtx) async {
                     final picked = await _pickSolarDate(
                       _convSolarInput,
                       title: isEn ? 'Select Solar Date' : '选择公历日期',
+                      anchorContext: anchorCtx,
                     );
                     if (picked != null && mounted) {
                       setState(() => _convSolarInput = _clampSupportedDate(picked));
@@ -3474,10 +3458,11 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                 label:
                     '${AlmanacUiCopy.birthDateTimeLabel}: ${I18nDateFormat.date(_baziBirthDate, locale: locale)}',
                 tokens: tokens,
-                onTap: () async {
+                onTap: (anchorCtx) async {
                   final picked = await _pickSolarDate(
                     _baziBirthDate,
                     title: AlmanacUiCopy.birthDateTimeLabel,
+                    anchorContext: anchorCtx,
                   );
                   if (picked != null && mounted) {
                     setState(
@@ -3773,10 +3758,42 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
   // Helpers & Dialogs
   // ---------------------------------------------------------------------------
 
-  Future<DateTime?> _pickSolarDate(DateTime initial, {String? title}) {
+  Future<DateTime?> _pickSolarDate(
+    DateTime initial, {
+    String? title,
+    BuildContext? anchorContext,
+  }) async {
+    final safeInitial = _clampSupportedDate(initial);
+    if (anchorContext != null && anchorContext.mounted) {
+      final tokens = DesktopWebTokens.of(anchorContext);
+      final locale = I18n.current;
+      final firstDayOfWeek =
+          _maybeSelect<PreferencesProvider, int>(
+            anchorContext,
+            (p) => p?.firstDayOfWeek ?? DateTime.monday,
+            DateTime.monday,
+          );
+      final picked = await _showAnchoredPopover<DateTime>(
+        anchorContext: anchorContext,
+        width: 296,
+        maxHeight: 382,
+        tokens: tokens,
+        builder: (routeCtx) => DesktopGregorianDatePopover(
+          initialDate: safeInitial,
+          minYear: _minYear,
+          maxYear: _maxYear,
+          firstDayOfWeek: firstDayOfWeek,
+          locale: locale,
+          tokens: tokens,
+          onSelect: (date) => Navigator.of(routeCtx).pop(date),
+        ),
+      );
+      if (picked != null) return picked;
+      return null;
+    }
     return AppDatePicker.pickSolar(
       context,
-      initialDate: _clampSupportedDate(initial),
+      initialDate: safeInitial,
       firstDate: DateTime(_minYear),
       lastDate: DateTime(_maxYear, 12, 31),
       title: title,
@@ -3845,31 +3862,15 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     Key? popoverKey,
     required Widget Function(BuildContext routeCtx) builder,
   }) {
-    final navigator = Navigator.of(anchorContext);
-    final renderBox = anchorContext.findRenderObject() as RenderBox?;
-    final overlayBox =
-        navigator.overlay?.context.findRenderObject() as RenderBox?;
-    if (renderBox == null || overlayBox == null || !renderBox.hasSize) {
-      return Future<T?>.value(null);
-    }
-    final topLeft = renderBox.localToGlobal(Offset.zero, ancestor: overlayBox);
-    final bottomRight = renderBox.localToGlobal(
-      renderBox.size.bottomRight(Offset.zero),
-      ancestor: overlayBox,
-    );
-    return navigator.push<T>(
-      _AlmanacAnchoredPopoverRoute<T>(
-        anchorRect: Rect.fromPoints(topLeft, bottomRight),
-        overlaySize: overlayBox.size,
-        popoverWidth: width,
-        popoverMaxHeight: maxHeight,
-        tokens: tokens,
-        popoverKey: popoverKey,
-        barrierLabel: MaterialLocalizations.of(
-          anchorContext,
-        ).modalBarrierDismissLabel,
-        builder: builder,
-      ),
+    return showDesktopAnchoredPopover<T>(
+      anchorContext: anchorContext,
+      width: width,
+      maxHeight: maxHeight,
+      tokens: tokens,
+      popoverKey: popoverKey,
+      minWidth: 180.0,
+      minHeight: 140.0,
+      builder: builder,
     );
   }
 
@@ -3981,76 +3982,12 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     required AppLocale locale,
     required bool isEn,
   }) {
-    final info = AlmanacToolsService.explainAlmanacTerm(rawTerm, english: isEn);
-    return showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: tokens.elevatedSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-          side: BorderSide(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
-        ),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-              ),
-              child: Text(
-                badgeLabel,
-                style: tokens.captionStyle.copyWith(color: badgeColor),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                info.localizedTitle(locale),
-                style: tokens.cardTitleStyle,
-              ),
-            ),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tokens.mutedSurface,
-                  borderRadius: BorderRadius.circular(
-                    DesktopWebTokens.radiusPill,
-                  ),
-                ),
-                child: Text(info.category, style: tokens.captionStyle),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                AlmanacUiCopy.plainExplanationTitle,
-                style: tokens.captionStyle.copyWith(color: tokens.textMuted),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                info.localizedExplanation(locale),
-                style: tokens.bodyStyle,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text(AlmanacUiCopy.dialogConfirm(locale: locale)),
-          ),
-        ],
-      ),
+    return showDesktopTermExplanationDialog(
+      context,
+      rawTerm: rawTerm,
+      badgeLabel: badgeLabel,
+      badgeColor: badgeColor,
+      locale: locale,
     );
   }
 
@@ -4657,7 +4594,7 @@ class _FilterChoicePill extends StatelessWidget {
 class _DatePickChip extends StatelessWidget {
   final String label;
   final DesktopWebTokens tokens;
-  final VoidCallback onTap;
+  final ValueChanged<BuildContext> onTap;
 
   const _DatePickChip({
     required this.label,
@@ -4668,7 +4605,7 @@ class _DatePickChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: onTap,
+      onTap: () => onTap(context),
       borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -4722,16 +4659,9 @@ class _ZodiacAvoidMenu extends StatelessWidget {
         ? '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacUiCopy.noZodiacFilterLabel}'
         : '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacLocaleFormat.formatZodiac(selectedZodiac!, locale)}';
 
-    return PopupMenuButton<String>(
+    return DesktopPopupMenuButton<String>(
       initialValue: selectedZodiac ?? '__none__',
       onSelected: (value) => onChanged(value == '__none__' ? null : value),
-      color: tokens.elevatedSurface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 6,
-      shadowColor: tokens.modalShadow.first.color,
-      position: PopupMenuPosition.under,
-      offset: const Offset(0, 4),
-      shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
       constraints: const BoxConstraints(
         minWidth: 168,
         maxWidth: 240,
@@ -4741,56 +4671,20 @@ class _ZodiacAvoidMenu extends StatelessWidget {
         PopupMenuItem<String>(
           value: '__none__',
           height: 36,
-          child: Row(
-            children: [
-              Icon(
-                Icons.check_rounded,
-                size: 15,
-                color: selectedZodiac == null
-                    ? tokens.accent
-                    : Colors.transparent,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  AlmanacUiCopy.noZodiacFilterLabel,
-                  style: tokens.bodyStyle.copyWith(
-                    fontSize: 13,
-                    color: selectedZodiac == null
-                        ? tokens.accent
-                        : tokens.textPrimary,
-                  ),
-                ),
-              ),
-            ],
+          child: DesktopPopupMenuItemRow(
+            showCheckSlot: true,
+            selected: selectedZodiac == null,
+            label: AlmanacUiCopy.noZodiacFilterLabel,
           ),
         ),
         for (final z in AlmanacToolsService.zodiacOptions)
           PopupMenuItem<String>(
             value: z,
             height: 36,
-            child: Row(
-              children: [
-                Icon(
-                  Icons.check_rounded,
-                  size: 15,
-                  color: selectedZodiac == z
-                      ? tokens.accent
-                      : Colors.transparent,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    AlmanacLocaleFormat.formatZodiac(z, locale),
-                    style: tokens.bodyStyle.copyWith(
-                      fontSize: 13,
-                      color: selectedZodiac == z
-                          ? tokens.accent
-                          : tokens.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
+            child: DesktopPopupMenuItemRow(
+              showCheckSlot: true,
+              selected: selectedZodiac == z,
+              label: AlmanacLocaleFormat.formatZodiac(z, locale),
             ),
           ),
       ],
@@ -5291,16 +5185,9 @@ class _ShichenDropdownButtonState extends State<_ShichenDropdownButton> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: PopupMenuButton<int>(
+      child: DesktopPopupMenuButton<int>(
         initialValue: safeIdx,
         onSelected: widget.onChanged,
-        color: tokens.elevatedSurface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 6,
-        shadowColor: tokens.modalShadow.first.color,
-        position: PopupMenuPosition.under,
-        offset: const Offset(0, 4),
-        shape: tokens.popupShape(radius: DesktopWebTokens.radiusMd),
         constraints: const BoxConstraints(
           minWidth: 192,
           maxWidth: 260,
@@ -5311,28 +5198,12 @@ class _ShichenDropdownButtonState extends State<_ShichenDropdownButton> {
             PopupMenuItem<int>(
               value: i,
               height: 36,
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.check_rounded,
-                    size: 15,
-                    color: i == safeIdx ? tokens.accent : Colors.transparent,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      widget.isEn
-                          ? widget.hours[i].labelEn
-                          : widget.hours[i].labelZh,
-                      style: tokens.bodyStyle.copyWith(
-                        fontSize: 13,
-                        color: i == safeIdx
-                            ? tokens.accent
-                            : tokens.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
+              child: DesktopPopupMenuItemRow(
+                showCheckSlot: true,
+                selected: i == safeIdx,
+                label: widget.isEn
+                    ? widget.hours[i].labelEn
+                    : widget.hours[i].labelZh,
               ),
             ),
         ],
@@ -5373,100 +5244,6 @@ class _ShichenDropdownButtonState extends State<_ShichenDropdownButton> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _AlmanacAnchoredPopoverRoute<T> extends PopupRoute<T> {
-  final Rect anchorRect;
-  final Size overlaySize;
-  final double popoverWidth;
-  final double popoverMaxHeight;
-  final DesktopWebTokens tokens;
-  final Key? popoverKey;
-  final String _barrierLabel;
-  final Widget Function(BuildContext routeCtx) builder;
-
-  _AlmanacAnchoredPopoverRoute({
-    required this.anchorRect,
-    required this.overlaySize,
-    required this.popoverWidth,
-    required this.popoverMaxHeight,
-    required this.tokens,
-    this.popoverKey,
-    required String barrierLabel,
-    required this.builder,
-  }) : _barrierLabel = barrierLabel;
-
-  @override
-  Color get barrierColor => Colors.transparent;
-
-  @override
-  bool get barrierDismissible => true;
-
-  @override
-  String get barrierLabel => _barrierLabel;
-
-  @override
-  Duration get transitionDuration => const Duration(milliseconds: 120);
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    const edgePadding = 8.0;
-    const gap = 4.0;
-    final clampedWidth = math.min(
-      popoverWidth,
-      math.max(180.0, overlaySize.width - edgePadding * 2),
-    );
-    final left = anchorRect.left.clamp(
-      edgePadding,
-      math.max(edgePadding, overlaySize.width - clampedWidth - edgePadding),
-    ).toDouble();
-    final spaceBelow =
-        overlaySize.height - anchorRect.bottom - gap - edgePadding;
-    final spaceAbove = anchorRect.top - gap - edgePadding;
-    final showAbove = spaceBelow < 180 && spaceAbove > spaceBelow;
-    final availHeight = math.max(
-      140.0,
-      math.min(popoverMaxHeight, showAbove ? spaceAbove : spaceBelow),
-    );
-    final top = showAbove
-        ? math.max(edgePadding, anchorRect.top - gap - availHeight)
-        : anchorRect.bottom + gap;
-
-    return Stack(
-      children: [
-        Positioned(
-          left: left,
-          top: top,
-          width: clampedWidth,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: availHeight),
-            child: FadeTransition(
-              opacity: animation,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Container(
-                  key: popoverKey,
-                  decoration: tokens.menuDecoration(
-                    radius: DesktopWebTokens.radiusLg,
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusLg,
-                    ),
-                    child: builder(context),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

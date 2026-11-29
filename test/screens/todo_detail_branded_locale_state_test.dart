@@ -195,7 +195,7 @@ void _expectLocalizedDetail(WidgetTester tester) {
   expect(find.text(english ? 'Description' : '任务描述'), findsOneWidget);
   expect(
     tester.widget<TextField>(_notesField()).decoration?.hintText,
-    english ? 'Markdown description supported' : '支持 Markdown 描述',
+    english ? 'Add description' : '添加描述',
   );
   expect(find.byTooltip(english ? 'Save' : '保存'), findsOneWidget);
   expect(

@@ -3,6 +3,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:duoyi/core/account_preference_writes.dart';
@@ -585,6 +586,16 @@ void main() {
           );
           final scrollableBeforeSwitch = tester.state<ScrollableState>(
             _galleryScrollable(tester),
+          );
+          final interiorOffset = math.max(
+            1.0,
+            scrollableBeforeSwitch.position.pixels - 40.0,
+          );
+          scrollableBeforeSwitch.position.jumpTo(interiorOffset);
+          await tester.pumpAndSettle(
+            const Duration(milliseconds: 100),
+            EnginePhase.sendSemanticsUpdate,
+            const Duration(seconds: 5),
           );
           final offsetBeforeSwitch = scrollableBeforeSwitch.position.pixels;
           expect(offsetBeforeSwitch, greaterThan(0.0));

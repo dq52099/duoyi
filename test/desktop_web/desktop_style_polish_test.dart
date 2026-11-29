@@ -377,7 +377,7 @@ void main() {
           findsNothing,
         );
 
-        const expectedSubtitle = 'Quick notes & organized library';
+        const expectedSubtitle = 'Notes & library';
         final subtitleFinder = find.descendant(
           of: topbar,
           matching: find.text(expectedSubtitle),
@@ -739,6 +739,7 @@ void main() {
         final ownedFiles = <String>[
           'lib/desktop_web/desktop_embedded_scope.dart',
           'lib/desktop_web/desktop_web_tokens.dart',
+          'lib/desktop_web/desktop_controls.dart',
           'lib/desktop_web/desktop_web_workspace.dart',
           'lib/desktop_web/desktop_sidebar.dart',
           'lib/desktop_web/desktop_topbar.dart',
@@ -1055,27 +1056,21 @@ void main() {
         expect(
           find.descendant(
             of: find.byType(DesktopTodayView),
-            matching: find.text(
-              'Nothing scheduled for today yet. Use the bar above to add a task.',
-            ),
+            matching: find.text('No tasks for today'),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(
             of: find.byType(DesktopTodayView),
-            matching: find.text(
-              'Build consistent daily routines from Habit templates.',
-            ),
+            matching: find.text('No habits for today'),
           ),
           findsOneWidget,
         );
         expect(
           find.descendant(
             of: find.byType(DesktopTodayView),
-            matching: find.text(
-              'No active goals yet. Set long-term milestones to stay aligned.',
-            ),
+            matching: find.text('No active goals'),
           ),
           findsOneWidget,
         );

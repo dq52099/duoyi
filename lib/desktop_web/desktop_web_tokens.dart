@@ -42,8 +42,25 @@ class DesktopWebTokens {
   static const double space2xl = 24.0;
   static const double space3xl = 32.0;
 
+  static const String defaultFontFamily = 'sans-serif';
+  static const List<String> defaultFontFallback = <String>[
+    'system-ui',
+    '-apple-system',
+    'PingFang SC',
+    'Hiragino Sans GB',
+    'Noto Sans SC',
+    'Noto Sans CJK SC',
+    'Source Han Sans SC',
+    'Microsoft YaHei',
+    'WenQuanYi Micro Hei',
+    'DejaVu Sans',
+    'DroidSansFallbackFull',
+  ];
+
   final bool isDark;
   final bool isLiquidGlass;
+  final String fontFamily;
+  final List<String> fontFamilyFallback;
   final Color accent;
   final Color accentSoft;
   final Color accentBorder;
@@ -72,6 +89,8 @@ class DesktopWebTokens {
   const DesktopWebTokens({
     required this.isDark,
     required this.isLiquidGlass,
+    this.fontFamily = defaultFontFamily,
+    this.fontFamilyFallback = defaultFontFallback,
     required this.accent,
     required this.accentSoft,
     required this.accentBorder,
@@ -103,6 +122,13 @@ class DesktopWebTokens {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = theme.extension<AppSurfaceStyle>();
+    final baseBodyStyle = theme.textTheme.bodyMedium;
+    final resolvedFontFamily = baseBodyStyle?.fontFamily ?? defaultFontFamily;
+    final rawFallback = baseBodyStyle?.fontFamilyFallback;
+    final resolvedFontFallback =
+        (rawFallback != null && rawFallback.isNotEmpty)
+        ? rawFallback
+        : defaultFontFallback;
 
     AppBrand? activeBrand;
     try {
@@ -255,6 +281,8 @@ class DesktopWebTokens {
     return DesktopWebTokens(
       isDark: isDark,
       isLiquidGlass: isLiquidGlass,
+      fontFamily: resolvedFontFamily,
+      fontFamilyFallback: resolvedFontFallback,
       accent: accent,
       accentSoft: accent.withValues(alpha: isDark ? 0.18 : 0.11),
       accentBorder: accent.withValues(alpha: isDark ? 0.42 : 0.30),
@@ -322,6 +350,8 @@ class DesktopWebTokens {
       kIsWeb ? math.min(glassBlurSigma, webChromeBlurSigma) : glassBlurSigma;
 
   TextStyle get pageTitleStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 18,
     height: 1.25,
     letterSpacing: -0.2,
@@ -330,6 +360,8 @@ class DesktopWebTokens {
   );
 
   TextStyle get heroTitleStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 24,
     height: 1.2,
     letterSpacing: -0.4,
@@ -338,6 +370,8 @@ class DesktopWebTokens {
   );
 
   TextStyle get sectionHeaderStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 11.5,
     height: 1.2,
     letterSpacing: 0.6,
@@ -346,6 +380,8 @@ class DesktopWebTokens {
   );
 
   TextStyle get cardTitleStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 15,
     height: 1.3,
     letterSpacing: -0.1,
@@ -354,6 +390,8 @@ class DesktopWebTokens {
   );
 
   TextStyle get bodyStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 13.5,
     height: 1.45,
     fontWeight: FontWeight.normal,
@@ -361,20 +399,28 @@ class DesktopWebTokens {
   );
 
   TextStyle get bodyMutedStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 12.5,
     height: 1.4,
     fontWeight: FontWeight.normal,
+    fontFeatures: const [FontFeature.tabularFigures()],
     color: textSecondary,
   );
 
   TextStyle get captionStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 11.5,
     height: 1.3,
     fontWeight: FontWeight.normal,
+    fontFeatures: const [FontFeature.tabularFigures()],
     color: textMuted,
   );
 
   TextStyle get metricValueStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 22,
     height: 1.15,
     letterSpacing: -0.5,
@@ -384,6 +430,8 @@ class DesktopWebTokens {
   );
 
   TextStyle get navItemStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 13.5,
     height: 1.25,
     fontWeight: FontWeight.normal,
@@ -391,6 +439,8 @@ class DesktopWebTokens {
   );
 
   TextStyle get kbdStyle => TextStyle(
+    fontFamily: fontFamily,
+    fontFamilyFallback: fontFamilyFallback,
     fontSize: 11,
     height: 1.1,
     letterSpacing: 0.2,
@@ -719,6 +769,24 @@ class DesktopWebTokens {
                 ),
               );
 
+    final baseBody = adjustedTextTheme.bodyMedium ?? base.textTheme.bodyMedium;
+    final resolvedFontFamily = baseBody?.fontFamily ?? defaultFontFamily;
+    final rawFallback = baseBody?.fontFamilyFallback;
+    final resolvedFontFallback =
+        (rawFallback != null && rawFallback.isNotEmpty)
+        ? rawFallback
+        : defaultFontFallback;
+
+    TextStyle withCjkFallback(TextStyle style) => style.copyWith(
+      fontFamily: style.fontFamily ?? resolvedFontFamily,
+      fontFamilyFallback:
+          (style.fontFamilyFallback != null &&
+              style.fontFamilyFallback!.isNotEmpty)
+          ? style.fontFamilyFallback
+          : resolvedFontFallback,
+      fontWeight: FontWeight.normal,
+    );
+
     final outline = wantDark
         ? Colors.white.withValues(alpha: 0.12)
         : const Color(0xFF181C24).withValues(alpha: 0.10);
@@ -729,10 +797,12 @@ class DesktopWebTokens {
       borderColor: hairlineBorder,
       radius: radiusLg,
     );
-    final menuTextStyle = TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.normal,
-      color: textColor,
+    final menuTextStyle = withCjkFallback(
+      TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.normal,
+        color: textColor,
+      ),
     );
 
     OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
@@ -750,16 +820,25 @@ class DesktopWebTokens {
       disabledBorder: inputBorder(
         hairlineBorder.withValues(alpha: hairlineBorder.a * 0.55),
       ),
-      focusedBorder: inputBorder(primary.withValues(alpha: 0.55)),
+      focusedBorder: inputBorder(
+        primary.withValues(alpha: wantDark ? 0.58 : 0.48),
+      ),
       errorBorder: inputBorder(errorColor.withValues(alpha: 0.55)),
       focusedErrorBorder: inputBorder(errorColor.withValues(alpha: 0.85)),
-      hintStyle: (base.inputDecorationTheme.hintStyle ?? const TextStyle())
-          .copyWith(color: mutedTextColor, fontWeight: FontWeight.normal),
-      labelStyle: (base.inputDecorationTheme.labelStyle ?? const TextStyle())
-          .copyWith(color: secondaryTextColor, fontWeight: FontWeight.normal),
-      floatingLabelStyle:
-          (base.inputDecorationTheme.floatingLabelStyle ?? const TextStyle())
-              .copyWith(color: primary, fontWeight: FontWeight.normal),
+      hintStyle: withCjkFallback(
+        (base.inputDecorationTheme.hintStyle ?? const TextStyle()).copyWith(
+          color: mutedTextColor,
+        ),
+      ),
+      labelStyle: withCjkFallback(
+        (base.inputDecorationTheme.labelStyle ?? const TextStyle()).copyWith(
+          color: secondaryTextColor,
+        ),
+      ),
+      floatingLabelStyle: withCjkFallback(
+        (base.inputDecorationTheme.floatingLabelStyle ?? const TextStyle())
+            .copyWith(color: primary),
+      ),
     );
 
     final desktopMenuStyle = MenuStyle(
@@ -782,7 +861,11 @@ class DesktopWebTokens {
       position: PopupMenuPosition.under,
       menuPadding: const EdgeInsets.symmetric(vertical: 6),
       textStyle: menuTextStyle,
-      labelTextStyle: WidgetStatePropertyAll<TextStyle>(menuTextStyle),
+      labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
+        (states) => states.contains(WidgetState.disabled)
+            ? menuTextStyle.copyWith(color: mutedTextColor)
+            : menuTextStyle,
+      ),
       iconColor: secondaryTextColor,
     );
 
@@ -813,19 +896,21 @@ class DesktopWebTokens {
       elevation: 12,
       shadowColor: modalShadowColor,
       shape: popupShape,
+      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       barrierColor: Colors.black.withValues(alpha: wantDark ? 0.56 : 0.32),
-      titleTextStyle: (adjustedTextTheme.titleMedium ?? const TextStyle())
-          .copyWith(
-            fontSize: 16,
-            fontWeight: FontWeight.normal,
-            color: textColor,
-          ),
-      contentTextStyle: (adjustedTextTheme.bodyMedium ?? const TextStyle())
-          .copyWith(
-            fontSize: 13.5,
-            fontWeight: FontWeight.normal,
-            color: secondaryTextColor,
-          ),
+      titleTextStyle: withCjkFallback(
+        (adjustedTextTheme.titleMedium ?? const TextStyle()).copyWith(
+          fontSize: 16,
+          color: textColor,
+        ),
+      ),
+      contentTextStyle: withCjkFallback(
+        (adjustedTextTheme.bodyMedium ?? const TextStyle()).copyWith(
+          fontSize: 13.5,
+          color: secondaryTextColor,
+        ),
+      ),
       iconColor: primary,
       clipBehavior: Clip.antiAlias,
     );
@@ -848,18 +933,6 @@ class DesktopWebTokens {
       clipBehavior: Clip.antiAlias,
     );
 
-    if (matchesBase) {
-      return base.copyWith(
-        inputDecorationTheme: desktopInputTheme,
-        popupMenuTheme: desktopPopupMenuTheme,
-        menuTheme: desktopMenuTheme,
-        menuButtonTheme: desktopMenuButtonTheme,
-        dropdownMenuTheme: desktopDropdownMenuTheme,
-        dialogTheme: desktopDialogTheme,
-        bottomSheetTheme: desktopBottomSheetTheme,
-      );
-    }
-
     final filledActionBg = _accessibleActionBackground(primary);
     final filledActionFg =
         _contrastRatio(filledActionBg, Colors.white) >= 4.5
@@ -880,9 +953,11 @@ class DesktopWebTokens {
     final controlShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radiusSm),
     );
-    const controlTextStyle = TextStyle(
-      fontSize: 13,
-      fontWeight: FontWeight.normal,
+    final controlTextStyle = withCjkFallback(
+      const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.normal,
+      ),
     );
 
     final desktopFilledButtonTheme = FilledButtonThemeData(
@@ -1013,7 +1088,7 @@ class DesktopWebTokens {
         ),
         minimumSize: const WidgetStatePropertyAll<Size>(Size(0, 34)),
         shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
-        textStyle: const WidgetStatePropertyAll<TextStyle>(controlTextStyle),
+        textStyle: WidgetStatePropertyAll<TextStyle>(controlTextStyle),
       ),
     );
 
@@ -1047,7 +1122,7 @@ class DesktopWebTokens {
           EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         ),
         shape: WidgetStatePropertyAll<OutlinedBorder>(controlShape),
-        textStyle: const WidgetStatePropertyAll<TextStyle>(controlTextStyle),
+        textStyle: WidgetStatePropertyAll<TextStyle>(controlTextStyle),
       ),
     );
 
@@ -1082,10 +1157,16 @@ class DesktopWebTokens {
       scrolledUnderElevation: 0,
       iconTheme: IconThemeData(color: textColor, size: 22),
       actionsIconTheme: IconThemeData(color: textColor, size: 22),
-      titleTextStyle: (adjustedTextTheme.titleMedium ?? const TextStyle())
-          .copyWith(color: textColor, fontWeight: FontWeight.normal),
-      toolbarTextStyle: (adjustedTextTheme.bodyMedium ?? const TextStyle())
-          .copyWith(color: textColor, fontWeight: FontWeight.normal),
+      titleTextStyle: withCjkFallback(
+        (adjustedTextTheme.titleMedium ?? const TextStyle()).copyWith(
+          color: textColor,
+        ),
+      ),
+      toolbarTextStyle: withCjkFallback(
+        (adjustedTextTheme.bodyMedium ?? const TextStyle()).copyWith(
+          color: textColor,
+        ),
+      ),
     );
 
     final desktopTabBarTheme = TabBarThemeData(
@@ -1101,13 +1182,17 @@ class DesktopWebTokens {
       ),
       labelColor: textColor,
       unselectedLabelColor: secondaryTextColor,
-      labelStyle: const TextStyle(
-        fontSize: 12.5,
-        fontWeight: FontWeight.normal,
+      labelStyle: withCjkFallback(
+        const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.normal,
+        ),
       ),
-      unselectedLabelStyle: const TextStyle(
-        fontSize: 12.5,
-        fontWeight: FontWeight.normal,
+      unselectedLabelStyle: withCjkFallback(
+        const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.normal,
+        ),
       ),
       overlayColor: WidgetStatePropertyAll<Color>(hoverSurface),
     );
@@ -1121,15 +1206,19 @@ class DesktopWebTokens {
           : const Color(0xFF181C24).withValues(alpha: 0.04),
       deleteIconColor: secondaryTextColor,
       checkmarkColor: textColor,
-      labelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.normal,
-        color: textColor,
+      labelStyle: withCjkFallback(
+        TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.normal,
+          color: textColor,
+        ),
       ),
-      secondaryLabelStyle: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.normal,
-        color: textColor,
+      secondaryLabelStyle: withCjkFallback(
+        TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.normal,
+          color: textColor,
+        ),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       side: BorderSide(color: hairlineBorder, width: hairlineWidth),
@@ -1142,6 +1231,112 @@ class DesktopWebTokens {
       elevation: 0,
       pressElevation: 0,
     );
+
+    final desktopSnackBarTheme = base.snackBarTheme.copyWith(
+      backgroundColor: elevatedSurface,
+      actionTextColor: primary,
+      contentTextStyle: withCjkFallback(
+        TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.normal,
+          color: textColor,
+        ),
+      ),
+      shape: popupShape,
+    );
+
+    final desktopDatePickerTheme = base.datePickerTheme.copyWith(
+      backgroundColor: elevatedSurface,
+      surfaceTintColor: Colors.transparent,
+      shape: popupShape,
+      headerBackgroundColor: filledActionBg,
+      headerForegroundColor: filledActionFg,
+      weekdayStyle: withCjkFallback(
+        TextStyle(fontSize: 12, color: secondaryTextColor),
+      ),
+      dayStyle: withCjkFallback(TextStyle(fontSize: 13, color: textColor)),
+      todayBorder: BorderSide(color: primary, width: hairlineWidth),
+      dayForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.disabled)) return mutedTextColor;
+        if (states.contains(WidgetState.selected)) return filledActionFg;
+        return textColor;
+      }),
+      dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.selected)) return filledActionBg;
+        return Colors.transparent;
+      }),
+      yearStyle: withCjkFallback(
+        TextStyle(fontSize: 13.5, color: textColor),
+      ),
+      yearForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.selected)) return filledActionFg;
+        return textColor;
+      }),
+      yearBackgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+        if (states.contains(WidgetState.selected)) return filledActionBg;
+        return Colors.transparent;
+      }),
+      cancelButtonStyle: desktopTextButtonTheme.style,
+      confirmButtonStyle: desktopFilledButtonTheme.style,
+    );
+
+    final desktopTimePickerTheme = base.timePickerTheme.copyWith(
+      backgroundColor: elevatedSurface,
+      shape: popupShape,
+      dayPeriodBorderSide: BorderSide(
+        color: hairlineBorder,
+        width: hairlineWidth,
+      ),
+      dialBackgroundColor: segUnselectedBg,
+      dialHandColor: primary,
+      dialTextColor: textColor,
+      hourMinuteColor: segSelectedBg,
+      hourMinuteTextColor: textColor,
+      dayPeriodColor: segSelectedBg,
+      dayPeriodTextColor: textColor,
+      cancelButtonStyle: desktopTextButtonTheme.style,
+      confirmButtonStyle: desktopFilledButtonTheme.style,
+    );
+
+    final desktopTextSelectionTheme = TextSelectionThemeData(
+      cursorColor: primary,
+      selectionColor: primary.withValues(alpha: 0.24),
+      selectionHandleColor: primary,
+    );
+
+    final desktopScrollbarTheme = ScrollbarThemeData(
+      thickness: WidgetStatePropertyAll<double>(wantDark ? 6 : 5),
+      radius: const Radius.circular(999),
+      thumbColor: WidgetStatePropertyAll<Color?>(
+        scheme.onSurface.withValues(alpha: wantDark ? 0.30 : 0.22),
+      ),
+    );
+
+    if (matchesBase) {
+      return base.copyWith(
+        appBarTheme: isDefaultLike ? desktopAppBarTheme : base.appBarTheme,
+        tabBarTheme: isDefaultLike ? desktopTabBarTheme : base.tabBarTheme,
+        outlinedButtonTheme: desktopOutlinedButtonTheme,
+        filledButtonTheme: desktopFilledButtonTheme,
+        elevatedButtonTheme: desktopElevatedButtonTheme,
+        textButtonTheme: desktopTextButtonTheme,
+        segmentedButtonTheme: desktopSegmentedButtonTheme,
+        iconButtonTheme: desktopIconButtonTheme,
+        chipTheme: desktopChipTheme,
+        snackBarTheme: desktopSnackBarTheme,
+        datePickerTheme: desktopDatePickerTheme,
+        timePickerTheme: desktopTimePickerTheme,
+        textSelectionTheme: desktopTextSelectionTheme,
+        inputDecorationTheme: desktopInputTheme,
+        popupMenuTheme: desktopPopupMenuTheme,
+        menuTheme: desktopMenuTheme,
+        menuButtonTheme: desktopMenuButtonTheme,
+        dropdownMenuTheme: desktopDropdownMenuTheme,
+        dialogTheme: desktopDialogTheme,
+        bottomSheetTheme: desktopBottomSheetTheme,
+        scrollbarTheme: desktopScrollbarTheme,
+      );
+    }
 
     return base.copyWith(
       brightness: scheme.brightness,
@@ -1184,16 +1379,7 @@ class DesktopWebTokens {
         foregroundColor: onPrimaryColor,
         elevation: 0,
       ),
-      snackBarTheme: base.snackBarTheme.copyWith(
-        backgroundColor: elevatedSurface,
-        actionTextColor: primary,
-        contentTextStyle: TextStyle(
-          fontSize: 13.5,
-          fontWeight: FontWeight.normal,
-          color: textColor,
-        ),
-        shape: popupShape,
-      ),
+      snackBarTheme: desktopSnackBarTheme,
       switchTheme: base.switchTheme.copyWith(
         thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.disabled)) return mutedTextColor;
@@ -1238,53 +1424,9 @@ class DesktopWebTokens {
         circularTrackColor: primary.withValues(alpha: 0.16),
       ),
       dividerTheme: DividerThemeData(color: outline, thickness: 1, space: 1),
-      datePickerTheme: base.datePickerTheme.copyWith(
-        backgroundColor: elevatedSurface,
-        surfaceTintColor: Colors.transparent,
-        shape: popupShape,
-        headerBackgroundColor: filledActionBg,
-        headerForegroundColor: filledActionFg,
-        weekdayStyle: TextStyle(fontSize: 12, color: secondaryTextColor),
-        dayStyle: TextStyle(fontSize: 13, color: textColor),
-        dayForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-          if (states.contains(WidgetState.disabled)) return mutedTextColor;
-          if (states.contains(WidgetState.selected)) return filledActionFg;
-          return textColor;
-        }),
-        dayBackgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-          if (states.contains(WidgetState.selected)) return filledActionBg;
-          return Colors.transparent;
-        }),
-        yearStyle: TextStyle(fontSize: 13.5, color: textColor),
-        yearForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-          if (states.contains(WidgetState.selected)) return filledActionFg;
-          return textColor;
-        }),
-        yearBackgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
-          if (states.contains(WidgetState.selected)) return filledActionBg;
-          return Colors.transparent;
-        }),
-        cancelButtonStyle: desktopTextButtonTheme.style,
-        confirmButtonStyle: desktopFilledButtonTheme.style,
-      ),
-      timePickerTheme: base.timePickerTheme.copyWith(
-        backgroundColor: elevatedSurface,
-        shape: popupShape,
-        dialBackgroundColor: segUnselectedBg,
-        dialHandColor: primary,
-        dialTextColor: textColor,
-        hourMinuteColor: segSelectedBg,
-        hourMinuteTextColor: textColor,
-        dayPeriodColor: segSelectedBg,
-        dayPeriodTextColor: textColor,
-        cancelButtonStyle: desktopTextButtonTheme.style,
-        confirmButtonStyle: desktopFilledButtonTheme.style,
-      ),
-      textSelectionTheme: TextSelectionThemeData(
-        cursorColor: primary,
-        selectionColor: primary.withValues(alpha: 0.24),
-        selectionHandleColor: primary,
-      ),
+      datePickerTheme: desktopDatePickerTheme,
+      timePickerTheme: desktopTimePickerTheme,
+      textSelectionTheme: desktopTextSelectionTheme,
       inputDecorationTheme: desktopInputTheme,
       popupMenuTheme: desktopPopupMenuTheme,
       menuTheme: desktopMenuTheme,
@@ -1292,13 +1434,7 @@ class DesktopWebTokens {
       dropdownMenuTheme: desktopDropdownMenuTheme,
       dialogTheme: desktopDialogTheme,
       bottomSheetTheme: desktopBottomSheetTheme,
-      scrollbarTheme: ScrollbarThemeData(
-        thickness: WidgetStatePropertyAll<double>(wantDark ? 6 : 5),
-        radius: const Radius.circular(999),
-        thumbColor: WidgetStatePropertyAll<Color?>(
-          scheme.onSurface.withValues(alpha: wantDark ? 0.30 : 0.22),
-        ),
-      ),
+      scrollbarTheme: desktopScrollbarTheme,
     );
   }
 

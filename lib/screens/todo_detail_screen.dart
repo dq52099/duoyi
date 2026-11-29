@@ -792,7 +792,6 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
       firstDate: DateTime(2000),
       lastDate: DateTime(2099, 12, 31),
       title: TodoDetailUiCopy.dueDatePickerTitle,
-      subtitle: TodoDetailUiCopy.dueDatePickerSubtitle,
     );
     if (!mounted ||
         !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
@@ -1266,7 +1265,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                 ),
 
                 // ---- 共享负责人 ----------------------------------------------
-                const SizedBox(height: DesignTokens.spaceSm),
+                const SizedBox(height: DesignTokens.spaceMd),
                 _AssignmentEditor(
                   workspace: workspace,
                   assigneeId: _todo.assigneeId,
@@ -1292,7 +1291,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                 ],
 
                 // ---- 提醒 ----------------------------------------------------
-                const SizedBox(height: DesignTokens.spaceSm),
+                const SizedBox(height: DesignTokens.spaceMd),
                 IgnorePointer(
                   ignoring: !canEdit,
                   child: ReminderPlanEditor(
@@ -1309,7 +1308,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                     defaultKind: ReminderKind.push,
                   ),
                 ),
-                const SizedBox(height: DesignTokens.spaceSm),
+                const SizedBox(height: DesignTokens.spaceMd),
                 Builder(
                   builder: (context) {
                     final notif = context.watch<NotificationService?>();
@@ -1337,7 +1336,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                   },
                 ),
                 if (locationReminderProvider != null) ...[
-                  const SizedBox(height: DesignTokens.spaceSm),
+                  const SizedBox(height: DesignTokens.spaceMd),
                   _TodoLocationReminderCard(
                     reminders: linkedLocationReminders,
                     enabled: canEdit,
@@ -1380,7 +1379,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                 ),
 
                 // ---- 子任务 --------------------------------------------------
-                const SizedBox(height: DesignTokens.spaceXxl),
+                const SizedBox(height: DesignTokens.spaceLg),
                 Row(
                   children: [
                     Text(
@@ -2623,11 +2622,14 @@ class _AssignmentEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final workspace = this.workspace;
     if (workspace == null) {
-      return ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(Icons.person_outline),
-        title: Text(TodoDetailUiCopy.assigneeLabel),
-        subtitle: Text(TodoDetailUiCopy.assigneePrivateSubtitle),
+      return AppSurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+        child: ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.person_outline),
+          title: Text(TodoDetailUiCopy.assigneeLabel),
+          subtitle: Text(TodoDetailUiCopy.assigneePrivateSubtitle),
+        ),
       );
     }
     final members = workspace.members;
@@ -2638,8 +2640,6 @@ class _AssignmentEditor extends StatelessWidget {
       initialValue: selected,
       decoration: InputDecoration(
         labelText: TodoDetailUiCopy.assigneeLabel, // labelText: '负责人'
-        helperText: TodoDetailUiCopy.sharedSpaceHelper(workspace.name),
-        helperMaxLines: 2,
         prefixIcon: const Icon(Icons.assignment_ind_outlined),
       ),
       items: [
@@ -2925,7 +2925,6 @@ class _TimeTargetEditor extends StatelessWidget {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration: InputDecoration(
                   isDense: true,
-                  hintText: TodoDetailUiCopy.minutesSuffix,
                   suffixText: TodoDetailUiCopy.minutesSuffix,
                 ),
                 onChanged: onChanged,

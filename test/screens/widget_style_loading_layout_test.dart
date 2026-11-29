@@ -282,24 +282,6 @@ void main() {
               label: 'guidance-${mode.id}',
             );
           }
-          final tips = find.text(WidgetUiCopy.widgetTipsBannerMessage);
-          await tester.scrollUntilVisible(
-            tips,
-            400,
-            scrollable: find.byType(Scrollable).first,
-          );
-          await tester.ensureVisible(tips);
-          await _pumpFrames(tester);
-          expect(tips.hitTestable(), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await _capture(
-            tester,
-            fixture,
-            viewport,
-            locale,
-            _StyleUiState.loading,
-            label: 'guidance-tips',
-          );
         },
       );
     }

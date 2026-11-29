@@ -79,7 +79,7 @@ class _LoginActionField extends StatelessWidget {
             SizedBox(
               width: resolvedActionWidth,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 40),
+                constraints: const BoxConstraints(minHeight: 44),
                 child: action,
               ),
             ),
@@ -478,11 +478,13 @@ class _LoginScreenState extends State<LoginScreen> {
     return appReadableForeground(bg, preferred);
   }
 
-  InputDecoration _registrationInputDecoration({
+  InputDecoration _authInputDecoration({
     required BuildContext context,
-    required String labelText,
+    String? labelText,
+    Widget? label,
     String? helperText,
     Widget? suffixIcon,
+    EdgeInsetsGeometry? contentPadding,
   }) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -506,24 +508,73 @@ class _LoginScreenState extends State<LoginScreen> {
     final verticalPadding = math.max(10.0, textScaler.scale(15.0));
 
     return InputDecoration(
+      filled: true,
+      fillColor: theme.inputDecorationTheme.fillColor,
+      hoverColor: Colors.transparent,
       isDense: true,
-      contentPadding: EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: verticalPadding,
-      ),
-      label: Text(labelText),
+      contentPadding:
+          contentPadding ??
+          EdgeInsets.symmetric(
+            horizontal: 10,
+            vertical: _isRegister ? verticalPadding : 10,
+          ),
+      labelText: label == null ? labelText : null,
+      label: label,
       helper: helperText != null
-          ? Text(
-              helperText,
-              style: theme.inputDecorationTheme.helperStyle ??
-                  labelStyle.copyWith(color: cs.onSurfaceVariant),
+          ? Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                helperText,
+                style:
+                    theme.inputDecorationTheme.helperStyle ??
+                    labelStyle.copyWith(color: cs.onSurfaceVariant),
+              ),
             )
           : null,
-      floatingLabelStyle: labelStyle.copyWith(
-        color: floatingColor,
-        fontWeight: FontWeight.normal,
-      ),
+      floatingLabelStyle: _isRegister
+          ? labelStyle.copyWith(
+              color: floatingColor,
+              fontWeight: FontWeight.normal,
+            )
+          : null,
       suffixIcon: suffixIcon,
+      suffixIconConstraints: const BoxConstraints.tightFor(
+        width: 34,
+        height: 34,
+      ),
+    );
+  }
+
+  InputDecoration _registrationInputDecoration({
+    required BuildContext context,
+    required String labelText,
+    String? helperText,
+    Widget? suffixIcon,
+  }) {
+    return _authInputDecoration(
+      context: context,
+      label: Text(labelText),
+      helperText: helperText,
+      suffixIcon: suffixIcon,
+    );
+  }
+
+  Widget _passwordVisibilityButton({
+    required bool obscured,
+    required VoidCallback onToggle,
+  }) {
+    return IconButton(
+      tooltip: obscured
+          ? AccountUiCopy.tooltipShowPassword
+          : AccountUiCopy.tooltipHidePassword,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+      visualDensity: VisualDensity.compact,
+      icon: Icon(
+        obscured ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+        size: 18,
+      ),
+      onPressed: onToggle,
     );
   }
 
@@ -533,10 +584,17 @@ class _LoginScreenState extends State<LoginScreen> {
     InputDecoration? decoration,
   }) {
     return AppSecondaryControlTheme(
-      child: TextField(
-        controller: controller,
-        keyboardType: TextInputType.number,
-        decoration: decoration ?? InputDecoration(labelText: labelText),
+      child: Builder(
+        builder: (fieldContext) => TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration:
+              decoration ??
+              _authInputDecoration(
+                context: fieldContext,
+                labelText: labelText,
+              ),
+        ),
       ),
     );
   }
@@ -724,7 +782,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         maxWidth: _loginContentMaxWidth,
                       ),
                       child: AppSurfaceCard(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
                         borderRadius: BorderRadius.circular(8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -737,7 +795,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 height: 1.2,
                               ),
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
                             Text(
                               _isRegister
                                   ? I18n.tr('auth.register.subtitle')
@@ -794,30 +852,36 @@ class _LoginScreenState extends State<LoginScreen> {
                                 context: context,
                                 availableWidth: availableCardWidth,
                               ),
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 12),
                             ],
                             if (!_isRegister && _emailLogin)
                               AppSecondaryControlTheme(
-                                child: TextField(
-                                  controller: _userCtrl,
-                                  keyboardType: TextInputType.emailAddress,
-                                  decoration: InputDecoration(
-                                    labelText: I18n.tr('auth.verified_email'),
+                                child: Builder(
+                                  builder: (fieldContext) => TextField(
+                                    controller: _userCtrl,
+                                    keyboardType: TextInputType.emailAddress,
+                                    decoration: _authInputDecoration(
+                                      context: fieldContext,
+                                      labelText: I18n.tr('auth.verified_email'),
+                                    ),
                                   ),
                                 ),
                               )
                             else
                               AppSecondaryControlTheme(
-                                child: TextField(
-                                  controller: _userCtrl,
-                                  decoration: _isRegister
-                                      ? _registrationInputDecoration(
-                                          context: context,
-                                          labelText: I18n.tr('auth.username'),
-                                        )
-                                      : InputDecoration(
-                                          labelText: I18n.tr('auth.account'),
-                                        ),
+                                child: Builder(
+                                  builder: (fieldContext) => TextField(
+                                    controller: _userCtrl,
+                                    decoration: _isRegister
+                                        ? _registrationInputDecoration(
+                                            context: fieldContext,
+                                            labelText: I18n.tr('auth.username'),
+                                          )
+                                        : _authInputDecoration(
+                                            context: fieldContext,
+                                            labelText: I18n.tr('auth.account'),
+                                          ),
+                                  ),
                                 ),
                               ),
                             if (_isRegister) ...[
@@ -926,53 +990,39 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ],
                             if (_isRegister)
-                              const SizedBox(height: 10)
+                              const SizedBox(height: 12)
                             else if (!_emailLogin)
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 12),
                             if (!_emailLogin || _isRegister)
                               AppSecondaryControlTheme(
-                                child: TextField(
-                                  controller: _pwdCtrl,
-                                  focusNode: _pwdFocus,
-                                  decoration: _isRegister
-                                      ? _registrationInputDecoration(
-                                          context: context,
-                                          labelText: I18n.tr('auth.password'),
-                                          suffixIcon: IconButton(
-                                            tooltip: _obscurePassword
-                                                ? AccountUiCopy.tooltipShowPassword
-                                                : AccountUiCopy.tooltipHidePassword,
-                                            icon: Icon(
-                                              _obscurePassword
-                                                  ? Icons.visibility_off_outlined
-                                                  : Icons.visibility_outlined,
-                                              size: 18,
+                                child: Builder(
+                                  builder: (fieldContext) {
+                                    final toggle = _passwordVisibilityButton(
+                                      obscured: _obscurePassword,
+                                      onToggle: () => setState(
+                                        () => _obscurePassword =
+                                            !_obscurePassword,
+                                      ),
+                                    );
+                                    return TextField(
+                                      controller: _pwdCtrl,
+                                      focusNode: _pwdFocus,
+                                      decoration: _isRegister
+                                          ? _registrationInputDecoration(
+                                              context: fieldContext,
+                                              labelText:
+                                                  I18n.tr('auth.password'),
+                                              suffixIcon: toggle,
+                                            )
+                                          : _authInputDecoration(
+                                              context: fieldContext,
+                                              labelText:
+                                                  I18n.tr('auth.password'),
+                                              suffixIcon: toggle,
                                             ),
-                                            onPressed: () => setState(
-                                              () => _obscurePassword =
-                                                  !_obscurePassword,
-                                            ),
-                                          ),
-                                        )
-                                      : InputDecoration(
-                                          labelText: I18n.tr('auth.password'),
-                                          suffixIcon: IconButton(
-                                            tooltip: _obscurePassword
-                                                ? AccountUiCopy.tooltipShowPassword
-                                                : AccountUiCopy.tooltipHidePassword,
-                                            icon: Icon(
-                                              _obscurePassword
-                                                  ? Icons.visibility_off_outlined
-                                                  : Icons.visibility_outlined,
-                                              size: 18,
-                                            ),
-                                            onPressed: () => setState(
-                                              () => _obscurePassword =
-                                                  !_obscurePassword,
-                                            ),
-                                          ),
-                                        ),
-                                  obscureText: _obscurePassword,
+                                      obscureText: _obscurePassword,
+                                    );
+                                  },
                                 ),
                               ),
                             if (!_isRegister && !_emailLogin) ...[
@@ -1000,28 +1050,23 @@ class _LoginScreenState extends State<LoginScreen> {
                             if (_isRegister) ...[
                               const SizedBox(height: 12),
                               AppSecondaryControlTheme(
-                                child: TextField(
-                                  controller: _confirmPwdCtrl,
-                                  decoration: _registrationInputDecoration(
-                                    context: context,
-                                    labelText: I18n.tr('auth.confirm_password'),
-                                    suffixIcon: IconButton(
-                                      tooltip: _obscureConfirmPassword
-                                          ? AccountUiCopy.tooltipShowPassword
-                                          : AccountUiCopy.tooltipHidePassword,
-                                      icon: Icon(
-                                        _obscureConfirmPassword
-                                            ? Icons.visibility_off_outlined
-                                            : Icons.visibility_outlined,
-                                        size: 18,
-                                      ),
-                                      onPressed: () => setState(
-                                        () => _obscureConfirmPassword =
-                                            !_obscureConfirmPassword,
+                                child: Builder(
+                                  builder: (fieldContext) => TextField(
+                                    controller: _confirmPwdCtrl,
+                                    decoration: _registrationInputDecoration(
+                                      context: fieldContext,
+                                      labelText:
+                                          I18n.tr('auth.confirm_password'),
+                                      suffixIcon: _passwordVisibilityButton(
+                                        obscured: _obscureConfirmPassword,
+                                        onToggle: () => setState(
+                                          () => _obscureConfirmPassword =
+                                              !_obscureConfirmPassword,
+                                        ),
                                       ),
                                     ),
+                                    obscureText: _obscureConfirmPassword,
                                   ),
-                                  obscureText: _obscureConfirmPassword,
                                 ),
                               ),
                             ],
@@ -1134,7 +1179,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 18),
+                            const SizedBox(height: 16),
                             FilledButton(
                               style: appSecondaryFilledButtonStyle(context)
                                   .copyWith(
@@ -1470,63 +1515,89 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
           icon: const Icon(Icons.lock_reset_outlined),
           shiftForKeyboard: true,
           content: AppSecondaryControlTheme(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: _accountCtrl,
-                  enabled: !_requested,
-                  keyboardType: TextInputType.text,
-                  decoration: InputDecoration(
-                    label: Text(
-                      I18n.tr('auth.reset_account'),
-                      softWrap: true,
-                    ),
-                    helperText: I18n.tr('auth.reset_account.helper'),
-                    helperMaxLines: 5,
-                    contentPadding: inputPadding,
-                  ),
-                ),
-                if (_requested) ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _codeCtrl,
-                    keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      label: Text(
-                        I18n.tr('auth.email_code'),
-                        softWrap: true,
-                      ),
-                      contentPadding: inputPadding,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _newPwdCtrl,
-                    obscureText: _obscureNewPassword,
-                    decoration: InputDecoration(
-                      label: Text(
-                        I18n.tr('auth.new_password'),
-                        softWrap: true,
-                      ),
-                      contentPadding: inputPadding,
-                      suffixIcon: IconButton(
-                        tooltip: _obscureNewPassword
-                            ? AccountUiCopy.tooltipShowPassword
-                            : AccountUiCopy.tooltipHidePassword,
-                        icon: Icon(
-                          _obscureNewPassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          size: 18,
+            child: Builder(
+              builder: (dialogFieldCtx) {
+                final fieldFill = Theme.of(dialogFieldCtx)
+                    .inputDecorationTheme
+                    .fillColor;
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: _accountCtrl,
+                      enabled: !_requested,
+                      keyboardType: TextInputType.text,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: fieldFill,
+                        hoverColor: Colors.transparent,
+                        label: Text(
+                          I18n.tr('auth.reset_account'),
+                          softWrap: true,
                         ),
-                        onPressed: () => setState(
-                          () => _obscureNewPassword = !_obscureNewPassword,
+                        helperText: I18n.tr('auth.reset_account.helper'),
+                        helperMaxLines: 5,
+                        contentPadding: inputPadding,
+                      ),
+                    ),
+                    if (_requested) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _codeCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: fieldFill,
+                          hoverColor: Colors.transparent,
+                          label: Text(
+                            I18n.tr('auth.email_code'),
+                            softWrap: true,
+                          ),
+                          contentPadding: inputPadding,
                         ),
                       ),
-                    ),
-                  ),
-                ],
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _newPwdCtrl,
+                        obscureText: _obscureNewPassword,
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: fieldFill,
+                          hoverColor: Colors.transparent,
+                          label: Text(
+                            I18n.tr('auth.new_password'),
+                            softWrap: true,
+                          ),
+                          contentPadding: inputPadding,
+                          suffixIconConstraints:
+                              const BoxConstraints.tightFor(
+                                width: 34,
+                                height: 34,
+                              ),
+                          suffixIcon: IconButton(
+                            tooltip: _obscureNewPassword
+                                ? AccountUiCopy.tooltipShowPassword
+                                : AccountUiCopy.tooltipHidePassword,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 34,
+                              height: 34,
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            icon: Icon(
+                              _obscureNewPassword
+                                  ? Icons.visibility_off_outlined
+                                  : Icons.visibility_outlined,
+                              size: 18,
+                            ),
+                            onPressed: () => setState(
+                              () =>
+                                  _obscureNewPassword = !_obscureNewPassword,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                 if (message != null) ...[
                   const SizedBox(height: 12),
                   Container(
@@ -1592,8 +1663,10 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                       ],
                     ),
                   ),
-                ],
-              ],
+                  ],
+                  ],
+                );
+              },
             ),
           ),
           actions: [

@@ -20,7 +20,7 @@ class ExportUiCopy {
       _isEn ? 'Duoyi · Anniversaries' : '多仪 · 纪念日';
 
   String get anniversaryRangeHint =>
-      _isEn ? 'Preserve dates and recurrence rules' : '保留日期和重复规则';
+      _isEn ? 'Keeps dates & recurrence' : '保留日期与重复规则';
 
   String get chooseRange => _isEn
       ? 'Choose at least one range to generate an export.'
@@ -29,11 +29,11 @@ class ExportUiCopy {
       ? 'Export will be available when the account is ready.'
       : '账号准备就绪后即可导出。';
   String get snapshotHint => _isEn
-      ? 'Preview is a snapshot. Changing the range or source data clears it; generate again to refresh.'
-      : '预览是生成时的快照。范围或源数据变更后，请重新生成。';
+      ? 'Regenerate preview after changing range or data.'
+      : '范围或数据变更后需重新生成预览';
   String get calDavScope => _isEn
-      ? 'CalDAV sync uses the entire calendar, independently of the export range.'
-      : 'CalDAV 同步完整日历，不受导出范围影响。';
+      ? 'CalDAV always syncs the full calendar.'
+      : 'CalDAV 同步完整日历，不受范围限制';
   String get copyFailed =>
       _isEn ? 'Could not copy. Please try again.' : '复制失败，请重试。';
   String get pushFailed => _isEn

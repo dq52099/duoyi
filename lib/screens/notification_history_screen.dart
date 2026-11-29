@@ -552,10 +552,9 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
   }
 
   Future<void> _showNotificationRecordDetails(NotificationItem item) async {
-    await showModalBottomSheet<void>(
+    await showAppModalSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
       builder: (ctx) => _NotificationRecordDetailSheet(item: item),
     );
   }
@@ -877,16 +876,22 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final typeColor = _notificationColor(item.type, cs);
+    final media = MediaQuery.of(context);
+    final availableHeight =
+        (media.size.height - media.padding.bottom - media.viewInsets.bottom)
+            .clamp(0.0, media.size.height);
+    final maxScrollHeight = (availableHeight * 0.88 - 48.0).clamp(
+      96.0,
+      availableHeight,
+    );
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
-      builder: (context, _, _) => SafeArea(
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            20 + MediaQuery.paddingOf(context).bottom,
-          ),
+      builder: (context, _, _) => AppModalSheet(
+        scrollable: false,
+        showDragHandle: true,
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxScrollHeight),
           child: SingleChildScrollView(
             key: const ValueKey('notification_record_detail_scroll'),
             child: Column(
@@ -2083,13 +2088,15 @@ class _NotificationSettingsScreenState
       tapTargetSize: hasSurfaceStyle
           ? MaterialTapTargetSize.padded
           : MaterialTapTargetSize.shrinkWrap,
-      minimumSize: hasSurfaceStyle ? const Size(44, 44) : const Size(0, 30),
+      minimumSize: hasSurfaceStyle
+          ? (plain ? const Size(44, 44) : const Size(60, 44))
+          : const Size(0, 32),
       padding: hasSurfaceStyle
           ? EdgeInsets.symmetric(
-              horizontal: plain ? 10 : 12,
+              horizontal: plain ? 10 : 14,
               vertical: 6,
             )
-          : const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          : const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       foregroundColor: foreground,
       disabledForegroundColor: cs.onSurfaceVariant.withValues(alpha: 0.44),
       backgroundColor: backgroundColor,
@@ -2099,7 +2106,13 @@ class _NotificationSettingsScreenState
       side: !plain && !filled
           ? BorderSide(color: tone.withValues(alpha: 0.24), width: 0.5)
           : null,
-      shape: const StadiumBorder(),
+      shape: plain
+          ? const StadiumBorder()
+          : RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(
+                surfaceStyle?.smallTileRadius ?? 10,
+              ),
+            ),
       textStyle: appSecondaryMenuItemTextStyle(
         context,
       ).copyWith(color: foreground, fontSize: DesignTokens.fontSizeSm),
@@ -2349,7 +2362,10 @@ class _NotificationSettingsScreenState
                       sliver: SliverList.list(
                         children: [
                           AppSurfaceCard(
-                            padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
                             border: _notificationCardBorder(context),
                             child: Row(
                               children: [
@@ -2407,18 +2423,6 @@ class _NotificationSettingsScreenState
                                             ),
                                           ),
                                         ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        NotificationUiCopy.settingsHeroSubtitle,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: cs.onSurface.withValues(
-                                                alpha: 0.64,
-                                              ),
-                                            ),
                                       ),
                                     ],
                                   ),
@@ -2534,9 +2538,6 @@ class _NotificationSettingsScreenState
                             title: isEn
                                 ? 'Diagnostics & Test Triggers'
                                 : '诊断与测试触发',
-                            subtitle: isEn
-                                ? 'Send instant or delayed tests to verify push, popup, and alarm channels'
-                                : '即时或延迟发送测试，验证推送、弹窗与闹钟通道',
                             showDividers: true,
                             border: _notificationCardBorder(context),
                             children: [
@@ -2619,9 +2620,6 @@ class _NotificationSettingsScreenState
                           const SizedBox(height: 12),
                           AppSettingsSection(
                             title: isEn ? 'Pending Queue' : '待触发队列',
-                            subtitle: isEn
-                                ? 'Inspect queued notifications, exact alarms, and registered reminders'
-                                : '查看待发送通知、精确闹钟与已登记提醒队列',
                             showDividers: true,
                             border: _notificationCardBorder(context),
                             children: [
@@ -2721,8 +2719,6 @@ class _NotificationSettingsScreenState
                           const SizedBox(height: 12),
                           AppSettingsSection(
                             title: NotificationUiCopy.sectionShortcuts,
-                            subtitle:
-                                NotificationUiCopy.sectionShortcutsSubtitle,
                             showDividers: true,
                             border: _notificationCardBorder(context),
                             children: [
@@ -3165,28 +3161,27 @@ class _RegisteredReminderRemovedDetailSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                NotificationUiCopy.detailSheetRemoved,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: cs.onSurface.withValues(alpha: 0.72),
-                ),
+    return AppModalSheet(
+      maxWidth: 640,
+      scrollable: false,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              NotificationUiCopy.detailSheetRemoved,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: cs.onSurface.withValues(alpha: 0.72),
               ),
             ),
-            const SizedBox(width: 8),
-            TextButton(
-              key: const ValueKey('registered_reminder_removed_close'),
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(NotificationUiCopy.closeAction),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            key: const ValueKey('registered_reminder_removed_close'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: Text(NotificationUiCopy.closeAction),
+          ),
+        ],
       ),
     );
   }
@@ -3232,128 +3227,115 @@ class _RegisteredReminderDetailSheet extends StatelessWidget {
         probeState == _RegisteredReminderQueueProbe.resolved &&
         _entryHasSystemQueueChannel(entry);
     final probeLabel = NotificationUiCopy.probeLabel(probeState.name);
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 34,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: cs.outlineVariant,
-                  borderRadius: BorderRadius.circular(999),
-                ),
+    return AppModalSheet(
+      maxWidth: 640,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              AppStatusBadge(
+                label: typeLabel,
+                color: _registeredReminderTypeColor(entry.objectType, cs),
               ),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                AppStatusBadge(
-                  label: typeLabel,
-                  color: _registeredReminderTypeColor(entry.objectType, cs),
-                ),
-                const SizedBox(width: 8),
-                AppStatusBadge(
-                  label: _queueStateLabel(queueState),
-                  color: _queueStateColor(queueState, cs),
-                ),
-                const Spacer(),
-                if (onRefresh != null) ...[
-                  IconButton(
-                    key: const ValueKey('registered_reminder_detail_refresh'),
-                    icon: const Icon(Icons.refresh, size: 20),
-                    tooltip: NotificationUiCopy.refreshActionShort,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 32,
-                      height: 32,
-                    ),
-                    onPressed: onRefresh,
-                  ),
-                  const SizedBox(width: 4),
-                ],
+              const SizedBox(width: 8),
+              AppStatusBadge(
+                label: _queueStateLabel(queueState),
+                color: _queueStateColor(queueState, cs),
+              ),
+              const Spacer(),
+              if (onRefresh != null) ...[
                 IconButton(
-                  key: const ValueKey('registered_reminder_detail_close'),
-                  icon: const Icon(Icons.close, size: 20),
-                  tooltip: NotificationUiCopy.closeAction,
+                  key: const ValueKey('registered_reminder_detail_refresh'),
+                  icon: const Icon(Icons.refresh, size: 20),
+                  tooltip: NotificationUiCopy.refreshActionShort,
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints.tightFor(
                     width: 32,
                     height: 32,
                   ),
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: onRefresh,
                 ),
+                const SizedBox(width: 4),
               ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                color: cs.onSurface,
-                fontWeight: FontWeight.normal,
-              ),
-            ),
-            const SizedBox(height: 10),
-            _RegisteredReminderInfoLine(
-              label: NotificationUiCopy.detailSheetSummary,
-              value: subtitle,
-            ),
-            _RegisteredReminderInfoLine(
-              label: NotificationUiCopy.detailSheetCurrentDiagnostic,
-              value: _queueStateSummary(queueState),
-            ),
-            _RegisteredReminderInfoLine(
-              label: NotificationUiCopy.detailSheetRecommendation,
-              value: _queueStateActionHint(queueState),
-            ),
-            _RegisteredReminderInfoLine(
-              label: NotificationUiCopy.detailSheetSystemProbe,
-              value: probeLabel,
-            ),
-            if (onOpenObject != null) ...[
-              const SizedBox(height: 8),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: FilledButton.icon(
-                  key: const ValueKey('registered_reminder_open_object'),
-                  onPressed: onOpenObject,
-                  icon: const Icon(Icons.open_in_new_outlined, size: 18),
-                  label: Text(
-                    queueState == _RegisteredReminderQueueState.queued
-                        ? NotificationUiCopy.openObjectAction
-                        : NotificationUiCopy.openObjectAndResaveAction,
-                  ),
+              IconButton(
+                key: const ValueKey('registered_reminder_detail_close'),
+                icon: const Icon(Icons.close, size: 20),
+                tooltip: NotificationUiCopy.closeAction,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
                 ),
+                onPressed: () => Navigator.of(context).pop(),
               ),
             ],
-            const SizedBox(height: 4),
-            ..._channelDetailLines(
-              entry,
-              matchedIds: matchedIds,
-              missingIds: missingIds,
-              acceptedBySystemQueue: acceptedBySystemQueue,
-              probeState: probeState,
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            maxLines: 3,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              color: cs.onSurface,
+              fontWeight: FontWeight.normal,
             ),
+          ),
+          const SizedBox(height: 10),
+          _RegisteredReminderInfoLine(
+            label: NotificationUiCopy.detailSheetSummary,
+            value: subtitle,
+          ),
+          _RegisteredReminderInfoLine(
+            label: NotificationUiCopy.detailSheetCurrentDiagnostic,
+            value: _queueStateSummary(queueState),
+          ),
+          _RegisteredReminderInfoLine(
+            label: NotificationUiCopy.detailSheetRecommendation,
+            value: _queueStateActionHint(queueState),
+          ),
+          _RegisteredReminderInfoLine(
+            label: NotificationUiCopy.detailSheetSystemProbe,
+            value: probeLabel,
+          ),
+          if (onOpenObject != null) ...[
             const SizedBox(height: 8),
-            _RegisteredReminderTechnicalDetails(
-              entry: entry,
-              matchedIds: matchedIds,
-              missingIds: missingIds,
-              acceptedIdSets: acceptedIdSets,
-              acceptedBySystemQueue: acceptedBySystemQueue,
-              canCompareSystemQueue: canCompareSystemQueue,
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton.icon(
+                key: const ValueKey('registered_reminder_open_object'),
+                onPressed: onOpenObject,
+                icon: const Icon(Icons.open_in_new_outlined, size: 18),
+                label: Text(
+                  queueState == _RegisteredReminderQueueState.queued
+                      ? NotificationUiCopy.openObjectAction
+                      : NotificationUiCopy.openObjectAndResaveAction,
+                ),
+              ),
             ),
           ],
-        ),
+          const SizedBox(height: 4),
+          ..._channelDetailLines(
+            entry,
+            matchedIds: matchedIds,
+            missingIds: missingIds,
+            acceptedBySystemQueue: acceptedBySystemQueue,
+            probeState: probeState,
+          ),
+          const SizedBox(height: 8),
+          _RegisteredReminderTechnicalDetails(
+            entry: entry,
+            matchedIds: matchedIds,
+            missingIds: missingIds,
+            acceptedIdSets: acceptedIdSets,
+            acceptedBySystemQueue: acceptedBySystemQueue,
+            canCompareSystemQueue: canCompareSystemQueue,
+          ),
+        ],
       ),
     );
   }
@@ -3904,11 +3886,9 @@ class _RegisteredRemindersScreenState extends State<RegisteredRemindersScreen> {
     _openDetailNotifier = notifier;
     ReminderScheduleSnapshotEntry? targetToOpen;
     try {
-      targetToOpen = await showModalBottomSheet<ReminderScheduleSnapshotEntry>(
+      targetToOpen = await showAppModalSheet<ReminderScheduleSnapshotEntry>(
         context: context,
         isScrollControlled: true,
-        showDragHandle: false,
-        constraints: const BoxConstraints(maxWidth: 640),
         builder: (sheetContext) => ValueListenableBuilder<AppLocale>(
           valueListenable: I18n.localeListenable,
           builder: (context, _, _) =>
@@ -4953,8 +4933,6 @@ class _NotificationReminderSlotTileState
                               ),
                               titleKey:
                                   'preferences.daily_reminder.${index + 1}.time',
-                              subtitleKey:
-                                  'preferences.daily_reminder.time_picker.subtitle',
                             );
                             if (picked == null ||
                                 !context.mounted ||
@@ -6312,9 +6290,6 @@ class _QuietHoursSectionState extends State<_QuietHoursSection> {
     return AppSettingsSection(
       key: const ValueKey('quiet_hours_section'),
       title: isEn ? 'Quiet Hours' : '夜间免打扰',
-      subtitle: isEn
-          ? 'Defer or silence non-alarm reminders during quiet hours'
-          : '在设定时段内延后或静音非紧急提醒',
       showDividers: true,
       border: _notificationCardBorder(context),
       children: [
@@ -6379,8 +6354,8 @@ class _QuietHoursSectionState extends State<_QuietHoursSection> {
             title: isEn ? 'Allow Alarms' : '允许强闹钟穿透',
             color: DesignTokens.defaultWarning,
             subtitle: isEn
-                ? 'Full-screen alarm reminders still ring normally'
-                : '强提醒闹钟不受免打扰限制，到点照常响铃',
+                ? 'Alarm reminders still ring'
+                : '强提醒闹钟仍会响铃',
             trailing: _CompactSettingsSwitch(
               key: const ValueKey('quiet_hours_allow_alarms_switch'),
               value: prefs.quietHoursAllowAlarms,
@@ -6397,8 +6372,8 @@ class _QuietHoursSectionState extends State<_QuietHoursSection> {
             title: isEn ? 'Defer Until End' : '结束后自动补发',
             color: DesignTokens.defaultAccent,
             subtitle: isEn
-                ? 'On: defer to end time; Off: deliver silently'
-                : '开启将在免打扰结束后提醒；关闭则在时段内静音投递',
+                ? 'Deliver after quiet hours'
+                : '免打扰结束后补发',
             trailing: _CompactSettingsSwitch(
               key: const ValueKey('quiet_hours_defer_switch'),
               value: prefs.quietHoursDeferUntilEnd,
@@ -6632,8 +6607,6 @@ class _ReportReminderTileState extends State<_ReportReminderTile> {
                               ),
                               titleKey:
                                   'preferences.report_reminder.${cadence.name}.time',
-                              subtitleKey:
-                                  'preferences.report_reminder.time.subtitle',
                             );
                             if (picked == null ||
                                 !context.mounted ||

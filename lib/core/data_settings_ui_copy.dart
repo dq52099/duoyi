@@ -52,21 +52,21 @@ class DataSettingsUiCopy {
 
   static String backupHeroSubtitle(bool restoreFirst) => restoreFirst
       ? (isEn
-            ? 'Paste previously exported JSON to merge with current data or restore from snapshot.'
-            : '把之前导出的 JSON 粘贴回来，可以合并到当前数据或覆盖本机数据。')
+            ? 'Paste backup JSON to merge or restore.'
+            : '粘贴备份 JSON，合并或覆盖本机数据')
       : (isEn
-            ? 'Package all local data into JSON text to copy, send, or back up to another device.'
-            : '把本机所有数据打包成一段 JSON 文本，可以复制、发给自己，或者保存到另一台设备。');
+            ? 'Package local data as JSON to copy or transfer.'
+            : '打包本机数据为 JSON，便于复制或迁移');
 
   static String get backupSectionTitle => isEn ? 'Create Backup' : '生成备份';
   static String get backupSectionSubtitle =>
-      isEn ? 'Export all local data as JSON' : '导出本机全部数据为 JSON';
+      isEn ? 'Export local data as JSON' : '导出本机全部数据';
   static String get generateJsonButton => isEn ? 'Generate JSON' : '生成 JSON';
 
   static String get restoreSectionTitle => isEn ? 'Restore Data' : '恢复数据';
   static String get restoreSectionSubtitle => isEn
-      ? 'Paste backup JSON, or migrate todos, habits, notes, events, anniversaries, countdowns, and footprints from other apps via CSV / JSON'
-      : '粘贴备份 JSON，或从其他 App 的 CSV / JSON 迁移待办、习惯、笔记、日程、纪念日、倒数日和时间足迹';
+      ? 'Paste backup JSON or import CSV / JSON from other apps'
+      : '粘贴备份 JSON，或从其他 App 导入 CSV / JSON';
 
   static String get mergeImportButton => isEn ? 'Merge Import' : '合并导入';
   static String get overwriteImportButton => isEn ? 'Overwrite Import' : '覆盖导入';
@@ -85,9 +85,8 @@ class DataSettingsUiCopy {
       ? (isEn ? 'Merge Import' : '合并导入')
       : (isEn ? 'Overwrite Import' : '覆盖导入');
 
-  static String get importDialogPasteHint => isEn
-      ? 'Paste previously exported backup JSON here'
-      : '把之前导出的备份 JSON 粘贴进来';
+  static String get importDialogPasteHint =>
+      isEn ? 'Paste backup JSON' : '粘贴备份 JSON';
 
   static String importSuccess(bool merge, int count) => isEn
       ? 'Successfully ${merge ? 'merged' : 'imported'} $count items'
@@ -101,8 +100,8 @@ class DataSettingsUiCopy {
       isEn ? 'Overwrite Import from File?' : '从文件覆盖导入?';
 
   static String get importFileOverwriteExplanation => isEn
-      ? 'Select a backup file to restore. All local backupable data will be replaced with the snapshot.'
-      : '会选择备份文件并覆盖本机可备份数据。';
+      ? 'Replaces local backupable data with the selected file.'
+      : '所选备份文件将覆盖本机可备份数据';
 
   // --- 单模块导出 ---
   static String get singleModuleExportTitle =>
@@ -152,9 +151,8 @@ class DataSettingsUiCopy {
 
   // --- 危险操作 ---
   static String get dangerZoneTitle => isEn ? 'Danger Zone' : '危险操作';
-  static String get dangerZoneSubtitle => isEn
-      ? 'Clearing local data permanently removes local records'
-      : '清空本机数据会删除本地内容';
+  static String get dangerZoneSubtitle =>
+      isEn ? 'Permanently deletes local data' : '永久删除本机所有数据';
   static String get wipeButton => isEn ? 'Clear Local Data' : '清空本机数据';
   static String get wipeDialogTitle =>
       isEn ? 'Clear all local data?' : '清空全部数据?';
@@ -167,8 +165,8 @@ class DataSettingsUiCopy {
   static String get webDavSectionTitle =>
       isEn ? 'WebDAV Cloud Backup' : 'WebDAV 云盘备份';
   static String get webDavSubtitleNotConfigured => isEn
-      ? 'Back up to OpenList, Jianguoyun, NAS, or other WebDAV-compatible cloud storage'
-      : '备份到 OpenList、坚果云、NAS 等兼容 WebDAV 的云盘';
+      ? 'Back up via WebDAV (Jianguoyun, NAS, etc.)'
+      : '支持坚果云、OpenList、NAS 等 WebDAV 云盘';
 
   static String webDavConfigureButton(bool configured) => configured
       ? (isEn ? 'Edit Settings' : '修改配置')
@@ -197,11 +195,11 @@ class DataSettingsUiCopy {
 
   static String webDavRestoreDesc(bool merge, String filename) => merge
       ? (isEn
-            ? 'Will download $filename and merge with local data. Non-matching local records are preserved.'
-            : '会下载 $filename 并合并到本机数据（保留未匹配的本机记录）。')
+            ? 'Download $filename and merge with local data.'
+            : '下载 $filename 并合并到本机（保留未匹配记录）')
       : (isEn
-            ? 'Will download $filename and restore to snapshot. Local data missing from the backup will be deleted.'
-            : '会下载 $filename 并覆盖本机可备份数据。备份中不存在的本机数据将被删除。');
+            ? 'Download $filename and overwrite local backupable data.'
+            : '下载 $filename 并覆盖本机可备份数据');
 
   static String webDavRestoreSuccess(bool merge, int count) => isEn
       ? 'Successfully ${merge ? 'merged' : 'restored'} $count items from WebDAV'
@@ -218,11 +216,11 @@ class DataSettingsUiCopy {
 
   static String competitorImportPasteHint(bool tasksOnly) => tasksOnly
       ? (isEn
-            ? 'Paste task export CSV / JSON from Todoist, TickTick, or Zhijian Time'
-            : '粘贴 Todoist、滴答清单或指尖时光风格的 CSV / JSON 任务导出')
+            ? 'Paste task CSV / JSON from Todoist, TickTick, or Zhijian Time'
+            : '粘贴 Todoist、滴答清单或指尖时光的任务 CSV / JSON')
       : (isEn
-            ? 'Paste CSV / JSON from Todoist, TickTick, or Zhijian Time; supports type=task/habit/note/event/birthday/anniversary/countdown/time_entry'
-            : '粘贴 Todoist、滴答清单或指尖时光风格 CSV / JSON；支持 type=task/habit/note/event/birthday/anniversary/countdown/time_entry');
+            ? 'Paste CSV / JSON from Todoist, TickTick, or Zhijian Time'
+            : '粘贴 Todoist、滴答清单或指尖时光的 CSV / JSON');
 
   static String get importCompetitorFileSourceTitle =>
       isEn ? 'Select File Source' : '选择文件来源';
@@ -237,29 +235,29 @@ class DataSettingsUiCopy {
       isEn ? 'Generic CSV / JSON' : '通用 CSV / JSON';
 
   static String get hintZhijianTime => isEn
-      ? 'Suitable for tasks, habits, notes, calendar events, birthdays, anniversaries, and countdowns exported from Zhijian Time.'
-      : '适合指尖时光导出的计划、打卡、备忘录、日程、生日、纪念日和倒数日数据。';
+      ? 'Tasks, habits, notes, events, and countdowns from Zhijian Time.'
+      : '支持计划、打卡、备忘录、日程及纪念日等数据';
 
   static String get hintTickTick => isEn
-      ? 'Suitable for tasks, lists, tags, due dates, recurrences, and completion statuses exported from TickTick.'
-      : '适合滴答清单导出的任务、清单、标签、截止时间、重复和完成状态。';
+      ? 'Tasks, lists, tags, due dates, and recurrences from TickTick.'
+      : '支持任务、清单、标签、截止时间与重复规则';
 
   static String get hintTodoist => isEn
-      ? 'Suitable for tasks, projects, tags, priorities, due dates, and notes exported from Todoist.'
-      : '适合 Todoist 导出的任务、项目、标签、优先级、截止日期和备注字段。';
+      ? 'Tasks, projects, tags, priorities, and notes from Todoist.'
+      : '支持任务、项目、标签、优先级、日期与备注';
 
   static String get hintGeneric => isEn
-      ? 'Suitable for custom CSV / JSON. Use "type" field to specify task, habit, note, event, birthday, anniversary, countdown, or time_entry.'
-      : '适合手工整理的 CSV / JSON。可用 type 字段指定 task、habit、note、event、birthday、anniversary、countdown、time_entry。';
+      ? 'Custom CSV / JSON; use "type" (task, habit, note, etc.).'
+      : '自定义 CSV / JSON，可用 type 指定数据类型';
 
   static String get advancedFieldMapping =>
       isEn ? 'Advanced Field Mapping' : '高级字段映射';
   static String get advancedFieldMappingHint => isEn
-      ? 'Map non-standard export column names to Duoyi fields. Blank fields continue using automatic recognition.'
-      : '把非标准导出字段映射到多仪字段。留空的字段继续使用自动识别。';
+      ? 'Map custom columns to Duoyi fields; blanks auto-detect.'
+      : '自定义字段映射，留空则自动识别';
   static String get sourceFieldNameHint => isEn ? 'Source field name' : '来源字段名';
   static String standardFieldHelper(String target) =>
-      isEn ? 'Standard field: $target' : '标准字段：$target';
+      isEn ? 'Target: $target' : '对应：$target';
 
   static String fieldTargetLabel(String key) {
     if (isEn) {
@@ -329,12 +327,12 @@ class DataSettingsUiCopy {
   static String get moduleSkippedRows => isEn ? 'Skipped Rows' : '解析跳过';
 
   static String tasksOnlyNotice(int count) => isEn
-      ? 'Current entry only imports todos; $count other parsed module records will not be written.'
-      : '当前入口只导入待办；解析出的 $count 条其它模块数据不会写入。';
+      ? 'Todos only; $count other record(s) skipped.'
+      : '当前仅导入待办，其余 $count 条不写入';
 
   static String get duplicatePolicyNotice => isEn
-      ? 'Duplicate handling: Deduplicates by existing title, date, and content. Duplicate items are skipped without overwriting local data.'
-      : '重复项策略：导入时会按本机已有标题、日期、内容等字段自动去重；重复项会跳过，不覆盖本机数据。';
+      ? 'Duplicate items are skipped automatically.'
+      : '重复项将自动跳过，不覆盖本机数据';
 
   static String get sampleHeader => isEn ? 'Samples' : '样例';
   static String get warningHeader => isEn ? 'Parsing Notes' : '解析提示';
@@ -348,9 +346,8 @@ class DataSettingsUiCopy {
   static String skippedSummary(int invalid, int duplicates) => isEn
       ? 'Skipped: $invalid invalid, $duplicates duplicates'
       : '跳过：解析无效 $invalid，重复 $duplicates';
-  static String get tasksOnlyResultNotice => isEn
-      ? 'Using todo entry; other modules were previewed only and not saved.'
-      : '本次使用待办入口，其它模块仅预览未写入。';
+  static String get tasksOnlyResultNotice =>
+      isEn ? 'Todos imported; other modules skipped.' : '仅写入待办，其余模块未保存';
   static String get warningsPrefix => isEn ? 'Note: ' : '提示：';
 
   static String reminderNotFullyRegistered(String issues) =>
@@ -361,8 +358,8 @@ class DataSettingsUiCopy {
       : '另有 $count 类提醒需要重新保存。';
 
   static String get rollbackHint => isEn
-      ? 'If the import result does not match expectations, you can undo this import and restore the pre-import snapshot.'
-      : '如发现导入结果不符合预期，可撤销本次导入并恢复到导入前的本地快照。';
+      ? 'Undo to restore pre-import snapshot.'
+      : '可撤销导入并恢复至导入前状态';
 
   static String importSuccessBanner(
     String source,

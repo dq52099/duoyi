@@ -329,7 +329,7 @@ class AlmanacUiCopy {
   static String get expandAllTerms => isEn ? 'Show all' : '展开全部';
   static String get collapseTerms => isEn ? 'Collapse' : '收起';
   static String get tapTermForExplanationHint =>
-      isEn ? 'Tap any term for plain explanation' : '点击任意宜忌词条查看白话释义';
+      isEn ? 'Tap a term for details' : '点击词条看释义';
   static String get plainExplanationTitle => isEn ? 'Plain Meaning' : '白话释义';
 
   // Holiday Schedule & Countdown
@@ -381,8 +381,8 @@ class AlmanacUiCopy {
   }
 
   static String get noAuspiciousDaysFound => isEn
-      ? 'No matching days in this range. Try expanding the date window.'
-      : '当前条件范围内暂无匹配日期，可尝试扩大查询天数或关闭周末限制。';
+      ? 'No matching days; try widening the range.'
+      : '暂无匹配日期，可扩大范围再试';
 
   // Date Interval & Offset & Converter
   static String get intervalCalcTitle => isEn ? 'Date Interval' : '日期间隔计算';

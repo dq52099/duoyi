@@ -31,6 +31,7 @@ import '../providers/pomodoro_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/time_audit_provider.dart';
 import '../providers/todo_provider.dart';
+import 'desktop_controls.dart';
 import 'desktop_web_nav.dart';
 import 'desktop_web_tokens.dart';
 
@@ -272,29 +273,27 @@ class _DesktopQuickCreateDialogState extends State<_DesktopQuickCreateDialog> {
     final (title, hint, icon) = switch (kind) {
       DesktopQuickCreateKind.todo => (
         isEn ? 'Quick Create Task' : '快速新建待办',
-        isEn
-            ? 'e.g. Review quarterly plan tomorrow 3pm'
-            : '例如：明天下午3点整理季度复盘',
+        isEn ? 'Task title...' : '任务标题...',
         Icons.check_circle_outline,
       ),
       DesktopQuickCreateKind.habit => (
         isEn ? 'Quick Create Habit' : '快速新建习惯',
-        isEn ? 'e.g. Read 20 pages daily' : '例如：每天阅读 20 分钟',
+        isEn ? 'Habit name...' : '习惯名称...',
         Icons.repeat_rounded,
       ),
       DesktopQuickCreateKind.goal => (
         isEn ? 'Quick Create Goal' : '快速新建目标',
-        isEn ? 'e.g. Complete certification Q4' : '例如：完成季度核心项目',
+        isEn ? 'Goal title...' : '目标名称...',
         Icons.flag_outlined,
       ),
       DesktopQuickCreateKind.note => (
         isEn ? 'Quick Note' : '随手记',
-        isEn ? 'Capture an idea or snippet...' : '记录此刻的想法或备忘...',
+        isEn ? 'Write a note...' : '写下想法...',
         Icons.edit_note_rounded,
       ),
       DesktopQuickCreateKind.diary => (
         isEn ? 'Quick Diary Entry' : '写日记',
-        isEn ? 'How did today go?' : '写下今天的心情与故事...',
+        isEn ? 'Write diary...' : '记录今天...',
         Icons.menu_book_outlined,
       ),
       DesktopQuickCreateKind.calendarEvent => (
@@ -309,128 +308,93 @@ class _DesktopQuickCreateDialogState extends State<_DesktopQuickCreateDialog> {
       ),
     };
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      insetPadding: const EdgeInsets.all(24),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: tokens.elevatedSurface,
-            borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXl),
-            border: Border.all(
-              color: tokens.hairlineBorder,
-              width: DesktopWebTokens.hairlineWidth,
-            ),
-            boxShadow: tokens.modalShadow,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: tokens.success.withValues(
-                        alpha: tokens.isDark ? 0.18 : 0.12,
-                      ),
-                      borderRadius: BorderRadius.circular(
-                        DesktopWebTokens.radiusSm,
-                      ),
-                      border: Border.all(
-                        color: tokens.success.withValues(
-                          alpha: tokens.isDark ? 0.30 : 0.22,
-                        ),
-                        width: DesktopWebTokens.hairlineWidth,
-                      ),
-                    ),
-                    child: Icon(icon, size: 17, color: tokens.success),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(title, style: tokens.cardTitleStyle),
-                  ),
-                  IconButton(
-                    onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      Icons.close_rounded,
-                      size: 18,
-                      color: tokens.textMuted,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('desktop_quick_create_title_field'),
-                controller: _titleCtrl,
-                autofocus: true,
-                readOnly: _saving,
-                maxLines:
-                    kind == DesktopQuickCreateKind.note ||
-                        kind == DesktopQuickCreateKind.diary
-                    ? 4
-                    : 1,
-                textInputAction:
-                    kind == DesktopQuickCreateKind.note ||
-                        kind == DesktopQuickCreateKind.diary
-                    ? TextInputAction.newline
-                    : TextInputAction.done,
-                onSubmitted: (_) => _submit(tokens, isEn),
-                style: tokens.bodyStyle,
-                decoration: InputDecoration(hintText: hint),
-              ),
-              if (kind == DesktopQuickCreateKind.todo ||
-                  kind == DesktopQuickCreateKind.goal ||
-                  kind == DesktopQuickCreateKind.calendarEvent) ...[
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _notesCtrl,
-                  readOnly: _saving,
-                  maxLines: 2,
-                  style: tokens.bodyMutedStyle,
-                  decoration: InputDecoration(
-                    hintText: isEn ? 'Notes (optional)...' : '补充备注（可选）...',
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: _saving ? null : () => Navigator.of(context).pop(),
-                    child: Text(
-                      isEn ? 'Cancel' : '取消',
-                      style: tokens.bodyMutedStyle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    key: const ValueKey('desktop_quick_create_submit'),
-                    onPressed: _saving ? null : () => _submit(tokens, isEn),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: tokens.accent,
-                      foregroundColor: tokens.accentForeground,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(
-                          DesktopWebTokens.radiusSm,
-                        ),
-                      ),
-                    ),
-                    child: Text(isEn ? 'Create' : '创建'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+    return DesktopDialogShell(
+      title: title,
+      icon: icon,
+      iconColor: tokens.success,
+      maxWidth: 460,
+      showCloseButton: true,
+      onClose: _saving ? () {} : () => Navigator.of(context).pop(),
+      contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: Text(isEn ? 'Cancel' : '取消'),
         ),
+        FilledButton(
+          key: const ValueKey('desktop_quick_create_submit'),
+          onPressed: _saving ? null : () => _submit(tokens, isEn),
+          child: Text(isEn ? 'Create' : '创建'),
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _titleCtrl,
+            builder: (context, val, _) => TextField(
+              key: const ValueKey('desktop_quick_create_title_field'),
+              controller: _titleCtrl,
+              autofocus: true,
+              readOnly: _saving,
+              maxLines:
+                  kind == DesktopQuickCreateKind.note ||
+                      kind == DesktopQuickCreateKind.diary
+                  ? 4
+                  : 1,
+              textInputAction:
+                  kind == DesktopQuickCreateKind.note ||
+                      kind == DesktopQuickCreateKind.diary
+                  ? TextInputAction.newline
+                  : TextInputAction.done,
+              onSubmitted: (_) => _submit(tokens, isEn),
+              style: tokens.bodyStyle,
+              decoration: InputDecoration(
+                hintText: hint,
+                suffixIcon: !_saving && val.text.isNotEmpty
+                    ? IconButton(
+                        tooltip: isEn ? 'Clear' : '清空',
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: tokens.textMuted,
+                        ),
+                        onPressed: _titleCtrl.clear,
+                      )
+                    : null,
+              ),
+            ),
+          ),
+          if (kind == DesktopQuickCreateKind.todo ||
+              kind == DesktopQuickCreateKind.goal ||
+              kind == DesktopQuickCreateKind.calendarEvent) ...[
+            const SizedBox(height: 10),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _notesCtrl,
+              builder: (context, val, _) => TextField(
+                controller: _notesCtrl,
+                readOnly: _saving,
+                maxLines: 2,
+                style: tokens.bodyMutedStyle,
+                decoration: InputDecoration(
+                  hintText: isEn ? 'Notes (optional)' : '备注（可选）',
+                  suffixIcon: !_saving && val.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: isEn ? 'Clear' : '清空',
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 15,
+                            color: tokens.textMuted,
+                          ),
+                          onPressed: _notesCtrl.clear,
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -659,7 +623,7 @@ class _DesktopCommandPaletteDialogState
           id: 'instant-todo',
           category: _PaletteCategory.instantCreate,
           title: isEn ? 'Create task: "$query"' : '快速创建待办：「$query」',
-          subtitle: isEn ? 'Add directly to Todo' : '按智能日期解析并添加到待办',
+          subtitle: '',
           icon: Icons.add_task_rounded,
           badge: 'Enter',
           onExecute: () => _closeAndRun(() async {
@@ -683,7 +647,7 @@ class _DesktopCommandPaletteDialogState
           id: 'instant-note',
           category: _PaletteCategory.instantCreate,
           title: isEn ? 'Save quick note: "$query"' : '保存为随手记：「$query」',
-          subtitle: isEn ? 'Create a note immediately' : '立即写入随手记',
+          subtitle: '',
           icon: Icons.edit_note_rounded,
           onExecute: () => _closeAndRun(() async {
             final notes = widget.hostContext.read<NoteProvider?>();
@@ -739,62 +703,62 @@ class _DesktopCommandPaletteDialogState
     }
 
     if (_filter != _PaletteFilter.jump) {
-      final createCommands = <(DesktopQuickCreateKind, IconData, String, String)>[
+      final createCommands = <(DesktopQuickCreateKind, IconData, String, List<String>)>[
         (
           DesktopQuickCreateKind.todo,
           Icons.check_circle_outline,
           isEn ? 'Create Task' : '快速新建待办',
-          isEn ? 'Add a new task or reminder' : '添加一条新的待办事项',
+          const ['todo', 'task', '待办', '任务'],
         ),
         (
           DesktopQuickCreateKind.habit,
           Icons.repeat_rounded,
           isEn ? 'Create Habit' : '快速新建习惯',
-          isEn ? 'Track a daily or weekly habit' : '新建打卡或戒除习惯',
+          const ['habit', '习惯', '打卡'],
         ),
         (
           DesktopQuickCreateKind.goal,
           Icons.flag_outlined,
           isEn ? 'Create Goal' : '快速新建目标',
-          isEn ? 'Define a long-term goal' : '设定一个长期目标',
+          const ['goal', '目标'],
         ),
         (
           DesktopQuickCreateKind.note,
           Icons.edit_note_rounded,
           isEn ? 'Create Note' : '新建随手记',
-          isEn ? 'Capture quick thoughts' : '记录灵感、清单或备忘',
+          const ['note', '笔记', '随手记'],
         ),
         (
           DesktopQuickCreateKind.diary,
           Icons.menu_book_outlined,
           isEn ? 'Write Diary Entry' : '快速写日记',
-          isEn ? 'Record today’s mood & thoughts' : '记录今天的心情与故事',
+          const ['diary', '日记'],
         ),
         (
           DesktopQuickCreateKind.calendarEvent,
           Icons.event_available_outlined,
           isEn ? 'Create Calendar Event' : '快速新建日程',
-          isEn ? 'Schedule an event on calendar' : '在日历中添加一条新日程',
+          const ['event', 'calendar', '日程'],
         ),
         (
           DesktopQuickCreateKind.focus,
           Icons.timer_outlined,
           isEn ? 'Start 25m Focus' : '开始番茄专注',
-          isEn ? 'Launch focus timer immediately' : '立即开启一轮专注计时',
+          const ['focus', 'pomodoro', '专注', '番茄'],
         ),
       ];
 
-      for (final (kind, icon, title, subtitle) in createCommands) {
+      for (final (kind, icon, title, keywords) in createCommands) {
         if (lowerQuery.isEmpty ||
             title.toLowerCase().contains(lowerQuery) ||
-            subtitle.toLowerCase().contains(lowerQuery) ||
+            keywords.any((k) => k.contains(lowerQuery)) ||
             kind.name.toLowerCase().contains(lowerQuery)) {
           actions.add(
             _PaletteAction(
               id: 'create-${kind.name}',
               category: _PaletteCategory.quickCreate,
               title: title,
-              subtitle: subtitle,
+              subtitle: '',
               icon: icon,
               badge: isEn ? 'Create' : '创建',
               onExecute: () => _closeAndRun(() {
@@ -810,7 +774,6 @@ class _DesktopCommandPaletteDialogState
       for (final dest in DesktopWebDestination.values) {
         final zhLabel = dest.localizedLabel(AppLocale.zh);
         final enLabel = dest.localizedLabel(AppLocale.en);
-        final section = dest.sectionLabel(locale);
         final extraMatch =
             dest == DesktopWebDestination.almanac &&
             lowerQuery.length >= 2 &&
@@ -827,7 +790,7 @@ class _DesktopCommandPaletteDialogState
               id: 'nav-${dest.name}',
               category: _PaletteCategory.navigate,
               title: dest.localizedLabel(locale),
-              subtitle: isEn ? 'Go to $section' : '跳转至 $section',
+              subtitle: '',
               icon: dest.icon,
               badge: isEn ? 'Open' : '前往',
               onExecute: () => _closeAndRun(() {
@@ -839,13 +802,10 @@ class _DesktopCommandPaletteDialogState
       }
 
       final almanacToolCommands =
-          <(String, String, String, IconData, int, List<String>)>[
+          <(String, String, IconData, int, List<String>)>[
             (
               'cmd-almanac-auspicious',
               isEn ? 'Almanac · Auspicious Day Finder' : '万年历 · 择吉日查询',
-              isEn
-                  ? 'Find lucky dates for wedding, moving, opening & travel'
-                  : '按结婚、搬家、开业、出行等事项筛选黄道吉日',
               Icons.auto_awesome_outlined,
               1,
               const ['择吉', '吉日', '黄道', '结婚', '搬家', '开业', 'auspicious', 'lucky'],
@@ -853,9 +813,6 @@ class _DesktopCommandPaletteDialogState
             (
               'cmd-almanac-holidays',
               isEn ? 'Almanac · Holiday Schedule & Countdown' : '万年历 · 法定放假安排',
-              isEn
-                  ? '2024–2027 holiday dates, makeup workdays & leave tips'
-                  : '查看 2024–2027 放假安排、调休补班与拼假建议',
               Icons.beach_access_outlined,
               2,
               const ['放假', '节假日', '调休', '补班', '拼假', '倒计时', 'holiday', 'leave'],
@@ -865,9 +822,6 @@ class _DesktopCommandPaletteDialogState
               isEn
                   ? 'Almanac · Date Calc, Converter & 24 Solar Terms'
                   : '万年历 · 日期计算 / 公农历互转 / 节气八字',
-              isEn
-                  ? 'Workday interval, solar/lunar leap converter & BaZi'
-                  : '工作日计算、公农历闰月互转、24节气时刻与八字简排',
               Icons.swap_horiz_rounded,
               3,
               const [
@@ -884,11 +838,10 @@ class _DesktopCommandPaletteDialogState
               ],
             ),
           ];
-      for (final (id, title, subtitle, icon, tabIndex, keywords)
+      for (final (id, title, icon, tabIndex, keywords)
           in almanacToolCommands) {
         if (lowerQuery.isEmpty ||
             title.toLowerCase().contains(lowerQuery) ||
-            subtitle.toLowerCase().contains(lowerQuery) ||
             (lowerQuery.length >= 2 &&
                 keywords.any(
                   (k) => k.contains(lowerQuery) || lowerQuery.contains(k),
@@ -898,7 +851,7 @@ class _DesktopCommandPaletteDialogState
               id: id,
               category: _PaletteCategory.almanacTool,
               title: title,
-              subtitle: subtitle,
+              subtitle: '',
               icon: icon,
               badge: AlmanacUiCopy.openAlmanacLabel,
               onExecute: () => _closeAndRun(() {
@@ -924,9 +877,7 @@ class _DesktopCommandPaletteDialogState
             id: 'cmd-toggle-dark',
             category: _PaletteCategory.appearance,
             title: toggleDarkTitle,
-            subtitle: isEn
-                ? 'Switch desktop workspace brightness'
-                : '即时切换桌面工作台深浅模式',
+            subtitle: '',
             icon: Icons.brightness_6_outlined,
             badge: isEn ? 'Theme' : '外观',
             onExecute: () => _closeAndRun(() {
@@ -950,9 +901,7 @@ class _DesktopCommandPaletteDialogState
             id: 'cmd-toggle-glass',
             category: _PaletteCategory.appearance,
             title: toggleGlassTitle,
-            subtitle: isEn
-                ? 'Switch between frosted glass and iOS clean surface'
-                : '切换液态毛玻璃与默认纯色面板',
+            subtitle: '',
             icon: Icons.blur_on_rounded,
             badge: isEn ? 'Surface' : '质感',
             onExecute: () => _closeAndRun(() {
@@ -1177,9 +1126,7 @@ class _DesktopCommandPaletteDialogState
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
                       contentPadding: EdgeInsets.zero,
-                      hintText: isEn
-                          ? 'Search tasks, habits, notes, or jump anywhere...'
-                          : '搜索待办 / 习惯 / 笔记，快速跳转或直接输入创建待办...',
+                      hintText: isEn ? 'Search or jump...' : '搜索或跳转...',
                       hintStyle: tokens.bodyMutedStyle.copyWith(
                         color: tokens.textMuted,
                       ),
@@ -1197,6 +1144,31 @@ class _DesktopCommandPaletteDialogState
                       }
                     },
                   ),
+                ),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _queryCtrl,
+                  builder: (context, val, _) => val.text.isEmpty
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(
+                              DesktopWebTokens.radiusXs,
+                            ),
+                            onTap: () {
+                              _queryCtrl.clear();
+                              _onQueryChanged('');
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 15,
+                                color: tokens.textMuted,
+                              ),
+                            ),
+                          ),
+                        ),
                 ),
                 const DesktopKeycap(label: 'ESC'),
               ],
@@ -1347,14 +1319,15 @@ class _DesktopCommandPaletteDialogState
                                             fontSize: 13.5,
                                           ),
                                         ),
-                                        Text(
-                                          item.subtitle,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: tokens.captionStyle.copyWith(
-                                            fontSize: 11.5,
+                                        if (item.subtitle.isNotEmpty)
+                                          Text(
+                                            item.subtitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: tokens.captionStyle.copyWith(
+                                              fontSize: 11.5,
+                                            ),
                                           ),
-                                        ),
                                       ],
                                     ),
                                   ),

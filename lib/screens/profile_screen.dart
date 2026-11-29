@@ -1003,13 +1003,20 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 obscureText: _obscureCurrent,
                 decoration: InputDecoration(
                   labelText: I18n.tr('profile.current_password'),
-                  hintText: I18n.tr('profile.current_password'),
-                  hintMaxLines: 3,
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  suffixIconConstraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   suffixIcon: IconButton(
                     tooltip: _obscureCurrent
                         ? AccountUiCopy.tooltipShowPassword
                         : AccountUiCopy.tooltipHidePassword,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 34,
+                      height: 34,
+                    ),
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       _obscureCurrent
                           ? Icons.visibility_off_outlined
@@ -1027,13 +1034,20 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 obscureText: _obscureNew,
                 decoration: InputDecoration(
                   labelText: I18n.tr('auth.new_password'),
-                  hintText: I18n.tr('auth.new_password'),
-                  hintMaxLines: 3,
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  suffixIconConstraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   suffixIcon: IconButton(
                     tooltip: _obscureNew
                         ? AccountUiCopy.tooltipShowPassword
                         : AccountUiCopy.tooltipHidePassword,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 34,
+                      height: 34,
+                    ),
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       _obscureNew
                           ? Icons.visibility_off_outlined
@@ -1050,13 +1064,20 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
                 obscureText: _obscureConfirm,
                 decoration: InputDecoration(
                   labelText: I18n.tr('profile.confirm_new_password'),
-                  hintText: I18n.tr('profile.confirm_new_password'),
-                  hintMaxLines: 3,
-                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  suffixIconConstraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
                   suffixIcon: IconButton(
                     tooltip: _obscureConfirm
                         ? AccountUiCopy.tooltipShowPassword
                         : AccountUiCopy.tooltipHidePassword,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 34,
+                      height: 34,
+                    ),
+                    visualDensity: VisualDensity.compact,
                     icon: Icon(
                       _obscureConfirm
                           ? Icons.visibility_off_outlined
@@ -1515,13 +1536,8 @@ class _ProfileMetricChip extends StatelessWidget {
 class _ProfileSectionHeader extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
 
-  const _ProfileSectionHeader({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
+  const _ProfileSectionHeader({required this.icon, required this.title});
 
   @override
   Widget build(BuildContext context) {
@@ -1531,19 +1547,67 @@ class _ProfileSectionHeader extends StatelessWidget {
         Icon(icon, size: 20, color: cs.primary),
         const SizedBox(width: 8),
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: cs.onSurface.withValues(alpha: 0.62),
-                ),
-              ),
-            ],
+          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+        ),
+      ],
+    );
+  }
+}
+
+class _ProfileLabeledField extends StatelessWidget {
+  final String label;
+  final Widget child;
+
+  const _ProfileLabeledField({required this.label, required this.child});
+
+  static InputBorder? _stripBorderGap(InputBorder? border) {
+    if (border is OutlineInputBorder) {
+      return border.copyWith(gapPadding: 0);
+    }
+    return border;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final decTheme = theme.inputDecorationTheme;
+    const hiddenLabelStyle = TextStyle(
+      fontSize: 0.001,
+      height: 0.001,
+      color: Colors.transparent,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(left: 2),
+          child: ExcludeSemantics(
+            child: Text(
+              label,
+              softWrap: true,
+              style: appSecondaryControlLabelStyle(
+                context,
+              ).copyWith(color: cs.onSurfaceVariant),
+            ),
           ),
+        ),
+        const SizedBox(height: 6),
+        Theme(
+          data: theme.copyWith(
+            inputDecorationTheme: decTheme.copyWith(
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+              labelStyle: hiddenLabelStyle,
+              floatingLabelStyle: hiddenLabelStyle,
+              border: _stripBorderGap(decTheme.border),
+              enabledBorder: _stripBorderGap(decTheme.enabledBorder),
+              focusedBorder: _stripBorderGap(decTheme.focusedBorder),
+              disabledBorder: _stripBorderGap(decTheme.disabledBorder),
+              errorBorder: _stripBorderGap(decTheme.errorBorder),
+              focusedErrorBorder: _stripBorderGap(decTheme.focusedErrorBorder),
+            ),
+          ),
+          child: child,
         ),
       ],
     );
@@ -2207,7 +2271,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
           AppSurfaceCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -2315,26 +2379,32 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
           const SizedBox(height: 12),
           AppSecondaryControlTheme(
             child: AppSurfaceCard(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  TextField(
-                    controller: _displayNameCtrl,
-                    enabled: !_busy && !_avatarBusy,
-                    decoration: InputDecoration(
-                      labelText: I18n.tr('profile.nickname'),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                  _ProfileLabeledField(
+                    label: I18n.tr('profile.nickname'),
+                    child: TextField(
+                      controller: _displayNameCtrl,
+                      enabled: !_busy && !_avatarBusy,
+                      decoration: InputDecoration(
+                        labelText: I18n.tr('profile.nickname'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _usernameCtrl,
-                    readOnly: true,
-                    decoration: InputDecoration(
-                      labelText: I18n.tr('auth.username'),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      helperText: I18n.tr('profile.username.locked'),
-                      helperMaxLines: 4,
+                  const SizedBox(height: 14),
+                  _ProfileLabeledField(
+                    label: I18n.tr('auth.username'),
+                    child: TextField(
+                      controller: _usernameCtrl,
+                      readOnly: true,
+                      decoration: InputDecoration(
+                        labelText: I18n.tr('auth.username'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        helperText: I18n.tr('profile.username.locked'),
+                        helperMaxLines: 4,
+                      ),
                     ),
                   ),
                 ],
@@ -2344,27 +2414,46 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
           const SizedBox(height: 12),
           AppSecondaryControlTheme(
             child: AppSurfaceCard(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _ProfileSectionHeader(
                     icon: Icons.alternate_email_outlined,
                     title: I18n.tr('profile.email.binding'),
-                    subtitle: account.emailVerified
-                        ? I18n.tr('profile.email.verified')
-                        : I18n.tr('profile.email.unverified_or_pending'),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    account.email?.trim().isEmpty != false
-                        ? I18n.tr('profile.email.unbound')
-                        : account.email!.trim(),
-                    softWrap: true,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodySmall?.copyWith(color: cs.onSurface),
-                  ),
+                  if (account.email?.trim().isEmpty != false)
+                    Text(
+                      I18n.tr('profile.email.unbound'),
+                      softWrap: true,
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: cs.onSurface),
+                    )
+                  else
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Text(
+                          account.email!.trim(),
+                          softWrap: true,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: cs.onSurface),
+                        ),
+                        AppStatusBadge(
+                          label: account.emailVerified
+                              ? I18n.tr('profile.email.verified')
+                              : I18n.tr('profile.email.unverified'),
+                          color: account.emailVerified
+                              ? DesignTokens.defaultSuccess
+                              : cs.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 10),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -2430,16 +2519,15 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
           ),
           const SizedBox(height: 12),
           AppSurfaceCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _ProfileSectionHeader(
                   icon: Icons.security_outlined,
                   title: I18n.tr('profile.account_security'),
-                  subtitle: I18n.tr('profile.account_security.subtitle'),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: ConstrainedBox(
@@ -2467,15 +2555,19 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 AppSecondaryControlTheme(
-                  child: TextField(
-                    controller: _bioCtrl,
-                    enabled: !_busy && !_avatarBusy,
-                    minLines: 3,
-                    maxLines: 6,
-                    decoration: InputDecoration(
-                      labelText: I18n.tr('profile.bio'),
+                  child: _ProfileLabeledField(
+                    label: I18n.tr('profile.bio'),
+                    child: TextField(
+                      controller: _bioCtrl,
+                      enabled: !_busy && !_avatarBusy,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: I18n.tr('profile.bio'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
                     ),
                   ),
                 ),
@@ -2844,7 +2936,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
         children: [
           AppSurfaceCard(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -2973,31 +3065,37 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
           const SizedBox(height: 12),
           AppSecondaryControlTheme(
             child: AppSurfaceCard(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
               child: Column(
                 children: [
-                  TextField(
-                    controller: _displayNameCtrl,
-                    decoration: InputDecoration(
-                      labelText: I18n.tr('profile.display_name'),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      hintText: I18n.current == AppLocale.en
-                          ? 'Optional public name'
-                          : '选填，优先用于页面展示',
+                  _ProfileLabeledField(
+                    label: I18n.tr('profile.display_name'),
+                    child: TextField(
+                      controller: _displayNameCtrl,
+                      decoration: InputDecoration(
+                        labelText: I18n.tr('profile.display_name'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        hintText: I18n.current == AppLocale.en
+                            ? 'Optional public name'
+                            : '选填，优先用于页面展示',
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _usernameCtrl,
-                    readOnly: true,
-                    decoration: InputDecoration(
-                      labelText: I18n.tr('profile.local_nickname'),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      helperText: I18n.tr('profile.username.locked'),
-                      helperMaxLines: 4,
+                  const SizedBox(height: 14),
+                  _ProfileLabeledField(
+                    label: I18n.tr('profile.local_nickname'),
+                    child: TextField(
+                      controller: _usernameCtrl,
+                      readOnly: true,
+                      decoration: InputDecoration(
+                        labelText: I18n.tr('profile.local_nickname'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        helperText: I18n.tr('profile.username.locked'),
+                        helperMaxLines: 4,
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -3027,18 +3125,20 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _bioCtrl,
-                    minLines: 3,
-                    maxLines: 6,
-                    decoration: InputDecoration(
-                      labelText: I18n.tr('profile.bio'),
-                      floatingLabelBehavior: FloatingLabelBehavior.always,
-                      alignLabelWithHint: true,
-                      hintText: I18n.current == AppLocale.en
-                          ? 'Add a short note or bio'
-                          : '写一句简介或签名',
+                  const SizedBox(height: 14),
+                  _ProfileLabeledField(
+                    label: I18n.tr('profile.bio'),
+                    child: TextField(
+                      controller: _bioCtrl,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: I18n.tr('profile.bio'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                        hintText: I18n.current == AppLocale.en
+                            ? 'Add a short note or bio'
+                            : '写一句简介或签名',
+                      ),
                     ),
                   ),
                 ],

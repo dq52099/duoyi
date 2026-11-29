@@ -467,7 +467,6 @@ class _AnniversaryList extends StatelessWidget {
                         title: I18n.current == AppLocale.en
                             ? '$listTitle ${I18n.tr('anniversary.list.suffix')}'
                             : '$listTitle${I18n.tr('anniversary.list.suffix')}',
-                        subtitle: I18n.tr('anniversary.list.subtitle'),
                         padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                       ),
                     ],
@@ -1516,7 +1515,6 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
                       firstDate: DateTime(1900),
                       lastDate: DateTime(2099, 12, 31),
                       titleKey: 'anniversary.field.date_picker_title',
-                      subtitleKey: 'anniversary.field.date_picker_subtitle',
                       initialMode: _cal == AnniversaryCalendarType.solar
                           ? AppDatePickerMode.solar
                           : AppDatePickerMode.lunar,

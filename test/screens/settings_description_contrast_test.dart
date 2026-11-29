@@ -100,10 +100,8 @@ List<_Target> _targets(_Page page, PreferencesProvider preferences) {
     ],
     _Page.lock => [
       target('hero-control', I18n.tr('app_lock.hero.subtitle')),
-      target('section', I18n.tr('app_lock.section.status.subtitle')),
       target('enabled-switch', I18n.tr('app_lock.enabled')),
       target('change-pin', I18n.tr('app_lock.change_pin.subtitle')),
-      target('picker-row', SettingsUiCopy.autoLockSubtitle(5)),
       target('lock-now', I18n.tr('app_lock.lock_now.subtitle')),
       target('tip-control', I18n.tr('app_lock.tip')),
     ],
@@ -271,24 +269,18 @@ void main() {
                 I18n.setLocale(locale);
                 await tester.pumpAndSettle();
                 final modal = find.byType(AppModalSheet);
-                final subtitle = page == _Page.display
-                    ? SettingsUiCopy.currentFirstWeekday(
-                        preferences.firstDayOfWeek,
-                      )
-                    : SettingsUiCopy.autoLockSubtitle(5);
-                final options = page == _Page.display
+                final descriptions = page == _Page.display
                     ? [
+                        SettingsUiCopy.currentFirstWeekday(
+                          preferences.firstDayOfWeek,
+                        ),
                         I18n.tr('preferences.first_day.current_monday'),
                         I18n.tr('preferences.first_day.current_sunday'),
                       ]
-                    : [
-                        I18n.tr('app_lock.auto_lock.every_foreground'),
-                        '${I18n.tr('app_lock.auto_lock.after_prefix')}5${I18n.tr('app_lock.auto_lock.after_suffix')}',
-                      ];
-                final descriptions = [subtitle, ...options];
+                    : [I18n.tr('app_lock.auto_lock.every_foreground')];
                 for (var index = 0; index < descriptions.length; index++) {
                   final text = descriptions[index];
-                  final finder = index == 0
+                  final finder = (page == _Page.display && index == 0)
                       ? find.descendant(
                           of: find.descendant(
                             of: modal,
@@ -309,7 +301,7 @@ void main() {
                     name,
                     locale,
                     measurements,
-                    screenshot: index != 0,
+                    screenshot: page == _Page.lock || index != 0,
                   );
                 }
                 retainedSheets =
@@ -336,7 +328,7 @@ void main() {
               _Page.overview => 10,
               _Page.display => 30,
               _Page.navigation => 12,
-              _Page.lock => 20,
+              _Page.lock => 12,
             };
             expect(measurements.length, expected);
             expect(

@@ -1,6 +1,7 @@
 import 'app_date_format.dart';
 import 'package:flutter/material.dart';
 
+import '../core/design_tokens.dart';
 import '../core/i18n.dart';
 import '../core/i18n_date_format.dart';
 import 'app_date_picker.dart';
@@ -60,6 +61,20 @@ class HabitDateRangeFields extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final startRow = _HabitDateRow(
+      label: I18n.tr('habit.date_range.start'),
+      value: startDate,
+      emptyLabel: I18n.tr('habit.date_range.start_empty'),
+      onPick: () => _pickStart(context),
+      onClear: startDate == null ? null : () => onStartChanged(null),
+    );
+    final endRow = _HabitDateRow(
+      label: I18n.tr('habit.date_range.end'),
+      value: endDate,
+      emptyLabel: I18n.tr('habit.date_range.end_empty'),
+      onPick: () => _pickEnd(context),
+      onClear: endDate == null ? null : () => onEndChanged(null),
+    );
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
       borderRadius: BorderRadius.circular(16),
@@ -71,24 +86,32 @@ class HabitDateRangeFields extends StatelessWidget {
             children: [
               const Icon(Icons.date_range_outlined, size: 18),
               const SizedBox(width: 8),
-              Expanded(child: Text(I18n.tr('habit.date_range.title'))),
+              Expanded(
+                child: Text(
+                  I18n.tr('habit.date_range.title'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
-          _HabitDateRow(
-            label: I18n.tr('habit.date_range.start'),
-            value: startDate,
-            emptyLabel: I18n.tr('habit.date_range.start_empty'),
-            onPick: () => _pickStart(context),
-            onClear: startDate == null ? null : () => onStartChanged(null),
-          ),
-          const Divider(height: 12),
-          _HabitDateRow(
-            label: I18n.tr('habit.date_range.end'),
-            value: endDate,
-            emptyLabel: I18n.tr('habit.date_range.end_empty'),
-            onPick: () => _pickEnd(context),
-            onClear: endDate == null ? null : () => onEndChanged(null),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              if (constraints.maxWidth >= 460) {
+                return Row(
+                  children: [
+                    Expanded(child: startRow),
+                    const SizedBox(width: 8),
+                    Expanded(child: endRow),
+                  ],
+                );
+              }
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [startRow, const SizedBox(height: 8), endRow],
+              );
+            },
           ),
         ],
       ),
@@ -156,44 +179,91 @@ class _HabitDateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onPick,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    value == null
-                        ? emptyLabel
-                        : AppDateFormat.date(context, value!),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: value == null ? cs.onSurfaceVariant : cs.onSurface,
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final radius =
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControl;
+    final pillFill = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.18 : 0.28),
+      cs.surface,
+    );
+    final pillBorder = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.22 : 0.30,
+    );
+    return Material(
+      color: pillFill,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(color: pillBorder, width: 0.45),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(radius),
+        onTap: onPick,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: cs.onSurfaceVariant,
+                        fontWeight: DesignTokens.fontWeightRegular,
+                      ),
                     ),
+                    const SizedBox(height: 2),
+                    Text(
+                      value == null
+                          ? emptyLabel
+                          : AppDateFormat.date(context, value!),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: value == null
+                            ? cs.onSurfaceVariant
+                            : cs.onSurface,
+                        fontWeight: DesignTokens.fontWeightRegular,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              if (onClear != null)
+                IconButton(
+                  tooltip: I18n.tr('action.clear'),
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 28,
+                    height: 28,
                   ),
-                ],
-              ),
-            ),
-            if (onClear != null)
-              IconButton(
-                tooltip: I18n.tr('action.clear'),
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: onClear,
-              ),
-            const Icon(Icons.chevron_right, size: 18),
-          ],
+                  icon: Icon(
+                    Icons.close,
+                    size: 16,
+                    color: cs.onSurfaceVariant,
+                  ),
+                  onPressed: onClear,
+                )
+              else
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: cs.onSurfaceVariant,
+                ),
+            ],
+          ),
         ),
       ),
     );

@@ -305,12 +305,12 @@ class NotificationUiCopy {
   }) {
     if (filteredCount == historyCount) {
       return isEn
-          ? '$historyCount total · $unreadCount unread · Search, filter & page · Page $page of $totalPages · $pageSize per page'
-          : '共 $historyCount 条 · 未读 $unreadCount 条 · 支持搜索、筛选和分页浏览 · 第 $page / $totalPages 页 · 每页 $pageSize 条';
+          ? '$historyCount total · $unreadCount unread · Page $page/$totalPages'
+          : '共 $historyCount 条 · 未读 $unreadCount 条 · 第 $page/$totalPages 页';
     }
     return isEn
-        ? '$filteredCount of $historyCount filtered · $unreadCount unread · Page $page of $totalPages'
-        : '已筛出 $filteredCount / $historyCount 条 · 未读 $unreadCount 条 · 第 $page / $totalPages 页';
+        ? '$filteredCount/$historyCount shown · $unreadCount unread · Page $page/$totalPages'
+        : '筛选 $filteredCount/$historyCount 条 · 未读 $unreadCount 条 · 第 $page/$totalPages 页';
   }
 
   static String get badgeRead => isEn ? 'Read' : '已读';
@@ -355,8 +355,8 @@ class NotificationUiCopy {
   // ---------------------------------------------------------------------------
   static String get settingsTitle => isEn ? 'Notification Settings' : '通知设置';
   static String get settingsHeroSubtitle => isEn
-      ? 'System permissions, reminder times, ringtones, and log retention'
-      : '系统权限、提醒时间、铃声和通知记录保留';
+      ? 'Permissions, reminders, sounds & history'
+      : '权限、提醒方式、铃声与记录';
   static String get sectionSystem => isEn ? 'System Notifications' : '系统通知';
   static String get permissionGrantedSubtitle =>
       isEn ? 'Notification permission is enabled' : '通知权限已开启';
@@ -379,28 +379,26 @@ class NotificationUiCopy {
   static String get healthCheckingSubtitle => isEn
       ? 'Checking system permissions and notification channels'
       : '正在检查系统权限与通知渠道';
-  static String get healthIntroSubtitle => isEn
-      ? 'Review system notifications and alarm delivery issues'
-      : '用于排查系统通知和闹钟异常';
+  static String get healthIntroSubtitle =>
+      isEn ? 'Diagnose notification and alarm issues' : '排查通知与闹钟异常';
   static String get refreshActionShort => isEn ? 'Refresh' : '刷新';
   static String get healthCheckFailed => isEn ? 'Check failed' : '检测失败';
   static String get sendTestNowTitle =>
       isEn ? 'Send test notification now' : '立即发送测试通知';
-  static String get sendTestNowSubtitle => isEn
-      ? 'Verify that the standard notification channel is visible and can play sound'
-      : '验证普通通知渠道是否可见、可响铃';
+  static String get sendTestNowSubtitle =>
+      isEn ? 'Test standard notification & sound' : '测试普通通知与响铃';
   static String lastTestSubtitle(String formatted) =>
       isEn ? 'Last test $formatted' : '上次测试 $formatted';
   static String get strongTestTitle =>
       isEn ? 'Test strong reminder sound' : '测试强提醒铃声';
   static String get strongTestSubtitle => isEn
-      ? 'Verify alarm reminders, built-in sounds, stop actions, system alarm volume, and Do Not Disturb behavior. This may ring.'
-      : '验证闹钟提醒、内置铃声和通知停止按钮，同时检查系统闹钟音量和勿扰影响，可能会响铃';
+      ? 'Tests alarm ringing & dismiss buttons (may ring).'
+      : '测试闹钟铃声与停止按钮（可能响铃）';
   static String get troubleshootingSettingsTitle =>
       isEn ? 'Troubleshooting settings' : '疑难设置入口';
   static String get troubleshootingSettingsSubtitle => isEn
-      ? 'If the launcher cannot open vendor controls directly, review each check above first.'
-      : '系统无法直达厂商开关时再打开应用页；先按上方检查项逐项确认';
+      ? 'Open app info if vendor settings fail.'
+      : '无法直达开关时再打开应用页';
   static String get scheduledRemindersTitle =>
       isEn ? 'Scheduled reminders' : '已调度提醒';
   static String get scheduledRemindersLoading =>
@@ -610,54 +608,48 @@ class NotificationUiCopy {
   static String get channelFallbackTitle =>
       isEn ? 'Alarm Fallback Channel' : '闹钟降级兜底';
   static String get channelFallbackSubtitle => isEn
-      ? 'Falls back to standard reminders if alarm or built-in ringtone fails; if standard channel is muted, fallback may be silent'
-      : '强提醒或内置铃声注册失败时会改用普通提醒；普通提醒渠道静音，兜底也可能无声';
+      ? 'Used when alarm or built-in ringtone fails.'
+      : '强提醒失败时降级为普通通知';
   static String get channelStatusTitle =>
       isEn ? 'Built-in Ringtone Status Channel' : '内置铃声状态渠道';
-  static String get channelStatusSubtitle => isEn
-      ? 'Check if built-in ringtone foreground status notification is muted or blocked'
-      : '检查内置铃声前台状态通知是否被静音或屏蔽';
+  static String get channelStatusSubtitle =>
+      isEn ? 'Checks foreground ringtone status channel' : '检查内置铃声前台状态通知';
 
   static String get testNowTitle =>
       isEn ? 'Send Test Notification Now' : '立即发送测试通知';
-  static String get testNowSubtitle => isEn
-      ? 'Verify standard notification channel visibility and sound'
-      : '验证普通通知渠道是否可见、可响铃';
+  static String get testNowSubtitle =>
+      isEn ? 'Test standard notification & sound' : '测试普通通知与响铃';
   static String get testScheduledPushTitle =>
       isEn ? 'Standard Timed Test in 1 Min' : '1 分钟后普通定时';
-  static String get testScheduledPushSubtitle => isEn
-      ? 'Verify system scheduling pipeline; should receive a standard notification at trigger time'
-      : '验证系统定时调度链路，到点应收到普通通知';
+  static String get testScheduledPushSubtitle =>
+      isEn ? 'Tests standard scheduled notification' : '测试普通定时通知';
   static String get testScheduledPopupTitle =>
       isEn ? 'Pop-up Test in 1 Min' : '1 分钟后弹出测试';
   static String get testScheduledPopupSubtitle => isEn
-      ? 'Verifies in-app foreground pop-up only; background and lock screen do not trigger fallback'
-      : '仅验证应用前台弹窗；后台和锁屏不触发兜底通知';
+      ? 'Foreground pop-up only; no background fallback'
+      : '仅测前台弹窗，后台不触发兜底';
   static String get testScheduledPopupFallbackTitle =>
       isEn ? 'Pop-up + Fallback in 1 Min' : '1 分钟后弹出+通知兜底';
   static String get testScheduledPopupFallbackSubtitle => isEn
-      ? 'Simulates realistic pop-up; shows pop-up in foreground, standard notification in background'
-      : '模拟真实弹出提醒；前台弹框，后台或锁屏走普通通知';
+      ? 'Pop-up in foreground; notification in background'
+      : '前台弹窗，后台或锁屏发普通通知';
   static String get testScheduledAlarmTitle =>
       isEn ? 'Alarm Test in 1 Min' : '1 分钟后闹钟测试';
-  static String get testScheduledAlarmSubtitle => isEn
-      ? 'Verifies alarm ringing and notification dismiss actions without forcing full screen'
-      : '验证闹钟响铃和通知停止链路，不强制全屏遮挡';
+  static String get testScheduledAlarmSubtitle =>
+      isEn ? 'Tests alarm ringing without full screen' : '测试闹钟响铃与停止按钮';
   static String get testScheduledFullScreenTitle =>
       isEn ? 'Full-Screen Alarm in 1 Min' : '1 分钟后全屏闹钟';
   static String get testScheduledFullScreenSubtitle => isEn
-      ? 'Wakes up full screen from lock screen or background with ringing and vibration'
-      : '锁屏或后台应全屏唤起，并同时响铃震动';
+      ? 'Full-screen alarm on lock screen or background'
+      : '锁屏或后台全屏唤起并响铃震动';
   static String get testScheduledDefaultTitle =>
       isEn ? 'Default Method Test in 1 Min' : '1 分钟后默认方式';
-  static String get testScheduledDefaultSubtitle => isEn
-      ? 'Schedules a test using the currently active daily reminder method'
-      : '按每日提醒里当前启用的提醒方式注册一次测试';
+  static String get testScheduledDefaultSubtitle =>
+      isEn ? 'Uses active daily reminder method' : '按当前每日提醒方式测试';
   static String get testStrongRingtoneTitle =>
       isEn ? 'Test Strong Reminder Sound' : '测试强提醒铃声';
-  static String get testStrongRingtoneSubtitle => isEn
-      ? 'Verify alarm reminders, built-in sounds, and notification dismiss buttons'
-      : '验证闹钟提醒、内置铃声和通知停止按钮';
+  static String get testStrongRingtoneSubtitle =>
+      isEn ? 'Tests alarm ringing & dismiss buttons' : '测试闹钟铃声与停止按钮';
 
   static String get pendingPushTitle =>
       isEn ? 'Scheduled Standard Reminders' : '已调度普通提醒';
@@ -686,9 +678,8 @@ class NotificationUiCopy {
   static String get viewAction => isEn ? 'View' : '查看';
 
   static String get sectionShortcuts => isEn ? 'Reminder Shortcuts' : '提醒入口';
-  static String get sectionShortcutsSubtitle => isEn
-      ? 'Controls notification shortcuts and history retention'
-      : '控制由通知触发的快捷记录和历史保留';
+  static String get sectionShortcutsSubtitle =>
+      isEn ? 'Notification actions and history limit' : '通知快捷操作与历史保留';
   static String get historyRetentionTitle =>
       isEn ? 'Notification History Retention' : '通知记录保留';
   static String historyRetentionSaved(int count) =>
@@ -700,8 +691,8 @@ class NotificationUiCopy {
       ? 'Limit saved, but old records could not be cleaned up. Retry to finish.'
       : '保留数量已保存，旧记录暂未清理，请重试完成。';
   static String historyRetentionSubtitle(int limit) => isEn
-      ? 'Retain up to $limit notifications. Lower values trim older logs.'
-      : '最多保留 $limit 条历史，调低后会裁剪旧记录';
+      ? 'Up to $limit logs; lowering trims older ones.'
+      : '最多保留 $limit 条，调低将清理旧记录';
   static String historyRetentionItem(int count) =>
       isEn ? '$count items' : '$count 条';
 
@@ -1008,47 +999,41 @@ class NotificationUiCopy {
   static String queueStateSummary(String stateName) {
     if (!isEn) {
       return switch (stateName) {
-        'queued' =>
-          '系统待触发表示这条提醒登记的有效通知或闹钟编号组还能在系统待触发列表里查到。它不是“保证会响”，只是确认应用已经把系统通道交给系统；实际弹出还受通知权限、精准闹钟、全屏提醒和后台限制影响。',
-        'partial' =>
-          '部分待触发表示这条提醒只有一部分规则仍能在系统待触发列表里查到。多提醒时间、重复规则或闹钟兜底可能只注册成功了一部分，需要重新保存对应提醒来补齐。',
-        'missing' =>
-          '需重新保存表示应用注册表里还有这条提醒，但系统待触发列表已经查不到对应编号。常见原因是提醒时间已过、权限关闭、系统清理后台任务，或登录切号后的提醒重放尚未完成。',
-        _ =>
-          '待确认表示系统待触发列表读取失败，或这条提醒只有应用内弹出、邮件等不完全进入系统队列的通道。应用内弹出只在前台运行时展示，后台和锁屏要看普通通知或闹钟兜底。',
+        'queued' => '已提交系统队列；实际触发仍依赖权限与后台设置。',
+        'partial' => '仅部分规则进入系统队列，建议重新保存。',
+        'missing' => '系统队列中无记录，可能已过期、权限变更或被系统清理。',
+        _ => '暂未读取到系统队列，或仅使用前台弹窗/邮件通道。',
       };
     }
     return switch (stateName) {
       'queued' =>
-        'Queued in system indicates the valid notification or alarm IDs are present in the system trigger queue. This confirms delivery to the system, but ringing remains subject to notification permissions, exact alarms, full-screen display, and background restrictions.',
+        'Found in system queue. Delivery still depends on permissions and background rules.',
       'partial' =>
-        'Partially queued indicates only part of the scheduled reminder rules were found in the system queue. Multiple reminder times, repeat rules, or alarm fallbacks may have partially failed. Resaving the item is recommended.',
+        'Only part of this reminder is queued. Resave to repair missing triggers.',
       'missing' =>
-        'Needs resaving indicates the reminder is in the app registry but absent from the system queue. Common causes include expired trigger times, revoked permissions, system background task pruning, or incomplete account replay.',
+        'Missing from system queue; may have expired, lost permission, or been cleared.',
       _ =>
-        'Unconfirmed indicates the system queue could not be read, or the reminder uses in-app pop-ups or email that do not fully enter the local system queue. In-app pop-ups only display while the app is in the foreground.',
+        'System queue unavailable, or uses foreground pop-up / email only.',
     };
   }
 
   static String queueStateActionHint(String stateName) {
     if (!isEn) {
       return switch (stateName) {
-        'queued' => '不用重复保存。若到点没响，优先检查通知权限、渠道声音、精准闹钟和全屏提醒权限。',
-        'partial' => '打开对应事项重新保存提醒；如果是多提醒时间，请逐个确认时间和提醒方式。',
-        'missing' =>
-          '若仍需要提醒，打开对应事项，把提醒时间调整到未来后重新保存；若提醒已过期且不再需要，可忽略或删除提醒。保存前先确认通知权限、精准闹钟和全屏提醒权限已经开启。',
-        _ => '应用内弹出需要保持应用前台；需要后台或锁屏触发时，请选择普通通知或闹钟提醒。',
+        'queued' => '无需重存；若未响，检查通知、渠道声音与精准闹钟权限。',
+        'partial' => '打开对应事项重新保存，并确认各时间段提醒设置。',
+        'missing' => '若仍需提醒，检查权限后调整时间并重新保存。',
+        _ => '应用内弹出仅前台有效；后台或锁屏请用普通通知或闹钟。',
       };
     }
     return switch (stateName) {
       'queued' =>
-        'No need to resave. If it does not ring at trigger time, check notification permissions, channel sound, exact alarms, and full-screen intents.',
-      'partial' =>
-        'Open the item and resave the reminder. For multiple reminder times, confirm each time and reminder method.',
+        'No need to resave. If silent, check permissions, channel sound, and exact alarms.',
+      'partial' => 'Open the item and resave, verifying each scheduled time.',
       'missing' =>
-        'If still needed, open the item, set the time to the future, and resave. Verify notification permissions, exact alarms, and full-screen permissions beforehand.',
+        'Check permissions, update to a future time, and resave if still needed.',
       _ =>
-        'In-app pop-ups require the app to stay in the foreground. Select standard notifications or alarms if background or lock-screen triggers are needed.',
+        'Pop-ups work in foreground only; use notifications or alarms for background.',
     };
   }
 
@@ -1060,32 +1045,32 @@ class NotificationUiCopy {
   }) {
     if (!isEn) {
       if (isLoading) {
-        return '正在读取系统待触发队列，结果出来前先标记为“待确认”。';
+        return '正在读取系统队列…';
       }
       if (isFailed) {
-        return '系统待触发队列读取失败，暂时不能判断系统是否还保留这些提醒；请检查通知/闹钟权限后重试。';
+        return '系统队列读取失败，请检查权限后重试。';
       }
       if (missingCount > 0 && partialCount > 0) {
-        return '$missingCount 条提醒在系统队列中查不到，$partialCount 条只确认到一部分；请优先重新保存查不到的提醒。';
+        return '$missingCount 条需重新保存，$partialCount 条仅部分确认。';
       }
       if (missingCount > 0) {
-        return '$missingCount 条提醒在系统队列中查不到，需要打开对应事项重新保存。';
+        return '$missingCount 条在系统队列中缺失，请打开对应事项重新保存。';
       }
-      return '$partialCount 条提醒只确认到一部分，多提醒时间或闹钟兜底可能没有全部注册成功。';
+      return '$partialCount 条仅部分确认，建议打开对应事项重新保存。';
     }
     if (isLoading) {
-      return 'Reading system pending queue; marked as "Unconfirmed" until resolved.';
+      return 'Checking system trigger queue…';
     }
     if (isFailed) {
-      return 'Failed to read system queue. Unable to verify system reminders. Please check notification and alarm permissions.';
+      return 'Could not read system queue. Check permissions and retry.';
     }
     if (missingCount > 0 && partialCount > 0) {
-      return '$missingCount reminders not found in system queue, $partialCount partially confirmed. Please resave missing reminders first.';
+      return '$missingCount missing, $partialCount partially queued. Resave missing items first.';
     }
     if (missingCount > 0) {
-      return '$missingCount reminders not found in system queue. Open the items and resave them.';
+      return '$missingCount reminder(s) missing from system queue; open and resave.';
     }
-    return '$partialCount reminders partially confirmed. Multiple reminder times or alarm fallbacks may not all be registered.';
+    return '$partialCount reminder(s) partially queued; open and resave.';
   }
 
   static String registeredStatusHint({
@@ -1098,50 +1083,39 @@ class NotificationUiCopy {
     if (!isEn) {
       if (accountBoundaryPending) {
         return accountIsAvailable
-            ? '账号数据已变更，请刷新提醒注册状态。'
-            : '账号数据暂不可用，完成账号切换后再查看提醒。';
+            ? '账号已切换，请刷新状态。'
+            : '账号切换中，请稍候查看。';
       }
       if (snapshotFailed) {
-        return '读取提醒注册状态失败，可点击右上角或下方按钮重试。';
+        return '读取失败，请点击重试。';
       }
-      final missingHint = missingCount > 0
-          ? ' 另有 $missingCount 条需重新保存，已放在“全部”和“需重新保存”里。'
-          : '';
+      final missingHint = missingCount > 0 ? ' 另有 $missingCount 条需重新保存。' : '';
       return switch (filterName) {
-        'current' =>
-          '当前列表默认显示待触发/待确认的提醒。此状态反映系统队列记录或当前可确认情况；实际触发还取决于通知权限、闹钟权限和系统后台限制。$missingHint',
-        'all' =>
-          '全部显示提醒调度器登记的规则，也包括系统队列中查不到、需要重新保存的提醒。系统待触发=已交给系统；部分待触发=只确认到一部分；待确认=应用内/邮件或读取失败。',
-        'queued' => '系统待触发：通知或闹钟有效编号组仍在系统待触发列表里，但是否响铃还取决于系统权限和渠道设置。',
-        'partial' => '部分待触发：只确认到一部分提醒规则，多提醒时间或闹钟兜底可能只注册成功一部分，建议重新保存。',
-        'missing' => '需重新保存：应用注册表有记录，但系统待触发列表查不到；仍需要提醒时请调整到未来时间后重新保存。',
-        _ => '待确认：系统列表读取失败，或只有应用内弹出/邮件等通道；应用内弹出只在前台运行时展示。',
+        'current' => '默认显示待触发与待确认提醒。$missingHint',
+        'all' => '显示全部已登记提醒；系统待触发=已入队，部分待触发=部分入队，待确认=仅前台或读取失败。',
+        'queued' => '已提交系统队列；实际触发仍依赖权限与渠道设置。',
+        'partial' => '仅部分规则入队，建议重新保存。',
+        'missing' => '系统队列缺失，请调整到未来时间后重新保存。',
+        _ => '读取失败，或仅限前台弹窗/邮件通道。',
       };
     }
     if (accountBoundaryPending) {
       return accountIsAvailable
-          ? 'Account data changed. Please refresh reminder registration status.'
-          : 'Account data temporarily unavailable. Please finish account switch.';
+          ? 'Account changed; please refresh status.'
+          : 'Account switch in progress.';
     }
     if (snapshotFailed) {
-      return 'Failed to load reminder registration status. Tap refresh or the button below to retry.';
+      return 'Failed to load status; tap retry.';
     }
-    final missingHint = missingCount > 0
-        ? ' $missingCount more need resaving, listed under "All" and "Needs resaving".'
-        : '';
+    final missingHint = missingCount > 0 ? ' $missingCount need resaving.' : '';
     return switch (filterName) {
-      'current' =>
-        'Shows reminders pending trigger or confirmation by default. This reflects system queue records or current confirmed state. Actual delivery depends on notification, alarm, and background restrictions.$missingHint',
-      'all' =>
-        'Shows all rules in the reminder scheduler, including those missing from the system queue that need resaving. Queued = handed to system; Partially queued = partial match; Unconfirmed = in-app/email or probe failure.',
+      'current' => 'Pending and unconfirmed reminders.$missingHint',
+      'all' => 'All registered reminders (Queued, Partial, Unconfirmed).',
       'queued' =>
-        'Queued in system: Notification or alarm IDs are present in system queue. Sounding depends on permissions and channel settings.',
-      'partial' =>
-        'Partially queued: Only part of reminder rules confirmed. Multiple times or alarm fallback may have succeeded partially. Resaving recommended.',
-      'missing' =>
-        'Needs resaving: Present in registry but missing from system queue. Adjust to future time and resave if still needed.',
-      _ =>
-        'Unconfirmed: System queue probe failed or channel is in-app pop-up / email. In-app pop-ups display only while app is in foreground.',
+        'Queued in system; delivery depends on permissions and channel settings.',
+      'partial' => 'Partially queued; resaving is recommended.',
+      'missing' => 'Missing from system queue; adjust to future time and resave.',
+      _ => 'Queue probe failed, or foreground pop-up / email only.',
     };
   }
 
@@ -1289,13 +1263,13 @@ class NotificationUiCopy {
       isEn ? 'Standard notification' : '普通通知';
   static String get channelPopUp => isEn ? 'Pop-up' : '弹出框';
   static String get channelPopUpExplanation => isEn
-      ? 'In-app pop-ups only display while the app is in the foreground and do not enter the system queue; background or lock screen requires standard notifications or alarm fallbacks.'
-      : '应用内弹出只在应用前台运行时展示，不完全进入系统待触发队列；后台或锁屏需要普通通知或闹钟兜底。';
+      ? 'Displays in foreground only; does not enter system queue.'
+      : '仅前台运行时弹出，不进入系统队列。';
   static String get channelAlarm => isEn ? 'Alarm' : '闹钟';
   static String get channelEmail => isEn ? 'Email' : '邮件';
   static String get channelEmailExplanation => isEn
-      ? 'Email reminders do not enter the local device system queue; presence in app registry only.'
-      : '邮件提醒不进入本机系统待触发队列，这里只能确认应用注册表仍有记录。';
+      ? 'Email reminders are sent from the server, not the device queue.'
+      : '邮件提醒由服务端发送，不进入本机队列。';
 
   static String systemChannelExplanation({
     required List<int> matchedIds,
@@ -1306,52 +1280,50 @@ class NotificationUiCopy {
   }) {
     if (!isEn) {
       if (probeStateName == 'loading') {
-        return '正在读取系统待触发列表。$suffix';
+        return '正在读取系统队列。$suffix';
       }
       if (probeStateName == 'failed') {
-        return '系统待触发列表读取失败，不能确认这条提醒是否仍在系统队列中。$suffix';
+        return '系统队列读取失败。$suffix';
       }
       if (matchedIds.isEmpty) {
-        return '系统队列没有查到这条提醒，若仍需要提醒，请调整到未来时间后重新保存。$suffix';
+        return '系统队列无记录，请调整时间后重存。$suffix';
       }
       if (acceptedBySystemQueue) {
-        if (missingIds.isEmpty) {
-          return '系统队列已命中这条提醒的有效编号组。$suffix';
-        }
-        return '系统队列已命中这条提醒的有效编号组；未命中的登记编号多为重复规则、闹钟兜底或旧版兼容编号，不单独代表失效。$suffix';
+        return missingIds.isEmpty
+            ? '已命中系统队列。$suffix'
+            : '有效规则已命中系统队列。$suffix';
       }
       if (missingIds.isEmpty) {
-        return '系统队列已命中这条提醒的登记编号。$suffix';
+        return '已命中全部登记编号。$suffix';
       }
-      return '系统队列只查到一部分规则；注册表无法进一步拆分缺失规则属于哪次提醒，建议重新保存对应提醒。$suffix';
+      return '仅命中部分规则，建议重存。$suffix';
     }
     if (probeStateName == 'loading') {
-      return 'Reading system pending queue. $suffix';
+      return 'Reading system queue. $suffix';
     }
     if (probeStateName == 'failed') {
-      return 'Failed to read system queue; cannot confirm if this reminder remains in the system queue. $suffix';
+      return 'Failed to read system queue. $suffix';
     }
     if (matchedIds.isEmpty) {
-      return 'Reminder not found in system queue. If still needed, adjust time to the future and resave. $suffix';
+      return 'Not found in system queue; adjust time and resave. $suffix';
     }
     if (acceptedBySystemQueue) {
-      if (missingIds.isEmpty) {
-        return 'System queue matched the active ID group for this reminder. $suffix';
-      }
-      return 'System queue matched the active ID group for this reminder; unhit registered IDs are likely repeat rules, alarm fallbacks, or legacy compatibility IDs. $suffix';
+      return missingIds.isEmpty
+          ? 'Matched in system queue. $suffix'
+          : 'Active rules matched in system queue. $suffix';
     }
     if (missingIds.isEmpty) {
-      return 'System queue matched all registered IDs for this reminder. $suffix';
+      return 'Matched all registered IDs. $suffix';
     }
-    return 'System queue matched only part of the rules; resaving this reminder is recommended. $suffix';
+    return 'Partially matched; resaving recommended. $suffix';
   }
 
   static String get channelPushSuffix => isEn
-      ? 'Requires system notification permission and active channels. Queued only confirms delivery to system queue.'
-      : '需要系统通知权限和通知渠道正常开启；系统待触发只表示已交给系统队列。';
+      ? 'Requires notification permission and active channel.'
+      : '需开启通知权限与渠道。';
   static String get channelAlarmSuffix => isEn
-      ? 'Requires notification, exact alarm, and full-screen permissions; lock screen display is subject to system background restrictions.'
-      : '需要通知权限、精准闹钟和全屏提醒权限；锁屏弹出还受系统后台限制影响。';
+      ? 'Requires notification, exact alarm, and full-screen permissions.'
+      : '需开启通知、精准闹钟与全屏权限。';
 
   static String registeredReminderTypeLabel(String objectType) {
     if (!isEn) {
@@ -1399,9 +1371,8 @@ class NotificationUiCopy {
   // 报告推送设置 (Report Reminders Section)
   static String get reportRemindersTitle =>
       isEn ? 'Report Notifications' : '报告推送';
-  static String get reportRemindersSubtitle => isEn
-      ? 'Review your daily, weekly, monthly and annual reports'
-      : '按你的节奏提醒查看每日复盘、周报、月报和年报';
+  static String get reportRemindersSubtitle =>
+      isEn ? 'Daily, weekly, monthly & annual digests' : '定时推送日报、周报、月报与年报';
   static String get reportDailyTitle => isEn ? 'Daily Review' : '每日效率复盘';
   static String get reportWeeklyTitle => isEn ? 'Weekly Report' : '每周效率周报';
   static String get reportMonthlyTitle => isEn ? 'Monthly Report' : '每月成长月报';
@@ -1438,8 +1409,8 @@ class NotificationUiCopy {
   static String reportPickerTitle(String title) =>
       isEn ? '$title Notification Time' : '$title推送时间';
   static String get reportPickerSubtitle => isEn
-      ? 'Updating will reschedule the next report notification'
-      : '修改后会重排下一次报告通知';
+      ? 'Updates the next scheduled report time'
+      : '修改后将重排下次推送';
 
   static String monthChipLabel(int month) => isEn ? 'Month $month' : '$month 月';
   static String dayChipLabel(int day) => isEn ? 'Day $day' : '$day 日';

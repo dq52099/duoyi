@@ -92,7 +92,6 @@ class _SharedTextImportSheetState extends State<SharedTextImportSheet> {
         I18n.current == AppLocale.en ||
         I18n.localeListenable.value == AppLocale.en;
     final title = isEn ? 'Import shared text' : '导入分享文本';
-    final subtitle = isEn ? 'Choose where to save' : '选择保存位置';
     final createTaskLabel = isEn ? 'Create task' : '创建待办';
     final saveNoteLabel = isEn ? 'Save note' : '保存笔记';
     final cancelLabel = I18n.tr('action.cancel');
@@ -105,8 +104,8 @@ class _SharedTextImportSheetState extends State<SharedTextImportSheet> {
 
     return AppModalSheet(
       title: title,
-      subtitle: subtitle,
-      actions: [
+      maxWidth: 480,
+      leadingActions: [
         TextButton(
           key: const ValueKey('shared_text_import_cancel_button'),
           onPressed: () => _choose(null),
@@ -116,6 +115,8 @@ class _SharedTextImportSheetState extends State<SharedTextImportSheet> {
             overflow: TextOverflow.ellipsis,
           ),
         ),
+      ],
+      actions: [
         OutlinedButton(
           key: const ValueKey('shared_text_import_note_button'),
           onPressed: () => _choose(SharedTextImportChoice.note),

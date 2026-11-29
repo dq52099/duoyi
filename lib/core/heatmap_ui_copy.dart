@@ -19,17 +19,17 @@ class HeatmapUiCopy {
   String get habitGroups => _en ? 'Habit groups' : '习惯分组';
   String get activityTitle => _en ? 'Activity · last 52 weeks' : '近 52 周活动';
   String get activitySubtitle => _en
-      ? 'Daily activity from tasks, habits, focus, time logs and diary entries'
-      : '汇总待办、习惯、专注、时间足迹和日记的每日活跃度';
+      ? 'Combined tasks, habits, focus, time logs & diary'
+      : '汇总待办、习惯、专注、足迹与日记';
   String get activityHint => _en
-      ? 'More saturated cells show higher weighted activity, from 0 to 5.'
-      : '颜色越鲜明，加权活跃等级越高（0–5 级）。';
+      ? 'Darker cells mean higher activity (0–5).'
+      : '颜色越深表示越活跃（0–5 级）';
   String get progressHint => _en
-      ? 'Progress levels run from 0 to 5; flexible habits use their period’s progress.'
-      : '按目标进度分为 0–5 级，弹性习惯按整周或整月计算。';
+      ? 'Goal completion levels (0–5).'
+      : '按目标完成度分级（0–5 级）';
   String get inspectHint => _en
-      ? 'Select a day to inspect it. Use arrow keys to move between days.'
-      : '选择日期查看详情，方向键可切换日期。';
+      ? 'Select a day for details (arrow keys work).'
+      : '点击查看详情（支持方向键切换）';
   String get moodHint => _en ? 'Each color represents a mood.' : '每种颜色代表一种心情。';
   String get emptyProgress => _en ? 'No check-ins in this period' : '此周期暂无打卡记录';
   String get emptyActivity =>

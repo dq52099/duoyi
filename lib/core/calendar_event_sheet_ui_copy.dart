@@ -20,9 +20,8 @@ class CalendarEventSheetUiCopy {
 
   static String get eventTitleLabel => isEn ? 'Event title' : '日程标题';
   static String get allDay => isEn ? 'All-day' : '全天';
-  static String get allDaySubtitle => isEn
-      ? 'Suitable for holidays, trips, birthdays, etc.'
-      : '适合假期、出差、生日等跨天安排';
+  static String get allDaySubtitle =>
+      isEn ? 'Holidays, trips, birthdays, etc.' : '假期、出差、生日等';
   static String get startDate => isEn ? 'Start date' : '开始日期';
   static String get endDate => isEn ? 'End date' : '结束日期';
   static String get startTime => isEn ? 'Start time' : '开始时间';
@@ -77,20 +76,19 @@ class CalendarEventSheetUiCopy {
 
   static String get adjustDurationTitle => isEn ? 'Adjust duration' : '调整时长';
   static String get adjustDurationSubtitle =>
-      isEn ? 'Keep start time, adjust end time quickly' : '保留开始时间，快速调整结束时间';
+      isEn ? 'Keep start time, adjust end' : '保留开始时间，调整结束时间';
 
   static String durationOption(int minutes) =>
       isEn ? '$minutes min' : '$minutes 分钟';
 
   static String get adjustStartTimeTitle =>
       isEn ? 'Adjust start time' : '调整开始时间';
-  static String get adjustStartTimeSubtitle => isEn
-      ? 'Keep current date and duration, update end time'
-      : '保留当前日期和时长，自动更新结束时间';
+  static String get adjustStartTimeSubtitle =>
+      isEn ? 'Keep duration, shift end time' : '保持时长，同步更新结束时间';
 
   static String get adjustDueTimeTitle => isEn ? 'Adjust time' : '调整时间';
   static String get adjustDueTimeSubtitle =>
-      isEn ? 'Keep current date, only adjust due time' : '保留当前日期，只调整当天截止时间';
+      isEn ? 'Adjust due time on same date' : '仅调整当天截止时间';
 
   static String get todoSavingBusy =>
       isEn ? 'Task is saving, please try again later' : '待办正在保存中，请稍后重试';

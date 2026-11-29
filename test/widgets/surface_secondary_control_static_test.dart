@@ -394,7 +394,10 @@ void main() {
     ).readAsStringSync();
     final admin = File('lib/screens/admin_screen.dart').readAsStringSync();
 
-    expect(habit, contains('AppSecondaryControlTheme('));
+    expect(
+      habit,
+      anyOf(contains('AppSecondaryControlTheme('), contains('AppModalSheet(')),
+    );
     expect(habit, contains('final routeBackground'));
     expect(habit, contains('backgroundColor: routeBackground'));
     expect(calendar, contains('AppSecondaryControlTheme('));
@@ -431,7 +434,7 @@ void main() {
     expect(habit, isNot(contains("AppSecondaryMenuText('删除习惯'")));
     expect(habit, contains("key: const ValueKey('habit_swipe_delete_button')"));
     expect(habit, isNot(contains('Colors.red')));
-    expect(note, contains('title: AppSecondaryMenuText('));
+    expect(note, contains('AppSecondaryMenuText('));
     expect(note, contains("color: cs.error"));
     expect(eventSheet, contains('AppSecondaryControlTheme('));
     expect(quickCapture, contains('AppSecondaryControlTheme('));

@@ -148,12 +148,12 @@ void main() {
     I18n.setLocale(AppLocale.zh);
     final warning = TodoBoardUiCopy.syncNoticeWarning('未登录云同步账号。');
     expect(warning, isNot(contains('。。')));
-    expect(warning, contains('未登录云同步账号。恢复网络'));
+    expect(warning, contains('未登录云同步账号。将自动重试'));
 
     I18n.setLocale(AppLocale.en);
     final enError = TodoBoardUiCopy.syncNoticeError('Timed out.');
     expect(enError, isNot(contains('..')));
-    expect(enError, contains('Timed out. It will retry'));
+    expect(enError, contains('Timed out. Will retry'));
   });
 
   test('AlmanacLocaleFormat uses non-breaking ellipsis', () {

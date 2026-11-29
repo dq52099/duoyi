@@ -249,7 +249,6 @@ class _CountdownScreenState extends State<CountdownScreen> {
                   const SizedBox(height: 12),
                   AppSectionHeader(
                     title: I18n.tr('countdown.list.title'),
-                    subtitle: I18n.tr('countdown.list.subtitle'),
                     padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
                   ),
                   ...items.map((item) {
@@ -592,6 +591,7 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
       minute: _remindTime.minute,
     );
     return AppModalSheet(
+      maxWidth: 620,
       leadingActions: widget.showDelete
           ? [
               TextButton.icon(

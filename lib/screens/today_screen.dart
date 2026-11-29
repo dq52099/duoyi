@@ -600,7 +600,6 @@ class TodayScreen extends StatelessWidget
                 ? _TodayEmptyActionSlot(
                     icon: Icons.flag_circle_outlined,
                     title: I18n.tr('goal.new'),
-                    subtitle: I18n.tr('today.goal.create.subtitle'),
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const GoalEditScreen()),
@@ -690,20 +689,20 @@ class TodayScreen extends StatelessWidget
               isUltraNarrow ? 4 : 12,
               112,
             ),
-            children: [
+              children: [
               almanacCard,
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
               productivityCard,
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               metricsGrid(desktop: false),
 
               const SizedBox(height: 10),
 
               todosSection(),
-              const SizedBox(height: 10),
               _QuoteCard(),
+              const SizedBox(height: 10),
               ?reminder,
               ?courses,
               ?anniversaries,
@@ -722,42 +721,39 @@ class TodayScreen extends StatelessWidget
     VoidCallback? onMore,
     String? actionLabel,
   }) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: AppSurfaceCard(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Builder(
-              builder: (context) {
-                final theme = Theme.of(context);
-                final cs = theme.colorScheme;
-                return AppSectionHeader(
-                  title: title,
-                  subtitle: subtitle,
-                  actionLabel: onMore == null
-                      ? null
-                      : actionLabel ?? I18n.tr('today.view'),
-                  onAction: onMore,
-                  padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
-                  titleStyle: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 14,
-                    height: 1.25,
-                    fontWeight: FontWeight.normal,
-                    color: cs.onSurface,
-                  ),
-                  actionTextStyle: theme.textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.normal,
-                  ),
-                );
-              },
-            ),
-            child,
-            const SizedBox(height: 4),
-          ],
-        ),
+    return AppSurfaceCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Builder(
+            builder: (context) {
+              final theme = Theme.of(context);
+              final cs = theme.colorScheme;
+              return AppSectionHeader(
+                title: title,
+                subtitle: subtitle,
+                actionLabel: onMore == null
+                    ? null
+                    : actionLabel ?? I18n.tr('today.view'),
+                onAction: onMore,
+                padding: const EdgeInsets.fromLTRB(16, 10, 12, 4),
+                titleStyle: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14,
+                  height: 1.25,
+                  fontWeight: FontWeight.normal,
+                  color: cs.onSurface,
+                ),
+                actionTextStyle: theme.textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.normal,
+                ),
+              );
+            },
+          ),
+          child,
+          const SizedBox(height: 4),
+        ],
       ),
     );
   }
@@ -1631,7 +1627,7 @@ class _TodayAlmanacCard extends StatelessWidget {
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: muted,
                           fontSize: 12.5,
-                          height: 1.2,
+                          height: 1.3,
                         ),
                       );
                       final lunarTitle = Text(
@@ -1648,7 +1644,7 @@ class _TodayAlmanacCard extends StatelessWidget {
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: foreground,
                           fontSize: 16,
-                          height: 1.25,
+                          height: 1.32,
                           fontWeight: FontWeight.normal,
                         ),
                       );
@@ -2203,11 +2199,13 @@ class _TodayProductivityCard extends StatelessWidget {
     final headingStyle =
         (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
           fontSize: 16,
+          height: 1.3,
           fontWeight: FontWeight.normal,
         );
     final trendStyle = TextStyle(fontSize: 12, color: trendColor);
     final subtitleStyle = TextStyle(
       fontSize: 12,
+      height: 1.35,
       color: cs.onSurface.withValues(alpha: 0.58),
     );
 
@@ -2304,7 +2302,7 @@ class _TodayProductivityCard extends StatelessWidget {
 
     return AppSurfaceCard(
       onTap: onTap,
-      margin: const EdgeInsets.only(bottom: 2),
+      margin: EdgeInsets.zero,
       padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
       gradient: LinearGradient(
         begin: Alignment.topLeft,
@@ -2637,13 +2635,13 @@ class _TodayTodoEmptyState extends StatelessWidget {
 class _TodayEmptyActionSlot extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final VoidCallback onTap;
 
   const _TodayEmptyActionSlot({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.onTap,
   });
 
@@ -2705,16 +2703,20 @@ class _TodayEmptyActionSlot extends StatelessWidget {
             fontWeight: FontWeight.normal,
           ),
         );
-        final subtitleText = Text(
-          subtitle,
-          maxLines: stackContent ? null : 2,
-          softWrap: true,
-          overflow: stackContent ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: cs.onSurfaceVariant,
-            height: 1.25,
-          ),
-        );
+        final hasSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
+        final subtitleText = hasSubtitle
+            ? Text(
+                subtitle!,
+                maxLines: stackContent ? null : 2,
+                softWrap: true,
+                overflow:
+                    stackContent ? TextOverflow.visible : TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  height: 1.25,
+                ),
+              )
+            : null;
 
         return Padding(
           padding: EdgeInsets.fromLTRB(leftPadding, 0, rightPadding, 10),
@@ -2748,8 +2750,10 @@ class _TodayEmptyActionSlot extends StatelessWidget {
                               ),
                             const SizedBox(height: 10),
                             titleText,
-                            const SizedBox(height: 3),
-                            subtitleText,
+                            if (subtitleText != null) ...[
+                              const SizedBox(height: 3),
+                              subtitleText,
+                            ],
                           ],
                         )
                       : Row(
@@ -2761,8 +2765,10 @@ class _TodayEmptyActionSlot extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   titleText,
-                                  const SizedBox(height: 3),
-                                  subtitleText,
+                                  if (subtitleText != null) ...[
+                                    const SizedBox(height: 3),
+                                    subtitleText,
+                                  ],
                                 ],
                               ),
                             ),
@@ -4955,7 +4961,7 @@ class _QuoteCardState extends State<_QuoteCard> {
     final text = DailyQuotes.at(_quoteIndex, locale: I18n.current);
     return AppSurfaceCard(
       onTap: () => setState(() => _quoteIndex = DailyQuotes.randomIndex()),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       gradient: LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
@@ -4996,7 +5002,7 @@ class _QuoteCardState extends State<_QuoteCard> {
               text,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, height: 1.55),
+              style: const TextStyle(fontSize: 13, height: 1.45),
             ),
           ),
           const SizedBox(width: 8),

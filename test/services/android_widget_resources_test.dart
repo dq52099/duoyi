@@ -4616,14 +4616,14 @@ void _expectGeneratedWidgetCopy() {
           reason: 'zh preview must retain complete localized copy for ${entry.key}');
     }
     final helpzh = <AndroidWidgetPinResult, String>{
-      AndroidWidgetPinResult.unsupported: "当前桌面不支持应用内直接添加小组件。请长按桌面空白处，从系统小组件列表添加。",
-      AndroidWidgetPinResult.unsupportedPlatform: "当前平台不支持直接添加 Android 桌面小组件。请在 Android 手机上从系统小组件列表添加多仪。",
-      AndroidWidgetPinResult.unsupportedLauncher: "当前桌面启动器未开放应用内添加，请长按桌面空白处从系统小组件列表添加。",
-      AndroidWidgetPinResult.permissionDenied: "系统未允许多仪添加桌面小组件。请在系统设置中开启权限后重试，或从系统小组件列表添加。",
-      AndroidWidgetPinResult.confirmationBlocked: "系统确认弹窗可能被拦截，请检查后台弹窗或悬浮窗权限后重试。",
-      AndroidWidgetPinResult.invalidKind: "当前小组件类型暂不支持添加，请更新应用后重试。",
-      AndroidWidgetPinResult.unavailable: "无法发起添加请求，请检查桌面权限后重试，或从系统小组件列表添加。",
-      AndroidWidgetPinResult.requested: "已发起添加请求，请在桌面系统弹窗中确认。",
+      AndroidWidgetPinResult.unsupported: "当前桌面不支持直接添加，请长按桌面从系统小组件列表添加。",
+      AndroidWidgetPinResult.unsupportedPlatform: "仅 Android 支持添加；请在手机系统小组件列表选择多仪。",
+      AndroidWidgetPinResult.unsupportedLauncher: "当前桌面未开放应用内添加，请长按桌面空白处添加。",
+      AndroidWidgetPinResult.permissionDenied: "请在系统设置开启小组件权限后重试，或从桌面小组件列表添加。",
+      AndroidWidgetPinResult.confirmationBlocked: "确认弹窗可能被拦截，请开启后台弹窗/悬浮窗权限后重试。",
+      AndroidWidgetPinResult.invalidKind: "暂不支持该小组件，请更新应用后重试。",
+      AndroidWidgetPinResult.unavailable: "暂时无法发起添加，请检查权限后重试或从桌面添加。",
+      AndroidWidgetPinResult.requested: "已发起添加，请在系统弹窗中确认。",
     };
     expect(helpzh.keys.whereType<AndroidWidgetPinResult>().toSet(), AndroidWidgetPinResult.values.toSet());
     for (final entry in helpzh.entries) {
@@ -4631,10 +4631,10 @@ void _expectGeneratedWidgetCopy() {
           reason: 'zh help must retain complete localized copy for ${entry.key}');
     }
     final confirmationzh = <AndroidWidgetPinFinalStatus, (String, String)>{
-      AndroidWidgetPinFinalStatus.invalidWidgetId: ("添加未完成", "桌面未成功创建小组件，请重试或从系统小组件列表添加。"),
-      AndroidWidgetPinFinalStatus.timeout: ("等待桌面确认", "已发起添加请求，但尚未收到系统确认。请查看桌面是否有确认弹窗，或在系统设置中检查权限。"),
-      AndroidWidgetPinFinalStatus.unavailable: ("添加异常", "桌面未返回添加结果。请重试或从系统小组件列表添加。"),
-      AndroidWidgetPinFinalStatus.success: ("已添加", "桌面小组件已添加。"),
+      AndroidWidgetPinFinalStatus.invalidWidgetId: ("添加未完成", "未能创建小组件，请重试或从桌面列表添加。"),
+      AndroidWidgetPinFinalStatus.timeout: ("等待桌面确认", "未收到桌面确认，请查看桌面弹窗或检查权限。"),
+      AndroidWidgetPinFinalStatus.unavailable: ("添加异常", "桌面未返回结果，请重试或从桌面列表添加。"),
+      AndroidWidgetPinFinalStatus.success: ("已添加", "已添加到桌面。"),
     };
     expect(confirmationzh.keys.whereType<AndroidWidgetPinFinalStatus>().toSet(), AndroidWidgetPinFinalStatus.values.toSet());
     for (final entry in confirmationzh.entries) {
@@ -4658,15 +4658,15 @@ void _expectGeneratedWidgetCopy() {
           reason: 'zh supportTitle must retain complete localized copy for ${entry.key}');
     }
     final supportMessagezh = <AndroidWidgetPinResult?, String>{
-      AndroidWidgetPinResult.unsupportedPlatform: "请在 Android 手机上通过系统小组件列表添加多仪。",
-      AndroidWidgetPinResult.unsupportedLauncher: "当前桌面启动器未开放应用内添加，请从系统小组件列表选择添加。",
-      AndroidWidgetPinResult.permissionDenied: "系统未允许多仪添加桌面小组件，请在系统设置中开启权限后重试。",
-      AndroidWidgetPinResult.confirmationBlocked: "桌面确认弹窗可能被拦截，请检查后台弹窗或悬浮窗权限后重试。",
+      AndroidWidgetPinResult.unsupportedPlatform: "请在 Android 手机通过系统小组件列表添加。",
+      AndroidWidgetPinResult.unsupportedLauncher: "当前桌面不支持应用内添加，请从系统小组件列表添加。",
+      AndroidWidgetPinResult.permissionDenied: "未获得添加权限，请开启桌面小组件权限后重试。",
+      AndroidWidgetPinResult.confirmationBlocked: "确认弹窗可能被拦截，请检查悬浮窗或后台弹窗权限。",
       AndroidWidgetPinResult.invalidKind: "请更新应用后重试。",
-      AndroidWidgetPinResult.requested: "若未弹出确认框，请打开系统设置检查桌面小组件与后台弹窗权限，或从系统小组件列表添加。",
-      AndroidWidgetPinResult.unsupported: "若未弹出确认框，请打开系统设置检查桌面小组件与后台弹窗权限，或从系统小组件列表添加。",
-      AndroidWidgetPinResult.unavailable: "若未弹出确认框，请打开系统设置检查桌面小组件与后台弹窗权限，或从系统小组件列表添加。",
-      null: "若未弹出确认框，请打开系统设置检查桌面小组件与后台弹窗权限，或从系统小组件列表添加。",
+      AndroidWidgetPinResult.requested: "若未弹窗，请检查桌面权限或从系统小组件列表添加。",
+      AndroidWidgetPinResult.unsupported: "若未弹窗，请检查桌面权限或从系统小组件列表添加。",
+      AndroidWidgetPinResult.unavailable: "若未弹窗，请检查桌面权限或从系统小组件列表添加。",
+      null: "若未弹窗，请检查桌面权限或从系统小组件列表添加。",
     };
     expect(supportMessagezh.keys.whereType<AndroidWidgetPinResult>().toSet(), AndroidWidgetPinResult.values.toSet());
     for (final entry in supportMessagezh.entries) {
@@ -4693,14 +4693,14 @@ void _expectGeneratedWidgetCopy() {
           reason: 'en preview must retain complete localized copy for ${entry.key}');
     }
     final helpen = <AndroidWidgetPinResult, String>{
-      AndroidWidgetPinResult.unsupported: "Current launcher does not support direct pinning. Long press an empty area on your home screen to add from the widget picker.",
-      AndroidWidgetPinResult.unsupportedPlatform: "Current platform does not support adding Android widgets. Please add Duoyi from the system widget picker on Android.",
-      AndroidWidgetPinResult.unsupportedLauncher: "Current launcher has not enabled in-app pinning. Long press an empty area on home screen to add from widget picker.",
-      AndroidWidgetPinResult.permissionDenied: "System did not allow Duoyi to add widgets. Enable permission in system settings and retry, or add from widget picker.",
-      AndroidWidgetPinResult.confirmationBlocked: "System confirmation dialog may be blocked. Please check background pop-up permissions.",
-      AndroidWidgetPinResult.invalidKind: "This widget type is not supported yet. Update the app and try again.",
-      AndroidWidgetPinResult.unavailable: "Failed to send request. Check home screen permissions and retry, or add from widget picker.",
-      AndroidWidgetPinResult.requested: "Pin request initiated. Please confirm in the system dialog.",
+      AndroidWidgetPinResult.unsupported: "Direct pinning unsupported; long press the home screen to use the widget picker.",
+      AndroidWidgetPinResult.unsupportedPlatform: "Available on Android via the system widget picker.",
+      AndroidWidgetPinResult.unsupportedLauncher: "In-app pinning unavailable; long press the home screen to add.",
+      AndroidWidgetPinResult.permissionDenied: "Enable widget permission in Settings, or add from the home screen.",
+      AndroidWidgetPinResult.confirmationBlocked: "Confirmation may be blocked; check pop-up permissions and retry.",
+      AndroidWidgetPinResult.invalidKind: "Widget type unsupported; update the app and retry.",
+      AndroidWidgetPinResult.unavailable: "Unable to start pinning; check permissions or add from home screen.",
+      AndroidWidgetPinResult.requested: "Pin request sent; confirm in the system prompt.",
     };
     expect(helpen.keys.whereType<AndroidWidgetPinResult>().toSet(), AndroidWidgetPinResult.values.toSet());
     for (final entry in helpen.entries) {
@@ -4708,10 +4708,10 @@ void _expectGeneratedWidgetCopy() {
           reason: 'en help must retain complete localized copy for ${entry.key}');
     }
     final confirmationen = <AndroidWidgetPinFinalStatus, (String, String)>{
-      AndroidWidgetPinFinalStatus.invalidWidgetId: ("Addition Incomplete", "Widget was not created on home screen. Retry or add from system widget picker."),
-      AndroidWidgetPinFinalStatus.timeout: ("Awaiting Confirmation", "Request sent, but system confirmation not received. Check home screen for dialog or verify permissions."),
-      AndroidWidgetPinFinalStatus.unavailable: ("Addition Error", "No result returned by launcher. Retry or add from system widget picker."),
-      AndroidWidgetPinFinalStatus.success: ("Added", "Home screen widget added."),
+      AndroidWidgetPinFinalStatus.invalidWidgetId: ("Addition Incomplete", "Widget not created; retry or use the widget picker."),
+      AndroidWidgetPinFinalStatus.timeout: ("Awaiting Confirmation", "Timed out waiting for launcher confirmation; check prompt or permissions."),
+      AndroidWidgetPinFinalStatus.unavailable: ("Addition Error", "No launcher response; retry or add from the widget picker."),
+      AndroidWidgetPinFinalStatus.success: ("Added", "Widget added to Home Screen."),
     };
     expect(confirmationen.keys.whereType<AndroidWidgetPinFinalStatus>().toSet(), AndroidWidgetPinFinalStatus.values.toSet());
     for (final entry in confirmationen.entries) {
@@ -4735,15 +4735,15 @@ void _expectGeneratedWidgetCopy() {
           reason: 'en supportTitle must retain complete localized copy for ${entry.key}');
     }
     final supportMessageen = <AndroidWidgetPinResult?, String>{
-      AndroidWidgetPinResult.unsupportedPlatform: "Please add Duoyi via the system widget picker on Android.",
-      AndroidWidgetPinResult.unsupportedLauncher: "Current launcher has not enabled in-app pinning. Please add from system widget picker.",
-      AndroidWidgetPinResult.permissionDenied: "System did not allow Duoyi to add widgets. Enable permission in settings and retry.",
-      AndroidWidgetPinResult.confirmationBlocked: "Confirmation dialog may be blocked. Please check background pop-up permissions.",
-      AndroidWidgetPinResult.invalidKind: "Please update the app and retry.",
-      AndroidWidgetPinResult.requested: "If no dialog appears, check widget and pop-up permissions in system settings, or add via system widget picker.",
-      AndroidWidgetPinResult.unsupported: "If no dialog appears, check widget and pop-up permissions in system settings, or add via system widget picker.",
-      AndroidWidgetPinResult.unavailable: "If no dialog appears, check widget and pop-up permissions in system settings, or add via system widget picker.",
-      null: "If no dialog appears, check widget and pop-up permissions in system settings, or add via system widget picker.",
+      AndroidWidgetPinResult.unsupportedPlatform: "Add from the Android widget picker.",
+      AndroidWidgetPinResult.unsupportedLauncher: "Launcher doesn’t support in-app pinning; add from the widget picker.",
+      AndroidWidgetPinResult.permissionDenied: "Widget permission denied; enable it in Settings and retry.",
+      AndroidWidgetPinResult.confirmationBlocked: "Prompt may be blocked; check pop-up permissions.",
+      AndroidWidgetPinResult.invalidKind: "Update the app and try again.",
+      AndroidWidgetPinResult.requested: "If no prompt appears, check widget permissions or use the widget picker.",
+      AndroidWidgetPinResult.unsupported: "If no prompt appears, check widget permissions or use the widget picker.",
+      AndroidWidgetPinResult.unavailable: "If no prompt appears, check widget permissions or use the widget picker.",
+      null: "If no prompt appears, check widget permissions or use the widget picker.",
     };
     expect(supportMessageen.keys.whereType<AndroidWidgetPinResult>().toSet(), AndroidWidgetPinResult.values.toSet());
     for (final entry in supportMessageen.entries) {

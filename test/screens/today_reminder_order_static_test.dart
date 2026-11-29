@@ -18,7 +18,7 @@ void main() {
     );
     expect(copy, contains("'Today Reminders' : '今日提醒'"));
     expect(today, contains('TodayUiCopy.reminderSectionSubtitle('));
-    expect(copy, contains('今日待提醒 > 即将开始 > 逾期优先处理'));
+    expect(copy, contains('项待处理'));
     expect(
       today,
       contains("ValueKey('today_reminder_section_collapsed_by_default')"),

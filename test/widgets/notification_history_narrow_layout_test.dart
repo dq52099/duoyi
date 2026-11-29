@@ -377,7 +377,7 @@ void main() {
       ),
       subtitle: find.descendant(
         of: fallbackChannelTile,
-        matching: find.textContaining('强提醒或内置铃声注册失败时会改用普通提醒'),
+        matching: find.textContaining('强提醒失败时降级为普通通知'),
       ),
       icon: find.descendant(
         of: fallbackChannelTile,
@@ -862,7 +862,7 @@ void main() {
       find.byKey(const ValueKey('registered_reminders_queue_banner')),
       findsOneWidget,
     );
-    expect(find.textContaining('1 条提醒在系统队列中查不到，1 条只确认到一部分'), findsOneWidget);
+    expect(find.textContaining('1 条需重新保存，1 条仅部分确认'), findsOneWidget);
     await revealReminderText('提醒事项：客户回访 01');
     expect(find.text('提醒事项：客户回访 01'), findsOneWidget);
     expect(find.text('简述：待办 · 一次提醒 · 普通通知 · 明天 09:00'), findsWidgets);
@@ -925,7 +925,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('打开事项并重新保存'), findsOneWidget);
-    expect(find.textContaining('调整到未来后重新保存'), findsOneWidget);
+    expect(find.textContaining('调整时间并重新保存'), findsOneWidget);
     Navigator.of(tester.element(find.text('打开事项并重新保存'))).pop();
     await tester.pumpAndSettle();
 
@@ -1015,7 +1015,7 @@ void main() {
       find.byKey(const ValueKey('registered_reminders_queue_banner')),
       findsOneWidget,
     );
-    expect(find.textContaining('系统待触发队列读取失败'), findsOneWidget);
+    expect(find.textContaining('系统队列读取失败，请检查权限后重试'), findsOneWidget);
     expect(find.text('重试'), findsOneWidget);
 
     await tester.tap(find.text('提醒事项：队列读取失败测试'));

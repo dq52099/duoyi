@@ -1373,7 +1373,7 @@ abstract class AppLocalizations {
   /// No description provided for @quickTemplateSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'一键套用常用待办或习惯默认值'**
+  /// **'一键填入常用默认值'**
   String get quickTemplateSubtitle;
 
   /// No description provided for @quickTemplateSave.
@@ -1625,7 +1625,7 @@ abstract class AppLocalizations {
   /// No description provided for @authLoginSubtitlePassword.
   ///
   /// In zh, this message translates to:
-  /// **'使用用户名或邮箱登录享受云同步与公告'**
+  /// **'登录后开启云端同步'**
   String get authLoginSubtitlePassword;
 
   /// No description provided for @authLoginSubtitleEmailCode.
@@ -1637,7 +1637,7 @@ abstract class AppLocalizations {
   /// No description provided for @authRegisterSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'创建一个账号开启多端同步'**
+  /// **'注册账号开启云同步'**
   String get authRegisterSubtitle;
 
   /// No description provided for @authMaintenance.
@@ -1691,7 +1691,7 @@ abstract class AppLocalizations {
   /// No description provided for @authEmailRequiredHelper.
   ///
   /// In zh, this message translates to:
-  /// **'当前站点要求注册时验证邮箱'**
+  /// **'注册需验证邮箱'**
   String get authEmailRequiredHelper;
 
   /// No description provided for @authEmailCode.
@@ -1823,7 +1823,7 @@ abstract class AppLocalizations {
   /// No description provided for @authResetAccountHelper.
   ///
   /// In zh, this message translates to:
-  /// **'验证码会发送到账号已绑定邮箱'**
+  /// **'验证码发至绑定邮箱'**
   String get authResetAccountHelper;
 
   /// No description provided for @authErrorEmailRequired.
@@ -2021,13 +2021,13 @@ abstract class AppLocalizations {
   /// No description provided for @profileEmailLocalDisplay.
   ///
   /// In zh, this message translates to:
-  /// **'邮箱（仅本地展示，不用于登录或找回）'**
+  /// **'邮箱（仅本地）'**
   String get profileEmailLocalDisplay;
 
   /// No description provided for @profileEmailCodeHelper.
   ///
   /// In zh, this message translates to:
-  /// **'换绑或验证邮箱时填写'**
+  /// **'验证码发至绑定邮箱'**
   String get profileEmailCodeHelper;
 
   /// No description provided for @profileAvatarUrlOrText.
@@ -2105,7 +2105,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileUsernameLocked.
   ///
   /// In zh, this message translates to:
-  /// **'用户名是账号唯一标识，暂不在资料页修改'**
+  /// **'用户名不可修改'**
   String get profileUsernameLocked;
 
   /// No description provided for @profileAccountSecurity.
@@ -2741,7 +2741,7 @@ abstract class AppLocalizations {
   /// No description provided for @noteEditorHint.
   ///
   /// In zh, this message translates to:
-  /// **'写点什么，支持 Markdown、清单和附件...'**
+  /// **'记点什么...'**
   String get noteEditorHint;
 
   /// No description provided for @noteToolbarHeading.
@@ -2999,7 +2999,7 @@ abstract class AppLocalizations {
   /// No description provided for @announcementSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'系统通知、维护说明和版本更新会先出现在这里'**
+  /// **'系统通知与版本更新'**
   String get announcementSubtitle;
 
   /// No description provided for @announcementLatest.
@@ -3275,7 +3275,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportHeroSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'生成一份 iCalendar 文件，可粘贴到系统日历、Google Calendar 或 Outlook。'**
+  /// **'导出为通用 .ics 日历文件'**
   String get exportHeroSubtitle;
 
   /// No description provided for @exportRangeTitle.
@@ -3395,7 +3395,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockHeroSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'用于保护本地数据，切回应用或重新启动时需要验证'**
+  /// **'启动或切回应用时验证 PIN'**
   String get appLockHeroSubtitle;
 
   /// No description provided for @appLockSectionStatus.
@@ -3407,7 +3407,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockSectionStatusSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'启用后会在启动或切回前台时要求 PIN'**
+  /// **'启动或切回前台时要求输入 PIN'**
   String get appLockSectionStatusSubtitle;
 
   /// No description provided for @appLockEnable.
@@ -3425,7 +3425,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockDisabledSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'关闭后不会再要求 PIN'**
+  /// **'关闭后不再验证 PIN'**
   String get appLockDisabledSubtitle;
 
   /// No description provided for @appLockChangePin.
@@ -3503,7 +3503,7 @@ abstract class AppLocalizations {
   /// No description provided for @appLockTip.
   ///
   /// In zh, this message translates to:
-  /// **'提示：应用锁仅作用于本机，云端数据不受影响；忘记 PIN 只能清应用数据找回。'**
+  /// **'仅锁定本机数据，忘记 PIN 需重置应用恢复。'**
   String get appLockTip;
 
   /// No description provided for @appLockDialogSetPin.
@@ -3725,7 +3725,7 @@ abstract class AppLocalizations {
   /// No description provided for @todaySuggestionsSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'根据截止时间、优先级和四象限自动推荐'**
+  /// **'智能推荐'**
   String get todaySuggestionsSubtitle;
 
   /// No description provided for @todayAddedPrefix.
@@ -3797,7 +3797,7 @@ abstract class AppLocalizations {
   /// No description provided for @todayGoalCreateSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'从今日页直接创建，不必进入目标管理'**
+  /// **'快速创建目标'**
   String get todayGoalCreateSubtitle;
 
   /// No description provided for @todayView.
@@ -4145,7 +4145,7 @@ abstract class AppLocalizations {
   /// No description provided for @countdownEditorSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'分类、到期日和提醒会同步到日历'**
+  /// **'日期与提醒将同步至日历'**
   String get countdownEditorSubtitle;
 
   /// No description provided for @countdownFieldTitle.
@@ -4787,7 +4787,7 @@ abstract class AppLocalizations {
   /// No description provided for @courseFieldFirstSessionTimeSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'课程表将按这个时间推算后续节次'**
+  /// **'用于推算后续节次'**
   String get courseFieldFirstSessionTimeSubtitle;
 
   /// No description provided for @courseFieldBreakMinutes.
@@ -5543,13 +5543,13 @@ abstract class AppLocalizations {
   /// No description provided for @habitActiveWeekdaysHint.
   ///
   /// In zh, this message translates to:
-  /// **'勾选习惯在哪些天生效，未勾选的日子不计入统计'**
+  /// **'未选日期不计入统计'**
   String get habitActiveWeekdaysHint;
 
   /// No description provided for @habitActiveWeekdaysReminderHint.
   ///
   /// In zh, this message translates to:
-  /// **'每周提醒日与生效星期相互独立，保存后互不改动'**
+  /// **'与提醒日互不影响'**
   String get habitActiveWeekdaysReminderHint;
 
   /// No description provided for @syncStatusTitle.
@@ -5627,7 +5627,7 @@ abstract class AppLocalizations {
   /// No description provided for @todayTodosEmpty.
   ///
   /// In zh, this message translates to:
-  /// **'今天暂无待办，点击查看或添加任务'**
+  /// **'今天暂无待办'**
   String get todayTodosEmpty;
 
   /// No description provided for @todoStatusOverdue.
@@ -5969,7 +5969,7 @@ abstract class AppLocalizations {
   /// No description provided for @mineTileNotificationSettingsSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'提醒时间、权限、铃声、已注册提醒和记录保留'**
+  /// **'权限、铃声与通知记录'**
   String get mineTileNotificationSettingsSubtitle;
 
   /// No description provided for @mineTileAdmin.
@@ -6005,7 +6005,7 @@ abstract class AppLocalizations {
   /// No description provided for @mineLogoutConfirmContent.
   ///
   /// In zh, this message translates to:
-  /// **'退出后会清空本机账号数据（时光币、主题、习惯、待办等本地缓存），重新登录后再从当前账号同步。'**
+  /// **'退出将清空本机缓存数据，重新登录后恢复同步。'**
   String get mineLogoutConfirmContent;
 
   /// No description provided for @mineLogoutDone.
@@ -6233,7 +6233,7 @@ abstract class AppLocalizations {
   /// No description provided for @mineAiAssistantDisabledMessage.
   ///
   /// In zh, this message translates to:
-  /// **'管理员后台配置 AI 后，这里会显示周回顾、任务拆解和建议生成入口。'**
+  /// **'管理员启用 AI 后，可在此使用周回顾与任务拆解。'**
   String get mineAiAssistantDisabledMessage;
 
   /// No description provided for @mineAiReviewTitle.
@@ -6587,7 +6587,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleAiDisabledMessage.
   ///
   /// In zh, this message translates to:
-  /// **'将使用本地时间解析生成草稿，仍可确认创建日程或待办。'**
+  /// **'当前使用本地解析生成草稿，仍可创建。'**
   String get aiScheduleAiDisabledMessage;
 
   /// No description provided for @aiScheduleInputTitle.
@@ -6599,13 +6599,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleInputSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'例如：明天下午 3 点和产品开会，提前提醒我'**
+  /// **'例：明天下午 3 点开会并提醒我'**
   String get aiScheduleInputSubtitle;
 
   /// No description provided for @aiScheduleInputHint.
   ///
   /// In zh, this message translates to:
-  /// **'输入自然语言安排、待办或提醒'**
+  /// **'输入安排、待办或提醒'**
   String get aiScheduleInputHint;
 
   /// No description provided for @aiScheduleEmptyInput.
@@ -6641,13 +6641,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleDraftAiMessage.
   ///
   /// In zh, this message translates to:
-  /// **'请核对类型、标题、时间和提醒设置。'**
+  /// **'请核对时间与提醒后创建。'**
   String get aiScheduleDraftAiMessage;
 
   /// No description provided for @aiScheduleDraftFallbackMessage.
   ///
   /// In zh, this message translates to:
-  /// **'当前不是完整 AI 识别结果，请确认本地兜底草稿无误后再写入。'**
+  /// **'已用本地解析生成草稿，请核对后保存。'**
   String get aiScheduleDraftFallbackMessage;
 
   /// No description provided for @aiScheduleWarningAiIncomplete.
@@ -6665,7 +6665,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleWarningAppendix.
   ///
   /// In zh, this message translates to:
-  /// **'请核对下方本地草稿后再确认创建。'**
+  /// **'请核对下方本地草稿。'**
   String get aiScheduleWarningAppendix;
 
   /// No description provided for @aiScheduleConfirmCardTitle.
@@ -6899,7 +6899,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleSourceAi.
   ///
   /// In zh, this message translates to:
-  /// **'AI 已识别输入内容，请确认无误后创建'**
+  /// **'AI 已识别，请核对后创建'**
   String get aiScheduleSourceAi;
 
   /// No description provided for @aiScheduleSourceAiWithLocalFallback.
@@ -6911,7 +6911,7 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleSourceLocalParser.
   ///
   /// In zh, this message translates to:
-  /// **'当前使用本地解析结果，请确认时间和类型'**
+  /// **'本地解析结果，请确认'**
   String get aiScheduleSourceLocalParser;
 
   /// No description provided for @aiScheduleWarningReminderNotice.
@@ -6929,19 +6929,19 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleWarningUnavailable.
   ///
   /// In zh, this message translates to:
-  /// **'AI 服务暂不可用，已准备本地兜底草稿。'**
+  /// **'AI 暂不可用，已转为本地草稿。'**
   String get aiScheduleWarningUnavailable;
 
   /// No description provided for @aiScheduleWarningNoUsableDraft.
   ///
   /// In zh, this message translates to:
-  /// **'AI 未返回可用草稿，已准备本地兜底草稿。'**
+  /// **'AI 未生成草稿，已转为本地草稿。'**
   String get aiScheduleWarningNoUsableDraft;
 
   /// No description provided for @aiScheduleWarningInvalidResponse.
   ///
   /// In zh, this message translates to:
-  /// **'AI 返回内容无法读取，已准备本地兜底草稿。'**
+  /// **'AI 响应异常，已转为本地草稿。'**
   String get aiScheduleWarningInvalidResponse;
 
   /// No description provided for @aiScheduleWarningMissingReminderTime.
@@ -6953,13 +6953,13 @@ abstract class AppLocalizations {
   /// No description provided for @aiScheduleWarningReviewDraft.
   ///
   /// In zh, this message translates to:
-  /// **'请核对草稿内容后再确认创建。'**
+  /// **'请核对草稿后创建。'**
   String get aiScheduleWarningReviewDraft;
 
   /// No description provided for @aiScheduleWarningGenericFallback.
   ///
   /// In zh, this message translates to:
-  /// **'已准备本地草稿供你核对。'**
+  /// **'已准备本地草稿。'**
   String get aiScheduleWarningGenericFallback;
 
   /// No description provided for @aiScheduleErrorNotEnabled.
@@ -7013,13 +7013,13 @@ abstract class AppLocalizations {
   /// No description provided for @widgetHostSupportIosMessage.
   ///
   /// In zh, this message translates to:
-  /// **'在主屏幕长按空白处，打开小组件图库，搜索“多仪”并添加。'**
+  /// **'长按主屏幕，从小组件图库搜索「多仪」添加。'**
   String get widgetHostSupportIosMessage;
 
   /// No description provided for @widgetHostSupportMobileMessage.
   ///
   /// In zh, this message translates to:
-  /// **'这里可以查看小组件样式；添加到主屏幕需使用 Android 或 iOS 版多仪。'**
+  /// **'可在 Android 或 iOS 版多仪中添加桌面小组件。'**
   String get widgetHostSupportMobileMessage;
 
   /// No description provided for @widgetHostAddIosAction.
@@ -7049,55 +7049,55 @@ abstract class AppLocalizations {
   /// No description provided for @widgetHostHelpIosMessage.
   ///
   /// In zh, this message translates to:
-  /// **'长按主屏幕空白处，点击“编辑”或“+”，进入小组件图库。搜索“多仪”，选择尺寸后点击“添加小组件”。系统提供小、中、大尺寸；支持的 iPad 还可选择超大尺寸。实际尺寸以系统图库为准。\n\niPhone（iOS 16 及以上）或 iPad（iPadOS 17 及以上）：长按锁定屏幕，点“自定”，再点小组件区域并选择多仪。'**
+  /// **'长按主屏幕或锁定屏幕，点「编辑」或「自定」，搜索「多仪」并选择尺寸添加（支持小、中、大及 iPad 超大尺寸）。'**
   String get widgetHostHelpIosMessage;
 
   /// No description provided for @widgetHostHelpMobileMessage.
   ///
   /// In zh, this message translates to:
-  /// **'本页展示小组件样式预览。要在手机主屏幕使用，请安装并打开 Android 或 iOS 版多仪。Android 可从 App 内添加，或长按主屏幕空白处选择小组件；iOS 请从主屏幕的小组件图库搜索“多仪”并添加。'**
+  /// **'当前仅预览样式；请打开 Android 或 iOS 版多仪添加到桌面。'**
   String get widgetHostHelpMobileMessage;
 
   /// No description provided for @widgetHostTipsIosMessage.
   ///
   /// In zh, this message translates to:
-  /// **'实际尺寸在系统小组件图库中选择。小组件显示最近同步的内容；若内容较旧，打开多仪后刷新。'**
+  /// **'尺寸可在系统小组件图库切换；若内容未更新，打开多仪即可刷新。'**
   String get widgetHostTipsIosMessage;
 
   /// No description provided for @widgetHostTipsPreviewMessage.
   ///
   /// In zh, this message translates to:
-  /// **'这里的预览不等同于已添加的桌面小组件。实际添加与使用需在 Android 或 iOS 手机端完成。'**
+  /// **'此为样式预览，实际添加请在 Android 或 iOS 端操作。'**
   String get widgetHostTipsPreviewMessage;
 
   /// No description provided for @widgetTipsBannerMessage.
   ///
   /// In zh, this message translates to:
-  /// **'紧凑版和详细版为固定尺寸；标准版在桌面支持时可长按调整大小。要更换尺寸版本，请移除后重新添加。添加时需在系统弹窗中确认；若未出现弹窗，请检查多仪的桌面小组件权限。'**
+  /// **'紧凑/详细为固定尺寸，标准版按桌面支持缩放；更换请移除后重新添加。'**
   String get widgetTipsBannerMessage;
 
   /// No description provided for @widgetHostStyleCompactDescription.
   ///
   /// In zh, this message translates to:
-  /// **'紧凑样式，突出核心信息。'**
+  /// **'紧凑样式，突出核心信息'**
   String get widgetHostStyleCompactDescription;
 
   /// No description provided for @widgetHostStyleDetailedDescription.
   ///
   /// In zh, this message translates to:
-  /// **'详细样式，展示更多内容。'**
+  /// **'详细样式，展示更多内容'**
   String get widgetHostStyleDetailedDescription;
 
   /// No description provided for @widgetHostStyleStandardDescription.
   ///
   /// In zh, this message translates to:
-  /// **'标准样式，平衡信息与留白。'**
+  /// **'标准样式，信息与留白均衡'**
   String get widgetHostStyleStandardDescription;
 
   /// hostStyleDescription / ios 外层
   ///
   /// In zh, this message translates to:
-  /// **'{description} 实际尺寸在系统图库中选择。'**
+  /// **'{description}（尺寸以系统图库为准）'**
   String widgetHostStyleDescriptionIos(String description);
 
   /// styleSyncSuccess / —; hostStyleSyncSuccess / ios；android委托styleSyncSuccess
@@ -7265,19 +7265,19 @@ abstract class AppLocalizations {
   /// No description provided for @widgetDisplayModeCompactDescription.
   ///
   /// In zh, this message translates to:
-  /// **'紧凑版，固定尺寸，突出核心信息'**
+  /// **'固定尺寸，突出核心信息'**
   String get widgetDisplayModeCompactDescription;
 
   /// No description provided for @widgetDisplayModeDetailedDescription.
   ///
   /// In zh, this message translates to:
-  /// **'详细版，固定尺寸，内容随可用空间调整'**
+  /// **'固定尺寸，展示完整内容'**
   String get widgetDisplayModeDetailedDescription;
 
   /// No description provided for @widgetDisplayModeStandardDescription.
   ///
   /// In zh, this message translates to:
-  /// **'标准版，内容随可用空间调整；桌面支持时可长按调整大小'**
+  /// **'自适应空间，部分桌面可调尺寸'**
   String get widgetDisplayModeStandardDescription;
 
   /// No description provided for @widgetStyleSyncFailed.
@@ -7313,7 +7313,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinSupportCheckingMessage.
   ///
   /// In zh, this message translates to:
-  /// **'正在检测当前桌面是否支持直接添加小组件。'**
+  /// **'正在检测桌面添加支持…'**
   String get widgetPinSupportCheckingMessage;
 
   /// No description provided for @widgetPinSupportSupportedTitle.
@@ -7325,7 +7325,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinSupportSupportedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'可从 App 添加到桌面，请在系统弹窗中确认。'**
+  /// **'点击即可添加到桌面，请在系统弹窗中确认。'**
   String get widgetPinSupportSupportedMessage;
 
   /// No description provided for @widgetPinSupportUnsupportedPlatformTitle.
@@ -7367,25 +7367,25 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinSupportUnsupportedPlatformMessage.
   ///
   /// In zh, this message translates to:
-  /// **'请在 Android 手机上通过系统小组件列表添加多仪。'**
+  /// **'请在 Android 手机通过系统小组件列表添加。'**
   String get widgetPinSupportUnsupportedPlatformMessage;
 
   /// No description provided for @widgetPinSupportUnsupportedLauncherMessage.
   ///
   /// In zh, this message translates to:
-  /// **'当前桌面启动器未开放应用内添加，请从系统小组件列表选择添加。'**
+  /// **'当前桌面不支持应用内添加，请从系统小组件列表添加。'**
   String get widgetPinSupportUnsupportedLauncherMessage;
 
   /// No description provided for @widgetPinSupportPermissionDeniedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'系统未允许多仪添加桌面小组件，请在系统设置中开启权限后重试。'**
+  /// **'未获得添加权限，请开启桌面小组件权限后重试。'**
   String get widgetPinSupportPermissionDeniedMessage;
 
   /// No description provided for @widgetPinSupportConfirmationBlockedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'桌面确认弹窗可能被拦截，请检查后台弹窗或悬浮窗权限后重试。'**
+  /// **'确认弹窗可能被拦截，请检查悬浮窗或后台弹窗权限。'**
   String get widgetPinSupportConfirmationBlockedMessage;
 
   /// No description provided for @widgetPinSupportInvalidKindMessage.
@@ -7397,7 +7397,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinSupportFallbackMessage.
   ///
   /// In zh, this message translates to:
-  /// **'若未弹出确认框，请打开系统设置检查桌面小组件与后台弹窗权限，或从系统小组件列表添加。'**
+  /// **'若未弹窗，请检查桌面权限或从系统小组件列表添加。'**
   String get widgetPinSupportFallbackMessage;
 
   /// No description provided for @widgetActionAppSettings.
@@ -7427,49 +7427,49 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinHelpUnsupportedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'当前桌面不支持应用内直接添加小组件。请长按桌面空白处，从系统小组件列表添加。'**
+  /// **'当前桌面不支持直接添加，请长按桌面从系统小组件列表添加。'**
   String get widgetPinHelpUnsupportedMessage;
 
   /// No description provided for @widgetPinHelpUnsupportedPlatformMessage.
   ///
   /// In zh, this message translates to:
-  /// **'当前平台不支持直接添加 Android 桌面小组件。请在 Android 手机上从系统小组件列表添加多仪。'**
+  /// **'仅 Android 支持添加；请在手机系统小组件列表选择多仪。'**
   String get widgetPinHelpUnsupportedPlatformMessage;
 
   /// No description provided for @widgetPinHelpUnsupportedLauncherMessage.
   ///
   /// In zh, this message translates to:
-  /// **'当前桌面启动器未开放应用内添加，请长按桌面空白处从系统小组件列表添加。'**
+  /// **'当前桌面未开放应用内添加，请长按桌面空白处添加。'**
   String get widgetPinHelpUnsupportedLauncherMessage;
 
   /// No description provided for @widgetPinHelpPermissionDeniedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'系统未允许多仪添加桌面小组件。请在系统设置中开启权限后重试，或从系统小组件列表添加。'**
+  /// **'请在系统设置开启小组件权限后重试，或从桌面小组件列表添加。'**
   String get widgetPinHelpPermissionDeniedMessage;
 
   /// No description provided for @widgetPinHelpConfirmationBlockedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'系统确认弹窗可能被拦截，请检查后台弹窗或悬浮窗权限后重试。'**
+  /// **'确认弹窗可能被拦截，请开启后台弹窗/悬浮窗权限后重试。'**
   String get widgetPinHelpConfirmationBlockedMessage;
 
   /// No description provided for @widgetPinHelpInvalidKindMessage.
   ///
   /// In zh, this message translates to:
-  /// **'当前小组件类型暂不支持添加，请更新应用后重试。'**
+  /// **'暂不支持该小组件，请更新应用后重试。'**
   String get widgetPinHelpInvalidKindMessage;
 
   /// No description provided for @widgetPinHelpUnavailableMessage.
   ///
   /// In zh, this message translates to:
-  /// **'无法发起添加请求，请检查桌面权限后重试，或从系统小组件列表添加。'**
+  /// **'暂时无法发起添加，请检查权限后重试或从桌面添加。'**
   String get widgetPinHelpUnavailableMessage;
 
   /// No description provided for @widgetPinHelpRequestedMessage.
   ///
   /// In zh, this message translates to:
-  /// **'已发起添加请求，请在桌面系统弹窗中确认。'**
+  /// **'已发起添加，请在系统弹窗中确认。'**
   String get widgetPinHelpRequestedMessage;
 
   /// No description provided for @widgetPinConfirmationInvalidWidgetIdTitle.
@@ -7481,7 +7481,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinConfirmationInvalidWidgetIdMessage.
   ///
   /// In zh, this message translates to:
-  /// **'桌面未成功创建小组件，请重试或从系统小组件列表添加。'**
+  /// **'未能创建小组件，请重试或从桌面列表添加。'**
   String get widgetPinConfirmationInvalidWidgetIdMessage;
 
   /// No description provided for @widgetPinConfirmationTimeoutTitle.
@@ -7493,7 +7493,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinConfirmationTimeoutMessage.
   ///
   /// In zh, this message translates to:
-  /// **'已发起添加请求，但尚未收到系统确认。请查看桌面是否有确认弹窗，或在系统设置中检查权限。'**
+  /// **'未收到桌面确认，请查看桌面弹窗或检查权限。'**
   String get widgetPinConfirmationTimeoutMessage;
 
   /// No description provided for @widgetPinConfirmationUnavailableTitle.
@@ -7505,7 +7505,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinConfirmationUnavailableMessage.
   ///
   /// In zh, this message translates to:
-  /// **'桌面未返回添加结果。请重试或从系统小组件列表添加。'**
+  /// **'桌面未返回结果，请重试或从桌面列表添加。'**
   String get widgetPinConfirmationUnavailableMessage;
 
   /// No description provided for @widgetPinConfirmationSuccessTitle.
@@ -7517,7 +7517,7 @@ abstract class AppLocalizations {
   /// No description provided for @widgetPinConfirmationSuccessMessage.
   ///
   /// In zh, this message translates to:
-  /// **'桌面小组件已添加。'**
+  /// **'已添加到桌面。'**
   String get widgetPinConfirmationSuccessMessage;
 
   /// No description provided for @widgetCheckingDesktopSupport.
@@ -7610,13 +7610,13 @@ abstract class AppLocalizations {
   /// No description provided for @widgetDesktopWebMessage.
   ///
   /// In zh, this message translates to:
-  /// **'桌面小组件依赖 Android 或 iOS 系统；电脑网页版默认隐藏小组件入口，保留月历预览和日历入口。'**
+  /// **'电脑网页版默认展示月历；桌面小组件请在 Android 或 iOS 端添加。'**
   String get widgetDesktopWebMessage;
 
   /// No description provided for @widgetDesktopWebTileSubtitle.
   ///
   /// In zh, this message translates to:
-  /// **'电脑网页版默认展示日历，不显示添加桌面小组件按钮'**
+  /// **'电脑网页版默认显示日历，不提供添加桌面小组件'**
   String get widgetDesktopWebTileSubtitle;
 
   /// No description provided for @widgetDesktopWebOpenCalendar.

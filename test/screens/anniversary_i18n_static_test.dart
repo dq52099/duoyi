@@ -19,7 +19,6 @@ void main() {
       'anniversary.upcoming_empty',
       'anniversary.summary.within_30_days',
       'anniversary.list.suffix',
-      'anniversary.list.subtitle',
       'anniversary.occurrence.prefix',
       'anniversary.occurrence.suffix',
       'anniversary.years_elapsed.prefix',
@@ -34,7 +33,6 @@ void main() {
       'anniversary.field.type',
       'anniversary.field.date_type',
       'anniversary.field.date_picker_title',
-      'anniversary.field.date_picker_subtitle',
       'anniversary.field.color',
       'anniversary.validation.title_required',
       'anniversary.saved',
@@ -181,7 +179,6 @@ void main() {
     expect(source, contains("I18n.tr('countdown.nearest.prefix')"));
     expect(source, contains("I18n.tr('countdown.summary.total')"));
     expect(source, contains("'anniversary.summary.within_30_days'"));
-    expect(source, contains("'anniversary.list.subtitle'"));
     expect(source, contains('appSecondaryRouteTitleTextStyle('));
   });
 

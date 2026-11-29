@@ -153,8 +153,8 @@ void main() {
     );
     _expectBilingualCopy(
       () => TodoBoardUiCopy.deleteSelectedTasksContent(2),
-      zh: '确认删除 2 个任务吗？相关时间足迹也会同步移除。',
-      en: 'Are you sure you want to delete 2 tasks? Related time logs will also be removed.',
+      zh: '删除已选中的 2 个任务及相关时间足迹？',
+      en: 'Delete 2 selected tasks and their time logs?',
     );
     _expectBilingualCopy(
       () => TodoBoardUiCopy.batchDeleted(2),

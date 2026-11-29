@@ -1304,7 +1304,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('今日待办'), findsOneWidget);
-    expect(find.text('今天暂无待办，点击查看或添加任务'), findsOneWidget);
+    expect(find.text('今天暂无待办'), findsOneWidget);
   });
 
   testWidgets('English Today fits narrow and wide views with large text', (
@@ -2528,7 +2528,6 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(MoreApplicationsScreen), findsOneWidget);
-      expect(find.text('隐藏入口'), findsOneWidget);
       expect(find.text('日历'), findsOneWidget);
       expect(find.text('番茄专注'), findsNothing);
 
@@ -2723,8 +2722,8 @@ void main() {
       expect(find.text('通知记录'), findsWidgets);
       expect(find.byTooltip('上一页'), findsOneWidget);
       expect(find.byTooltip('下一页'), findsOneWidget);
-      expect(find.textContaining('第 1 / 2 页'), findsOneWidget);
-      expect(find.textContaining('每页 50 条'), findsOneWidget);
+      expect(find.textContaining('第 1/2 页'), findsOneWidget);
+      expect(find.textContaining('共 55 条'), findsOneWidget);
       expect(find.text('通知标题 0'), findsOneWidget);
       expect(find.text('最后一页记录'), findsNothing);
 
@@ -2746,7 +2745,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'related-54');
       await tester.pumpAndSettle();
       expect(find.text('通知标题 54'), findsOneWidget);
-      expect(find.textContaining('已筛出 1 / 55 条'), findsOneWidget);
+      expect(find.textContaining('筛选 1/55 条'), findsOneWidget);
     },
   );
 
@@ -2784,7 +2783,7 @@ void main() {
 
     await tester.enterText(find.widgetWithText(TextField, '显示名'), '新显示名');
     await tester.enterText(find.widgetWithText(TextField, '本地昵称'), '新昵称');
-    expect(find.text('邮箱（仅本地展示，不用于登录或找回）'), findsOneWidget);
+    expect(find.text('邮箱（仅本地）'), findsOneWidget);
     final localEmail = find.byKey(const ValueKey('profile_local_email_field'));
     expect(localEmail, findsOneWidget);
     expect(

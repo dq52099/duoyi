@@ -1,6 +1,5 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/almanac_locale_format.dart';
@@ -35,10 +34,10 @@ import '../../providers/share_provider.dart';
 import '../../providers/time_audit_provider.dart';
 import '../../providers/todo_provider.dart';
 import '../../screens/diary_screen.dart';
-import '../../services/almanac_tools_service.dart';
 import '../../services/holiday_calendar.dart';
 import '../../widgets/app_date_picker.dart';
 import '../../widgets/calendar_event_sheet.dart';
+import '../desktop_controls.dart';
 import '../desktop_web_nav.dart';
 import '../desktop_web_tokens.dart';
 
@@ -381,29 +380,27 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
     }
     final tokens = DesktopWebTokens.of(anchorContext);
     final locale = I18n.current;
-    final topLeft = renderBox.localToGlobal(Offset.zero, ancestor: overlayBox);
-    final bottomRight = renderBox.localToGlobal(
-      renderBox.size.bottomRight(Offset.zero),
-      ancestor: overlayBox,
-    );
-    final picked = await navigator.push<DateTime>(
-      _CalendarAnchoredPopoverRoute<DateTime>(
-        anchorRect: Rect.fromPoints(topLeft, bottomRight),
-        overlaySize: overlayBox.size,
-        popoverWidth: 296,
-        popoverMaxHeight: 382,
+    final firstDayOfWeek =
+        _maybeRead<PreferencesProvider>(anchorContext)?.firstDayOfWeek ??
+        DateTime.monday;
+    final picked = await showDesktopAnchoredPopover<DateTime>(
+      anchorContext: anchorContext,
+      width: 296,
+      maxHeight: 382,
+      tokens: tokens,
+      popoverKey: const ValueKey('calendar_gregorian_popover'),
+      builder: (routeCtx) => DesktopGregorianDatePopover(
+        initialDate: _selectedDate,
+        startInYearMode: startInYearMode,
+        firstDayOfWeek: firstDayOfWeek,
+        locale: locale,
         tokens: tokens,
-        popoverKey: const ValueKey('calendar_gregorian_popover'),
-        barrierLabel: MaterialLocalizations.of(
-          anchorContext,
-        ).modalBarrierDismissLabel,
-        builder: (routeCtx) => _CalendarGregorianPopoverBody(
-          initialDate: _selectedDate,
-          startInYearMode: startInYearMode,
-          locale: locale,
-          tokens: tokens,
-          onSelect: (date) => Navigator.of(routeCtx).pop(date),
-        ),
+        yearToggleKey: const ValueKey('calendar_popover_year_toggle'),
+        monthToggleKey: const ValueKey('calendar_popover_month_toggle'),
+        yearKeyPrefix: 'calendar_popover_year_',
+        monthKeyPrefix: 'calendar_popover_month_',
+        dayKeyPrefix: 'calendar_popover_day_',
+        onSelect: (date) => Navigator.of(routeCtx).pop(date),
       ),
     );
     if (picked == null || !mounted) return;
@@ -687,81 +684,15 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
     required bool isSuitable,
     required AppLocale locale,
     required DesktopWebTokens tokens,
-  }) async {
-    final isEn = locale == AppLocale.en;
-    final info = AlmanacToolsService.explainAlmanacTerm(rawTerm, english: isEn);
-    final accentColor = isSuitable ? tokens.success : tokens.warning;
-    await showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: tokens.elevatedSurface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-          side: BorderSide(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
-        ),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-              ),
-              child: Text(
-                isSuitable
-                    ? AlmanacUiCopy.auspiciousLabel
-                    : AlmanacUiCopy.inauspiciousLabel,
-                style: tokens.captionStyle.copyWith(color: accentColor),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                info.localizedTitle(locale),
-                style: tokens.cardTitleStyle,
-              ),
-            ),
-          ],
-        ),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tokens.mutedSurface,
-                  borderRadius: BorderRadius.circular(
-                    DesktopWebTokens.radiusPill,
-                  ),
-                ),
-                child: Text(info.category, style: tokens.captionStyle),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                AlmanacUiCopy.plainExplanationTitle,
-                style: tokens.captionStyle.copyWith(color: tokens.textMuted),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                info.localizedExplanation(locale),
-                style: tokens.bodyStyle,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(),
-            child: Text(AlmanacUiCopy.dialogConfirm(locale: locale)),
-          ),
-        ],
-      ),
+  }) {
+    return showDesktopTermExplanationDialog(
+      context,
+      rawTerm: rawTerm,
+      badgeLabel: isSuitable
+          ? AlmanacUiCopy.auspiciousLabel
+          : AlmanacUiCopy.inauspiciousLabel,
+      badgeColor: isSuitable ? tokens.success : tokens.warning,
+      locale: locale,
     );
   }
 
@@ -2694,6 +2625,9 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                                   : '${_selectedDate.month}月${_selectedDate.day}日 · ${_weekdayName(_selectedDate.weekday, locale)}',
                               style: tokens.heroTitleStyle.copyWith(
                                 fontSize: 20,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
                           ),
@@ -2901,6 +2835,30 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                       isEn ? 'Daily Journal' : '这一天的日记',
                       style: tokens.cardTitleStyle.copyWith(fontSize: 14),
                     ),
+                    if (_draftMood != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _moodColor(_draftMood!, tokens).withValues(
+                            alpha: tokens.isDark ? 0.20 : 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            DesktopWebTokens.radiusPill,
+                          ),
+                        ),
+                        child: Text(
+                          _draftMood!.labelFor(locale),
+                          style: tokens.captionStyle.copyWith(
+                            fontSize: 10.5,
+                            color: _moodColor(_draftMood!, tokens),
+                          ),
+                        ),
+                      ),
+                    ],
                     const Spacer(),
                     if (diaries != null)
                       Tooltip(
@@ -2941,43 +2899,51 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                             borderRadius: BorderRadius.circular(
                               DesktopWebTokens.radiusSm,
                             ),
-                            child: Container(
-                              margin: const EdgeInsets.symmetric(horizontal: 2),
-                              padding: const EdgeInsets.symmetric(vertical: 5),
-                              decoration: BoxDecoration(
-                                color: _draftMood == mood
-                                    ? tokens.accentSoft
-                                    : tokens.mutedSurface,
-                                borderRadius: BorderRadius.circular(
-                                  DesktopWebTokens.radiusSm,
-                                ),
-                                border: Border.all(
-                                  color: _draftMood == mood
-                                      ? tokens.accentBorder
-                                      : Colors.transparent,
-                                  width: DesktopWebTokens.hairlineWidth,
-                                ),
-                              ),
-                              child: Center(
-                                child: Icon(
-                                  switch (mood) {
-                                    Mood.awesome =>
-                                      Icons.sentiment_very_satisfied_outlined,
-                                    Mood.good =>
-                                      Icons.sentiment_satisfied_outlined,
-                                    Mood.okay =>
-                                      Icons.sentiment_neutral_outlined,
-                                    Mood.bad =>
-                                      Icons.sentiment_dissatisfied_outlined,
-                                    Mood.terrible =>
-                                      Icons.sentiment_very_dissatisfied_outlined,
-                                  },
-                                  size: 17,
-                                  color: _draftMood == mood
-                                      ? tokens.accent
-                                      : tokens.textSecondary,
-                                ),
-                              ),
+                            child: Builder(
+                              builder: (_) {
+                                final selected = _draftMood == mood;
+                                final moodColor = _moodColor(mood, tokens);
+                                return Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                                  padding: const EdgeInsets.symmetric(vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? moodColor.withValues(
+                                            alpha: tokens.isDark ? 0.22 : 0.13,
+                                          )
+                                        : tokens.mutedSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      DesktopWebTokens.radiusSm,
+                                    ),
+                                    border: Border.all(
+                                      color: selected
+                                          ? moodColor.withValues(alpha: 0.48)
+                                          : Colors.transparent,
+                                      width: DesktopWebTokens.hairlineWidth,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      switch (mood) {
+                                        Mood.awesome =>
+                                          Icons.sentiment_very_satisfied_outlined,
+                                        Mood.good =>
+                                          Icons.sentiment_satisfied_outlined,
+                                        Mood.okay =>
+                                          Icons.sentiment_neutral_outlined,
+                                        Mood.bad =>
+                                          Icons.sentiment_dissatisfied_outlined,
+                                        Mood.terrible =>
+                                          Icons.sentiment_very_dissatisfied_outlined,
+                                      },
+                                      size: 17,
+                                      color: selected
+                                          ? moodColor
+                                          : tokens.textSecondary,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
                         ),
@@ -3014,9 +2980,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                             ? (isEn ? 'Unsaved changes' : '有未保存内容')
                             : (_diarySavedSnapshot.isNotEmpty
                                   ? (isEn ? 'Saved' : '已记录')
-                                  : (isEn
-                                        ? 'Pick mood or jot a line'
-                                        : '随时记下想法与心情')),
+                                  : ''),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: tokens.captionStyle.copyWith(
@@ -3171,19 +3135,26 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                   Row(
                     children: [
                       Expanded(
-                        child: TextField(
-                          controller: _quickTodoCtrl,
-                          focusNode: _quickTodoFocus,
-                          onSubmitted: (_) => _submitQuickTodo(),
-                          style: tokens.bodyStyle.copyWith(fontSize: 13),
-                          decoration: InputDecoration(
-                            hintText: isEn
-                                ? 'Add task for this day, press Enter...'
-                                : '添加这一天的待办，回车保存...',
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 8,
+                        child: CallbackShortcuts(
+                          bindings: {
+                            const SingleActivator(LogicalKeyboardKey.escape):
+                                () {
+                                  _quickTodoCtrl.clear();
+                                  setState(() => _showQuickTodoInput = false);
+                                },
+                          },
+                          child: TextField(
+                            controller: _quickTodoCtrl,
+                            focusNode: _quickTodoFocus,
+                            onSubmitted: (_) => _submitQuickTodo(),
+                            style: tokens.bodyStyle.copyWith(fontSize: 13),
+                            decoration: InputDecoration(
+                              hintText: isEn ? 'Add task...' : '添加待办...',
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
                             ),
                           ),
                         ),
@@ -3195,6 +3166,19 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                           Icons.check_rounded,
                           size: 18,
                           color: tokens.accent,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      IconButton(
+                        tooltip: isEn ? 'Cancel' : '取消',
+                        onPressed: () {
+                          _quickTodoCtrl.clear();
+                          setState(() => _showQuickTodoInput = false);
+                        },
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: tokens.textMuted,
                         ),
                         visualDensity: VisualDensity.compact,
                       ),
@@ -3216,9 +3200,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            isEn
-                                ? 'Nothing scheduled for this day'
-                                : '这一天暂无安排，可随时添加日程或待办',
+                            isEn ? 'No items scheduled' : '暂无安排',
                             style: tokens.bodyMutedStyle.copyWith(
                               color: tokens.textMuted,
                               fontSize: 12,
@@ -3275,6 +3257,14 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
       ),
     );
   }
+
+  static Color _moodColor(Mood mood, DesktopWebTokens tokens) => switch (mood) {
+    Mood.awesome => tokens.success,
+    Mood.good => tokens.accent,
+    Mood.okay => tokens.info,
+    Mood.bad => tokens.warning,
+    Mood.terrible => tokens.danger,
+  };
 }
 
 class _ToolbarIconBtn extends StatelessWidget {
@@ -4372,572 +4362,4 @@ class _YearDayCellMeta {
     required this.holidayTitle,
     required this.tagText,
   });
-}
-
-class _CalendarAnchoredPopoverRoute<T> extends PopupRoute<T> {
-  final Rect anchorRect;
-  final Size overlaySize;
-  final double popoverWidth;
-  final double popoverMaxHeight;
-  final DesktopWebTokens tokens;
-  final Key? popoverKey;
-  final String _barrierLabel;
-  final Widget Function(BuildContext routeCtx) builder;
-
-  _CalendarAnchoredPopoverRoute({
-    required this.anchorRect,
-    required this.overlaySize,
-    required this.popoverWidth,
-    required this.popoverMaxHeight,
-    required this.tokens,
-    this.popoverKey,
-    required String barrierLabel,
-    required this.builder,
-  }) : _barrierLabel = barrierLabel;
-
-  @override
-  Color get barrierColor => Colors.transparent;
-
-  @override
-  bool get barrierDismissible => true;
-
-  @override
-  String get barrierLabel => _barrierLabel;
-
-  @override
-  Duration get transitionDuration => const Duration(milliseconds: 120);
-
-  @override
-  Widget buildPage(
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-  ) {
-    const edgePadding = 8.0;
-    const gap = 4.0;
-    final clampedWidth = math.min(
-      popoverWidth,
-      math.max(200.0, overlaySize.width - edgePadding * 2),
-    );
-    final left = anchorRect.left.clamp(
-      edgePadding,
-      math.max(edgePadding, overlaySize.width - clampedWidth - edgePadding),
-    ).toDouble();
-    final spaceBelow =
-        overlaySize.height - anchorRect.bottom - gap - edgePadding;
-    final spaceAbove = anchorRect.top - gap - edgePadding;
-    final showAbove = spaceBelow < 220 && spaceAbove > spaceBelow;
-    final availHeight = math.max(
-      180.0,
-      math.min(popoverMaxHeight, showAbove ? spaceAbove : spaceBelow),
-    );
-    final top = showAbove
-        ? math.max(edgePadding, anchorRect.top - gap - availHeight)
-        : anchorRect.bottom + gap;
-
-    return Stack(
-      children: [
-        Positioned(
-          left: left,
-          top: top,
-          width: clampedWidth,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: availHeight),
-            child: FadeTransition(
-              opacity: animation,
-              child: Material(
-                type: MaterialType.transparency,
-                child: Container(
-                  key: popoverKey,
-                  decoration: tokens.menuDecoration(
-                    radius: DesktopWebTokens.radiusLg,
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusLg,
-                    ),
-                    child: builder(context),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-enum _GregorianPopoverTab { day, month, year }
-
-class _CalendarGregorianPopoverBody extends StatefulWidget {
-  final DateTime initialDate;
-  final bool startInYearMode;
-  final AppLocale locale;
-  final DesktopWebTokens tokens;
-  final ValueChanged<DateTime> onSelect;
-
-  const _CalendarGregorianPopoverBody({
-    required this.initialDate,
-    required this.startInYearMode,
-    required this.locale,
-    required this.tokens,
-    required this.onSelect,
-  });
-
-  @override
-  State<_CalendarGregorianPopoverBody> createState() =>
-      _CalendarGregorianPopoverBodyState();
-}
-
-class _CalendarGregorianPopoverBodyState
-    extends State<_CalendarGregorianPopoverBody> {
-  static const int _minYear = 1900;
-  static const int _maxYear = 2099;
-  static const double _yearGridHeight = 236.0;
-  static const double _yearRowExtent = 32.0;
-  static const double _yearRowSpacing = 6.0;
-  static const double _yearRowPitch = _yearRowExtent + _yearRowSpacing;
-
-  late _GregorianPopoverTab _tab;
-  late int _viewYear;
-  late int _viewMonth;
-  late ScrollController _yearGridCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _tab = widget.startInYearMode
-        ? _GregorianPopoverTab.year
-        : _GregorianPopoverTab.day;
-    _viewYear = widget.initialDate.year.clamp(_minYear, _maxYear);
-    _viewMonth = widget.initialDate.month;
-    _yearGridCtrl = ScrollController(
-      initialScrollOffset: _yearScrollOffset(_viewYear),
-    );
-  }
-
-  @override
-  void dispose() {
-    _yearGridCtrl.dispose();
-    super.dispose();
-  }
-
-  double _yearScrollOffset(int year) {
-    final totalRows = ((_maxYear - _minYear + 1) + 3) ~/ 4;
-    final maxScroll = math.max(
-      0.0,
-      totalRows * _yearRowPitch - _yearRowSpacing - _yearGridHeight,
-    );
-    final row = (year.clamp(_minYear, _maxYear) - _minYear) ~/ 4;
-    return (row * _yearRowPitch - (_yearGridHeight - _yearRowExtent) / 2)
-        .clamp(0.0, maxScroll);
-  }
-
-  void _openYearTab() {
-    _yearGridCtrl.dispose();
-    _yearGridCtrl = ScrollController(
-      initialScrollOffset: _yearScrollOffset(_viewYear),
-    );
-    setState(() => _tab = _GregorianPopoverTab.year);
-  }
-
-  void _jumpToDecade(int decade) {
-    if (!_yearGridCtrl.hasClients) return;
-    final row = ((decade - _minYear).clamp(0, 199)) ~/ 4;
-    final target = (row * _yearRowPitch - 6.0).clamp(
-      0.0,
-      _yearGridCtrl.position.maxScrollExtent,
-    );
-    _yearGridCtrl.animateTo(
-      target,
-      duration: const Duration(milliseconds: 160),
-      curve: Curves.easeOutCubic,
-    );
-  }
-
-  void _stepMonth(int delta) {
-    final shifted = DateTime(_viewYear, _viewMonth + delta, 1);
-    if (shifted.year < _minYear || shifted.year > _maxYear) return;
-    setState(() {
-      _viewYear = shifted.year;
-      _viewMonth = shifted.month;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = widget.tokens;
-    final isEn = widget.locale == AppLocale.en;
-    final today = DateTime.now();
-    final todayOnly = DateTime(today.year, today.month, today.day);
-    final activeDecade = (_viewYear ~/ 10) * 10;
-
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              _PopoverChipBtn(
-                key: const ValueKey('calendar_popover_year_toggle'),
-                label: isEn ? '$_viewYear' : '$_viewYear年',
-                selected: _tab == _GregorianPopoverTab.year,
-                tokens: tokens,
-                showChevron: true,
-                onTap: () {
-                  if (_tab == _GregorianPopoverTab.year) {
-                    setState(() => _tab = _GregorianPopoverTab.day);
-                  } else {
-                    _openYearTab();
-                  }
-                },
-              ),
-              const SizedBox(width: 6),
-              _PopoverChipBtn(
-                key: const ValueKey('calendar_popover_month_toggle'),
-                label: AlmanacUiCopy.monthHeader(_viewMonth, widget.locale),
-                selected: _tab == _GregorianPopoverTab.month,
-                tokens: tokens,
-                showChevron: true,
-                onTap: () {
-                  setState(() {
-                    _tab = _tab == _GregorianPopoverTab.month
-                        ? _GregorianPopoverTab.day
-                        : _GregorianPopoverTab.month;
-                  });
-                },
-              ),
-              const Spacer(),
-              _PopoverIconBtn(
-                icon: Icons.chevron_left_rounded,
-                tokens: tokens,
-                onTap: () => _stepMonth(-1),
-              ),
-              const SizedBox(width: 2),
-              _PopoverChipBtn(
-                label: isEn ? 'Today' : '今天',
-                selected: false,
-                tokens: tokens,
-                onTap: () => widget.onSelect(todayOnly),
-              ),
-              const SizedBox(width: 2),
-              _PopoverIconBtn(
-                icon: Icons.chevron_right_rounded,
-                tokens: tokens,
-                onTap: () => _stepMonth(1),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          if (_tab == _GregorianPopoverTab.year) ...[
-            SizedBox(
-              height: 26,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: 20,
-                separatorBuilder: (_, _) => const SizedBox(width: 4),
-                itemBuilder: (context, idx) {
-                  final decade = _minYear + idx * 10;
-                  return _PopoverChipBtn(
-                    label: '$decade',
-                    selected: decade == activeDecade,
-                    tokens: tokens,
-                    onTap: () => _jumpToDecade(decade),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: _yearGridHeight,
-              child: Scrollbar(
-                controller: _yearGridCtrl,
-                thumbVisibility: true,
-                child: GridView.builder(
-                  controller: _yearGridCtrl,
-                  padding: const EdgeInsets.only(right: 6),
-                  itemCount: _maxYear - _minYear + 1,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: _yearRowSpacing,
-                    crossAxisSpacing: 6,
-                    mainAxisExtent: _yearRowExtent,
-                  ),
-                  itemBuilder: (context, idx) {
-                    final year = _minYear + idx;
-                    return _PopoverChipBtn(
-                      key: ValueKey('calendar_popover_year_$year'),
-                      label: '$year',
-                      selected: year == _viewYear,
-                      tokens: tokens,
-                      centered: true,
-                      onTap: () {
-                        if (widget.startInYearMode) {
-                          final daysInMonth = DateTime(
-                            year,
-                            _viewMonth + 1,
-                            0,
-                          ).day;
-                          widget.onSelect(
-                            DateTime(
-                              year,
-                              _viewMonth,
-                              widget.initialDate.day.clamp(1, daysInMonth),
-                            ),
-                          );
-                        } else {
-                          setState(() {
-                            _viewYear = year;
-                            _tab = _GregorianPopoverTab.month;
-                          });
-                        }
-                      },
-                    );
-                  },
-                ),
-              ),
-            ),
-          ] else if (_tab == _GregorianPopoverTab.month) ...[
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: 12,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 3,
-                mainAxisSpacing: 6,
-                crossAxisSpacing: 6,
-                mainAxisExtent: 36,
-              ),
-              itemBuilder: (context, idx) {
-                final m = idx + 1;
-                return _PopoverChipBtn(
-                  key: ValueKey('calendar_popover_month_$m'),
-                  label: AlmanacUiCopy.monthHeader(m, widget.locale),
-                  selected: m == _viewMonth,
-                  tokens: tokens,
-                  centered: true,
-                  onTap: () {
-                    setState(() {
-                      _viewMonth = m;
-                      _tab = _GregorianPopoverTab.day;
-                    });
-                  },
-                );
-              },
-            ),
-          ] else ...[
-            _buildSolarDayGrid(tokens, isEn, todayOnly),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSolarDayGrid(
-    DesktopWebTokens tokens,
-    bool isEn,
-    DateTime todayOnly,
-  ) {
-    final firstOfMonth = DateTime(_viewYear, _viewMonth, 1);
-    final leading = (firstOfMonth.weekday - DateTime.monday) % 7;
-    final daysInMonth = DateTime(_viewYear, _viewMonth + 1, 0).day;
-    final rows = ((leading + daysInMonth + 6) ~/ 7).clamp(5, 6);
-    const weekdaysEn = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-    const weekdaysZh = ['一', '二', '三', '四', '五', '六', '日'];
-    final labels = isEn ? weekdaysEn : weekdaysZh;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            for (final label in labels)
-              Expanded(
-                child: Center(
-                  child: Text(
-                    label,
-                    style: tokens.captionStyle.copyWith(
-                      fontSize: 11,
-                      color: tokens.textMuted,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        for (var r = 0; r < rows; r++)
-          Padding(
-            padding: EdgeInsets.only(bottom: r == rows - 1 ? 0 : 4),
-            child: Row(
-              children: [
-                for (var c = 0; c < 7; c++)
-                  Expanded(
-                    child: Builder(
-                      builder: (_) {
-                        final dayNum = r * 7 + c - leading + 1;
-                        if (dayNum < 1 || dayNum > daysInMonth) {
-                          return const SizedBox(height: 30);
-                        }
-                        final date = DateTime(_viewYear, _viewMonth, dayNum);
-                        final isSel =
-                            date.year == widget.initialDate.year &&
-                            date.month == widget.initialDate.month &&
-                            date.day == widget.initialDate.day;
-                        final isToday = date == todayOnly;
-                        return InkWell(
-                          key: ValueKey(
-                            'calendar_popover_day_${date.year}-${date.month}-${date.day}',
-                          ),
-                          onTap: () => widget.onSelect(date),
-                          borderRadius: BorderRadius.circular(
-                            DesktopWebTokens.radiusXs,
-                          ),
-                          child: Container(
-                            height: 30,
-                            margin: const EdgeInsets.symmetric(horizontal: 1),
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: isToday
-                                  ? tokens.accent
-                                  : (isSel
-                                        ? tokens.accentSoft
-                                        : Colors.transparent),
-                              borderRadius: BorderRadius.circular(
-                                DesktopWebTokens.radiusXs,
-                              ),
-                              border: isSel && !isToday
-                                  ? Border.all(
-                                      color: tokens.accentBorder,
-                                      width: DesktopWebTokens.hairlineWidth,
-                                    )
-                                  : null,
-                            ),
-                            child: Text(
-                              '$dayNum',
-                              style: tokens.captionStyle.copyWith(
-                                color: isToday
-                                    ? tokens.accentForeground
-                                    : (isSel
-                                          ? tokens.accent
-                                          : tokens.textPrimary),
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _PopoverChipBtn extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final bool showChevron;
-  final bool centered;
-  final DesktopWebTokens tokens;
-  final VoidCallback onTap;
-
-  const _PopoverChipBtn({
-    super.key,
-    required this.label,
-    required this.selected,
-    this.showChevron = false,
-    this.centered = false,
-    required this.tokens,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        alignment: centered ? Alignment.center : null,
-        decoration: BoxDecoration(
-          color: selected ? tokens.accentSoft : tokens.mutedSurface,
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-          border: Border.all(
-            color: selected ? tokens.accentBorder : tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: centered ? MainAxisSize.max : MainAxisSize.min,
-          mainAxisAlignment: centered
-              ? MainAxisAlignment.center
-              : MainAxisAlignment.start,
-          children: [
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: tokens.captionStyle.copyWith(
-                  color: selected ? tokens.accent : tokens.textPrimary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            if (showChevron) ...[
-              const SizedBox(width: 2),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 14,
-                color: selected ? tokens.accent : tokens.textMuted,
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PopoverIconBtn extends StatelessWidget {
-  final IconData icon;
-  final DesktopWebTokens tokens;
-  final VoidCallback onTap;
-
-  const _PopoverIconBtn({
-    required this.icon,
-    required this.tokens,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-      child: Container(
-        width: 24,
-        height: 24,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: tokens.mutedSurface,
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-          border: Border.all(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
-        ),
-        child: Icon(icon, size: 15, color: tokens.textSecondary),
-      ),
-    );
-  }
 }

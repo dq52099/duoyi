@@ -2250,11 +2250,6 @@ class _BackupScreenState extends State<BackupScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    DataSettingsUiCopy.advancedFieldMappingHint,
-                    style: Theme.of(ctx).textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
                   for (final target in _competitorFieldMappingTargets) ...[
                     TextField(
                       controller: controllers[target.$1],
@@ -2263,10 +2258,6 @@ class _BackupScreenState extends State<BackupScreen> {
                           target.$1,
                         ),
                         hintText: DataSettingsUiCopy.sourceFieldNameHint,
-                        helperText: DataSettingsUiCopy.standardFieldHelper(
-                          target.$1,
-                        ),
-                        helperMaxLines: 3,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -2913,23 +2904,23 @@ class _BackupScreenState extends State<BackupScreen> {
                 AppSurfaceCard(
                   padding: const EdgeInsets.all(16),
                   gradient: LinearGradient(
-                    colors: [cs.primary.withValues(alpha: 0.12), cs.surface],
+                    colors: [cs.primary.withValues(alpha: 0.07), cs.surface],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   child: Row(
                     children: [
                       Container(
-                        width: 52,
-                        height: 52,
+                        width: 48,
+                        height: 48,
                         decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(16),
+                          color: cs.primary.withValues(alpha: 0.11),
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Icon(
                           Icons.backup_outlined,
                           color: cs.primary,
-                          size: 28,
+                          size: 24,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -2979,8 +2970,8 @@ class _BackupScreenState extends State<BackupScreen> {
                   subtitle: DataSettingsUiCopy.singleModuleExportSubtitle,
                   children: [
                     Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
                         _chip(DataSettingsUiCopy.exportChipTodoCsv, () {
                           final todos = context.read<TodoProvider>().todos;
@@ -3144,7 +3135,6 @@ class _BackupScreenState extends State<BackupScreen> {
                 const SizedBox(height: 12),
                 AppSettingsSection(
                   title: DataSettingsUiCopy.dangerZoneTitle,
-                  subtitle: DataSettingsUiCopy.dangerZoneSubtitle,
                   children: [
                     OutlinedButton.icon(
                       onPressed: _busy ? null : _wipe,
@@ -3196,29 +3186,75 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget _backupSection() {
     return AppSettingsSection(
       title: DataSettingsUiCopy.backupSectionTitle,
-      subtitle: DataSettingsUiCopy.backupSectionSubtitle,
       children: [
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _busy ? null : _exportAll,
-            icon: const Icon(Icons.download_outlined, size: 18),
-            label: Text(DataSettingsUiCopy.generateJsonButton),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey('backup_download_json'),
-            onPressed: _busy ? null : _exportAndDownloadAllJson,
-            icon: const Icon(Icons.file_download_outlined, size: 18),
-            label: Text(
-              I18n.current == AppLocale.en
-                  ? 'Export & download .json file'
-                  : '导出并下载 .json 文件',
-            ),
-          ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final isNarrow =
+                constraints.maxWidth < 280 ||
+                MediaQuery.textScalerOf(context).scale(14) > 17;
+            final generateBtn = FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+              ),
+              onPressed: _busy ? null : _exportAll,
+              icon: const Icon(Icons.download_outlined, size: 18),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  DataSettingsUiCopy.generateJsonButton,
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+            final downloadBtn = OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 10,
+                ),
+              ),
+              key: const ValueKey('backup_download_json'),
+              onPressed: _busy ? null : _exportAndDownloadAllJson,
+              icon: const Icon(Icons.file_download_outlined, size: 18),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  I18n.current == AppLocale.en
+                      ? 'Export & download .json file'
+                      : '导出并下载 .json 文件',
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+            if (isNarrow) {
+              return Column(
+                children: [
+                  SizedBox(width: double.infinity, child: generateBtn),
+                  const SizedBox(height: 8),
+                  SizedBox(width: double.infinity, child: downloadBtn),
+                ],
+              );
+            }
+            return IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(flex: 2, child: generateBtn),
+                  const SizedBox(width: 8),
+                  Expanded(flex: 3, child: downloadBtn),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
@@ -3230,6 +3266,14 @@ class _BackupScreenState extends State<BackupScreen> {
     final subtitle = configured
         ? '$sanitizedBase · ${_webDavConfig.remotePath}/${_webDavConfig.filename}'
         : DataSettingsUiCopy.webDavSubtitleNotConfigured;
+    final outlineStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 42),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    );
+    final filledStyle = FilledButton.styleFrom(
+      minimumSize: const Size(0, 42),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    );
     return AppSettingsSection(
       title: DataSettingsUiCopy.webDavSectionTitle,
       subtitle: subtitle,
@@ -3237,38 +3281,42 @@ class _BackupScreenState extends State<BackupScreen> {
         LayoutBuilder(
           builder: (context, constraints) {
             final isNarrow =
-                constraints.maxWidth < 340 ||
+                constraints.maxWidth < 280 ||
                 MediaQuery.textScalerOf(context).scale(14) > 17;
             final configBtn = OutlinedButton.icon(
+              style: outlineStyle,
               onPressed: _busy ? null : _configureWebDavBackup,
               icon: const Icon(Icons.settings_outlined, size: 18),
               label: Text(
                 DataSettingsUiCopy.webDavConfigureButton(configured),
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
             final uploadBtn = FilledButton.icon(
+              style: filledStyle,
               onPressed: _busy ? null : _uploadWebDavBackup,
               icon: const Icon(Icons.cloud_upload_outlined, size: 18),
               label: Text(
                 DataSettingsUiCopy.webDavUploadButton,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
             final mergeBtn = OutlinedButton.icon(
+              style: outlineStyle,
               onPressed: _busy ? null : () => _restoreFromWebDav(merge: true),
               icon: const Icon(Icons.cloud_sync_outlined, size: 18),
               label: Text(
                 DataSettingsUiCopy.webDavMergeButton,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
             final overwriteBtn = OutlinedButton.icon(
+              style: outlineStyle,
               onPressed: _busy ? null : () => _restoreFromWebDav(merge: false),
               icon: const Icon(Icons.cloud_download_outlined, size: 18),
               label: Text(
                 DataSettingsUiCopy.webDavOverwriteButton,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
 
@@ -3287,20 +3335,26 @@ class _BackupScreenState extends State<BackupScreen> {
             }
             return Column(
               children: [
-                Row(
-                  children: [
-                    Expanded(child: configBtn),
-                    const SizedBox(width: 8),
-                    Expanded(child: uploadBtn),
-                  ],
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: configBtn),
+                      const SizedBox(width: 8),
+                      Expanded(child: uploadBtn),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(child: mergeBtn),
-                    const SizedBox(width: 8),
-                    Expanded(child: overwriteBtn),
-                  ],
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: mergeBtn),
+                      const SizedBox(width: 8),
+                      Expanded(child: overwriteBtn),
+                    ],
+                  ),
                 ),
               ],
             );
@@ -3311,6 +3365,38 @@ class _BackupScreenState extends State<BackupScreen> {
   }
 
   Widget _restoreSection() {
+    final cs = Theme.of(context).colorScheme;
+    final gridButtonStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 42),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+    );
+    final migrationButtonStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      alignment: Alignment.centerLeft,
+    );
+    Widget buildMigrationTile({
+      required IconData icon,
+      required String label,
+      required VoidCallback onPressed,
+    }) {
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          style: migrationButtonStyle,
+          onPressed: _busy ? null : onPressed,
+          child: Row(
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 10),
+              Expanded(child: Text(label)),
+              Icon(Icons.chevron_right, size: 16, color: cs.onSurfaceVariant),
+            ],
+          ),
+        ),
+      );
+    }
+
     return AppSettingsSection(
       title: DataSettingsUiCopy.restoreSectionTitle,
       subtitle: DataSettingsUiCopy.restoreSectionSubtitle,
@@ -3318,42 +3404,47 @@ class _BackupScreenState extends State<BackupScreen> {
         LayoutBuilder(
           builder: (context, constraints) {
             final isNarrow =
-                constraints.maxWidth < 340 ||
+                constraints.maxWidth < 280 ||
                 MediaQuery.textScalerOf(context).scale(14) > 17;
             final mergeBtn = OutlinedButton.icon(
+              style: gridButtonStyle,
               onPressed: _busy ? null : () => _import(merge: true),
               icon: const Icon(Icons.merge, size: 18),
               label: Text(
                 DataSettingsUiCopy.mergeImportButton,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
             final overwriteBtn = OutlinedButton.icon(
+              style: gridButtonStyle,
               onPressed: _busy ? null : () => _import(merge: false),
               icon: const Icon(Icons.upload, size: 18),
               label: Text(
                 DataSettingsUiCopy.overwriteImportButton,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
             final fileMergeBtn = OutlinedButton.icon(
+              style: gridButtonStyle,
               onPressed: _busy ? null : () => _importBackupFile(merge: true),
               icon: const Icon(Icons.file_open_outlined, size: 18),
               label: Text(
                 DataSettingsUiCopy.fileMergeButton,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
             final fileOverwriteBtn = OutlinedButton.icon(
+              style: gridButtonStyle,
               onPressed: _busy ? null : () => _importBackupFile(merge: false),
               icon: const Icon(Icons.file_upload_outlined, size: 18),
               label: Text(
                 DataSettingsUiCopy.fileOverwriteButton,
-                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
               ),
             );
 
             return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (isNarrow) ...[
                   SizedBox(width: double.infinity, child: mergeBtn),
@@ -3364,84 +3455,60 @@ class _BackupScreenState extends State<BackupScreen> {
                   const SizedBox(height: 8),
                   SizedBox(width: double.infinity, child: fileOverwriteBtn),
                 ] else ...[
-                  Row(
-                    children: [
-                      Expanded(child: mergeBtn),
-                      const SizedBox(width: 8),
-                      Expanded(child: overwriteBtn),
-                    ],
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: mergeBtn),
+                        const SizedBox(width: 8),
+                        Expanded(child: overwriteBtn),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(child: fileMergeBtn),
-                      const SizedBox(width: 8),
-                      Expanded(child: fileOverwriteBtn),
-                    ],
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: fileMergeBtn),
+                        const SizedBox(width: 8),
+                        Expanded(child: fileOverwriteBtn),
+                      ],
+                    ),
                   ),
                 ],
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : _importTasksFromOtherApps,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.move_to_inbox_outlined, size: 18),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            DataSettingsUiCopy.importTasksFromOtherAppsButton,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    ),
+                Divider(
+                  height: 20,
+                  thickness: 0.5,
+                  color: cs.outlineVariant.withValues(alpha: 0.35),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    I18n.current == AppLocale.en
+                        ? 'Migrate from other apps'
+                        : '从其他应用迁移',
+                    style: appSecondaryControlLabelStyle(
+                      context,
+                    ).copyWith(color: cs.onSurfaceVariant),
                   ),
                 ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: _busy
-                        ? null
-                        : _importProductivityDataFromOtherApps,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.input_outlined, size: 18),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            DataSettingsUiCopy
-                                .importProductivityFromOtherAppsButton,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                buildMigrationTile(
+                  icon: Icons.move_to_inbox_outlined,
+                  label: DataSettingsUiCopy.importTasksFromOtherAppsButton,
+                  onPressed: _importTasksFromOtherApps,
                 ),
                 const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: _busy ? null : _importProductivityDataFile,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.upload_file_outlined, size: 18),
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            DataSettingsUiCopy.importProductivityFileButton,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                buildMigrationTile(
+                  icon: Icons.input_outlined,
+                  label: DataSettingsUiCopy.importProductivityFromOtherAppsButton,
+                  onPressed: _importProductivityDataFromOtherApps,
+                ),
+                const SizedBox(height: 8),
+                buildMigrationTile(
+                  icon: Icons.upload_file_outlined,
+                  label: DataSettingsUiCopy.importProductivityFileButton,
+                  onPressed: _importProductivityDataFile,
                 ),
               ],
             );

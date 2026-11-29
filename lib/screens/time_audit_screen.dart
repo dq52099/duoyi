@@ -370,7 +370,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
     final result = await showControllerDialog<String>(
       context: context,
       controllers: [controller],
-      builder: (dialogCtx) => AlertDialog(
+      builder: (dialogCtx) => AppDialog(
         title: Text(TimeAuditUiCopy.renameDialogTitle),
         content: TextField(
           controller: controller,

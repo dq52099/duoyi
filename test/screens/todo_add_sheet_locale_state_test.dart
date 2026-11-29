@@ -330,15 +330,16 @@ _TodoAddCopySnapshot _expectedCopySnapshot(String draft) => (
   hint: TodoBoardUiCopy.taskHint,
   action: TodoBoardUiCopy.addTask,
   priority: TodoPriority.high.label,
-  selectedQuadrant: TodoBoardUiCopy.quadrantQ2WithEmoji,
+  selectedQuadrant:
+      '${TodoBoardUiCopy.quadrantLabel(EisenhowerQuadrant.notUrgentImportant)} (Q2)',
   draft: draft,
 );
 
 List<String> _expectedQuadrantOptions() => [
-  TodoBoardUiCopy.quadrantQ1WithEmoji,
-  TodoBoardUiCopy.quadrantQ2WithEmoji,
-  TodoBoardUiCopy.quadrantQ3WithEmoji,
-  TodoBoardUiCopy.quadrantQ4WithEmoji,
+  '${TodoBoardUiCopy.quadrantLabel(EisenhowerQuadrant.urgentImportant)} (Q1)',
+  '${TodoBoardUiCopy.quadrantLabel(EisenhowerQuadrant.notUrgentImportant)} (Q2)',
+  '${TodoBoardUiCopy.quadrantLabel(EisenhowerQuadrant.urgentNotImportant)} (Q3)',
+  '${TodoBoardUiCopy.quadrantLabel(EisenhowerQuadrant.notUrgentNotImportant)} (Q4)',
 ];
 
 List<Object> _copyValues(_TodoAddCopySnapshot snapshot) => [

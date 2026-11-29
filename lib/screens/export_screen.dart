@@ -541,7 +541,7 @@ class _ExportScreenState extends State<ExportScreen> {
                       ready ? copy.chooseRange : copy.accountChanging,
                     ),
                   ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -585,10 +585,12 @@ class _ExportScreenState extends State<ExportScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   copy.calDavScope,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

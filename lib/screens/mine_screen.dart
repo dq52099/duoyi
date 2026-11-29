@@ -212,7 +212,7 @@ class _MineScreenState extends State<MineScreen> {
                 case 2:
                   return capped(aiAssistant);
                 case 3:
-                  return const SizedBox(height: 12);
+                  return const SizedBox(height: 10);
                 case 4:
                   return capped(
                       _TileGroup(
@@ -1767,7 +1767,7 @@ class _MineAiAssistantSection extends StatelessWidget {
     );
     return RepaintBoundary(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
         child: aiEnabled
             ? _AiWeeklyReviewCard(
                 todoProvider: context.read<TodoProvider>(),
@@ -2993,7 +2993,7 @@ class _TileGroup extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 7),
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
             child: Row(
               children: [
                 Icon(icon, size: 15, color: cs.primary.withValues(alpha: 0.82)),
@@ -3289,9 +3289,7 @@ class _MineMenuSortSheetState extends State<_MineMenuSortSheet> {
 
     return AppModalSheet(
       title: isEn ? 'Sort menu' : '菜单排序',
-      subtitle: isEn
-          ? 'Reorder menu groups on Mine'
-          : '调整“我的”页面菜单分组顺序',
+      subtitle: isEn ? 'Reorder menu groups' : '排序菜单分组',
       maxWidth: 520,
       child: Column(
         mainAxisSize: MainAxisSize.min,

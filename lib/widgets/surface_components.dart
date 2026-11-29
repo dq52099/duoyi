@@ -47,7 +47,7 @@ class AppSurfaceCard extends StatelessWidget {
     }
     final gradient = LinearGradient(
       colors: [
-        Color.alphaBlend(primary.withValues(alpha: isDark ? 0.045 : 0.025), surface),
+        Color.alphaBlend(primary.withValues(alpha: isDark ? 0.045 : 0.016), surface),
         surface,
       ],
       begin: Alignment.topLeft,
@@ -428,13 +428,13 @@ class AppSecondaryControlTheme extends StatelessWidget {
     );
     final controlFillColor = isDark
         ? Color.alphaBlend(
-            const Color(0xFFFFFFFF).withValues(alpha: 0.05),
+            const Color(0xFFFFFFFF).withValues(alpha: 0.07),
             cs.surface,
           )
         : (surfaceStyle == AppSurfaceStyle.liquidGlass
-              ? const Color(0xFFFFFFFF).withValues(alpha: 0.58)
+              ? const Color(0xFFFFFFFF).withValues(alpha: 0.68)
               : Color.alphaBlend(
-                  cs.surfaceContainerHighest.withValues(alpha: 0.34),
+                  cs.surfaceContainerHighest.withValues(alpha: 0.42),
                   cs.surface,
                 ));
     final isBotw =
@@ -550,13 +550,13 @@ class AppSecondaryControlTheme extends StatelessWidget {
             cs.outlineVariant.withValues(alpha: isDark ? 0.045 : 0.06),
           ),
           focusedBorder: inputBorder(
-            cs.primary.withValues(alpha: isDark ? 0.16 : 0.12),
-            width: 0.4,
+            cs.primary.withValues(alpha: 0.48),
+            width: 0.55,
           ),
           errorBorder: inputBorder(cs.error.withValues(alpha: 0.24)),
           focusedErrorBorder: inputBorder(
-            cs.error.withValues(alpha: 0.30),
-            width: 0.4,
+            cs.error.withValues(alpha: 0.52),
+            width: 0.55,
           ),
         ),
         listTileTheme: theme.listTileTheme.copyWith(
@@ -765,6 +765,8 @@ class AppSectionHeader extends StatelessWidget {
               appSecondaryMenuItemTextStyle(context).copyWith(
                 color: cs.onSurface,
                 fontSize: DesignTokens.fontSizeSection,
+                height: 1.24,
+                letterSpacing: -0.15,
               ),
         ),
         if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -928,13 +930,20 @@ class AppInfoBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final bannerTint = color.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.16 : 0.08,
+    );
+    final bannerBg = Color.alphaBlend(bannerTint, cs.surface);
+    final iconBg = Color.alphaBlend(color.withValues(alpha: 0.14), bannerBg);
+    final iconColor = _appReadableForeground(iconBg, color);
+    final titleColor = _appReadableForeground(bannerBg, cs.onSurface);
+    final iconRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
     return AppSurfaceCard(
       margin: margin,
       padding: padding,
       onTap: onTap,
-      color: color.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.16 : 0.08,
-      ),
+      color: bannerTint,
       border: Border.all(color: color.withValues(alpha: 0.10), width: 0.45),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -945,9 +954,9 @@ class AppInfoBanner extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(iconRadius),
             ),
-            child: Icon(icon, size: 18, color: color),
+            child: Icon(icon, size: 18, color: iconColor),
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -958,7 +967,7 @@ class AppInfoBanner extends StatelessWidget {
                   Text(
                     title!,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: cs.onSurface,
+                      color: titleColor,
                       fontWeight: FontWeight.normal,
                     ),
                   ),
@@ -1463,7 +1472,8 @@ class AppSettingsSection extends StatelessWidget {
             height: 1,
             thickness: 0.5,
             indent: 48,
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.35),
+            endIndent: 4,
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
           ),
         );
       }
@@ -1559,11 +1569,15 @@ class AppSettingsTile extends StatelessWidget {
     final media = MediaQuery.maybeOf(context);
     final textScale = media != null ? media.textScaler.scale(14) / 14 : 1.0;
 
+    final rippleRadius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl,
+    );
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: rippleRadius,
         child: Padding(
           padding: padding,
           child: _AppSettingsTileLayout(
@@ -2029,11 +2043,15 @@ class AppSwitchTile extends StatelessWidget {
           ).copyWith(color: appSecondaryDescriptionColor(context))
         : null;
 
+    final rippleRadius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl,
+    );
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onChanged == null ? null : () => onChanged!(!value),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: rippleRadius,
         child: Padding(
           padding: padding,
           child: _AppSwitchTileLayout(
@@ -2794,9 +2812,11 @@ class AppDialog extends StatelessWidget {
     final effectiveMaxWidth = availableWidth.isFinite
         ? availableWidth.clamp(0.0, maxWidth).toDouble()
         : maxWidth;
-    final effectiveMinWidth = effectiveMaxWidth < 320
+    final effectiveMinWidth = effectiveMaxWidth < 280
         ? effectiveMaxWidth
-        : 320.0;
+        : 280.0;
+    final iconRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
     final dialog = AlertDialog(
       insetPadding: EdgeInsets.symmetric(
         horizontal: horizontalInset,
@@ -2811,6 +2831,7 @@ class AppDialog extends StatelessWidget {
       titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
       contentPadding:
           contentPadding ?? const EdgeInsets.fromLTRB(24, 16, 24, 8),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
       title: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2821,7 +2842,7 @@ class AppDialog extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: cs.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(iconRadius),
               ),
               child: IconTheme(
                 data: IconThemeData(color: cs.primary, size: 20),
@@ -2912,7 +2933,7 @@ class AppModalSheet extends StatelessWidget {
     this.scrollable = true,
     this.showDragHandle = true,
     this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 18),
-    this.maxWidth = 720,
+    this.maxWidth = 560,
     this.shiftForKeyboard = true,
   });
 
@@ -2921,6 +2942,9 @@ class AppModalSheet extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final isLiquidGlass =
+        !isDark && surfaceStyle == AppSurfaceStyle.liquidGlass;
     final media = MediaQuery.of(context);
     final viewInsets = shiftForKeyboard ? media.viewInsets : EdgeInsets.zero;
     final availableHeight = (media.size.height - viewInsets.bottom).clamp(
@@ -2928,73 +2952,171 @@ class AppModalSheet extends StatelessWidget {
       media.size.height,
     );
     final resolvedPadding = padding.resolve(Directionality.of(context));
-    final sheetPadding = EdgeInsets.fromLTRB(
+    final hasHeaderText =
+        (title != null && title!.isNotEmpty) ||
+        (subtitle != null && subtitle!.isNotEmpty);
+    final hasPinnedHeader = showDragHandle || hasHeaderText;
+    final headerTopPadding = showDragHandle
+        ? math.min(resolvedPadding.top, 10.0)
+        : resolvedPadding.top;
+    final bodyPadding = EdgeInsets.fromLTRB(
       resolvedPadding.left,
-      resolvedPadding.top,
+      hasPinnedHeader ? 2.0 : resolvedPadding.top,
       resolvedPadding.right,
       resolvedPadding.bottom,
     );
 
-    final children = <Widget>[
-      if (showDragHandle) ...[
-        Center(
-          child: Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.34),
-              borderRadius: BorderRadius.circular(999),
+    final pinnedHeader = !hasPinnedHeader
+        ? null
+        : Padding(
+            padding: EdgeInsets.fromLTRB(
+              resolvedPadding.left,
+              headerTopPadding,
+              resolvedPadding.right,
+              hasHeaderText ? 10 : 8,
             ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showDragHandle) ...[
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: cs.outlineVariant.withValues(
+                          alpha: isDark ? 0.30 : 0.36,
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                  if (hasHeaderText) const SizedBox(height: 8),
+                ],
+                if (hasHeaderText)
+                  AppSectionHeader(
+                    title: title ?? '',
+                    subtitle: subtitle,
+                    padding: EdgeInsets.zero,
+                  ),
+              ],
+            ),
+          );
+
+    Widget? actionBar;
+    if (leadingActions.isNotEmpty && actions.isNotEmpty) {
+      actionBar = AppSecondaryControlTheme(
+        child: _AppModalSheetActionBarLayout(
+          textDirection: Directionality.of(context),
+          leading: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [...leadingActions],
           ),
-        ),
-        const SizedBox(height: 14),
-      ],
-      if (title != null || subtitle != null) ...[
-        AppSectionHeader(
-          title: title ?? '',
-          subtitle: subtitle,
-          padding: EdgeInsets.zero,
-        ),
-        const SizedBox(height: 12),
-      ],
-      AppSecondaryControlTheme(child: child),
-      if (leadingActions.isNotEmpty || actions.isNotEmpty) ...[
-        const SizedBox(height: 14),
-        AppSecondaryControlTheme(
-          child: Wrap(
+          actions: Wrap(
             alignment: WrapAlignment.end,
             spacing: 8,
             runSpacing: 8,
-            children: [...leadingActions, ...actions],
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [...actions],
           ),
         ),
-      ],
-    ];
+      );
+    } else if (leadingActions.isNotEmpty) {
+      actionBar = AppSecondaryControlTheme(
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.start,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [...leadingActions],
+          ),
+        ),
+      );
+    } else if (actions.isNotEmpty) {
+      actionBar = AppSecondaryControlTheme(
+        child: SizedBox(
+          width: double.infinity,
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [...actions],
+          ),
+        ),
+      );
+    }
 
-    Widget body;
+    final Widget body;
     if (scrollController != null) {
-      body = ListView(
+      final scrollableBody = ListView(
         controller: scrollController,
-        padding: sheetPadding,
-        children: children,
+        padding: bodyPadding,
+        children: [
+          AppSecondaryControlTheme(child: child),
+          if (actionBar != null) ...[const SizedBox(height: 14), actionBar],
+        ],
       );
+      body = pinnedHeader == null
+          ? scrollableBody
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                pinnedHeader,
+                Flexible(child: scrollableBody),
+              ],
+            );
     } else if (scrollable) {
-      body = SingleChildScrollView(
-        padding: sheetPadding,
+      final scrollableBody = SingleChildScrollView(
+        padding: bodyPadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
+          children: [
+            AppSecondaryControlTheme(child: child),
+            if (actionBar != null) ...[const SizedBox(height: 14), actionBar],
+          ],
         ),
       );
+      body = pinnedHeader == null
+          ? scrollableBody
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                pinnedHeader,
+                Flexible(child: scrollableBody),
+              ],
+            );
     } else {
-      body = Padding(
-        padding: sheetPadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: children,
-        ),
+      body = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ?pinnedHeader,
+          Flexible(
+            child: Padding(
+              padding: bodyPadding,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppSecondaryControlTheme(child: child),
+                  if (actionBar != null) ...[
+                    const SizedBox(height: 14),
+                    actionBar,
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
       );
     }
 
@@ -3024,16 +3146,20 @@ class AppModalSheet extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.vertical(
                     top: Radius.circular(
-                      appSurfaceStyleOf(context)?.sheetTopRadius ??
-                          _standardSheetTopRadius,
+                      surfaceStyle?.sheetTopRadius ?? _standardSheetTopRadius,
                     ),
                   ),
-                  side: Theme.of(context).brightness == Brightness.dark
+                  side: isDark
                       ? BorderSide(
                           color: cs.outlineVariant.withValues(alpha: 0.28),
                           width: 0.5,
                         )
-                      : BorderSide.none,
+                      : (isLiquidGlass
+                            ? const BorderSide(
+                                color: Color(0xFFDCE2EC),
+                                width: 0.5,
+                              )
+                            : BorderSide.none),
                 ),
                 child: body,
               ),
@@ -3071,6 +3197,7 @@ class AppPickerSheet<T> extends StatelessWidget {
   final ValueChanged<T>? onSelected;
   final Widget? empty;
   final bool closeOnSelect;
+  final double maxWidth;
 
   const AppPickerSheet({
     super.key,
@@ -3081,6 +3208,7 @@ class AppPickerSheet<T> extends StatelessWidget {
     this.onSelected,
     this.empty,
     this.closeOnSelect = true,
+    this.maxWidth = 460,
   });
 
   @override
@@ -3088,6 +3216,7 @@ class AppPickerSheet<T> extends StatelessWidget {
     return AppModalSheet(
       title: title,
       subtitle: subtitle,
+      maxWidth: maxWidth,
       child: Builder(
         builder: (context) {
           final theme = Theme.of(context);
@@ -3119,10 +3248,18 @@ class AppPickerSheet<T> extends StatelessWidget {
   Widget _optionTile(BuildContext context, AppPickerOption<T> option) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final controlRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
     final selected = selectedValue == option.value;
     final accent = option.color ?? cs.primary;
+    final selectedFill = Color.alphaBlend(
+      accent.withValues(alpha: isDark ? 0.16 : 0.08),
+      cs.surface,
+    );
+    final checkColor = _appReadableForeground(selectedFill, accent);
     final borderColor = selected
-        ? accent.withValues(alpha: 0.22)
+        ? accent.withValues(alpha: 0.24)
         : cs.outlineVariant.withValues(alpha: 0.12);
     final textColor = option.enabled
         ? cs.onSurface
@@ -3131,10 +3268,10 @@ class AppPickerSheet<T> extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
         color: selected
-            ? accent.withValues(alpha: 0.08)
+            ? selectedFill
             : cs.surfaceContainerHighest.withValues(alpha: 0.22),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(controlRadius),
           side: BorderSide(color: borderColor, width: 0.45),
         ),
         clipBehavior: Clip.antiAlias,
@@ -3155,7 +3292,7 @@ class AppPickerSheet<T> extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: accent.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(controlRadius),
                   ),
                   child: Icon(option.icon, color: accent, size: 17),
                 ),
@@ -3180,7 +3317,7 @@ class AppPickerSheet<T> extends StatelessWidget {
                   ),
                 ),
           trailing: selected
-              ? Icon(Icons.check_circle, color: accent, size: 18)
+              ? Icon(Icons.check_rounded, color: checkColor, size: 20)
               : null,
           onTap: option.enabled
               ? () {
@@ -3192,6 +3329,528 @@ class AppPickerSheet<T> extends StatelessWidget {
               : null,
         ),
       ),
+    );
+  }
+}
+
+enum _SheetActionBarSlot { leading, actions }
+
+class _SheetActionBarParentData extends ContainerBoxParentData<RenderBox> {
+  _SheetActionBarSlot? slot;
+}
+
+class _SheetActionBarSlotWidget
+    extends ParentDataWidget<_SheetActionBarParentData> {
+  final _SheetActionBarSlot slot;
+  const _SheetActionBarSlotWidget({required this.slot, required super.child});
+
+  @override
+  void applyParentData(RenderObject renderObject) {
+    final parentData = renderObject.parentData as _SheetActionBarParentData;
+    if (parentData.slot != slot) {
+      parentData.slot = slot;
+      final parent = renderObject.parent;
+      if (parent is RenderObject) {
+        parent.markNeedsLayout();
+      }
+    }
+  }
+
+  @override
+  Type get debugTypicalAncestorWidgetClass => _AppModalSheetActionBarLayout;
+}
+
+class _AppModalSheetActionBarLayout extends MultiChildRenderObjectWidget {
+  final TextDirection textDirection;
+
+  _AppModalSheetActionBarLayout({
+    required this.textDirection,
+    required Widget leading,
+    required Widget actions,
+  }) : super(
+         children: [
+           _SheetActionBarSlotWidget(
+             slot: _SheetActionBarSlot.leading,
+             child: leading,
+           ),
+           _SheetActionBarSlotWidget(
+             slot: _SheetActionBarSlot.actions,
+             child: actions,
+           ),
+         ],
+       );
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderAppModalSheetActionBar(textDirection: textDirection);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderAppModalSheetActionBar renderObject,
+  ) {
+    renderObject.textDirection = textDirection;
+  }
+}
+
+class _RenderAppModalSheetActionBar extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _SheetActionBarParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _SheetActionBarParentData> {
+  TextDirection _textDirection;
+
+  _RenderAppModalSheetActionBar({required TextDirection textDirection})
+    : _textDirection = textDirection;
+
+  TextDirection get textDirection => _textDirection;
+  set textDirection(TextDirection value) {
+    if (_textDirection == value) return;
+    _textDirection = value;
+    markNeedsLayout();
+  }
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _SheetActionBarParentData) {
+      child.parentData = _SheetActionBarParentData();
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  ({RenderBox? leading, RenderBox? actions}) _slotChildren() {
+    RenderBox? leading;
+    RenderBox? actions;
+    var child = firstChild;
+    while (child != null) {
+      final data = child.parentData! as _SheetActionBarParentData;
+      if (data.slot == _SheetActionBarSlot.leading) leading = child;
+      if (data.slot == _SheetActionBarSlot.actions) actions = child;
+      child = data.nextSibling;
+    }
+    return (leading: leading, actions: actions);
+  }
+
+  ({Size size, Offset leadingOffset, Offset actionsOffset}) _computeLayout(
+    BoxConstraints constraints, {
+    required bool dry,
+  }) {
+    final slots = _slotChildren();
+    final leading = slots.leading;
+    final actions = slots.actions;
+    if (leading == null || actions == null) {
+      return (
+        size: constraints.smallest,
+        leadingOffset: Offset.zero,
+        actionsOffset: Offset.zero,
+      );
+    }
+
+    final maxW = constraints.hasBoundedWidth ? constraints.maxWidth : 560.0;
+    final childConstraints = BoxConstraints(maxWidth: maxW);
+    final Size leadSize;
+    final Size actSize;
+    if (dry) {
+      leadSize = leading.getDryLayout(childConstraints);
+      actSize = actions.getDryLayout(childConstraints);
+    } else {
+      leading.layout(childConstraints, parentUsesSize: true);
+      leadSize = leading.size;
+      actions.layout(childConstraints, parentUsesSize: true);
+      actSize = actions.size;
+    }
+
+    final isRtl = _textDirection == TextDirection.rtl;
+    const gap = 8.0;
+    if (leadSize.width + gap + actSize.width <= maxW) {
+      final rowH = math.max(leadSize.height, actSize.height);
+      return (
+        size: constraints.constrain(Size(maxW, rowH)),
+        leadingOffset: Offset(
+          isRtl ? maxW - leadSize.width : 0.0,
+          (rowH - leadSize.height) / 2,
+        ),
+        actionsOffset: Offset(
+          isRtl ? 0.0 : maxW - actSize.width,
+          (rowH - actSize.height) / 2,
+        ),
+      );
+    }
+
+    final totalH = leadSize.height + gap + actSize.height;
+    return (
+      size: constraints.constrain(Size(maxW, totalH)),
+      leadingOffset: Offset(isRtl ? maxW - leadSize.width : 0.0, 0.0),
+      actionsOffset: Offset(
+        isRtl ? 0.0 : maxW - actSize.width,
+        leadSize.height + gap,
+      ),
+    );
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) {
+    final slots = _slotChildren();
+    final leadW = slots.leading?.getMinIntrinsicWidth(height) ?? 0.0;
+    final actW = slots.actions?.getMinIntrinsicWidth(height) ?? 0.0;
+    return math.max(leadW, actW);
+  }
+
+  @override
+  double computeMaxIntrinsicWidth(double height) {
+    final slots = _slotChildren();
+    final leadW = slots.leading?.getMaxIntrinsicWidth(height) ?? 0.0;
+    final actW = slots.actions?.getMaxIntrinsicWidth(height) ?? 0.0;
+    if (leadW == 0.0) return actW;
+    if (actW == 0.0) return leadW;
+    return leadW + 8.0 + actW;
+  }
+
+  double _computeIntrinsicHeight(double width, {required bool maxIntrinsic}) {
+    final slots = _slotChildren();
+    final leading = slots.leading;
+    final actions = slots.actions;
+    if (leading == null || actions == null) return 0.0;
+
+    final maxW = width.isFinite ? width : 560.0;
+    final leadMaxW = leading.getMaxIntrinsicWidth(double.infinity);
+    final actMaxW = actions.getMaxIntrinsicWidth(double.infinity);
+    final leadH = maxIntrinsic
+        ? leading.getMaxIntrinsicHeight(maxW)
+        : leading.getMinIntrinsicHeight(maxW);
+    final actH = maxIntrinsic
+        ? actions.getMaxIntrinsicHeight(maxW)
+        : actions.getMinIntrinsicHeight(maxW);
+    const gap = 8.0;
+    if (leadMaxW + gap + actMaxW <= maxW) {
+      return math.max(leadH, actH);
+    }
+    return leadH + gap + actH;
+  }
+
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _computeIntrinsicHeight(width, maxIntrinsic: false);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _computeIntrinsicHeight(width, maxIntrinsic: true);
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _computeLayout(constraints, dry: true).size;
+
+  @override
+  void performLayout() {
+    final layout = _computeLayout(constraints, dry: false);
+    size = layout.size;
+    var child = firstChild;
+    while (child != null) {
+      final data = child.parentData! as _SheetActionBarParentData;
+      if (data.slot == _SheetActionBarSlot.leading) {
+        data.offset = layout.leadingOffset;
+      } else if (data.slot == _SheetActionBarSlot.actions) {
+        data.offset = layout.actionsOffset;
+      }
+      child = data.nextSibling;
+    }
+  }
+}
+
+/// Shared themed text field with optional clear button and consistent styling.
+class AppTextField extends StatelessWidget {
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final String? labelText;
+  final String? hintText;
+  final String? helperText;
+  final String? errorText;
+  final Widget? prefixIcon;
+  final Widget? suffixIcon;
+  final bool showClearButton;
+  final VoidCallback? onClear;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final bool autofocus;
+  final bool readOnly;
+  final bool enabled;
+  final bool obscureText;
+  final int? maxLines;
+  final int? minLines;
+  final int? maxLength;
+  final List<TextInputFormatter>? inputFormatters;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onTap;
+  final TextStyle? style;
+  final InputDecoration? decoration;
+  final EdgeInsetsGeometry? contentPadding;
+
+  const AppTextField({
+    super.key,
+    this.controller,
+    this.focusNode,
+    this.labelText,
+    this.hintText,
+    this.helperText,
+    this.errorText,
+    this.prefixIcon,
+    this.suffixIcon,
+    this.showClearButton = false,
+    this.onClear,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofocus = false,
+    this.readOnly = false,
+    this.enabled = true,
+    this.obscureText = false,
+    this.maxLines = 1,
+    this.minLines,
+    this.maxLength,
+    this.inputFormatters,
+    this.onChanged,
+    this.onSubmitted,
+    this.onTap,
+    this.style,
+    this.decoration,
+    this.contentPadding,
+  });
+
+  Widget _buildClearButton(BuildContext context, TextEditingController ctrl) {
+    final cs = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: I18n.tr('action.clear'),
+      onPressed: () {
+        ctrl.clear();
+        onChanged?.call('');
+        onClear?.call();
+      },
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+      visualDensity: VisualDensity.compact,
+      icon: Icon(
+        Icons.close_rounded,
+        size: 16,
+        color: cs.onSurfaceVariant.withValues(alpha: 0.78),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final baseDecoration =
+        decoration ??
+        InputDecoration(
+          labelText: labelText,
+          hintText: hintText,
+          helperText: helperText,
+          errorText: errorText,
+          prefixIcon: prefixIcon,
+          contentPadding: contentPadding,
+          isDense: true,
+        );
+
+    final ctrl = controller;
+    if (!showClearButton || ctrl == null || suffixIcon != null || !enabled || readOnly) {
+      return TextField(
+        controller: ctrl,
+        focusNode: focusNode,
+        keyboardType: keyboardType,
+        textInputAction: textInputAction,
+        autofocus: autofocus,
+        readOnly: readOnly,
+        enabled: enabled,
+        obscureText: obscureText,
+        maxLines: maxLines,
+        minLines: minLines,
+        maxLength: maxLength,
+        inputFormatters: inputFormatters,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        onTap: onTap,
+        style: style,
+        decoration: baseDecoration.copyWith(
+          suffixIcon: suffixIcon ?? baseDecoration.suffixIcon,
+        ),
+      );
+    }
+
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: ctrl,
+      builder: (context, value, _) {
+        return TextField(
+          controller: ctrl,
+          focusNode: focusNode,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          autofocus: autofocus,
+          readOnly: readOnly,
+          enabled: enabled,
+          obscureText: obscureText,
+          maxLines: maxLines,
+          minLines: minLines,
+          maxLength: maxLength,
+          inputFormatters: inputFormatters,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          onTap: onTap,
+          style: style,
+          decoration: baseDecoration.copyWith(
+            suffixIcon: value.text.isEmpty
+                ? baseDecoration.suffixIcon
+                : _buildClearButton(context, ctrl),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Shared search input with leading search glyph and trailing clear button.
+class AppSearchField extends StatefulWidget {
+  final TextEditingController? controller;
+  final FocusNode? focusNode;
+  final String? hintText;
+  final bool autofocus;
+  final bool enabled;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onClear;
+  final EdgeInsetsGeometry? contentPadding;
+  final Color? fillColor;
+
+  const AppSearchField({
+    super.key,
+    this.controller,
+    this.focusNode,
+    this.hintText,
+    this.autofocus = false,
+    this.enabled = true,
+    this.onChanged,
+    this.onSubmitted,
+    this.onClear,
+    this.contentPadding,
+    this.fillColor,
+  });
+
+  @override
+  State<AppSearchField> createState() => _AppSearchFieldState();
+}
+
+class _AppSearchFieldState extends State<AppSearchField> {
+  TextEditingController? _ownedController;
+
+  TextEditingController get _effectiveController =>
+      widget.controller ?? (_ownedController ??= TextEditingController());
+
+  @override
+  void didUpdateWidget(covariant AppSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.controller != null && _ownedController != null) {
+      _ownedController!.dispose();
+      _ownedController = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ownedController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ctrl = _effectiveController;
+    return AppTextField(
+      controller: ctrl,
+      focusNode: widget.focusNode,
+      autofocus: widget.autofocus,
+      enabled: widget.enabled,
+      showClearButton: true,
+      textInputAction: TextInputAction.search,
+      onChanged: widget.onChanged,
+      onSubmitted: widget.onSubmitted,
+      onClear: widget.onClear,
+      decoration: InputDecoration(
+        hintText: widget.hintText,
+        filled: true,
+        fillColor: widget.fillColor,
+        isDense: true,
+        contentPadding: widget.contentPadding,
+        prefixIcon: Icon(
+          Icons.search_rounded,
+          size: 18,
+          color: cs.onSurfaceVariant,
+        ),
+        prefixIconConstraints: const BoxConstraints.tightFor(
+          width: 34,
+          height: 34,
+        ),
+        suffixIconConstraints: const BoxConstraints.tightFor(
+          width: 34,
+          height: 34,
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact popup menu item layout with optional leading icon, label, and checkmark/trailing.
+class AppPopupMenuItemRow extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color? color;
+  final bool selected;
+  final bool destructive;
+  final Widget? trailing;
+
+  const AppPopupMenuItemRow({
+    super.key,
+    required this.label,
+    this.icon,
+    this.color,
+    this.selected = false,
+    this.destructive = false,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final resolvedTextColor = destructive ? cs.error : color;
+    final resolvedIconColor = destructive
+        ? cs.error
+        : (color ?? (selected ? cs.primary : cs.onSurfaceVariant));
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 16, color: resolvedIconColor),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: AppSecondaryMenuText(
+            label,
+            color: resolvedTextColor,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (selected) ...[
+          const SizedBox(width: 8),
+          Icon(Icons.check_rounded, size: 16, color: cs.primary),
+        ] else if (trailing != null) ...[
+          const SizedBox(width: 8),
+          trailing!,
+        ],
+      ],
     );
   }
 }
@@ -3255,6 +3914,23 @@ String? _dropdownWidgetText(Widget widget) {
 Future<void> _hideKeyboardBeforePicker(BuildContext context) async {
   final hadKeyboard = _effectiveDropdownBottomInset(context) > 1.0;
   _beginDropdownKeyboardDismiss(context);
+  if (!hadKeyboard) {
+    // Yield a bounded single frame so route/origin guards checked across an
+    // async gap continue to work without stalling Web across 8-20 frames.
+    await Future<void>.delayed(const Duration(milliseconds: 16));
+    if (!context.mounted) return;
+    if (!_dropdownAnchorIsVisible(context)) {
+      await Scrollable.ensureVisible(
+        context,
+        duration: Duration.zero,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      );
+    }
+    if (!context.mounted) return;
+    await WidgetsBinding.instance.endOfFrame;
+    return;
+  }
+
   await SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
   if (!context.mounted) return;
   await _waitForDropdownInsetsToSettle(context);
@@ -3272,9 +3948,10 @@ Future<void> _hideKeyboardBeforePicker(BuildContext context) async {
       duration: Duration.zero,
       alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
     );
+    if (!context.mounted) return;
+    await _waitForDropdownAnchorLayoutToSettle(context);
   }
   if (!context.mounted) return;
-  await _waitForDropdownAnchorLayoutToSettle(context);
   await WidgetsBinding.instance.endOfFrame;
 }
 
@@ -3389,6 +4066,21 @@ String _dropdownItemText<T>(DropdownMenuItem<T> item) {
   return _dropdownItemLabel(item);
 }
 
+bool _dropdownItemHasLeadingVisual(Widget widget) {
+  if (widget is Icon || widget is CircleAvatar) return true;
+  if (widget is Container) {
+    return widget.decoration != null || widget.child != null;
+  }
+  if (widget is Row && widget.children.length > 1) {
+    return _dropdownItemHasLeadingVisual(widget.children.first);
+  }
+  if (widget is Padding && widget.child != null) {
+    return _dropdownItemHasLeadingVisual(widget.child!);
+  }
+  if (widget is Flexible) return _dropdownItemHasLeadingVisual(widget.child);
+  return false;
+}
+
 /// Route settings arguments attached to anchored popup menus.
 class AppAnchoredDropdownMenuMetadata {
   final Object? ownerToken;
@@ -3430,7 +4122,9 @@ Future<T?> _showAnchoredDropdownMenu<T>({
       theme.cardTheme.shape is RoundedRectangleBorder &&
       (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius ==
           BorderRadius.circular(4);
-  final menuRadius = isBotw ? 8.0 : 12.0;
+  final menuRadius = isBotw
+      ? 8.0
+      : (surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl);
   final menuBg =
       dropdownColor ??
       theme.popupMenuTheme.color ??
@@ -3460,14 +4154,21 @@ Future<T?> _showAnchoredDropdownMenu<T>({
   final textScaler = MediaQuery.textScalerOf(context);
   final textDirection = Directionality.of(context);
   final baseItemTextStyle = DefaultTextStyle.of(context).style.merge(
-    appSecondaryControlTextStyle(
-      context,
-    ).copyWith(fontWeight: FontWeight.normal),
+    appSecondaryControlTextStyle(context).copyWith(
+      fontFamily:
+          theme.popupMenuTheme.textStyle?.fontFamily ??
+          theme.textTheme.bodyMedium?.fontFamily,
+      fontFamilyFallback:
+          theme.popupMenuTheme.textStyle?.fontFamilyFallback ??
+          theme.textTheme.bodyMedium?.fontFamilyFallback,
+      fontWeight: FontWeight.normal,
+    ),
   );
 
   var requiredContentWidth = 0.0;
   for (final item in items) {
     final label = _dropdownItemText(item);
+    final hasVisual = _dropdownItemHasLeadingVisual(item.child);
     final painter = TextPainter(
       text: TextSpan(text: label, style: baseItemTextStyle),
       textDirection: textDirection,
@@ -3476,7 +4177,7 @@ Future<T?> _showAnchoredDropdownMenu<T>({
     final textWidth = painter.width;
     painter.dispose();
 
-    final needed = textWidth + 68.0;
+    final needed = textWidth + (hasVisual ? 92.0 : 68.0);
     if (needed > requiredContentWidth) {
       requiredContentWidth = needed;
     }
@@ -3533,9 +4234,10 @@ Future<T?> _showAnchoredDropdownMenu<T>({
     for (final item in items) {
       final label = _dropdownItemText(item);
       final isSelected = item.value == selectedValue;
+      final hasVisual = _dropdownItemHasLeadingVisual(item.child);
       final availableTextWidth = math.max(
         0.0,
-        menuWidth - (isSelected ? 68.0 : 44.0),
+        menuWidth - (isSelected ? 68.0 : 44.0) - (hasVisual ? 26.0 : 0.0),
       );
       final painter = TextPainter(
         text: TextSpan(text: label, style: baseItemTextStyle),
@@ -3545,8 +4247,11 @@ Future<T?> _showAnchoredDropdownMenu<T>({
       final textHeight = painter.height;
       painter.dispose();
 
-      final rowHeight = math.max(textHeight, isSelected ? 16.0 : 0.0);
-      final itemHeight = 2.0 + math.max(38.0, rowHeight + 14.0);
+      final rowHeight = math.max(
+        textHeight,
+        math.max(isSelected ? 16.0 : 0.0, hasVisual ? 20.0 : 0.0),
+      );
+      final itemHeight = 2.0 + math.max(38.0, rowHeight + 16.0);
       totalItemsHeight += itemHeight;
     }
     final renderedContentHeight = totalItemsHeight + menuPaddingVertical;
@@ -3653,6 +4358,12 @@ Future<T?> _showAnchoredDropdownMenu<T>({
             overflow: TextOverflow.clip,
             style: DefaultTextStyle.of(context).style.merge(
               appSecondaryControlTextStyle(context).copyWith(
+                fontFamily:
+                    theme.popupMenuTheme.textStyle?.fontFamily ??
+                    theme.textTheme.bodyMedium?.fontFamily,
+                fontFamilyFallback:
+                    theme.popupMenuTheme.textStyle?.fontFamilyFallback ??
+                    theme.textTheme.bodyMedium?.fontFamilyFallback,
                 color: item.enabled
                     ? (item.value == selectedValue
                           ? selectedTextColor
@@ -3863,10 +4574,17 @@ class AppCompactDropdown<T> extends StatefulWidget {
 
 class _AppCompactDropdownState<T> extends State<AppCompactDropdown<T>> {
   bool _isOpen = false;
+  bool _isHovered = false;
 
   void _handleOpenChanged(bool open) {
     if (mounted && _isOpen != open) {
       setState(() => _isOpen = open);
+    }
+  }
+
+  void _handleHoverChanged(bool hovered) {
+    if (mounted && _isHovered != hovered) {
+      setState(() => _isHovered = hovered);
     }
   }
 
@@ -3875,8 +4593,10 @@ class _AppCompactDropdownState<T> extends State<AppCompactDropdown<T>> {
     return _AppCompactDropdownTrigger<T>(
       dropdown: widget,
       isOpen: _isOpen,
+      isHovered: _isHovered,
       isOpenCheck: () => _isOpen,
       onOpenChanged: _handleOpenChanged,
+      onHoverChanged: _handleHoverChanged,
       currentInteractionAllowed: () =>
           mounted ? widget.isInteractionAllowed : null,
       currentSelectionAllowed: () => mounted ? widget.isSelectionAllowed : null,
@@ -3887,16 +4607,20 @@ class _AppCompactDropdownState<T> extends State<AppCompactDropdown<T>> {
 class _AppCompactDropdownTrigger<T> extends StatelessWidget {
   final AppCompactDropdown<T> dropdown;
   final bool isOpen;
+  final bool isHovered;
   final bool Function() isOpenCheck;
   final ValueChanged<bool> onOpenChanged;
+  final ValueChanged<bool> onHoverChanged;
   final bool Function()? Function() currentInteractionAllowed;
   final bool Function()? Function() currentSelectionAllowed;
 
   const _AppCompactDropdownTrigger({
     required this.dropdown,
     required this.isOpen,
+    required this.isHovered,
     required this.isOpenCheck,
     required this.onOpenChanged,
+    required this.onHoverChanged,
     required this.currentInteractionAllowed,
     required this.currentSelectionAllowed,
   });
@@ -3964,21 +4688,27 @@ class _AppCompactDropdownTrigger<T> extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final bg = isDark
-        ? Colors.white.withValues(alpha: 0.06)
+    final baseBg = isDark
+        ? Colors.white.withValues(alpha: 0.07)
         : (isLiquidGlass
-              ? Colors.white.withValues(alpha: 0.65)
+              ? Colors.white.withValues(alpha: 0.68)
               : Color.alphaBlend(
-                  cs.surfaceContainerHighest.withValues(alpha: 0.30),
+                  cs.surfaceContainerHighest.withValues(alpha: 0.42),
                   cs.surface,
                 ));
+    final bg = (isHovered || isOpen)
+        ? Color.alphaBlend(
+            cs.primary.withValues(alpha: isDark ? 0.08 : 0.04),
+            baseBg,
+          )
+        : baseBg;
     final borderColor = isOpen
-        ? cs.primary.withValues(alpha: 0.65)
+        ? cs.primary.withValues(alpha: isDark ? 0.65 : 0.52)
         : (isDark
               ? Colors.white.withValues(alpha: 0.14)
               : (isLiquidGlass
-                    ? Colors.white.withValues(alpha: 0.60)
-                    : cs.outlineVariant.withValues(alpha: 0.32)));
+                    ? const Color(0xFFDCE2EC)
+                    : cs.outlineVariant.withValues(alpha: 0.36)));
     final selectedItem = _selectedItem();
     final enabled =
         dropdown.onChanged != null && dropdown.items.any((item) => item.enabled);
@@ -4005,6 +4735,7 @@ class _AppCompactDropdownTrigger<T> extends StatelessWidget {
               child: InkWell(
                 excludeFromSemantics: true,
                 borderRadius: effectiveRadius,
+                onHover: enabled ? onHoverChanged : null,
                 overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
                   if (!enabled) return Colors.transparent;
                   if (states.contains(WidgetState.pressed)) {
@@ -4023,39 +4754,46 @@ class _AppCompactDropdownTrigger<T> extends StatelessWidget {
                       }
                     : null,
                 onTap: enabled ? () => _openPicker(anchorContext) : null,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          dropdown.selectedLabel ??
-                              (selectedItem == null
-                                  ? dropdown.value.toString()
-                                  : _dropdownItemLabel(selectedItem)),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: appSecondaryControlTextStyle(context).copyWith(
-                            color: textColor,
-                            fontWeight: FontWeight.normal,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 34),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            dropdown.selectedLabel ??
+                                (selectedItem == null
+                                    ? dropdown.value.toString()
+                                    : _dropdownItemLabel(selectedItem)),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: appSecondaryControlTextStyle(context)
+                                .copyWith(
+                                  color: textColor,
+                                  fontWeight: FontWeight.normal,
+                                ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 4),
-                      AnimatedRotation(
-                        turns: isOpen ? 0.5 : 0.0,
-                        duration: DesignTokens.durationFast,
-                        curve: Curves.easeOutCubic,
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 15,
-                          color: enabled
-                              ? (isOpen ? cs.primary : cs.onSurfaceVariant)
-                              : cs.onSurface.withValues(alpha: 0.38),
+                        const SizedBox(width: 4),
+                        AnimatedRotation(
+                          turns: isOpen ? 0.5 : 0.0,
+                          duration: DesignTokens.durationFast,
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            size: 15,
+                            color: enabled
+                                ? (isOpen ? cs.primary : cs.onSurfaceVariant)
+                                : cs.onSurface.withValues(alpha: 0.38),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -4335,9 +5073,24 @@ class _AppDropdownFieldTrigger<T> extends StatelessWidget {
           final appliedDecoration = inputDecoration.applyDefaults(
             theme.inputDecorationTheme,
           );
+          final isDark = theme.brightness == Brightness.dark;
+          final effectiveFocusedBorder = _withBorderRadius(
+            appliedDecoration.focusedBorder ??
+                OutlineInputBorder(
+                  borderRadius: effectiveBorderRadius,
+                  borderSide: BorderSide(
+                    color: cs.primary.withValues(alpha: 0.48),
+                    width: 0.55,
+                  ),
+                ),
+            dropdown.borderRadius,
+          );
           final effectiveDecoration = appliedDecoration.copyWith(
             enabled: dropdown.enabled,
             errorText: field.errorText,
+            hoverColor:
+                inputDecoration.hoverColor ??
+                cs.primary.withValues(alpha: isDark ? 0.08 : 0.04),
             border: _withBorderRadius(
               appliedDecoration.border,
               dropdown.borderRadius,
@@ -4350,10 +5103,7 @@ class _AppDropdownFieldTrigger<T> extends StatelessWidget {
               appliedDecoration.disabledBorder,
               dropdown.borderRadius,
             ),
-            focusedBorder: _withBorderRadius(
-              appliedDecoration.focusedBorder,
-              dropdown.borderRadius,
-            ),
+            focusedBorder: effectiveFocusedBorder,
             errorBorder: _withBorderRadius(
               appliedDecoration.errorBorder,
               dropdown.borderRadius,
@@ -4423,6 +5173,13 @@ class _AppDropdownFieldTrigger<T> extends StatelessWidget {
                 child: InkWell(
                   excludeFromSemantics: true,
                   borderRadius: effectiveBorderRadius,
+                  hoverColor: cs.primary.withValues(alpha: isDark ? 0.08 : 0.04),
+                  highlightColor: cs.primary.withValues(
+                    alpha: isDark ? 0.12 : 0.07,
+                  ),
+                  splashColor: cs.primary.withValues(
+                    alpha: isDark ? 0.14 : 0.08,
+                  ),
                   onHover: canOpen ? onHoverChanged : null,
                   onTapDown: canOpen
                       ? (_) {

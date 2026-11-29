@@ -136,15 +136,6 @@ class _NoteScreenState extends State<NoteScreen> {
             initialValue: _sortOrder,
             position: PopupMenuPosition.under,
             offset: const Offset(0, 4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: Theme.of(
-                  context,
-                ).colorScheme.outlineVariant.withValues(alpha: 0.42),
-                width: 0.5,
-              ),
-            ),
             onSelected: (next) {
               if (mounted && origin.isCurrent()) {
                 setState(() => _sortOrder = next);
@@ -767,15 +758,6 @@ class _NoteListCard extends StatelessWidget {
                   tooltip: I18n.tr('note.more'),
                   position: PopupMenuPosition.under,
                   offset: const Offset(0, 4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.outlineVariant.withValues(alpha: 0.42),
-                      width: 0.5,
-                    ),
-                  ),
                   onSelected: onAction,
                   itemBuilder: (context) => [
                     if (!archived)
@@ -783,63 +765,83 @@ class _NoteListCard extends StatelessWidget {
                         value: note.pinned
                             ? _NoteCardAction.unpin
                             : _NoteCardAction.pin,
-                        child: ListTile(
-                          leading: Icon(
-                            note.pinned
-                                ? Icons.push_pin_outlined
-                                : Icons.push_pin,
-                          ),
-                          title: AppSecondaryMenuText(
-                            note.pinned
-                                ? I18n.tr('note.unpin')
-                                : I18n.tr('note.pin'),
-                          ),
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
+                        child: Row(
+                          children: [
+                            Icon(
+                              note.pinned
+                                  ? Icons.push_pin_outlined
+                                  : Icons.push_pin,
+                              size: 18,
+                              color: cs.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: AppSecondaryMenuText(
+                                note.pinned
+                                    ? I18n.tr('note.unpin')
+                                    : I18n.tr('note.pin'),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     PopupMenuItem(
                       value: archived
                           ? _NoteCardAction.restore
                           : _NoteCardAction.archive,
-                      child: ListTile(
-                        leading: Icon(
-                          archived
-                              ? Icons.unarchive_outlined
-                              : Icons.archive_outlined,
-                        ),
-                        title: AppSecondaryMenuText(
-                          archived
-                              ? I18n.tr('note.restore')
-                              : I18n.tr('note.archive'),
-                        ),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
+                      child: Row(
+                        children: [
+                          Icon(
+                            archived
+                                ? Icons.unarchive_outlined
+                                : Icons.archive_outlined,
+                            size: 18,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppSecondaryMenuText(
+                              archived
+                                  ? I18n.tr('note.restore')
+                                  : I18n.tr('note.archive'),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     PopupMenuItem(
                       value: _NoteCardAction.exportMarkdown,
-                      child: ListTile(
-                        leading: const Icon(Icons.download_outlined),
-                        title: AppSecondaryMenuText(
-                          I18n.current == AppLocale.en
-                              ? 'Export .md'
-                              : '导出 .md 文件',
-                        ),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.download_outlined,
+                            size: 18,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppSecondaryMenuText(
+                              I18n.current == AppLocale.en
+                                  ? 'Export .md'
+                                  : '导出 .md 文件',
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     PopupMenuItem(
                       value: _NoteCardAction.delete,
-                      child: ListTile(
-                        leading: Icon(Icons.delete_outline, color: cs.error),
-                        title: AppSecondaryMenuText(
-                          I18n.tr('action.delete'),
-                          color: cs.error,
-                        ),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline, size: 18, color: cs.error),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppSecondaryMenuText(
+                              I18n.tr('action.delete'),
+                              color: cs.error,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -1540,7 +1542,6 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
                     icon: Icons.folder_open_outlined,
                     color: Theme.of(ctx).colorScheme.primary,
                     title: I18n.tr('note.attachment.pick_file'),
-                    subtitle: I18n.tr('note.attachment.pick_file.subtitle'),
                     onTap: () {
                       if (_canCloseOwned(operation, ctx)) {
                         Navigator.of(ctx).pop(_AttachmentSource.file);
@@ -1551,7 +1552,6 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
                     icon: Icons.link_outlined,
                     color: Theme.of(ctx).colorScheme.secondary,
                     title: I18n.tr('note.attachment.add_link'),
-                    subtitle: I18n.tr('note.attachment.add_link.subtitle'),
                     onTap: () {
                       if (_canCloseOwned(operation, ctx)) {
                         Navigator.of(ctx).pop(_AttachmentSource.manual);
@@ -1665,8 +1665,8 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
             operation: operation,
             title: I18n.current == AppLocale.en ? 'Notebook / Folder' : '所属笔记本',
             hintText: I18n.current == AppLocale.en
-                ? 'Enter folder name (blank clears)'
-                : '输入笔记本名称（留空则清除）',
+                ? 'Folder name'
+                : '输入笔记本名称',
             initialValue: _folder ?? '',
             suggestions: suggestions,
             allowEmptySubmit: true,
@@ -1778,7 +1778,7 @@ class _NoteTextInputDialogState extends State<_NoteTextInputDialog> {
   @override
   Widget build(BuildContext context) {
     final isEn = I18n.current == AppLocale.en;
-    return AlertDialog(
+    return AppDialog(
       title: Text(widget.title),
       content: SingleChildScrollView(
         child: Column(
@@ -1905,7 +1905,9 @@ class _ManualAttachmentFormState extends State<_ManualAttachmentForm> {
                 controller: _uri,
                 decoration: InputDecoration(
                   labelText: I18n.tr('note.attachment.uri'),
-                  hintText: I18n.tr('note.attachment.uri_hint'),
+                  hintText: I18n.current == AppLocale.en
+                      ? 'https://... or path'
+                      : 'https://... 或文件路径',
                   errorText: _missingLocation
                       ? NoteEditorUiCopy.requiredLocation
                       : null,
@@ -1922,7 +1924,9 @@ class _ManualAttachmentFormState extends State<_ManualAttachmentForm> {
                 controller: _mime,
                 decoration: InputDecoration(
                   labelText: I18n.tr('note.attachment.type'),
-                  hintText: I18n.tr('note.attachment.type_hint'),
+                  hintText: I18n.current == AppLocale.en
+                      ? 'e.g. image/png'
+                      : '如 image/png',
                 ),
               ),
             ],

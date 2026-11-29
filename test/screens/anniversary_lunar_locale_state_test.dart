@@ -103,10 +103,6 @@ void main() {
         find.text(I18n.tr('anniversary.field.date_picker_title')),
         findsOneWidget,
       );
-      expect(
-        find.text(I18n.tr('anniversary.field.date_picker_subtitle')),
-        findsOneWidget,
-      );
       expect(tester.takeException(), isNull);
     }
     final cancel = find.descendant(

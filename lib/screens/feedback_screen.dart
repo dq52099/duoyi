@@ -1169,13 +1169,6 @@ class _FeedbackCategoryMenu extends StatelessWidget {
                 initialValue: selected,
                 position: PopupMenuPosition.under,
                 offset: const Offset(0, 4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: 0.42),
-                    width: 0.5,
-                  ),
-                ),
                 onSelected: onSelected,
                 itemBuilder: (context) => [
                   for (final category in const ['feature', 'bug', 'wish'])

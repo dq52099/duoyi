@@ -14,23 +14,24 @@ void main() {
       'bool supportMaxOccurrences = true',
       'late final TextEditingController _maxOccurrencesCtrl',
       '_maxOccurrences = widget.initial.maxOccurrences',
-      'subtitle: widget.supportMaxOccurrences',
+      'maxWidth: 440,',
       'final controlText = appSecondaryControlTextStyle(context)',
       'final labelText = appSecondaryControlLabelStyle(context)',
       'child: AppSecondaryControlTheme(',
       'labelStyle: controlText',
       'style: controlText',
       'ReminderEditorUiCopy.weeklyDaysLabel',
-      'ReminderEditorUiCopy.recurrenceSubtitleWithMax',
-      'ReminderEditorUiCopy.recurrenceSubtitleWithoutMax',
       '!widget.supportMaxOccurrences',
       'ReminderEditorUiCopy.maxOccurrencesLabel',
-      'ReminderEditorUiCopy.maxOccurrencesHelper',
+      'prefixIcon: const Icon(Icons.repeat_one',
       'ReminderEditorUiCopy.clearMaxOccurrencesTooltip',
       '_maxOccurrencesCtrl.clear()',
     ]) {
       expect(source, contains(snippet));
     }
+    expect(source, isNot(contains('recurrenceSubtitleWithMax')));
+    expect(source, isNot(contains('recurrenceSubtitleWithoutMax')));
+    expect(source, isNot(contains('maxOccurrencesHelper')));
   });
 
   test('Todo detail recurrence subtitle uses the complete rule label', () {

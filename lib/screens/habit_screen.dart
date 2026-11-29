@@ -214,11 +214,7 @@ class _HabitScreenState extends State<HabitScreen>
             final isDefaultIos = surfaceStyle == AppSurfaceStyle.ios;
             final isPriorityTheme = !isDark && (isDefaultIos || isLiquidGlass);
 
-            final sheetSurface =
-                isLiquidGlass && surfaceStyle?.cardFillColor != null
-                    ? Color.alphaBlend(surfaceStyle!.cardFillColor!, cs.surface)
-                    : null;
-            final compositedSheetBg = sheetSurface ?? cs.surface;
+            final compositedSheetBg = cs.surface;
             final cardSurface =
                 isLiquidGlass && surfaceStyle?.cardFillColor != null
                     ? Color.alphaBlend(
@@ -245,701 +241,665 @@ class _HabitScreenState extends State<HabitScreen>
             final recommendationRowHeight = scaledRecommendationHeight < 44.0
                 ? 44.0
                 : scaledRecommendationHeight;
-            return AppSurfaceCard(
-              color: sheetSurface,
-              margin: EdgeInsets.zero,
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-                left: 20,
-                right: 20,
-                top: 24,
-              ),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(28),
-              ),
-              child: AppSecondaryControlTheme(
-                child: AbsorbPointer(
-                  absorbing: saving,
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(
-                          child: Container(
-                            width: 40,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: Theme.of(
-                                ctx,
-                              ).colorScheme.onSurface.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          s.habitCreateTitle,
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                        const SizedBox(height: 20),
+            Widget buildRecommendationChip(HabitTemplate t) {
+              final frequencyLabel = t.hasFlexRule
+                  ? _habitTemplateFrequencyLabel(t)
+                  : t.localizedFrequencyLabel;
+              return ActionChip(
+                avatar: Icon(t.icon, size: 16, color: Color(t.colorValue)),
+                label: Text(
+                  '${t.localizedName} · $frequencyLabel',
+                  style: const TextStyle(fontSize: 13),
+                ),
+                backgroundColor: Color(t.colorValue).withValues(alpha: 0.05),
+                side: BorderSide(
+                  color: Color(t.colorValue).withValues(alpha: 0.14),
+                  width: 0.45,
+                ),
+                onPressed: () => changeDraft(() {
+                  selectedKind = HabitKind.positive;
+                  selectedIcon = habitIconTokenForIcon(t.icon);
+                  nameCtrl.text = t.localizedName;
+                  targetCtrl.text = t.targetCount.toString();
+                  unitDraft.selectGenerated(t.generatedUnitKey);
+                  categoryCtrl.text = t.localizedCategory;
+                  selectedColor = t.colorValue;
+                  flexRuleEnabled = t.hasFlexRule;
+                  if (t.hasFlexRule) {
+                    selectedFlexPeriod = t.flexPeriod!;
+                    flexTargetCtrl.text = t.flexTarget!.toString();
+                  }
+                }),
+              );
+            }
 
-                        // --- Recommended Section ---
-                        Text(
-                          isEn ? 'Recommended Goals' : '推荐目标',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.normal,
-                            color: headingColor,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        ...templatesByCategory.entries.map((entry) {
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  bottom: 8.0,
-                                  top: 4.0,
-                                ),
-                                child: Text(
-                                  entry.key,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: categoryColor,
-                                  ),
-                                ),
+            return AppModalSheet(
+              title: s.habitCreateTitle,
+              child: AbsorbPointer(
+                absorbing: saving,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // --- Manual Entry (core fields above templates) ---
+                    TextField(
+                      enabled: !saving,
+                      controller: nameCtrl,
+                      decoration: InputDecoration(
+                        labelText: isEn ? 'Habit name' : '习惯名称',
+                        hintText: isEn ? 'Choose or enter' : '选择或输入',
+                        prefixIcon: const Icon(Icons.edit, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      enabled: !saving,
+                      controller: categoryCtrl,
+                      decoration: isEn
+                          ? const InputDecoration(
+                              labelText: 'Group',
+                              hintText: 'e.g. Health, Study',
+                              prefixIcon: Icon(
+                                Icons.folder_outlined,
+                                size: 20,
                               ),
-                              SizedBox(
-                                height: recommendationRowHeight,
-                                child: ListView.separated(
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: entry.value.length,
-                                  separatorBuilder: (_, index) =>
-                                      const SizedBox(width: 8),
-                                  itemBuilder: (ctx, i) {
-                                    final t = entry.value[i];
-                                    final frequencyLabel = t.hasFlexRule
-                                        ? _habitTemplateFrequencyLabel(t)
-                                        : t.localizedFrequencyLabel;
-                                    return ActionChip(
-                                      avatar: Icon(
-                                        t.icon,
-                                        size: 16,
-                                        color: Color(t.colorValue),
-                                      ),
-                                      label: Text(
-                                        '${t.localizedName} · $frequencyLabel',
-                                        style: const TextStyle(fontSize: 13),
-                                      ),
-                                      backgroundColor: Color(
-                                        t.colorValue,
-                                      ).withValues(alpha: 0.05),
-                                      side: BorderSide(
-                                        color: Color(
-                                          t.colorValue,
-                                        ).withValues(alpha: 0.14),
-                                        width: 0.45,
-                                      ),
-                                      onPressed: () {
-                                        changeDraft(() {
-                                          selectedKind = HabitKind.positive;
-                                          selectedIcon = habitIconTokenForIcon(
-                                            t.icon,
-                                          );
-                                          nameCtrl.text = t.localizedName;
-                                          targetCtrl.text = t.targetCount
-                                              .toString();
-                                          unitDraft.selectGenerated(
-                                            t.generatedUnitKey,
-                                          );
-                                          categoryCtrl.text =
-                                              t.localizedCategory;
-                                          selectedColor = t.colorValue;
-                                          flexRuleEnabled = t.hasFlexRule;
-                                          if (t.hasFlexRule) {
-                                            selectedFlexPeriod = t.flexPeriod!;
-                                            flexTargetCtrl.text = t.flexTarget!
-                                                .toString();
-                                          }
-                                        });
-                                      },
-                                    );
-                                  },
-                                ),
+                            )
+                          : const InputDecoration(
+                              labelText: '分组',
+                              hintText: '如：健康、学习',
+                              prefixIcon: Icon(
+                                Icons.folder_outlined,
+                                size: 20,
                               ),
-                              const SizedBox(height: 12),
-                            ],
+                            ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      enabled: !saving,
+                      controller: tagsCtrl,
+                      decoration: isEn
+                          ? const InputDecoration(
+                              labelText: 'Tags',
+                              hintText: 'Comma separated',
+                              prefixIcon: Icon(
+                                Icons.sell_outlined,
+                                size: 20,
+                              ),
+                            )
+                          : const InputDecoration(
+                              labelText: '标签',
+                              hintText: '逗号或空格分隔',
+                              prefixIcon: Icon(
+                                Icons.sell_outlined,
+                                size: 20,
+                              ),
+                            ),
+                    ),
+                    const SizedBox(height: 12),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: LayoutBuilder(
+                        builder: (ctx, constraints) {
+                          final textScaler = MediaQuery.textScalerOf(ctx);
+                          final direction = Directionality.of(ctx);
+                          final maybeLocale =
+                              Localizations.maybeLocaleOf(ctx);
+                          final inputTheme = theme.inputDecorationTheme;
+                          final defaultTextStyle =
+                              DefaultTextStyle.of(ctx).style;
+                          final targetLabelStyle = inputTheme.labelStyle ??
+                              theme.textTheme.bodyLarge ??
+                              defaultTextStyle;
+                          final unitHintStyle = inputTheme.hintStyle ??
+                              theme.textTheme.bodyMedium ??
+                              defaultTextStyle;
+
+                          double measureTextWidth(
+                            String text,
+                            TextStyle style,
+                          ) {
+                            final painter = TextPainter(
+                              text: TextSpan(text: text, style: style),
+                              textDirection: direction,
+                              textScaler: textScaler,
+                              locale: maybeLocale,
+                            )..layout();
+                            final w = painter.width;
+                            painter.dispose();
+                            return w;
+                          }
+
+                          final targetLabel = isEn ? 'Daily target' : '每日目标';
+                          final naturalTargetLabelWidth = measureTextWidth(
+                            targetLabel,
+                            targetLabelStyle,
                           );
-                        }),
+                          final targetPrefixWidth =
+                              inputTheme.prefixIconConstraints?.minWidth ??
+                                  48.0;
+                          final targetPadding = inputTheme.contentPadding
+                                  ?.resolve(direction)
+                                  .horizontal ??
+                              24.0;
+                          final naturalTargetFieldWidth = targetPrefixWidth +
+                              naturalTargetLabelWidth +
+                              (targetPadding / 2) +
+                              8.0;
 
-                        const Divider(height: 32),
+                          final unitLabel = isEn ? 'Unit' : '单位';
+                          var maxUnitContentWidth = measureTextWidth(
+                            unitLabel,
+                            targetLabelStyle,
+                          );
+                          for (final hint in const [
+                            'times',
+                            'cups',
+                            'time',
+                            'cup',
+                            '次',
+                            '杯',
+                          ]) {
+                            final w = measureTextWidth(hint, unitHintStyle);
+                            if (w > maxUnitContentWidth) {
+                              maxUnitContentWidth = w;
+                            }
+                          }
+                          final unitPadding = inputTheme.contentPadding
+                                  ?.resolve(direction)
+                                  .horizontal ??
+                              24.0;
+                          final measuredUnitWidth =
+                              maxUnitContentWidth + unitPadding + 12.0;
+                          final formulaUnitWidth =
+                              textScaler.scale(DesignTokens.fontSizeSm) *
+                                      4.2 +
+                                  32.0;
+                          final candidateUnitWidth =
+                              measuredUnitWidth > formulaUnitWidth
+                                  ? measuredUnitWidth
+                                  : formulaUnitWidth;
+                          final naturalUnitFieldWidth =
+                              candidateUnitWidth < 104.0
+                                  ? 104.0
+                                  : candidateUnitWidth;
 
-                        // --- Kind Selector ---
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            ChoiceChip(
-                              label: Text(isEn ? 'Build habit' : '正向养成'),
-                              selected: selectedKind == HabitKind.positive,
-                              onSelected: (_) => setSt(() {
-                                selectedKind = HabitKind.positive;
-                              }),
-                            ),
-                            ChoiceChip(
-                              label: Text(isEn ? 'Avoid habit' : '反向戒除'),
-                              selected: selectedKind == HabitKind.negative,
-                              onSelected: (_) => setSt(() {
-                                selectedKind = HabitKind.negative;
-                                flexRuleEnabled = false;
-                              }),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
+                          const colorPickerWidth = 158.0;
 
-                        // --- Remind ---
-                        SizedBox(
-                          width: double.infinity,
-                          child: Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 6,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.alarm,
-                                    size: 18,
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      isEn ? 'Check-in reminder' : '打卡提醒',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              AppStatusBadge(
-                                label: isEn ? 'In-app popup' : '默认弹出',
-                                color: Theme.of(ctx).colorScheme.primary,
-                              ),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(
-                            left: 26,
-                            top: 2,
-                            bottom: 6,
-                          ),
-                          child: Text(
-                            isEn
-                                ? 'In-app popups at scheduled times, multiple times supported'
-                                : '到点应用内弹出打卡提醒，可添加多个时间（例如每天 8 杯水）',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: reminderGuidanceColor,
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 20),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (var i = 0; i < remindTimes.length; i++)
-                                InputChip(
-                                  avatar: const Icon(Icons.schedule, size: 16),
-                                  label: Text(
-                                    AppTimePicker.format(remindTimes[i]),
-                                  ),
-                                  onPressed: () async {
-                                    final t = await AppTimePicker.show(
-                                      ctx,
-                                      initialTime: remindTimes[i],
-                                      title: isEn ? 'Reminder time' : '提醒时间',
-                                      minuteStep: 5,
-                                    );
-                                    if (t == null || !mounted || !ctx.mounted) {
-                                      return;
-                                    }
-                                    setSt(() => remindTimes[i] = t);
-                                  },
-                                  onDeleted: remindTimes.length <= 1
-                                      ? null
-                                      : () => setSt(
-                                          () => remindTimes.removeAt(i),
+                          final colorPicker = AppSurfaceCard(
+                            padding: const EdgeInsets.all(6),
+                            borderRadius: BorderRadius.circular(16),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: colors
+                                  .take(4)
+                                  .map(
+                                    (c) => GestureDetector(
+                                      onTap: () =>
+                                          setSt(() => selectedColor = c),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
                                         ),
-                                ),
-                              ActionChip(
-                                avatar: const Icon(Icons.add, size: 16),
-                                label: Text(isEn ? 'Add time' : '添加时间'),
-                                onPressed: () async {
-                                  final t = await AppTimePicker.show(
-                                    ctx,
-                                    initialTime: nextHalfHourTimeOfDay(),
-                                    title: isEn ? 'Reminder time' : '提醒时间',
-                                    minuteStep: 5,
-                                  );
-                                  if (t == null || !mounted || !ctx.mounted) {
-                                    return;
-                                  }
-                                  setSt(() {
-                                    if (!remindTimes.any(
-                                      (e) =>
-                                          e.hour == t.hour &&
-                                          e.minute == t.minute,
-                                    )) {
-                                      remindTimes.add(t);
-                                    }
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-
-                        // --- Manual Entry ---
-                        TextField(
-                          enabled: !saving,
-                          controller: nameCtrl,
-                          decoration: InputDecoration(
-                            labelText: isEn ? 'Habit name' : '习惯名称',
-                            hintText: isEn
-                                ? 'Enter or choose from above'
-                                : '输入或从上方选择',
-                            prefixIcon: const Icon(Icons.edit, size: 20),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          enabled: !saving,
-                          controller: categoryCtrl,
-                          decoration: isEn
-                              ? const InputDecoration(
-                                  labelText: 'Group',
-                                  hintText: 'e.g. Health, Study',
-                                  prefixIcon: Icon(
-                                    Icons.folder_outlined,
-                                    size: 20,
-                                  ),
-                                )
-                              : const InputDecoration(
-                                  labelText: '分组',
-                                  hintText: '例如 身体健康、学习提升',
-                                  prefixIcon: Icon(
-                                    Icons.folder_outlined,
-                                    size: 20,
-                                  ),
-                                ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          enabled: !saving,
-                          controller: tagsCtrl,
-                          decoration: isEn
-                              ? const InputDecoration(
-                                  labelText: 'Tags',
-                                  hintText: 'Comma separated, e.g. morning, health',
-                                  prefixIcon: Icon(
-                                    Icons.sell_outlined,
-                                    size: 20,
-                                  ),
-                                )
-                              : const InputDecoration(
-                                  labelText: '标签',
-                                  hintText: '逗号或空格分隔，例如 晨间, 健康',
-                                  prefixIcon: Icon(
-                                    Icons.sell_outlined,
-                                    size: 20,
-                                  ),
-                                ),
-                        ),
-                        const SizedBox(height: 12),
-                        LayoutBuilder(
-                          builder: (ctx, constraints) {
-                            final textScaler = MediaQuery.textScalerOf(ctx);
-                            final direction = Directionality.of(ctx);
-                            final maybeLocale =
-                                Localizations.maybeLocaleOf(ctx);
-                            final inputTheme = theme.inputDecorationTheme;
-                            final defaultTextStyle =
-                                DefaultTextStyle.of(ctx).style;
-                            final targetLabelStyle = inputTheme.labelStyle ??
-                                theme.textTheme.bodyLarge ??
-                                defaultTextStyle;
-                            final unitHintStyle = inputTheme.hintStyle ??
-                                theme.textTheme.bodyMedium ??
-                                defaultTextStyle;
-
-                            double measureTextWidth(
-                              String text,
-                              TextStyle style,
-                            ) {
-                              final painter = TextPainter(
-                                text: TextSpan(text: text, style: style),
-                                textDirection: direction,
-                                textScaler: textScaler,
-                                locale: maybeLocale,
-                              )..layout();
-                              final w = painter.width;
-                              painter.dispose();
-                              return w;
-                            }
-
-                            final targetLabel = isEn ? 'Daily target' : '每日目标';
-                            final naturalTargetLabelWidth = measureTextWidth(
-                              targetLabel,
-                              targetLabelStyle,
-                            );
-                            final targetPrefixWidth =
-                                inputTheme.prefixIconConstraints?.minWidth ??
-                                    48.0;
-                            final targetPadding = inputTheme.contentPadding
-                                    ?.resolve(direction)
-                                    .horizontal ??
-                                24.0;
-                            final naturalTargetFieldWidth = targetPrefixWidth +
-                                naturalTargetLabelWidth +
-                                (targetPadding / 2) +
-                                8.0;
-
-                            final unitLabel = isEn ? 'Unit' : '单位';
-                            var maxUnitContentWidth = measureTextWidth(
-                              unitLabel,
-                              targetLabelStyle,
-                            );
-                            for (final hint in const [
-                              'times',
-                              'cups',
-                              'time',
-                              'cup',
-                              '次',
-                              '杯',
-                            ]) {
-                              final w = measureTextWidth(hint, unitHintStyle);
-                              if (w > maxUnitContentWidth) {
-                                maxUnitContentWidth = w;
-                              }
-                            }
-                            final unitPadding = inputTheme.contentPadding
-                                    ?.resolve(direction)
-                                    .horizontal ??
-                                24.0;
-                            final measuredUnitWidth =
-                                maxUnitContentWidth + unitPadding + 12.0;
-                            final formulaUnitWidth =
-                                textScaler.scale(DesignTokens.fontSizeSm) *
-                                        4.2 +
-                                    32.0;
-                            final candidateUnitWidth =
-                                measuredUnitWidth > formulaUnitWidth
-                                    ? measuredUnitWidth
-                                    : formulaUnitWidth;
-                            final naturalUnitFieldWidth =
-                                candidateUnitWidth < 82.0
-                                    ? 82.0
-                                    : candidateUnitWidth;
-
-                            const colorPickerWidth = 158.0;
-
-                            final colorPicker = AppSurfaceCard(
-                              padding: const EdgeInsets.all(6),
-                              borderRadius: BorderRadius.circular(16),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: colors
-                                    .take(4)
-                                    .map(
-                                      (c) => GestureDetector(
-                                        onTap: () =>
-                                            setSt(() => selectedColor = c),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 4,
+                                        child: AnimatedContainer(
+                                          duration: const Duration(
+                                            milliseconds: 200,
                                           ),
-                                          child: AnimatedContainer(
-                                            duration: const Duration(
-                                              milliseconds: 200,
-                                            ),
-                                            width: 28,
-                                            height: 28,
-                                            decoration: BoxDecoration(
-                                              color: Color(c),
-                                              shape: BoxShape.circle,
-                                              border: selectedColor == c
-                                                  ? Border.all(
-                                                      color: Colors.white,
-                                                      width: 1.2,
-                                                    )
-                                                  : null,
-                                              boxShadow: selectedColor == c
-                                                  ? [
-                                                      BoxShadow(
-                                                        color: Color(c)
-                                                            .withValues(
-                                                              alpha: 0.4,
-                                                            ),
-                                                        blurRadius: 4,
-                                                      ),
-                                                    ]
-                                                  : null,
-                                            ),
+                                          width: 28,
+                                          height: 28,
+                                          decoration: BoxDecoration(
+                                            color: Color(c),
+                                            shape: BoxShape.circle,
+                                            border: selectedColor == c
+                                                ? Border.all(
+                                                    color: Colors.white,
+                                                    width: 0.6,
+                                                  )
+                                                : null,
+                                            boxShadow: selectedColor == c
+                                                ? [
+                                                    BoxShadow(
+                                                      color: Color(c)
+                                                          .withValues(
+                                                            alpha: 0.4,
+                                                          ),
+                                                      blurRadius: 4,
+                                                    ),
+                                                  ]
+                                                : null,
                                           ),
                                         ),
                                       ),
-                                    )
-                                    .toList(),
-                              ),
-                            );
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          );
 
-                            final unitFieldWidget = SizedBox(
-                              width: naturalUnitFieldWidth,
-                              child: HabitUnitField(
-                                draft: unitDraft,
-                                targetController: targetCtrl,
-                                locale: locale,
-                                enabled: !saving,
-                                maximumTarget: 9999,
-                                onChanged: (value) => changeDraft(
-                                  () => unitDraft.recordEdit(value),
+                          final unitFieldWidget = SizedBox(
+                            width: naturalUnitFieldWidth,
+                            child: HabitUnitField(
+                              draft: unitDraft,
+                              targetController: targetCtrl,
+                              locale: locale,
+                              enabled: !saving,
+                              maximumTarget: 9999,
+                              onChanged: (value) => changeDraft(
+                                () => unitDraft.recordEdit(value),
+                              ),
+                            ),
+                          );
+
+                          Widget buildTargetField({
+                            required bool expanded,
+                            int flex = 1,
+                          }) {
+                            final field = TextField(
+                              enabled: !saving,
+                              controller: targetCtrl,
+                              decoration: InputDecoration(
+                                labelText: isEn ? 'Daily target' : '每日目标',
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                prefixIcon: const Icon(
+                                  Icons.track_changes,
+                                  size: 20,
                                 ),
                               ),
+                              keyboardType: TextInputType.number,
                             );
+                            return expanded
+                                ? Expanded(flex: flex, child: field)
+                                : field;
+                          }
 
-                            Widget buildTargetField({
-                              required bool expanded,
-                              int flex = 1,
-                            }) {
-                              final field = TextField(
-                                enabled: !saving,
-                                controller: targetCtrl,
-                                decoration: InputDecoration(
-                                  labelText: isEn ? 'Daily target' : '每日目标',
-                                  prefixIcon: const Icon(
-                                    Icons.track_changes,
-                                    size: 20,
-                                  ),
-                                ),
-                                keyboardType: TextInputType.number,
-                              );
-                              return expanded
-                                  ? Expanded(flex: flex, child: field)
-                                  : field;
-                            }
+                          final fitsAllThree = constraints.maxWidth >=
+                              (naturalTargetFieldWidth +
+                                  10.0 +
+                                  naturalUnitFieldWidth +
+                                  12.0 +
+                                  colorPickerWidth);
+                          final fitsTargetAndUnit = constraints.maxWidth >=
+                              (naturalTargetFieldWidth +
+                                  10.0 +
+                                  naturalUnitFieldWidth);
 
-                            final fitsAllThree = constraints.maxWidth >=
-                                (naturalTargetFieldWidth +
-                                    10.0 +
-                                    naturalUnitFieldWidth +
-                                    12.0 +
-                                    colorPickerWidth);
-                            final fitsTargetAndUnit = constraints.maxWidth >=
-                                (naturalTargetFieldWidth +
-                                    10.0 +
-                                    naturalUnitFieldWidth);
+                          if (fitsAllThree) {
+                            return Row(
+                              children: [
+                                buildTargetField(expanded: true, flex: 2),
+                                const SizedBox(width: 10),
+                                unitFieldWidget,
+                                const SizedBox(width: 12),
+                                colorPicker,
+                              ],
+                            );
+                          }
 
-                            if (fitsAllThree) {
-                              return Row(
-                                children: [
-                                  buildTargetField(expanded: true, flex: 2),
-                                  const SizedBox(width: 10),
-                                  unitFieldWidget,
-                                  const SizedBox(width: 12),
-                                  colorPicker,
-                                ],
-                              );
-                            }
-
-                            if (fitsTargetAndUnit) {
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      buildTargetField(expanded: true),
-                                      const SizedBox(width: 10),
-                                      unitFieldWidget,
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  colorPicker,
-                                ],
-                              );
-                            }
-
+                          if (fitsTargetAndUnit) {
                             return Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                buildTargetField(expanded: false),
-                                const SizedBox(height: 10),
-                                unitFieldWidget,
+                                Row(
+                                  children: [
+                                    buildTargetField(expanded: true),
+                                    const SizedBox(width: 10),
+                                    unitFieldWidget,
+                                  ],
+                                ),
                                 const SizedBox(height: 10),
                                 colorPicker,
                               ],
                             );
-                          },
-                        ),
-                        const SizedBox(height: 12),
-                        AppSurfaceCard(
-                          padding: const EdgeInsets.all(12),
-                          borderRadius: BorderRadius.circular(16),
-                          child: Column(
+                          }
+
+                          return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  const Icon(Icons.tune, size: 18),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(isEn ? 'Goal rules' : '目标规则'),
-                                  ),
-                                  Switch(
-                                    value:
-                                        flexRuleEnabled &&
-                                        selectedKind == HabitKind.positive,
-                                    onChanged:
-                                        selectedKind == HabitKind.positive
-                                        ? (v) =>
-                                              setSt(() => flexRuleEnabled = v)
-                                        : null,
-                                  ),
-                                ],
+                              buildTargetField(expanded: false),
+                              const SizedBox(height: 10),
+                              unitFieldWidget,
+                              const SizedBox(height: 10),
+                              colorPicker,
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // --- Kind Selector ---
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: Text(isEn ? 'Build habit' : '正向养成'),
+                          selected: selectedKind == HabitKind.positive,
+                          onSelected: (_) => setSt(() {
+                            selectedKind = HabitKind.positive;
+                          }),
+                        ),
+                        ChoiceChip(
+                          label: Text(isEn ? 'Avoid habit' : '反向戒除'),
+                          selected: selectedKind == HabitKind.negative,
+                          onSelected: (_) => setSt(() {
+                            selectedKind = HabitKind.negative;
+                            flexRuleEnabled = false;
+                          }),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+
+                    // --- Remind ---
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.alarm,
+                                size: 18,
+                                color: cs.onSurfaceVariant,
                               ),
-                              AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 180),
-                                child:
-                                    flexRuleEnabled &&
-                                        selectedKind == HabitKind.positive
-                                    ? Padding(
-                                        key: const ValueKey(
-                                          'habit-flex-rule-fields',
-                                        ),
-                                        padding: const EdgeInsets.only(top: 10),
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            SingleChildScrollView(
-                                              scrollDirection: Axis.horizontal,
-                                              child:
-                                                  SegmentedButton<
-                                                    HabitFlexPeriod
-                                                  >(
-                                                    showSelectedIcon: false,
-                                                    segments: [
-                                                      ButtonSegment(
-                                                        value: HabitFlexPeriod
-                                                            .week,
-                                                        label: Text(
-                                                          I18n.tr(
-                                                            'habit.flex.weekly',
-                                                          ),
-                                                        ),
-                                                      ),
-                                                      ButtonSegment(
-                                                        value: HabitFlexPeriod
-                                                            .month,
-                                                        label: Text(
-                                                          I18n.tr(
-                                                            'habit.flex.monthly',
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                    selected: {
-                                                      selectedFlexPeriod,
-                                                    },
-                                                    onSelectionChanged:
-                                                        (value) => setSt(
-                                                          () =>
-                                                              selectedFlexPeriod =
-                                                                  value.first,
-                                                        ),
-                                                  ),
-                                            ),
-                                            const SizedBox(height: 10),
-                                            TextField(
-                                              enabled: !saving,
-                                              controller: flexTargetCtrl,
-                                              decoration: InputDecoration(
-                                                labelText: I18n.tr(
-                                                  'habit.flex.period_target',
-                                                ),
-                                                hintText: I18n.tr(
-                                                  'habit.flex.period_target_hint',
-                                                ),
-                                                prefixIcon: const Icon(
-                                                  Icons.event_repeat,
-                                                  size: 20,
-                                                ),
-                                              ),
-                                              keyboardType:
-                                                  TextInputType.number,
-                                              inputFormatters: [
-                                                FilteringTextInputFormatter
-                                                    .digitsOnly,
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                    : Padding(
-                                        key: const ValueKey(
-                                          'habit-daily-rule-note',
-                                        ),
-                                        padding: const EdgeInsets.only(top: 4),
-                                        child: Text(
-                                          selectedKind == HabitKind.positive
-                                              ? (isEn
-                                                    ? 'Off tracks daily streaks'
-                                                    : '关闭时按每日目标连续统计')
-                                              : (isEn
-                                                    ? 'Avoid habits track zero occurrences'
-                                                    : '反向戒除按每日不发生统计'),
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: ruleGuidanceColor,
-                                          ),
-                                        ),
-                                      ),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  isEn ? 'Check-in reminder' : '打卡提醒',
+                                ),
                               ),
                             ],
                           ),
+                          AppStatusBadge(
+                            label: isEn ? 'In-app popup' : '默认弹出',
+                            color: Theme.of(ctx).colorScheme.primary,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        left: 26,
+                        top: 2,
+                        bottom: 6,
+                      ),
+                      child: Text(
+                        isEn ? 'Add reminder times' : '添加提醒时间',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: reminderGuidanceColor,
                         ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 20),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (var i = 0; i < remindTimes.length; i++)
+                            InputChip(
+                              avatar: const Icon(Icons.schedule, size: 16),
+                              label: Text(
+                                AppTimePicker.format(remindTimes[i]),
+                              ),
+                              onPressed: () async {
+                                final t = await AppTimePicker.show(
+                                  ctx,
+                                  initialTime: remindTimes[i],
+                                  title: isEn ? 'Reminder time' : '提醒时间',
+                                  minuteStep: 5,
+                                );
+                                if (t == null || !mounted || !ctx.mounted) {
+                                  return;
+                                }
+                                setSt(() => remindTimes[i] = t);
+                              },
+                              onDeleted: remindTimes.length <= 1
+                                  ? null
+                                  : () => setSt(
+                                      () => remindTimes.removeAt(i),
+                                    ),
+                            ),
+                          ActionChip(
+                            avatar: const Icon(Icons.add, size: 16),
+                            label: Text(isEn ? 'Add time' : '添加时间'),
+                            onPressed: () async {
+                              final t = await AppTimePicker.show(
+                                ctx,
+                                initialTime: nextHalfHourTimeOfDay(),
+                                title: isEn ? 'Reminder time' : '提醒时间',
+                                minuteStep: 5,
+                              );
+                              if (t == null || !mounted || !ctx.mounted) {
+                                return;
+                              }
+                              setSt(() {
+                                if (!remindTimes.any(
+                                  (e) =>
+                                      e.hour == t.hour &&
+                                      e.minute == t.minute,
+                                )) {
+                                  remindTimes.add(t);
+                                }
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    AppSurfaceCard(
+                      padding: const EdgeInsets.all(12),
+                      borderRadius: BorderRadius.circular(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(Icons.tune, size: 18),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(isEn ? 'Goal rules' : '目标规则'),
+                              ),
+                              Switch(
+                                value:
+                                    flexRuleEnabled &&
+                                    selectedKind == HabitKind.positive,
+                                onChanged:
+                                    selectedKind == HabitKind.positive
+                                    ? (v) =>
+                                          setSt(() => flexRuleEnabled = v)
+                                    : null,
+                              ),
+                            ],
+                          ),
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 180),
+                            child:
+                                flexRuleEnabled &&
+                                    selectedKind == HabitKind.positive
+                                ? Padding(
+                                    key: const ValueKey(
+                                      'habit-flex-rule-fields',
+                                    ),
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child:
+                                              SegmentedButton<
+                                                HabitFlexPeriod
+                                              >(
+                                                showSelectedIcon: false,
+                                                segments: [
+                                                  ButtonSegment(
+                                                    value: HabitFlexPeriod
+                                                        .week,
+                                                    label: Text(
+                                                      I18n.tr(
+                                                        'habit.flex.weekly',
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  ButtonSegment(
+                                                    value: HabitFlexPeriod
+                                                        .month,
+                                                    label: Text(
+                                                      I18n.tr(
+                                                        'habit.flex.monthly',
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                                selected: {
+                                                  selectedFlexPeriod,
+                                                },
+                                                onSelectionChanged:
+                                                    (value) => setSt(
+                                                      () =>
+                                                          selectedFlexPeriod =
+                                                              value.first,
+                                                    ),
+                                              ),
+                                        ),
+                                        const SizedBox(height: 10),
+                                        TextField(
+                                          enabled: !saving,
+                                          controller: flexTargetCtrl,
+                                          decoration: InputDecoration(
+                                            labelText: I18n.tr(
+                                              'habit.flex.period_target',
+                                            ),
+                                            hintText: I18n.tr(
+                                              'habit.flex.period_target_hint',
+                                            ),
+                                            prefixIcon: const Icon(
+                                              Icons.event_repeat,
+                                              size: 20,
+                                            ),
+                                          ),
+                                          keyboardType:
+                                              TextInputType.number,
+                                          inputFormatters: [
+                                            FilteringTextInputFormatter
+                                                .digitsOnly,
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : Padding(
+                                    key: const ValueKey(
+                                      'habit-daily-rule-note',
+                                    ),
+                                    padding: const EdgeInsets.only(top: 4),
+                                    child: Text(
+                                      selectedKind == HabitKind.positive
+                                          ? (isEn
+                                                ? 'Daily streaks'
+                                                : '每日连续打卡')
+                                          : (isEn
+                                                ? 'Tracks zero-occurrence days'
+                                                : '每日未发生即达标'),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: ruleGuidanceColor,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    ),
 
-                        const SizedBox(height: 12),
-                        HabitDateRangeFields(
-                          startDate: startDate,
-                          endDate: endDate,
-                          onStartChanged: (value) =>
-                              setSt(() => startDate = value),
-                          onEndChanged: (value) => setSt(() => endDate = value),
+                    const SizedBox(height: 12),
+                    HabitDateRangeFields(
+                      startDate: startDate,
+                      endDate: endDate,
+                      onStartChanged: (value) =>
+                          setSt(() => startDate = value),
+                      onEndChanged: (value) => setSt(() => endDate = value),
+                    ),
+
+                    const SizedBox(height: 16),
+                    HabitActiveWeekdayPicker(
+                      weekdays: selectedActiveWeekdays,
+                      onChanged: (value) =>
+                          setSt(() => selectedActiveWeekdays = value),
+                    ),
+
+                    Divider(
+                      height: 24,
+                      thickness: 0.5,
+                      color: cs.outlineVariant.withValues(alpha: 0.28),
+                    ),
+
+                    // --- Recommended Section ---
+                    Text(
+                      isEn ? 'Recommended Goals' : '推荐目标',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.normal,
+                        color: headingColor,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    for (final entry in templatesByCategory.entries) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8.0, top: 4.0),
+                        child: Text(
+                          entry.key,
+                          style: TextStyle(fontSize: 12, color: categoryColor),
                         ),
+                      ),
+                      SizedBox(
+                        height: recommendationRowHeight,
+                        child: entry.key == templatesByCategory.keys.first
+                            ? SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < entry.value.length;
+                                      i++
+                                    ) ...[
+                                      if (i > 0) const SizedBox(width: 8),
+                                      buildRecommendationChip(entry.value[i]),
+                                    ],
+                                  ],
+                                ),
+                              )
+                            : ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                itemCount: entry.value.length,
+                                separatorBuilder: (_, _) =>
+                                    const SizedBox(width: 8),
+                                itemBuilder: (_, i) =>
+                                    buildRecommendationChip(entry.value[i]),
+                              ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
 
-                        const SizedBox(height: 16),
-                        HabitActiveWeekdayPicker(
-                          weekdays: selectedActiveWeekdays,
-                          onChanged: (value) =>
-                              setSt(() => selectedActiveWeekdays = value),
-                        ),
-
-                        const SizedBox(height: 32),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: ElevatedButton(
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 46,
+                      child: ElevatedButton(
                             onPressed: saving
                                 ? null
                                 : () async {
@@ -1169,7 +1129,7 @@ class _HabitScreenState extends State<HabitScreen>
                                 Color(selectedColor),
                               ),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
+                                borderRadius: BorderRadius.circular(12),
                               ),
                               elevation: 0,
                             ),
@@ -1190,9 +1150,7 @@ class _HabitScreenState extends State<HabitScreen>
                                   ),
                           ),
                         ),
-                      ],
-                    ),
-                  ),
+                  ],
                 ),
               ),
             );
@@ -1266,6 +1224,7 @@ class _HabitScreenState extends State<HabitScreen>
     final todayScrollView = CustomScrollView(
       key: const ValueKey('habit_today_scroll_view'),
       slivers: [
+        const SliverToBoxAdapter(child: SizedBox(height: 8)),
         const SliverToBoxAdapter(child: HabitWeeklyCard()),
         SliverToBoxAdapter(
           key: const ValueKey('habit_insight_before_today_list'),
@@ -1562,8 +1521,8 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
         SliverToBoxAdapter(
           child: AppSurfaceCard(
             key: const ValueKey('habit_heatmap_skin_card'),
-            margin: const EdgeInsets.fromLTRB(10, 2, 10, 2),
-            padding: const EdgeInsets.fromLTRB(10, 6, 10, 2),
+            margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+            padding: const EdgeInsets.fromLTRB(12, 6, 12, 4),
             borderRadius: cardRadius,
             border: cardBorder,
             child: Column(
@@ -1615,7 +1574,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
@@ -1692,7 +1651,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
             SliverToBoxAdapter(
               child: AppSurfaceCard(
                 key: const ValueKey('habit_heatmap_filtered_empty_card'),
-                margin: const EdgeInsets.fromLTRB(10, 8, 10, 16),
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
                   vertical: 24,
@@ -2010,7 +1969,7 @@ class _HabitGroupSection extends StatelessWidget {
     final hiddenCount = group.habits.length - previewHabits.length;
     final surfaceStyle = appSurfaceStyleOf(context);
     return AppSurfaceCard(
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 6),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       padding: EdgeInsets.zero,
       borderRadius: BorderRadius.circular(
         surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,

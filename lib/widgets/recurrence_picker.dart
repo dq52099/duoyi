@@ -1,6 +1,7 @@
 import 'app_date_format.dart';
 import 'package:flutter/material.dart';
 
+import '../core/design_tokens.dart';
 import '../core/i18n.dart';
 import '../core/reminder_editor_ui_copy.dart';
 import '../models/recurrence.dart';
@@ -217,20 +218,68 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
     _safeDismissOwnedRoute(rule);
   }
 
+  void _setInterval(int next) {
+    if (!mounted) return;
+    if (!_isOriginValid) {
+      _safeDismissOwnedRoute();
+      return;
+    }
+    final clamped = next < 1 ? 1 : next;
+    final text = '$clamped';
+    setState(() {
+      _interval = clamped;
+      _intervalCtrl.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    });
+  }
+
+  void _stepMonthDay(int delta) {
+    if (!mounted) return;
+    if (!_isOriginValid) {
+      _safeDismissOwnedRoute();
+      return;
+    }
+    final base = _byMonthDay;
+    final next = base == null
+        ? (delta > 0 ? 1 : 31)
+        : (base + delta).clamp(1, 31).toInt();
+    final text = '$next';
+    setState(() {
+      _byMonthDay = next;
+      _byMonthDayCtrl.value = TextEditingValue(
+        text: text,
+        selection: TextSelection.collapsed(offset: text.length),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
       builder: (context, _, _) {
-        final cs = Theme.of(context).colorScheme;
+        final theme = Theme.of(context);
+        final cs = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
         final controlText = appSecondaryControlTextStyle(context);
         final labelText = appSecondaryControlLabelStyle(context);
         final weekdayNames = ReminderEditorUiCopy.weekdayNamesShort;
+        final tileRadius = BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
+        );
+        final sectionFill = Color.alphaBlend(
+          cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.16 : 0.24),
+          cs.surface,
+        );
+        final sectionBorder = cs.outlineVariant.withValues(
+          alpha: isDark ? 0.22 : 0.28,
+        );
         return AppModalSheet(
           title: ReminderEditorUiCopy.recurrenceTitle,
-          subtitle: widget.supportMaxOccurrences
-              ? ReminderEditorUiCopy.recurrenceSubtitleWithMax
-              : ReminderEditorUiCopy.recurrenceSubtitleWithoutMax,
+          maxWidth: 440,
           leadingActions: [
             TextButton(
               onPressed: _clear,
@@ -264,6 +313,8 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                           ),
                         ),
                         selected: _freq == f,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         labelStyle: controlText,
                         onSelected: (_) {
                           if (!mounted) return;
@@ -278,35 +329,50 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                 ),
                 if (_freq != RecurrenceFrequency.none) ...[
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
                       Text(
                         ReminderEditorUiCopy.intervalPrefix,
                         style: controlText,
                       ),
-                      SizedBox(
-                        width: 72,
-                        child: TextField(
-                          textAlign: TextAlign.center,
-                          keyboardType: TextInputType.number,
-                          controller: _intervalCtrl,
-                          style: controlText,
-                          decoration: const InputDecoration(isDense: true),
-                          onChanged: (v) {
-                            if (!mounted) return;
-                            if (!_isOriginValid) {
-                              _safeDismissOwnedRoute();
-                              return;
-                            }
-                            final n = int.tryParse(v);
-                            if (n != null && n > 0) {
-                              setState(() => _interval = n);
-                            }
-                          },
+                      _NumericStepper(
+                        canDecrement: _interval > 1,
+                        onDecrement: () => _setInterval(_interval - 1),
+                        onIncrement: () => _setInterval(_interval + 1),
+                        field: SizedBox(
+                          width: 56,
+                          child: TextField(
+                            textAlign: TextAlign.center,
+                            keyboardType: TextInputType.number,
+                            controller: _intervalCtrl,
+                            style: controlText.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                            decoration: const InputDecoration(isDense: true),
+                            onChanged: (v) {
+                              if (!mounted) return;
+                              if (!_isOriginValid) {
+                                _safeDismissOwnedRoute();
+                                return;
+                              }
+                              final n = int.tryParse(v);
+                              if (n != null && n > 0) {
+                                setState(() => _interval = n);
+                              }
+                            },
+                          ),
                         ),
                       ),
                       Text(
-                        ' ${ReminderEditorUiCopy.intervalUnitLabel(_freq.index, _interval)}',
+                        ReminderEditorUiCopy.intervalUnitLabel(
+                          _freq.index,
+                          _interval,
+                        ),
                         style: controlText,
                       ),
                     ],
@@ -322,14 +388,15 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                   ),
                   const SizedBox(height: 6),
                   Wrap(
-                    spacing: 4,
-                    runSpacing: 4,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: List.generate(7, (i) {
                       final selected = _weekdays.contains(i);
                       return FilterChip(
                         label: Text(weekdayNames[i]),
                         selected: selected,
                         showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
                         labelStyle: controlText,
                         onSelected: (_) {
                           if (!mounted) return;
@@ -351,113 +418,33 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                 ],
                 if (_freq == RecurrenceFrequency.monthly) ...[
                   const SizedBox(height: 12),
-                  Row(
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
                       Text(
                         ReminderEditorUiCopy.monthlyDayPrefix,
                         style: controlText,
                       ),
-                      SizedBox(
-                        width: 72,
-                        child: TextField(
-                          textAlign: TextAlign.center,
-                          keyboardType: TextInputType.number,
-                          controller: _byMonthDayCtrl,
-                          style: controlText,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            hintText: ReminderEditorUiCopy.monthlyDayHint,
-                          ),
-                          onChanged: (v) {
-                            if (!mounted) return;
-                            if (!_isOriginValid) {
-                              _safeDismissOwnedRoute();
-                              return;
-                            }
-                            setState(() {
-                              final n = int.tryParse(v);
-                              if (n != null && n >= 1 && n <= 31) {
-                                _byMonthDay = n;
-                              }
-                              if (v.isEmpty) _byMonthDay = null;
-                            });
-                          },
-                        ),
-                      ),
-                      if (ReminderEditorUiCopy.monthlyDaySuffix.isNotEmpty)
-                        Text(
-                          ReminderEditorUiCopy.monthlyDaySuffix,
-                          style: controlText,
-                        ),
-                    ],
-                  ),
-                ],
-                if (_freq != RecurrenceFrequency.none) ...[
-                  const SizedBox(height: 12),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    dense: true,
-                    leading: const Icon(Icons.event_busy, size: 18),
-                    title: Text(ReminderEditorUiCopy.endDateTileTitle),
-                    subtitle: Text(
-                      _endDate == null
-                          ? ReminderEditorUiCopy.endDateNever
-                          : AppDateFormat.date(context, _endDate!),
-                    ),
-                    trailing: _endDate == null
-                        ? const Icon(Icons.chevron_right)
-                        : IconButton(
-                            tooltip: ReminderEditorUiCopy.clearEndDateTooltip,
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              if (!mounted) return;
-                              if (!_isOriginValid) {
-                                _safeDismissOwnedRoute();
-                                return;
-                              }
-                              setState(() => _endDate = null);
-                            },
-                          ),
-                    onTap: () async {
-                      if (!mounted) return;
-                      if (!_isOriginValid) {
-                        _safeDismissOwnedRoute();
-                        return;
-                      }
-                      final picked = await AppDatePicker.pickSolar(
-                        context,
-                        initialDate:
-                            _endDate ??
-                            DateTime.now().add(const Duration(days: 90)),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime(2099, 12, 31),
-                        titleKey: ReminderEditorUiCopy.datePickerTitleKey,
-                      );
-                      if (!mounted) return;
-                      if (!_isOriginValid || _pendingDismissal) {
-                        _safeDismissOwnedRoute();
-                        return;
-                      }
-                      if (picked != null) setState(() => _endDate = picked);
-                    },
-                  ),
-                  if (widget.supportMaxOccurrences) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Icon(Icons.repeat_one, size: 18),
-                        const SizedBox(width: 16),
-                        Expanded(
+                      _NumericStepper(
+                        canDecrement: _byMonthDay == null || _byMonthDay! > 1,
+                        onDecrement: () => _stepMonthDay(-1),
+                        onIncrement: () => _stepMonthDay(1),
+                        field: SizedBox(
+                          width: 64,
                           child: TextField(
-                            controller: _maxOccurrencesCtrl,
+                            textAlign: TextAlign.center,
                             keyboardType: TextInputType.number,
-                            style: controlText,
+                            controller: _byMonthDayCtrl,
+                            style: controlText.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                             decoration: InputDecoration(
-                              labelText:
-                                  ReminderEditorUiCopy.maxOccurrencesLabel,
-                              helperText:
-                                  ReminderEditorUiCopy.maxOccurrencesHelper,
+                              isDense: true,
+                              hintText: ReminderEditorUiCopy.monthlyDayHint,
                             ),
                             onChanged: (v) {
                               if (!mounted) return;
@@ -465,35 +452,134 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                                 _safeDismissOwnedRoute();
                                 return;
                               }
-                              final text = v.trim();
-                              final n = int.tryParse(text);
                               setState(() {
-                                _maxOccurrences =
-                                    text.isEmpty || n == null || n < 1
-                                    ? null
-                                    : n;
+                                final n = int.tryParse(v);
+                                if (n != null && n >= 1 && n <= 31) {
+                                  _byMonthDay = n;
+                                }
+                                if (v.isEmpty) _byMonthDay = null;
                               });
                             },
                           ),
                         ),
-                        if (_maxOccurrences != null)
-                          IconButton(
-                            tooltip:
-                                ReminderEditorUiCopy.clearMaxOccurrencesTooltip,
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              if (!mounted) return;
-                              if (!_isOriginValid) {
-                                _safeDismissOwnedRoute();
-                                return;
-                              }
-                              setState(() {
-                                _maxOccurrences = null;
-                                _maxOccurrencesCtrl.clear();
-                              });
-                            },
-                          ),
-                      ],
+                      ),
+                      if (ReminderEditorUiCopy.monthlyDaySuffix.isNotEmpty)
+                        Text(
+                          ReminderEditorUiCopy.monthlyDaySuffix.trim(),
+                          style: controlText,
+                        ),
+                    ],
+                  ),
+                ],
+                if (_freq != RecurrenceFrequency.none) ...[
+                  const SizedBox(height: 12),
+                  Material(
+                    color: sectionFill,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: tileRadius,
+                      side: BorderSide(color: sectionBorder, width: 0.45),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 2,
+                      ),
+                      dense: true,
+                      leading: Icon(
+                        Icons.event_busy,
+                        size: 18,
+                        color: cs.onSurfaceVariant,
+                      ),
+                      title: Text(ReminderEditorUiCopy.endDateTileTitle),
+                      subtitle: Text(
+                        _endDate == null
+                            ? ReminderEditorUiCopy.endDateNever
+                            : AppDateFormat.date(context, _endDate!),
+                      ),
+                      trailing: _endDate == null
+                          ? const Icon(Icons.chevron_right_rounded, size: 18)
+                          : IconButton(
+                              tooltip: ReminderEditorUiCopy.clearEndDateTooltip,
+                              icon: const Icon(Icons.close, size: 18),
+                              onPressed: () {
+                                if (!mounted) return;
+                                if (!_isOriginValid) {
+                                  _safeDismissOwnedRoute();
+                                  return;
+                                }
+                                setState(() => _endDate = null);
+                              },
+                            ),
+                      onTap: () async {
+                        if (!mounted) return;
+                        if (!_isOriginValid) {
+                          _safeDismissOwnedRoute();
+                          return;
+                        }
+                        final picked = await AppDatePicker.pickSolar(
+                          context,
+                          initialDate:
+                              _endDate ??
+                              DateTime.now().add(const Duration(days: 90)),
+                          firstDate: DateTime.now(),
+                          lastDate: DateTime(2099, 12, 31),
+                          titleKey: ReminderEditorUiCopy.datePickerTitleKey,
+                        );
+                        if (!mounted) return;
+                        if (!_isOriginValid || _pendingDismissal) {
+                          _safeDismissOwnedRoute();
+                          return;
+                        }
+                        if (picked != null) setState(() => _endDate = picked);
+                      },
+                    ),
+                  ),
+                  if (widget.supportMaxOccurrences) ...[
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _maxOccurrencesCtrl,
+                      keyboardType: TextInputType.number,
+                      style: controlText.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                      decoration: InputDecoration(
+                        labelText: ReminderEditorUiCopy.maxOccurrencesLabel,
+                        hintText: I18n.current == AppLocale.zh
+                            ? '不限'
+                            : 'Unlimited',
+                        prefixIcon: const Icon(Icons.repeat_one, size: 18),
+                        suffixIcon: _maxOccurrences == null
+                            ? null
+                            : IconButton(
+                                tooltip: ReminderEditorUiCopy.clearMaxOccurrencesTooltip,
+                                icon: const Icon(Icons.close, size: 18),
+                                onPressed: () {
+                                  if (!mounted) return;
+                                  if (!_isOriginValid) {
+                                    _safeDismissOwnedRoute();
+                                    return;
+                                  }
+                                  setState(() {
+                                    _maxOccurrences = null;
+                                    _maxOccurrencesCtrl.clear();
+                                  });
+                                },
+                              ),
+                      ),
+                      onChanged: (v) {
+                        if (!mounted) return;
+                        if (!_isOriginValid) {
+                          _safeDismissOwnedRoute();
+                          return;
+                        }
+                        final text = v.trim();
+                        final n = int.tryParse(text);
+                        setState(() {
+                          _maxOccurrences =
+                              text.isEmpty || n == null || n < 1 ? null : n;
+                        });
+                      },
                     ),
                   ],
                 ],
@@ -502,6 +588,50 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
           ),
         );
       },
+    );
+  }
+}
+
+class _NumericStepper extends StatelessWidget {
+  final bool canDecrement;
+  final VoidCallback onDecrement;
+  final VoidCallback onIncrement;
+  final Widget field;
+
+  const _NumericStepper({
+    required this.canDecrement,
+    required this.onDecrement,
+    required this.onIncrement,
+    required this.field,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final buttonStyle = IconButton.styleFrom(
+      minimumSize: const Size(32, 32),
+      padding: EdgeInsets.zero,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      visualDensity: VisualDensity.compact,
+      foregroundColor: cs.onSurfaceVariant,
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          style: buttonStyle,
+          icon: const Icon(Icons.remove_rounded, size: 17),
+          onPressed: canDecrement ? onDecrement : null,
+        ),
+        const SizedBox(width: 2),
+        field,
+        const SizedBox(width: 2),
+        IconButton(
+          style: buttonStyle,
+          icon: const Icon(Icons.add_rounded, size: 17),
+          onPressed: onIncrement,
+        ),
+      ],
     );
   }
 }

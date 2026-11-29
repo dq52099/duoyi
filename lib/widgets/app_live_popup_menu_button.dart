@@ -160,7 +160,9 @@ class _AppLivePopupMenuButtonState<T> extends PopupMenuButtonState<T> {
       shape: widget.shape,
       menuPadding: widget.menuPadding,
       color: widget.color,
-      constraints: widget.constraints,
+      constraints:
+          widget.constraints ??
+          const BoxConstraints(minWidth: 112, maxWidth: 280, maxHeight: 320),
       clipBehavior: widget.clipBehavior,
       useRootNavigator: widget.useRootNavigator,
       popUpAnimationStyle: widget.popUpAnimationStyle,

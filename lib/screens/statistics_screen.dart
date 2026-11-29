@@ -1130,7 +1130,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
 
   Widget _chartCard(String title, Widget child) {
     return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1138,7 +1138,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             title,
             style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           child,
         ],
       ),

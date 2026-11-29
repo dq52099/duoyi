@@ -408,30 +408,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
                             },
                           ),
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 9,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(
-                        appSurfaceStyleOf(context)?.smallTileRadius ??
-                            DesignTokens.radiusControl,
-                      ),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant,
-                        width: 0.45,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(
-                        appSurfaceStyleOf(context)?.smallTileRadius ??
-                            DesignTokens.radiusControl,
-                      ),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant,
-                        width: 0.45,
-                      ),
-                    ),
                   ),
                 ),
               ),

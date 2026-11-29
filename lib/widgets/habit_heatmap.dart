@@ -27,7 +27,9 @@ class HabitHeatmap extends StatelessWidget {
 
   static Color levelColor(ColorScheme cs, bool isDark, int level) {
     final background = Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.20 : 0.44),
+      isDark
+          ? cs.surfaceContainerHighest.withValues(alpha: 0.45)
+          : cs.onSurface.withValues(alpha: 0.065),
       cs.surface,
     );
     if (level <= 0) return background;

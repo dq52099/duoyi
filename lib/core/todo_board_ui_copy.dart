@@ -38,8 +38,8 @@ class TodoBoardUiCopy {
       isEn ? 'Delete selected tasks' : '删除所选任务';
 
   static String deleteSelectedTasksContent(int count) => isEn
-      ? 'Are you sure you want to delete $count tasks? Related time logs will also be removed.'
-      : '确认删除 $count 个任务吗？相关时间足迹也会同步移除。';
+      ? 'Delete $count selected tasks and their time logs?'
+      : '删除已选中的 $count 个任务及相关时间足迹？';
 
   static String get cancel => isEn ? 'Cancel' : '取消';
   static String get delete => isEn ? 'Delete' : '删除';
@@ -76,9 +76,7 @@ class TodoBoardUiCopy {
   // ---------------------------------------------------------------------------
   // 添加待办面板 (Add Task Sheet)
   // ---------------------------------------------------------------------------
-  static String get taskHint => isEn
-      ? 'What needs to be done? e.g. Meeting tomorrow at 3 PM'
-      : '准备做什么？例如：明天下午3点开会';
+  static String get taskHint => isEn ? 'Add task...' : '添加待办';
 
   static String get aiBreakdown => isEn ? 'AI breakdown' : 'AI 智能拆解';
   static String get aiBreakdownFailed =>
@@ -167,20 +165,20 @@ class TodoBoardUiCopy {
   static String syncNoticeError(String message) {
     final clean = _trimTrailingSentenceMark(message);
     return isEn
-        ? 'Todo saved locally, but server sync failed: $clean. It will retry automatically once connected or re-logged in.'
-        : '本机待办已保存，但服务器同步失败：$clean。恢复网络或重新登录后会自动重试。';
+        ? 'Saved locally, sync failed: $clean. Will retry automatically.'
+        : '已存本地，同步失败：$clean。将自动重试。';
   }
 
   static String syncNoticeWarning(String message) {
     final clean = _trimTrailingSentenceMark(message);
     return isEn
-        ? 'Todo saved locally, server sync is pending: $clean. It will retry automatically once connected or re-logged in.'
-        : '本机待办已保存，服务器同步暂未完成：$clean。恢复网络或重新登录后会自动重试。';
+        ? 'Saved locally, sync pending: $clean. Will retry automatically.'
+        : '已存本地，暂未同步：$clean。将自动重试。';
   }
 
   static String syncNoticeInfo(String message) => isEn
-      ? 'Todo saved locally, cloud sync is queued: $message'
-      : '本机待办已保存，云同步正在排队：$message';
+      ? 'Saved locally; sync queued: $message'
+      : '已存本地，排队同步中：$message';
 
   // ---------------------------------------------------------------------------
   // 筛选条与空结果 (Filter Bar & Empty State)
@@ -225,7 +223,7 @@ class TodoBoardUiCopy {
 
   static String get noMatchingTasks => isEn ? 'No matching tasks' : '没有匹配任务';
   static String get adjustFiltersHint =>
-      isEn ? 'Adjust custom view filters or clear all' : '调整自定义视图条件或清空筛选';
+      isEn ? 'No matches; adjust filters' : '暂无匹配，可调整筛选';
   static String get clearFilters => isEn ? 'Clear filters' : '清空筛选';
 
   // ---------------------------------------------------------------------------
@@ -245,8 +243,8 @@ class TodoBoardUiCopy {
   static String get deleteTaskDialogTitle => isEn ? 'Delete task?' : '删除任务？';
 
   static String deleteTaskDialogContent(String title) => isEn
-      ? 'Delete "$title"? Related time logs will also be removed.'
-      : '将删除“$title”，相关时间足迹也会同步移除。';
+      ? 'Delete "$title" and its time logs?'
+      : '删除“$title”及相关时间足迹？';
 
   static String get moveToTooltip => isEn ? 'Move to' : '移动到';
 
@@ -280,9 +278,8 @@ class TodoBoardUiCopy {
   static String get kanbanSettingsTitle =>
       isEn ? 'Kanban Column Settings' : '看板列设置';
 
-  static String get kanbanSettingsSubtitle => isEn
-      ? 'Adjust column order, colors and default grouping'
-      : '调整列顺序、颜色和默认分组';
+  static String get kanbanSettingsSubtitle =>
+      isEn ? 'Column order, colors & grouping' : '列顺序、颜色与默认分组';
 
   static String get save => isEn ? 'Save' : '保存';
 
@@ -300,8 +297,8 @@ class TodoBoardUiCopy {
   static String get defaultGroupingLabel => isEn ? 'Default grouping' : '默认分组';
 
   static String get defaultGroupingHelper => isEn
-      ? 'Tasks within columns can be grouped by priority, due date, tag or list'
-      : '列内可按优先级、截止日、标签或清单分组';
+      ? 'Group tasks by priority, due date, tag, or list'
+      : '按优先级、截止日、标签或清单分组';
 
   static String get columnNameLabel => isEn ? 'Column name' : '列名称';
   static String get moveUpTooltip => isEn ? 'Move up' : '上移';
@@ -319,8 +316,8 @@ class TodoBoardUiCopy {
       isEn ? 'Delete kanban column' : '删除看板列';
 
   static String deleteColumnDialogContent(String title) => isEn
-      ? 'Are you sure you want to delete "$title"? Tasks in this column will be moved back to "To Do".'
-      : '确认删除「$title」吗？该列上的任务会移回「待处理」。';
+      ? 'Delete "$title"? Tasks move back to "To Do".'
+      : '删除「$title」？列内任务将移回「待处理」。';
 
   // ---------------------------------------------------------------------------
   // 四象限 (Eisenhower Quadrants)

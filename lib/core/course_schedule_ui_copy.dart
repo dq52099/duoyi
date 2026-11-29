@@ -15,8 +15,8 @@ class CourseScheduleUiCopy {
       _en ? 'Import Timetable (.ics / CSV)' : '导入课表 (.ics / CSV)';
 
   static String get importSubtitle => _en
-      ? 'Pick a file or paste CSV / iCalendar (.ics) content to preview before importing.'
-      : '选择文件或粘贴 CSV / iCalendar (.ics) 内容，确认预览后一键导入课表。';
+      ? 'Choose a file or paste CSV / .ics to preview.'
+      : '选择文件或粘贴 CSV / .ics 预览后导入';
 
   static String get pickFileLabel => _en ? 'Choose .ics / .csv File' : '选择文件';
 
@@ -70,8 +70,8 @@ class CourseScheduleUiCopy {
   }
 
   static String importConflictNote(int count) => _en
-      ? '$count imported item(s) overlap with existing schedule'
-      : '其中 $count 门课程与当前课表存在时段重叠（导入后将保留冲突提示）';
+      ? '$count item(s) overlap with existing courses'
+      : '$count 门课程与现有课表时段冲突';
 
   static String get reminderFieldLabel =>
       _en ? 'Pre-class Reminder' : '课前提醒';

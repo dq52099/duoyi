@@ -68,16 +68,11 @@ class _WidgetQuickTodoDialogState extends State<WidgetQuickTodoDialog> {
         dialogSurface,
         isDark: theme.brightness == Brightness.dark,
       );
-      final viewInsets = MediaQuery.viewInsetsOf(context);
       return PopScope(
         canPop: !_saving,
-        child: AnimatedPadding(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          padding: EdgeInsets.only(bottom: viewInsets.bottom),
-          child: AppDialog(
-            shiftForKeyboard: false,
-            icon: const Icon(Icons.add_task_outlined),
+        child: AppDialog(
+          shiftForKeyboard: true,
+          icon: const Icon(Icons.add_task_outlined),
             title: Text(isEnglish ? 'Quick task' : '快速待办'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -139,7 +134,6 @@ class _WidgetQuickTodoDialogState extends State<WidgetQuickTodoDialog> {
               ),
             ],
           ),
-        ),
       );
     },
   );

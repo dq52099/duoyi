@@ -58,24 +58,18 @@ class HabitActiveWeekdayPicker extends StatelessWidget {
             fontWeight: DesignTokens.fontWeightRegular,
           ),
         ),
-        const SizedBox(height: DesignTokens.spaceXs),
-        Text(
-          I18n.tr('habit.active_weekdays.hint'),
-          style: TextStyle(
-            fontSize: DesignTokens.fontSizeXs,
-            color: cs.onSurfaceVariant,
-          ),
-        ),
         const SizedBox(height: DesignTokens.spaceSm),
         Wrap(
-          spacing: DesignTokens.spaceSm,
-          runSpacing: DesignTokens.spaceSm,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             for (var i = 0; i < habitWeekdayLabelKeys.length; i++)
               FilterChip(
                 key: ValueKey('habit_active_weekday_chip_$i'),
                 label: Text(I18n.tr(habitWeekdayLabelKeys[i])),
                 labelStyle: appSecondaryControlTextStyle(context),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                visualDensity: VisualDensity.compact,
                 selected: weekdays.contains(i),
                 showCheckmark: false,
                 onSelected: (_) => _toggle(i),

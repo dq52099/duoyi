@@ -43,6 +43,7 @@ class SettingsPickerTile<T> extends StatelessWidget {
   final FutureOr<void> Function(T) onSelected;
   final EdgeInsetsGeometry padding;
   final SettingsActionOrigin? actionOrigin;
+  final bool showPickerSubtitle;
 
   const SettingsPickerTile({
     super.key,
@@ -57,6 +58,7 @@ class SettingsPickerTile<T> extends StatelessWidget {
     required this.onSelected,
     this.padding = const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
     this.actionOrigin,
+    this.showPickerSubtitle = true,
   });
 
   Future<void> _showPicker(
@@ -77,7 +79,9 @@ class SettingsPickerTile<T> extends StatelessWidget {
           final cs = Theme.of(ctx).colorScheme;
 
           final pickerTitle = pickerTitleBuilder();
-          final pickerSubtitle = subtitleBuilder?.call();
+          final pickerSubtitle = showPickerSubtitle
+              ? subtitleBuilder?.call()
+              : null;
           final options = optionsBuilder();
 
           return AppModalSheet(
@@ -85,6 +89,7 @@ class SettingsPickerTile<T> extends StatelessWidget {
             subtitle: pickerSubtitle,
             showDragHandle: true,
             scrollable: true,
+            maxWidth: 460,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -169,7 +174,13 @@ class SettingsPickerTile<T> extends StatelessWidget {
                                   const SizedBox(width: 8),
                                   Icon(
                                     Icons.check_rounded,
-                                    color: cs.primary,
+                                    color: appReadableForeground(
+                                      Color.alphaBlend(
+                                        cs.primary.withValues(alpha: 0.08),
+                                        cs.surface,
+                                      ),
+                                      cs.primary,
+                                    ),
                                     size: 20,
                                   ),
                                 ],
@@ -259,17 +270,17 @@ class SettingsPickerTile<T> extends StatelessWidget {
             );
 
             final valueContainer = Container(
-              constraints: const BoxConstraints(minHeight: 44),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              constraints: const BoxConstraints(minHeight: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
                 color: isDark
-                    ? cs.surfaceContainerHighest.withValues(alpha: 0.42)
-                    : cs.surfaceContainerHighest.withValues(alpha: 0.52),
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : cs.surfaceContainerHighest.withValues(alpha: 0.46),
                 borderRadius: controlBorderRadius,
                 border: Border.all(
-                  color: cs.outlineVariant.withValues(
-                    alpha: isDark ? 0.10 : 0.12,
-                  ),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : cs.outlineVariant.withValues(alpha: 0.24),
                   width: 0.45,
                 ),
               ),

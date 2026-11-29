@@ -307,6 +307,7 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
         builder: (ctx) => _CaptureStatefulBuilder(
           operation: operation,
           builder: (ctx, setSt) => AppDialog(
+            maxWidth: 480,
             title: Text(QuickCaptureUiCopy.aiCommandTitle),
             content: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
@@ -767,15 +768,8 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
     final provider = operation.templates;
     var deleting = false;
     try {
-      final route = ModalBottomSheetRoute<Object>(
-        isScrollControlled: true,
-        showDragHandle: false,
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        capturedThemes: InheritedTheme.capture(
-          from: context,
-          to: Navigator.of(context).context,
-        ),
+      final route = createAppModalSheetRoute<Object>(
+        context: context,
         builder: (ctx) => ListenableBuilder(
           listenable: Listenable.merge([I18n.localeListenable, ?provider]),
           builder: (ctx, _) => _CaptureStatefulBuilder(
@@ -785,7 +779,7 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                   provider?.templates ?? QuickCaptureTemplate.builtIns();
               return AppModalSheet(
                 title: I18n.tr('quick.template.title'),
-                subtitle: I18n.tr('quick.template.subtitle'),
+                maxWidth: 460,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [

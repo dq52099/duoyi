@@ -115,8 +115,8 @@ class TodayUiCopy {
   static String deleteTaskContent(String taskTitle, [AppLocale? locale]) {
     final current = locale ?? I18n.current;
     return current == AppLocale.en
-        ? 'Delete "$taskTitle"? Associated time entries will also be removed.'
-        : '将删除“$taskTitle”，相关时间足迹也会同步移除。';
+        ? 'Delete "$taskTitle" and its time logs?'
+        : '删除“$taskTitle”及相关时间足迹？';
   }
 
   // ---------------------------------------------------------------------------
@@ -137,15 +137,9 @@ class TodayUiCopy {
   }) {
     final current = locale ?? I18n.current;
     if (current == AppLocale.zh) {
-      return hasSuggestions
-          ? '$total 项提醒 · 今日待提醒 > 即将开始 > 逾期优先处理 > 今日建议'
-          : '$total 项 · 今日待提醒 > 即将开始 > 逾期优先处理';
+      return '$total 项待处理';
     }
-    final reminderLabel = total == 1 ? '1 reminder' : '$total reminders';
-    final itemLabel = total == 1 ? '1 item' : '$total items';
-    return hasSuggestions
-        ? '$reminderLabel · Due today > Starting soon > Overdue prioritized > Suggestions'
-        : '$itemLabel · Due today > Starting soon > Overdue prioritized';
+    return total == 1 ? '1 item pending' : '$total items pending';
   }
 
   static String get reminderGroupDueToday => isEn ? 'Due today' : '今日待提醒事项';

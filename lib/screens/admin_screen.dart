@@ -183,6 +183,7 @@ class _AdminScreenState extends State<AdminScreen>
               initialValue: _activeTabIndex,
               position: PopupMenuPosition.under,
               offset: const Offset(0, 4),
+              constraints: const BoxConstraints(maxHeight: 320),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(
@@ -2758,8 +2759,6 @@ class _GroupsTabState extends State<_GroupsTab> {
                     controller: descCtrl,
                     decoration: InputDecoration(
                       labelText: AdminUiCopy.groupDescriptionLabelFor(locale),
-                      helperText: AdminUiCopy.groupDescriptionHelperFor(locale),
-                      helperMaxLines: 4,
                     ),
                     maxLines: 2,
                   ),
@@ -2767,10 +2766,6 @@ class _GroupsTabState extends State<_GroupsTab> {
                     controller: coinsCtrl,
                     decoration: InputDecoration(
                       labelText: AdminUiCopy.groupDefaultCoinsLabelFor(locale),
-                      helperText: AdminUiCopy.groupDefaultCoinsHelperFor(
-                        locale,
-                      ),
-                      helperMaxLines: 4,
                       prefixIcon: const Icon(Icons.toll_outlined),
                     ),
                     keyboardType: TextInputType.number,
@@ -3304,7 +3299,6 @@ class _SettingsTabState extends State<_SettingsTab> {
                   controller: descCtrl,
                   decoration: InputDecoration(
                     labelText: AdminUiCopy.groupDescriptionLabelFor(locale),
-                    helperText: AdminUiCopy.groupDescriptionHelperFor(locale),
                   ),
                   maxLines: 2,
                 ),
@@ -3312,7 +3306,6 @@ class _SettingsTabState extends State<_SettingsTab> {
                   controller: coinsCtrl,
                   decoration: InputDecoration(
                     labelText: AdminUiCopy.groupDefaultCoinsLabelFor(locale),
-                    helperText: AdminUiCopy.groupDefaultCoinsHelperFor(locale),
                     prefixIcon: const Icon(Icons.toll_outlined),
                   ),
                   keyboardType: TextInputType.number,
@@ -3404,7 +3397,6 @@ class _SettingsTabState extends State<_SettingsTab> {
                   controller: descCtrl,
                   decoration: InputDecoration(
                     labelText: AdminUiCopy.roleDescriptionLabelFor(locale),
-                    helperText: AdminUiCopy.roleDescriptionHelperFor(locale),
                   ),
                   maxLines: 2,
                 ),
@@ -4075,9 +4067,8 @@ class _SettingsTabState extends State<_SettingsTab> {
                 controller: _defaultCoinsCtrl,
                 label: AdminUiCopy.defaultCoinsLabelFor(locale),
                 enabled: !_saving('default_registration_coins'),
-                decoration: InputDecoration(
-                  helperText: AdminUiCopy.defaultCoinsHelperFor(locale),
-                  prefixIcon: const Icon(Icons.toll_outlined),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.toll_outlined),
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
@@ -4478,7 +4469,6 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
                       ? null
                       : AdminUiCopy.aiBaseUrlLabelFor(locale),
                   hintText: 'https://api.openai.com',
-                  helperText: AdminUiCopy.aiBaseUrlHelperFor(locale),
                   prefixIcon: const Icon(Icons.link_outlined),
                 ),
               ),
@@ -4508,9 +4498,8 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
               controller: _quotaCtrl,
               label: AdminUiCopy.aiDailyQuotaLabelFor(locale),
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                helperText: AdminUiCopy.aiDailyQuotaHelperFor(locale),
-                prefixIcon: const Icon(Icons.speed_outlined),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.speed_outlined),
               ),
             ),
             const SizedBox(height: 14),
@@ -5931,9 +5920,8 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
               controller: _maxSizeCtrl,
               label: AdminUiCopy.backupMaxSizeLabelFor(locale),
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                helperText: AdminUiCopy.backupMaxSizeHelperFor(locale),
-                prefixIcon: const Icon(Icons.storage_outlined),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.storage_outlined),
               ),
             ),
             const SizedBox(height: 10),
@@ -5941,9 +5929,8 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
               controller: _intervalCtrl,
               label: AdminUiCopy.backupIntervalLabelFor(locale),
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                helperText: AdminUiCopy.backupIntervalHelperFor(locale),
-                prefixIcon: const Icon(Icons.update_outlined),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.update_outlined),
               ),
             ),
             const SizedBox(height: 10),
@@ -5951,9 +5938,8 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
               controller: _retainCtrl,
               label: AdminUiCopy.backupRetainLabelFor(locale),
               keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                helperText: AdminUiCopy.backupRetainHelperFor(locale),
-                prefixIcon: const Icon(Icons.history_outlined),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.history_outlined),
               ),
             ),
             const SizedBox(height: 14),
@@ -6292,7 +6278,6 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
               external: isCompactOrScaled,
               controller: _systemNoticeEmailCtrl,
               label: AdminUiCopy.systemNoticeRecipientLabelFor(locale),
-              helperText: AdminUiCopy.systemNoticeRecipientHelperFor(locale),
               icon: Icons.notifications_active_outlined,
             ),
             const SizedBox(height: 10),
@@ -6328,7 +6313,6 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
               external: isCompactOrScaled,
               controller: _accountSmtpFromCtrl,
               label: AdminUiCopy.accountSmtpFromLabelFor(locale),
-              helperText: AdminUiCopy.accountSmtpFromHelperFor(locale),
               icon: Icons.outgoing_mail,
             ),
             const SizedBox(height: 10),
@@ -6366,9 +6350,6 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
                 external: isCompactOrScaled,
                 controller: _reminderEmailToCtrl,
                 label: AdminUiCopy.reminderDefaultRecipientLabelFor(locale),
-                helperText: AdminUiCopy.reminderDefaultRecipientHelperFor(
-                  locale,
-                ),
                 icon: Icons.alternate_email,
               ),
               second: _mailTextField(
@@ -8000,15 +7981,6 @@ class _UsersTabState extends State<_UsersTab> {
       enabled: !_busy,
       position: PopupMenuPosition.under,
       offset: const Offset(0, 4),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: Theme.of(
-            context,
-          ).colorScheme.outlineVariant.withValues(alpha: 0.42),
-          width: 0.5,
-        ),
-      ),
       onSelected: (action) async {
         if (!_current(origin)) return;
         switch (action) {
@@ -9795,13 +9767,6 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
                 tooltip: AdminAnnouncementUiCopy.menuTooltipFor(),
                 position: PopupMenuPosition.under,
                 offset: const Offset(0, 4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: 0.42),
-                    width: 0.5,
-                  ),
-                ),
                 onSelected: (action) async {
                   if (!_isCurrent(origin)) return;
                   switch (action) {
@@ -9822,15 +9787,41 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
                       value: action,
                       child: ValueListenableBuilder<AppLocale>(
                         valueListenable: I18n.localeListenable,
-                        builder: (_, locale, _) => AppSecondaryMenuText(
-                          switch (action) {
-                            'edit' => AdminAnnouncementUiCopy.editFor(locale),
-                            'toggle' =>
-                              published
-                                  ? AdminAnnouncementUiCopy.unpublishFor(locale)
-                                  : AdminAnnouncementUiCopy.publishFor(locale),
-                            _ => AdminUiCopy.deleteFor(locale),
-                          },
+                        builder: (_, locale, _) => Row(
+                          children: [
+                            Icon(
+                              switch (action) {
+                                'edit' => Icons.edit_outlined,
+                                'toggle' =>
+                                  published
+                                      ? Icons.unpublished_outlined
+                                      : Icons.publish_outlined,
+                                _ => Icons.delete_outline,
+                              },
+                              size: 18,
+                              color: action == 'delete'
+                                  ? cs.error
+                                  : cs.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: AppSecondaryMenuText(
+                                switch (action) {
+                                  'edit' =>
+                                    AdminAnnouncementUiCopy.editFor(locale),
+                                  'toggle' =>
+                                    published
+                                        ? AdminAnnouncementUiCopy
+                                              .unpublishFor(locale)
+                                        : AdminAnnouncementUiCopy.publishFor(
+                                            locale,
+                                          ),
+                                  _ => AdminUiCopy.deleteFor(locale),
+                                },
+                                color: action == 'delete' ? cs.error : null,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),

@@ -173,7 +173,7 @@ void main() {
       'lib/widgets/calendar_event_sheet.dart',
     ).readAsStringSync();
 
-    expect(source, contains('maxWidth: 860'));
+    expect(source, contains('maxWidth: 540'));
     expect(
       source,
       matches(RegExp(r'Flexible\(\s*child: SingleChildScrollView\(')),

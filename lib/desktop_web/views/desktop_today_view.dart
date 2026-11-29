@@ -2,6 +2,7 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/almanac_locale_format.dart';
@@ -30,6 +31,7 @@ import '../../providers/share_provider.dart';
 import '../../providers/time_audit_provider.dart';
 import '../../providers/todo_provider.dart';
 import '../../services/holiday_calendar.dart';
+import '../desktop_controls.dart';
 import '../desktop_web_nav.dart';
 import '../desktop_web_tokens.dart';
 
@@ -677,7 +679,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                flex: 62,
+                                flex: 60,
                                 child: _buildMainColumn(
                                   tokens: tokens,
                                   isEn: isEn,
@@ -693,9 +695,9 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                                   activeGoals: activeGoals,
                                 ),
                               ),
-                              const SizedBox(width: 20),
+                              const SizedBox(width: 18),
                               Expanded(
-                                flex: 38,
+                                flex: 40,
                                 child: _buildInspectorColumn(
                                   tokens: tokens,
                                   isEn: isEn,
@@ -978,73 +980,107 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: TextField(
-              controller: _quickAddController,
-              focusNode: _quickAddFocusNode,
-              style: tokens.bodyStyle,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submitQuickAdd(
-                todoProvider: todoProvider,
-                now: now,
-                today: today,
-              ),
-              decoration: InputDecoration(
-                hintText: isEn
-                    ? "Quick add today's todo, press Enter..."
-                    : '快速添加今日待办，按 Enter 创建...',
-                hintStyle: tokens.bodyMutedStyle.copyWith(color: tokens.textMuted),
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _quickAddController,
+              builder: (context, val, _) => CallbackShortcuts(
+                bindings: val.text.isNotEmpty
+                    ? {
+                        const SingleActivator(LogicalKeyboardKey.escape):
+                            _quickAddController.clear,
+                      }
+                    : const <ShortcutActivator, VoidCallback>{},
+                child: TextField(
+                  controller: _quickAddController,
+                  focusNode: _quickAddFocusNode,
+                  style: tokens.bodyStyle,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submitQuickAdd(
+                    todoProvider: todoProvider,
+                    now: now,
+                    today: today,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: isEn ? "Add today's task..." : '添加今日待办...',
+                    hintStyle: tokens.bodyMutedStyle.copyWith(
+                      color: tokens.textMuted,
+                    ),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    suffixIcon: val.text.isNotEmpty
+                        ? IconButton(
+                            tooltip: isEn ? 'Clear' : '清空',
+                            icon: Icon(
+                              Icons.close_rounded,
+                              size: 15,
+                              color: tokens.textMuted,
+                            ),
+                            onPressed: _quickAddController.clear,
+                          )
+                        : null,
+                  ),
+                ),
               ),
             ),
           ),
           const SizedBox(width: 8),
-          Tooltip(
-            message: isEn ? 'Priority' : '优先级',
-            child: InkWell(
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-              onTap: () {
-                setState(() {
-                  _quickPriority = _nextQuickPriority(_quickPriority);
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                decoration: BoxDecoration(
-                  color: _quickPriority == TodoPriority.none
-                      ? tokens.mutedSurface
-                      : priorityColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-                  border: Border.all(
-                    color: _quickPriority == TodoPriority.none
-                        ? tokens.hairlineBorder
-                        : priorityColor.withValues(alpha: 0.4),
-                    width: DesktopWebTokens.hairlineWidth,
+          DesktopPopupMenuButton<TodoPriority>(
+            initialValue: _quickPriority,
+            tooltip: isEn ? 'Priority' : '优先级',
+            constraints: const BoxConstraints(
+              minWidth: 148,
+              maxWidth: 200,
+              maxHeight: 260,
+            ),
+            onSelected: (p) => setState(() => _quickPriority = p),
+            itemBuilder: (_) => [
+              for (final p in TodoPriority.values)
+                PopupMenuItem<TodoPriority>(
+                  value: p,
+                  height: 36,
+                  child: DesktopPopupMenuItemRow(
+                    icon: Icons.flag_rounded,
+                    iconColor: _priorityColor(p, tokens),
+                    selected: p == _quickPriority,
+                    label: p.label,
                   ),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.flag_outlined,
-                      size: 13,
-                      color: _quickPriority == TodoPriority.none
-                          ? tokens.textMuted
-                          : priorityColor,
-                    ),
-                    if (_quickPriority != TodoPriority.none) ...[
-                      const SizedBox(width: 4),
-                      Text(
-                        _priorityShortLabel(_quickPriority, isEn),
-                        style: tokens.captionStyle.copyWith(color: priorityColor),
-                      ),
-                    ],
-                  ],
+            ],
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: _quickPriority == TodoPriority.none
+                    ? tokens.mutedSurface
+                    : priorityColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
+                border: Border.all(
+                  color: _quickPriority == TodoPriority.none
+                      ? tokens.hairlineBorder
+                      : priorityColor.withValues(alpha: 0.4),
+                  width: DesktopWebTokens.hairlineWidth,
                 ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.flag_outlined,
+                    size: 13,
+                    color: _quickPriority == TodoPriority.none
+                        ? tokens.textMuted
+                        : priorityColor,
+                  ),
+                  if (_quickPriority != TodoPriority.none) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      _priorityShortLabel(_quickPriority, isEn),
+                      style: tokens.captionStyle.copyWith(color: priorityColor),
+                    ),
+                  ],
+                ],
               ),
             ),
           ),
@@ -1249,9 +1285,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
     return _TodayEmptySlot(
       icon: Icons.task_alt_rounded,
       color: tokens.accent,
-      message: isEn
-          ? 'Nothing scheduled for today yet. Use the bar above to add a task.'
-          : '今日待办已清空，直接在上方输入框添加一条新任务吧。',
+      message: isEn ? 'No tasks for today' : '今日暂无待办',
       tokens: tokens,
     );
   }
@@ -1298,9 +1332,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
             _TodayEmptySlot(
               icon: Icons.repeat_rounded,
               color: tokens.success,
-              message: isEn
-                  ? 'Build consistent daily routines from Habit templates.'
-                  : '暂无今日习惯，可前往习惯看板一键开启模板。',
+              message: isEn ? 'No habits for today' : '暂无今日习惯',
               actionLabel: isEn ? 'Explore' : '去创建',
               onAction: () => _navigate(DesktopWebDestination.habit),
               tokens: tokens,
@@ -1369,9 +1401,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
             _TodayEmptySlot(
               icon: Icons.flag_outlined,
               color: tokens.warning,
-              message: isEn
-                  ? 'No active goals yet. Set long-term milestones to stay aligned.'
-                  : '暂无进行中的目标，前往目标管理设定阶段里程碑。',
+              message: isEn ? 'No active goals' : '暂无进行中的目标',
               actionLabel: isEn ? 'Set Goal' : '去设定',
               onAction: () => _navigate(DesktopWebDestination.goals),
               tokens: tokens,
@@ -2044,13 +2074,6 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
     return isEn ? 'Good evening' : '晚安，复盘今日';
   }
 
-  static TodoPriority _nextQuickPriority(TodoPriority current) => switch (current) {
-    TodoPriority.none => TodoPriority.medium,
-    TodoPriority.medium => TodoPriority.high,
-    TodoPriority.high => TodoPriority.urgent,
-    _ => TodoPriority.none,
-  };
-
   static Color _priorityColor(TodoPriority p, DesktopWebTokens tokens) => switch (p) {
     TodoPriority.urgent => tokens.danger,
     TodoPriority.high => tokens.warning,
@@ -2095,32 +2118,24 @@ class _TodayEmptySlot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       decoration: BoxDecoration(
         color: tokens.mutedSurface,
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
       ),
       child: Row(
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 32,
+            height: 32,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: tokens.isDark ? 0.18 : 0.11),
+              color: color.withValues(alpha: tokens.isDark ? 0.16 : 0.10),
               borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-              border: Border.all(
-                color: color.withValues(alpha: 0.28),
-                width: DesktopWebTokens.hairlineWidth,
-              ),
             ),
-            child: Icon(icon, size: 18, color: color),
+            child: Icon(icon, size: 17, color: color),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 11),
           Expanded(
             child: Text(
               message,
@@ -2217,27 +2232,33 @@ class _TodayKpiCard extends StatelessWidget {
                 ),
               ),
               if (data.valueSuffix != null) ...[
-                const SizedBox(width: 3),
-                Text(data.valueSuffix!, style: tokens.captionStyle),
+                const SizedBox(width: 2),
+                Text(
+                  data.valueSuffix!,
+                  style: tokens.captionStyle.copyWith(
+                    color: tokens.textMuted,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
               ],
             ],
           ),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: data.progress,
-              minHeight: 3.5,
-              backgroundColor: tokens.mutedSurface,
-              valueColor: AlwaysStoppedAnimation<Color>(data.iconColor),
-            ),
-          ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Text(
             data.subtitle,
             style: tokens.captionStyle,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: data.progress,
+              minHeight: 2.5,
+              backgroundColor: tokens.hairlineBorder.withValues(alpha: 0.45),
+              valueColor: AlwaysStoppedAnimation<Color>(data.iconColor),
+            ),
           ),
         ],
       ),

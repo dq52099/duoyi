@@ -13,8 +13,8 @@ class QuickCaptureUiCopy {
 
   static String get aiCommandTitle => isEn ? 'AI commands' : 'AI 指令';
   static String get aiCommandHint => isEn
-      ? 'Example: add a task tomorrow at 3 PM; save a note; start focus'
-      : '例如：添加待办 明天下午3点买菜；记笔记 项目想法；开始专注';
+      ? 'Try: "Meeting tomorrow 3 PM" or "Start focus"'
+      : '试试：“明天下午3点开会”或“开始专注”';
   static String get templateTagsLabel => isEn ? 'Tags' : '标签';
   static String get templateTagsHint =>
       isEn ? 'Separate with commas or spaces' : '用逗号或空格分隔';
@@ -28,7 +28,7 @@ class QuickCaptureUiCopy {
   static String get fabCloseLabel =>
       isEn ? 'Close quick capture menu' : '关闭快速创建菜单';
   static String get fabLongPressHint =>
-      isEn ? 'Long press to open quick templates' : '长按打开快捷模板';
+      isEn ? 'Long press for quick templates' : '长按打开模板';
 
   static String get reminderRegistrationFailed =>
       isEn ? 'Reminder registration failed' : '待办提醒注册失败';
@@ -60,9 +60,7 @@ class QuickCaptureUiCopy {
       isEn ? 'Cloud sync status is pending' : '云同步状态待确认';
   static String savedSyncPending(String savedText) =>
       isEn ? '$savedText. $syncPending' : '$savedText，$syncPending';
-  static String reminderStatusHint(String syncMessage) => isEn
-      ? '$syncMessage. Check reminder status in notification settings or task details.'
-      : '$syncMessage；提醒状态可在通知设置/待办详情检查';
+  static String reminderStatusHint(String syncMessage) => syncMessage;
 
   static String aiCommandsExecuted({
     required int executed,

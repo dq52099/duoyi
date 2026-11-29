@@ -77,16 +77,15 @@ class TodoDetailUiCopy {
   static String get dueDateNotSet => isEn ? 'Not set' : '未设置';
   static String get dueDatePickerTitle => isEn ? 'Due Date' : '截止日期';
   static String get dueDatePickerSubtitle =>
-      isEn ? 'Select task date with unified calendar' : '使用统一日历选择任务日期';
+      isEn ? 'Pick task date' : '选择任务日期';
   static String get repeatTileTitle => isEn ? 'Repeat' : '重复';
 
   // ---------------------------------------------------------------------------
   // 共享负责人 (Shared Assignee)
   // ---------------------------------------------------------------------------
   static String get assigneeLabel => isEn ? 'Assignee' : '负责人';
-  static String get assigneePrivateSubtitle => isEn
-      ? 'Private tasks need no assignment; choose members in shared lists'
-      : '私有任务无需指派；共享清单任务可选择成员';
+  static String get assigneePrivateSubtitle =>
+      isEn ? 'Shared lists support task assignees' : '共享清单可指派成员';
   static String sharedSpaceHelper(String spaceName) =>
       isEn ? 'Shared space: $spaceName' : '共享空间：$spaceName';
   static String get unassigned => isEn ? 'Unassigned' : '未指派';
@@ -95,9 +94,8 @@ class TodoDetailUiCopy {
   // 任务评论 (Task Comments)
   // ---------------------------------------------------------------------------
   static String get taskCommentsTitle => isEn ? 'Task comments' : '任务评论';
-  static String get commentHint => isEn
-      ? 'Log progress or risks for this task; @username/email/nickname to notify'
-      : '针对这个任务记录进展或风险，@用户名/邮箱/昵称 可提醒对方';
+  static String get commentHint =>
+      isEn ? 'Write a comment, @ to notify' : '写评论，@ 提醒成员';
   static String get sendCommentTooltip => isEn ? 'Send comment' : '发送评论';
   static String get noComments => isEn ? 'No task comments yet' : '暂无任务评论';
   static String commentSendFailed(String error) =>
@@ -145,9 +143,8 @@ class TodoDetailUiCopy {
   // ---------------------------------------------------------------------------
   static String get locationReminderTitle =>
       isEn ? 'Location Reminder' : '位置提醒';
-  static String get locationReminderSubtitle => isEn
-      ? 'Set reminders when arriving at or leaving a location'
-      : '可为这条任务设置到达或离开某地时提醒';
+  static String get locationReminderSubtitle =>
+      isEn ? 'Remind on arrival or departure' : '到达或离开时提醒';
   static String get addLocationReminderDialogTitle =>
       isEn ? 'Add Location Reminder' : '添加位置提醒';
   static String get locationReminderTitleLabel =>
@@ -176,8 +173,7 @@ class TodoDetailUiCopy {
       isEn ? 'Edit description' : '编辑描述';
   static String get previewDescriptionTooltip =>
       isEn ? 'Preview description' : '预览描述';
-  static String get markdownHint =>
-      isEn ? 'Markdown description supported' : '支持 Markdown 描述';
+  static String get markdownHint => isEn ? 'Add description' : '添加描述';
   static String get markdownHeading => isEn ? 'Heading' : '标题';
   static String get markdownBold => isEn ? 'Bold' : '加粗';
   static String get markdownItalic => isEn ? 'Italic' : '斜体';
@@ -195,7 +191,7 @@ class TodoDetailUiCopy {
   static String get targetDurationSection =>
       isEn ? 'Target Duration' : '目标时长';
   static String get targetDurationHint =>
-      isEn ? 'Minutes (0 or empty to clear)' : '分钟（0 或空 = 清除）';
+      isEn ? 'Minutes (0 to clear)' : '分钟（0 清除）';
   static String get minutesSuffix => isEn ? 'min' : '分钟';
   static String presetMinutes(int minutes) =>
       isEn ? '$minutes min' : '$minutes 分钟';

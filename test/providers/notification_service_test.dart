@@ -619,7 +619,7 @@ void main() {
     expect(screen, contains('NotificationUiCopy.formatHistorySummary('));
     final copy = File('lib/core/notification_ui_copy.dart').readAsStringSync();
     expect(copy, contains('已调度的提醒不会被取消'));
-    expect(copy, contains('支持搜索、筛选和分页浏览'));
+    expect(copy, contains('第 \$page/\$totalPages 页'));
     expect(screen, isNot(contains('take(10)')));
   });
 
@@ -876,10 +876,9 @@ void main() {
         ),
       ),
     );
-    expect(copy, contains('强提醒或内置铃声注册失败时会改用普通提醒'));
-    expect(copy, contains('普通提醒渠道静音，兜底也可能无声'));
-    expect(copy, contains('仅验证应用前台弹窗；后台和锁屏不触发兜底通知'));
-    expect(copy, contains('模拟真实弹出提醒；前台弹框，后台或锁屏走普通通知'));
+    expect(copy, contains('强提醒失败时降级为普通通知'));
+    expect(copy, contains('仅测前台弹窗，后台不触发兜底'));
+    expect(copy, contains('前台弹窗，后台或锁屏发普通通知'));
     expect(copy, isNot(contains('后台或锁屏用系统通知兜底')));
     expect(notificationScreen, contains('registeredRemindersSnapshot()'));
     expect(notificationScreen, contains('_RegisteredReminderDetailRow'));

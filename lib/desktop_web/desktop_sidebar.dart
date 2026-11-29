@@ -20,6 +20,7 @@ import '../providers/todo_provider.dart';
 import '../providers/user_provider.dart';
 import '../services/holiday_calendar.dart';
 import '../widgets/cached_avatar_image.dart';
+import 'desktop_controls.dart';
 import 'desktop_web_nav.dart';
 import 'desktop_web_tokens.dart';
 
@@ -395,13 +396,11 @@ class _SidebarBrandHeader extends StatelessWidget {
     final tokens = DesktopWebTokens.of(context);
     final title = isEn ? 'Duoyi' : '多仪';
     final rawBrand = brandName?.trim();
-    final subtitle =
-        (rawBrand == null ||
-            rawBrand.isEmpty ||
-            rawBrand == '多仪' ||
-            rawBrand == 'Duoyi')
-        ? (isEn ? 'Productivity Workspace' : '效率工作台')
-        : rawBrand;
+    final hasCustomBrand =
+        rawBrand != null &&
+        rawBrand.isNotEmpty &&
+        rawBrand != '多仪' &&
+        rawBrand != 'Duoyi';
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 14, 12),
       child: Row(
@@ -419,12 +418,13 @@ class _SidebarBrandHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: tokens.cardTitleStyle.copyWith(fontSize: 15),
                 ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: tokens.captionStyle.copyWith(fontSize: 11),
-                ),
+                if (hasCustomBrand)
+                  Text(
+                    rawBrand,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tokens.captionStyle.copyWith(fontSize: 11),
+                  ),
               ],
             ),
           ),
@@ -541,18 +541,14 @@ class _SidebarQuickCreateButtonState extends State<_SidebarQuickCreateButton> {
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: PopupMenuButton<DesktopQuickCreateKind>(
+      child: DesktopPopupMenuButton<DesktopQuickCreateKind>(
         key: const ValueKey('desktop_sidebar_quick_create'),
         tooltip: isEn ? 'Quick create' : '快速新建',
         offset: const Offset(0, 40),
-        color: tokens.elevatedSurface,
-        elevation: 6,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
-          side: BorderSide(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
+        constraints: const BoxConstraints(
+          minWidth: 180,
+          maxWidth: 240,
+          maxHeight: 320,
         ),
         onSelected: widget.onSelectKind,
         itemBuilder: (context) => [
@@ -649,13 +645,10 @@ class _SidebarQuickCreateButtonState extends State<_SidebarQuickCreateButton> {
     return PopupMenuItem<DesktopQuickCreateKind>(
       value: kind,
       height: 36,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: tokens.accent),
-          const SizedBox(width: 10),
-          Text(label, style: tokens.bodyStyle.copyWith(fontSize: 13)),
-        ],
+      child: DesktopPopupMenuItemRow(
+        icon: icon,
+        iconColor: tokens.accent,
+        label: label,
       ),
     );
   }
@@ -706,7 +699,7 @@ class _SidebarNavItem extends StatelessWidget {
           key: ValueKey('desktop_nav_${destination.name}'),
           selected: selected,
           onTap: onTap,
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: const EdgeInsets.fromLTRB(12, 7.5, 10, 7.5),
           child: Row(
             children: [
               Icon(
@@ -734,9 +727,9 @@ class _SidebarNavItem extends StatelessWidget {
         ),
         if (selected)
           Positioned(
-            left: 0,
-            top: 7,
-            bottom: 7,
+            left: 3,
+            top: 8,
+            bottom: 8,
             child: IgnorePointer(
               child: Container(
                 width: 3,
@@ -826,7 +819,7 @@ class _SidebarBottomDock extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Row(
             children: [
               Expanded(
@@ -839,16 +832,16 @@ class _SidebarBottomDock extends StatelessWidget {
                   ),
                   onTap: () => controller.navigateTo(DesktopWebDestination.themes),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         Icons.palette_outlined,
-                        size: 15,
+                        size: 14,
                         color: activeDest == DesktopWebDestination.themes
                             ? tokens.accent
                             : tokens.textSecondary,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Flexible(
                         child: Text(
                           DesktopWebDestination.themes.localizedLabel(locale),
@@ -878,16 +871,16 @@ class _SidebarBottomDock extends StatelessWidget {
                   onTap: () =>
                       controller.navigateTo(DesktopWebDestination.moreApps),
                   child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Icon(
                         Icons.grid_view_outlined,
-                        size: 15,
+                        size: 14,
                         color: activeDest == DesktopWebDestination.moreApps
                             ? tokens.accent
                             : tokens.textSecondary,
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 5),
                       Flexible(
                         child: Text(
                           DesktopWebDestination.moreApps.localizedLabel(locale),
@@ -1170,8 +1163,8 @@ class _AccountDockCard extends StatelessWidget {
             : (rawName.isNotEmpty ? rawName.substring(0, 1).toUpperCase() : 'L'));
 
     final subtitle = isLoggedIn
-        ? (isEn ? 'Synced · Settings' : '云同步账号 · 设置')
-        : (isEn ? 'Guest · Sign in / Settings' : '本地空间 · 登录 / 设置');
+        ? (isEn ? 'Settings' : '同步与设置')
+        : (isEn ? 'Sign in / Settings' : '登录 / 设置');
 
     return DesktopHoverTile(
       key: const ValueKey('desktop_sidebar_account_card'),

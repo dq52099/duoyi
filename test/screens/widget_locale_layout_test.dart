@@ -1071,10 +1071,10 @@ void main() {
   );
 
   testWidgets(
-    'iOS help remains readable at 320x540 and 2x text in both locales',
+    'iOS help remains readable at 320x320 and 2x text in both locales',
     (tester) async {
       final theme = await _prepare(tester);
-      tester.view.physicalSize = const Size(320, 540);
+      tester.view.physicalSize = const Size(320, 320);
       final key = GlobalKey();
       await tester.pumpWidget(
         RepaintBoundary(
@@ -1082,7 +1082,7 @@ void main() {
           child: _app(
             theme,
             const WidgetScreen(hostPlatform: WidgetHostPlatform.ios),
-            viewport: const Size(320, 540),
+            viewport: const Size(320, 320),
             textScale: 2,
           ),
         ),

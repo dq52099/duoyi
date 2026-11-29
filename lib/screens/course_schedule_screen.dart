@@ -285,7 +285,6 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
         valueListenable: I18n.localeListenable,
         builder: (context, _, _) => AppModalSheet(
           title: I18n.tr('course.week_picker.title'),
-          subtitle: I18n.tr('course.week_picker.subtitle'),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
@@ -1097,7 +1096,6 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
   Widget build(BuildContext context) {
     return AppModalSheet(
       title: I18n.tr('course.settings.title'),
-      subtitle: I18n.tr('course.settings.subtitle'),
       actions: [
         FilledButton(
           onPressed: () {
@@ -1188,7 +1186,6 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
                 context,
                 initialTime: _firstSessionTime,
                 titleKey: 'course.field.first_session_time',
-                subtitleKey: 'course.field.first_session_time_subtitle',
                 minuteStep: 5,
               );
               if (!mounted) return;
@@ -1386,7 +1383,6 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
       title: widget.course == null
           ? I18n.tr('course.editor.add_title')
           : I18n.tr('course.editor.edit_title'),
-      subtitle: I18n.tr('course.editor.subtitle'),
       leadingActions: widget.course == null
           ? const []
           : [
@@ -1967,7 +1963,6 @@ class _CourseImportSheetState extends State<_CourseImportSheet> {
 
     return AppModalSheet(
       title: CourseScheduleUiCopy.importTitle,
-      subtitle: CourseScheduleUiCopy.importSubtitle,
       actions: [
         TextButton(
           onPressed: _importing ? null : () => Navigator.pop(context),
@@ -2033,14 +2028,6 @@ class _CourseImportSheetState extends State<_CourseImportSheet> {
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               hintText: CourseScheduleUiCopy.inputHint,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: cs.outlineVariant, width: 0.6),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: cs.outlineVariant, width: 0.6),
-              ),
             ),
             style: const TextStyle(fontSize: 12.5, height: 1.4),
           ),

@@ -422,24 +422,6 @@ class _GoalScreenState extends State<GoalScreen> {
                             },
                           ),
                     isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant,
-                        width: 0.6,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: cs.outlineVariant,
-                        width: 0.6,
-                      ),
-                    ),
                   ),
                 ),
               ),
@@ -450,13 +432,6 @@ class _GoalScreenState extends State<GoalScreen> {
                 tooltip: isEn ? 'Sort goals' : '目标排序',
                 position: PopupMenuPosition.under,
                 offset: const Offset(0, 4),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: 0.42),
-                    width: 0.5,
-                  ),
-                ),
                 onSelected: (value) => setState(() => _sortOrder = value),
                 itemBuilder: (_) {
                   final options = [
@@ -498,13 +473,16 @@ class _GoalScreenState extends State<GoalScreen> {
                   ];
                 },
                 child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 9,
                   ),
                   decoration: BoxDecoration(
                     color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(
+                      appSurfaceStyleOf(context)?.smallTileRadius ?? 12,
+                    ),
                     border: Border.all(color: cs.outlineVariant, width: 0.5),
                   ),
                   child: Row(

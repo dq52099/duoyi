@@ -213,9 +213,12 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
         Navigator.of(buttonContext).overlay!.context.findRenderObject()!
             as RenderBox;
     final rect = Rect.fromPoints(
-      button.localToGlobal(Offset.zero, ancestor: overlay),
       button.localToGlobal(
-        button.size.bottomRight(Offset.zero),
+        Offset(0, button.size.height + 4),
+        ancestor: overlay,
+      ),
+      button.localToGlobal(
+        Offset(button.size.width, button.size.height + 4),
         ancestor: overlay,
       ),
     );
@@ -223,6 +226,8 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
     final selected = await showMenu<String>(
       context: buttonContext,
       position: RelativeRect.fromRect(rect, Offset.zero & overlay.size),
+      surfaceTintColor: Colors.transparent,
+      requestFocus: false,
       items: [
         for (final value in ['copy', 'delete'])
           PopupMenuItem(
@@ -231,11 +236,24 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
               valueListenable: I18n.localeListenable,
               builder: (ctx, _, _) {
                 menuRoute = ModalRoute.of(ctx);
-                return Text(
-                  I18n.tr('ai_history.$value'),
-                  style: value == 'delete'
-                      ? TextStyle(color: Theme.of(ctx).colorScheme.error)
-                      : null,
+                final cs = Theme.of(ctx).colorScheme;
+                final isDelete = value == 'delete';
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isDelete
+                          ? Icons.delete_outline
+                          : Icons.copy_outlined,
+                      size: 18,
+                      color: isDelete ? cs.error : cs.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 10),
+                    AppSecondaryMenuText(
+                      I18n.tr('ai_history.$value'),
+                      color: isDelete ? cs.error : null,
+                    ),
+                  ],
                 );
               },
             ),

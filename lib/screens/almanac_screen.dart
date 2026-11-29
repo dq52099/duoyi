@@ -3423,7 +3423,7 @@ void _showHourFortuneDialog(
                 appSurfaceStyleOf(context)?.cardRadius ??
                     DesignTokens.radiusCard,
               ),
-              side: BorderSide(color: lineColor, width: 1),
+              side: BorderSide(color: lineColor, width: 0.5),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),

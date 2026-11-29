@@ -85,28 +85,17 @@ class _DesktopEmbeddedPageState extends State<DesktopEmbeddedPage> {
 
   String _subtitleFor(DesktopWebDestination dest, bool isEn) {
     return switch (dest) {
-      DesktopWebDestination.goals =>
-        isEn ? 'Long-term milestones & progress' : '长期目标拆解与进度追踪',
-      DesktopWebDestination.notes =>
-        isEn ? 'Quick notes & organized library' : '灵感记录与结构化随手记',
-      DesktopWebDestination.diary =>
-        isEn ? 'Daily reflections & mood trends' : '每日复盘与情绪热力记录',
-      DesktopWebDestination.stats =>
-        isEn ? 'Focus, tasks, and habit analytics' : '任务、习惯与专注多维报表',
-      DesktopWebDestination.timeAudit =>
-        isEn ? 'Timeline & category audit' : '时间足迹与分类投入分析',
-      DesktopWebDestination.schedule =>
-        isEn ? 'Weekly course & timetable view' : '每周课表与课程安排',
-      DesktopWebDestination.anniversary =>
-        isEn ? 'Birthdays & milestone events' : '生日提醒与重要纪念日',
-      DesktopWebDestination.countdown =>
-        isEn ? 'Target dates & live countdowns' : '目标日期与倒计时追踪',
-      DesktopWebDestination.themes =>
-        isEn ? 'Themes, glass surfaces & skins' : '品牌主题、毛玻璃与卡片皮肤',
-      DesktopWebDestination.settings =>
-        isEn ? 'Workspace account, preferences & sync' : '账号概览、偏好设置与同步数据',
-      DesktopWebDestination.moreApps =>
-        isEn ? 'Additional modules & hidden tools' : '更多效率入口与扩展工具',
+      DesktopWebDestination.goals => isEn ? 'Goals & progress' : '目标追踪',
+      DesktopWebDestination.notes => isEn ? 'Notes & library' : '随手记',
+      DesktopWebDestination.diary => isEn ? 'Daily journal' : '每日日记',
+      DesktopWebDestination.stats => isEn ? 'Analytics' : '统计报表',
+      DesktopWebDestination.timeAudit => isEn ? 'Time tracking' : '时间足迹',
+      DesktopWebDestination.schedule => isEn ? 'Timetable' : '每周课表',
+      DesktopWebDestination.anniversary => isEn ? 'Milestones' : '纪念日',
+      DesktopWebDestination.countdown => isEn ? 'Countdowns' : '倒计时',
+      DesktopWebDestination.themes => isEn ? 'Themes & skins' : '主题皮肤',
+      DesktopWebDestination.settings => isEn ? 'Account & sync' : '账号与设置',
+      DesktopWebDestination.moreApps => isEn ? 'More tools' : '更多工具',
       _ => '',
     };
   }
@@ -431,11 +420,9 @@ class DesktopAccountOverviewView extends StatelessWidget {
         final subtitle = isLoggedIn
             ? _firstNonEmpty([
                 auth?.state.email,
-                isEn ? 'Signed in · Cloud sync ready' : '已登录 · 云端同步已就绪',
+                isEn ? 'Cloud sync ready' : '云同步已就绪',
               ])
-            : (isEn
-                  ? 'Guest mode · Data saved locally in browser'
-                  : '访客模式 · 数据安全保存在本地浏览器中');
+            : (isEn ? 'Saved locally' : '本地保存');
         final initial = displayName.isNotEmpty
             ? displayName.substring(0, 1).toUpperCase()
             : 'L';
@@ -454,9 +441,7 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.tune_rounded,
             color: t.info,
             title: isEn ? 'Preferences' : '个性化偏好',
-            subtitle: isEn
-                ? 'Week start, date format, reminders & defaults'
-                : '周首日、日期格式、默认页面与提醒规则',
+            subtitle: isEn ? 'Date, week & reminders' : '日期、周首日与提醒',
             actionLabel: isEn ? 'Open' : '配置',
             onTap: () => _openEmbeddedRoute(context, const PreferencesScreen()),
           ),
@@ -467,7 +452,7 @@ class DesktopAccountOverviewView extends StatelessWidget {
             title: isEn ? 'Themes & Skins' : '外观主题与皮肤',
             subtitle: isEn
                 ? 'Current: ${currentBrand.localizedName}'
-                : '当前主题：${currentBrand.localizedName}',
+                : '当前：${currentBrand.localizedName}',
             actionLabel: isEn ? 'Browse' : '切换主题',
             onTap: () => _navigateToDestination(
               context,
@@ -479,9 +464,7 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.backup_outlined,
             color: t.success,
             title: isEn ? 'Backup & Restore' : '数据备份与恢复',
-            subtitle: isEn
-                ? 'JSON/CSV snapshots, WebDAV & import tools'
-                : '本地全量导出、CSV/Markdown 与恢复',
+            subtitle: isEn ? 'Export & restore' : '导出与恢复',
             actionLabel: isEn ? 'Manage' : '打开备份',
             onTap: () => _openEmbeddedRoute(
               context,
@@ -493,9 +476,7 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.event_note_outlined,
             color: t.warning,
             title: isEn ? 'iCalendar & Integrations' : '日历导出与扩展集成',
-            subtitle: isEn
-                ? 'Export .ics calendars & subscribe external feeds'
-                : '生成 .ics 日历订阅与外部日历集成',
+            subtitle: isEn ? 'Export .ics & feeds' : '导出 .ics 日历',
             actionLabel: isEn ? 'Export' : '导出 .ics',
             onTap: () => _openEmbeddedRoute(context, const ExportScreen()),
           ),
@@ -504,9 +485,7 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.extension_outlined,
             color: const Color(0xFF7E57C2),
             title: isEn ? 'Integrations & Subscriptions' : '扩展功能与订阅',
-            subtitle: isEn
-                ? 'Calendar subscriptions, geofence & language'
-                : '外部日历订阅、位置提醒与语言入口',
+            subtitle: isEn ? 'Subscriptions & location' : '日历订阅与位置提醒',
             actionLabel: isEn ? 'Configure' : '进入扩展',
             onTap: () =>
                 _openEmbeddedRoute(context, const IntegrationsScreen()),
@@ -517,8 +496,8 @@ class DesktopAccountOverviewView extends StatelessWidget {
             color: t.textSecondary,
             title: isEn ? 'Classic Profile & All Modules' : '完整个人中心与全部工具',
             subtitle: isEn
-                ? 'Security lock, notification log & full settings'
-                : '应用锁、通知记录、更多应用与完整面板',
+                ? 'Lock, notifications & tools'
+                : '应用锁、通知记录与更多工具',
             actionLabel: isEn ? 'Open All' : '打开面板',
             onTap: () => _openEmbeddedRoute(
               context,
@@ -705,98 +684,154 @@ class DesktopAccountOverviewView extends StatelessWidget {
                         padding: const EdgeInsets.all(18),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              isEn ? 'Workspace Appearance & Language' : '桌面外观与语言',
-                              style: t.cardTitleStyle,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isEn
-                                  ? 'Switch surface feel, brightness, or interface language immediately.'
-                                  : '即时切换浅色/深色、毛玻璃质感与中英文界面语言。',
-                              style: t.captionStyle,
-                            ),
-                            const SizedBox(height: 14),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              crossAxisAlignment: WrapCrossAlignment.center,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                SegmentedButton<AppLocale>(
-                                  showSelectedIcon: false,
-                                  segments: const [
-                                    ButtonSegment(
-                                      value: AppLocale.zh,
-                                      label: Text('简体中文'),
-                                    ),
-                                    ButtonSegment(
-                                      value: AppLocale.en,
-                                      label: Text('English'),
-                                    ),
-                                  ],
-                                  selected: {locale},
-                                  onSelectionChanged: (sel) {
-                                    final next = sel.first;
-                                    if (localeProvider != null) {
-                                      localeProvider.setLocale(next);
-                                    } else {
-                                      I18n.setLocale(next);
-                                    }
-                                  },
+                                Text(
+                                  isEn ? 'Workspace Appearance & Language' : '桌面外观与语言',
+                                  style: t.cardTitleStyle,
                                 ),
-                                if (nav != null) ...[
-                                  OutlinedButton.icon(
-                                    onPressed: () => nav.toggleDarkMode(
-                                      Theme.of(context).brightness,
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    SegmentedButton<AppLocale>(
+                                      showSelectedIcon: false,
+                                      segments: const [
+                                        ButtonSegment(
+                                          value: AppLocale.zh,
+                                          label: Text('简体中文'),
+                                        ),
+                                        ButtonSegment(
+                                          value: AppLocale.en,
+                                          label: Text('English'),
+                                        ),
+                                      ],
+                                      selected: {locale},
+                                      onSelectionChanged: (sel) {
+                                        final next = sel.first;
+                                        if (localeProvider != null) {
+                                          localeProvider.setLocale(next);
+                                        } else {
+                                          I18n.setLocale(next);
+                                        }
+                                      },
                                     ),
-                                    icon: Icon(
-                                      t.isDark
-                                          ? Icons.light_mode_outlined
-                                          : Icons.dark_mode_outlined,
-                                      size: 16,
-                                    ),
-                                    label: Text(
-                                      t.isDark
-                                          ? (isEn ? 'Light Mode' : '切换浅色')
-                                          : (isEn ? 'Dark Mode' : '切换深色'),
+                                    if (nav != null) ...[
+                                      OutlinedButton.icon(
+                                        onPressed: () => nav.toggleDarkMode(
+                                          Theme.of(context).brightness,
+                                        ),
+                                        icon: Icon(
+                                          t.isDark
+                                              ? Icons.light_mode_outlined
+                                              : Icons.dark_mode_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          t.isDark
+                                              ? (isEn ? 'Light Mode' : '切换浅色')
+                                              : (isEn ? 'Dark Mode' : '切换深色'),
+                                        ),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () {
+                                          final next = !t.isLiquidGlass;
+                                          nav.setFrostedOverride(next);
+                                          if (themeProvider != null) {
+                                            if (next &&
+                                                themeProvider.isBrandUnlocked(
+                                                  AppBrands.liquidGlass.id,
+                                                ) &&
+                                                themeProvider.brand.id !=
+                                                    AppBrands.liquidGlass.id) {
+                                              themeProvider.setBrand(
+                                                AppBrands.liquidGlass.id,
+                                              );
+                                            } else if (!next &&
+                                                themeProvider.brand.id ==
+                                                    AppBrands.liquidGlass.id) {
+                                              themeProvider.setBrand(
+                                                AppBrands.defaultBrand.id,
+                                              );
+                                            }
+                                          }
+                                        },
+                                        icon: const Icon(
+                                          Icons.blur_on_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          t.isLiquidGlass
+                                              ? (isEn ? 'Default Surface' : '默认质感')
+                                              : (isEn ? 'Frosted Glass' : '毛玻璃质感'),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              decoration: BoxDecoration(
+                                color: t.mutedSurface,
+                                borderRadius: BorderRadius.circular(
+                                  DesktopWebTokens.radiusMd,
+                                ),
+                                border: Border.all(
+                                  color: t.hairlineBorder,
+                                  width: DesktopWebTokens.hairlineWidth,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: t.accent,
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
-                                  OutlinedButton.icon(
-                                    onPressed: () {
-                                      final next = !t.isLiquidGlass;
-                                      nav.setFrostedOverride(next);
-                                      if (themeProvider != null) {
-                                        if (next &&
-                                            themeProvider.isBrandUnlocked(
-                                              AppBrands.liquidGlass.id,
-                                            ) &&
-                                            themeProvider.brand.id !=
-                                                AppBrands.liquidGlass.id) {
-                                          themeProvider.setBrand(
-                                            AppBrands.liquidGlass.id,
-                                          );
-                                        } else if (!next &&
-                                            themeProvider.brand.id ==
-                                                AppBrands.liquidGlass.id) {
-                                          themeProvider.setBrand(
-                                            AppBrands.defaultBrand.id,
-                                          );
-                                        }
-                                      }
-                                    },
-                                    icon: const Icon(
-                                      Icons.blur_on_outlined,
-                                      size: 16,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      isEn
+                                          ? 'Active Theme: ${currentBrand.localizedName}'
+                                          : '当前主题：${currentBrand.localizedName}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: t.captionStyle.copyWith(
+                                        color: t.textSecondary,
+                                      ),
                                     ),
-                                    label: Text(
-                                      t.isLiquidGlass
-                                          ? (isEn ? 'Default Surface' : '默认质感')
-                                          : (isEn ? 'Frosted Glass' : '毛玻璃质感'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => _navigateToDestination(
+                                      context,
+                                      DesktopWebDestination.themes,
                                     ),
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(0, 28),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text(isEn ? 'Change' : '更换主题'),
                                   ),
                                 ],
-                              ],
+                              ),
                             ),
                           ],
                         ),
@@ -806,30 +841,36 @@ class DesktopAccountOverviewView extends StatelessWidget {
                         padding: const EdgeInsets.all(18),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Row(
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    isEn ? 'Cloud Sync & Conflicts' : '云同步状态与日志',
-                                    style: t.cardTitleStyle,
-                                  ),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        isEn ? 'Cloud Sync & Conflicts' : '云同步状态与日志',
+                                        style: t.cardTitleStyle,
+                                      ),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: () => _openEmbeddedRoute(
+                                        context,
+                                        const SyncConflictLogScreen(),
+                                      ),
+                                      icon: const Icon(
+                                        Icons.history_outlined,
+                                        size: 16,
+                                      ),
+                                      label: Text(isEn ? 'Conflict Log' : '冲突记录'),
+                                    ),
+                                  ],
                                 ),
-                                TextButton.icon(
-                                  onPressed: () => _openEmbeddedRoute(
-                                    context,
-                                    const SyncConflictLogScreen(),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.history_outlined,
-                                    size: 16,
-                                  ),
-                                  label: Text(isEn ? 'Conflict Log' : '冲突记录'),
-                                ),
+                                const SizedBox(height: 8),
+                                const SyncStatusCard(),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            const SyncStatusCard(),
                             const SizedBox(height: 8),
                             Wrap(
                               spacing: 8,
@@ -881,9 +922,19 @@ class DesktopAccountOverviewView extends StatelessWidget {
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: appearanceCard),
+                          Expanded(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 224),
+                              child: appearanceCard,
+                            ),
+                          ),
                           const SizedBox(width: DesktopWebTokens.spaceLg),
-                          Expanded(child: syncCard),
+                          Expanded(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 224),
+                              child: syncCard,
+                            ),
+                          ),
                         ],
                       );
                     },
@@ -965,7 +1016,7 @@ class _AccountStatPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = DesktopWebTokens.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
         color: t.mutedSurface,
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
@@ -985,10 +1036,13 @@ class _AccountStatPill extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 1),
+          const SizedBox(height: 2),
           Text(
             label,
-            style: t.captionStyle.copyWith(fontSize: 11),
+            style: t.captionStyle.copyWith(
+              fontSize: 11,
+              color: t.textSecondary,
+            ),
           ),
         ],
       ),
@@ -1026,7 +1080,7 @@ class _SettingsQuickCard extends StatelessWidget {
     final t = DesktopWebTokens.of(context);
     return DesktopPanelCard(
       key: data.key,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       onTap: data.onTap,
       child: Row(
         children: [

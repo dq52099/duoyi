@@ -526,7 +526,7 @@ void main() {
             final todayQuickAdd = find.byWidgetPredicate(
               (w) =>
                   w is TextField &&
-                  w.decoration?.hintText == '快速添加今日待办，按 Enter 创建...',
+                  w.decoration?.hintText == '添加今日待办...',
             );
             expect(todayQuickAdd, findsOneWidget);
             await tester.enterText(todayQuickAdd, '完成桌面端发布检查');
@@ -547,7 +547,7 @@ void main() {
             final todoQuickAdd = find.byWidgetPredicate(
               (w) =>
                   w is TextField &&
-                  w.decoration?.hintText == '输入待办标题，Enter 添加到当前清单...',
+                  w.decoration?.hintText == '添加待办...',
             );
             expect(todoQuickAdd, findsOneWidget);
             await tester.enterText(todoQuickAdd, '三栏视图新建事项');
@@ -563,7 +563,7 @@ void main() {
             await _pumpSettledBounded(tester);
 
             final notesField = find.byWidgetPredicate(
-              (w) => w is TextField && w.decoration?.hintText == '添加备注或细节...',
+              (w) => w is TextField && w.decoration?.hintText == '添加备注...',
             );
             expect(notesField, findsOneWidget);
             await tester.enterText(notesField, '需要附带桌面截图说明');

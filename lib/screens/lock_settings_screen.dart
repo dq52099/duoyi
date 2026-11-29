@@ -213,23 +213,23 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
             AppSurfaceCard(
               padding: const EdgeInsets.all(16),
               gradient: LinearGradient(
-                colors: [cs.primary.withValues(alpha: 0.12), cs.surface],
+                colors: [cs.primary.withValues(alpha: 0.07), cs.surface],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 52,
-                    height: 52,
+                    width: 48,
+                    height: 48,
                     decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(16),
+                      color: cs.primary.withValues(alpha: 0.11),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                     child: Icon(
                       Icons.lock_outline,
                       color: cs.primary,
-                      size: 28,
+                      size: 24,
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -262,7 +262,6 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
             const SizedBox(height: 12),
             AppSettingsSection(
               title: I18n.tr('app_lock.section.status'),
-              subtitle: I18n.tr('app_lock.section.status.subtitle'),
               children: [
                 AppSwitchTile(
                   icon: lock.enabled ? Icons.lock : Icons.lock_open,
@@ -312,8 +311,6 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                       icon: Icons.timer_outlined,
                       color: DesignTokens.defaultWarning,
                       titleBuilder: () => I18n.tr('app_lock.auto_lock'),
-                      subtitleBuilder: () =>
-                          SettingsUiCopy.autoLockSubtitle(lock.autoLockMinutes),
                       pickerTitleBuilder: () => SettingsUiCopy.selectAutoLock,
                       currentValue: lock.autoLockMinutes,
                       displayLabelBuilder: () =>
@@ -327,7 +324,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                             title: SettingsUiCopy.autoLockOptionLabel(m),
                             subtitle: m == 0
                                 ? I18n.tr('app_lock.auto_lock.every_foreground')
-                                : '${I18n.tr('app_lock.auto_lock.after_prefix')}$m${I18n.tr('app_lock.auto_lock.after_suffix')}',
+                                : null,
                           ),
                       ],
                       onSelected: (v) async {

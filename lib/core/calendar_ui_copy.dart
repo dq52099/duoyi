@@ -41,15 +41,15 @@ class CalendarUiCopy {
   // ---------------------------------------------------------------------------
   static String get quickAddMenuTitle => isEn ? 'Create' : '新建';
   static String get quickAddMenuSubtitle =>
-      isEn ? 'Choose what to add to calendar' : '选择要添加到日历的内容';
+      isEn ? 'Choose what to add' : '选择新建类型';
   static String get quickAddAiScheduleTitle =>
       isEn ? 'AI schedule creation' : 'AI 创建日程';
   static String get quickAddAiScheduleSubtitle => isEn
-      ? 'Recognize natural language and create events or tasks'
-      : '识别自然语言，确认后写入日程或待办';
+      ? 'Create events or tasks with AI'
+      : '自然语言生成日程/待办';
   static String get quickAddNewEventTitle => isEn ? 'New event' : '新建日程';
   static String get quickAddNewEventSubtitle =>
-      isEn ? 'Supports all-day and multi-day events' : '支持全天和多日安排';
+      isEn ? 'Single or multi-day events' : '全天或多日日程';
   static String get quickAddNewTodoTitle => isEn ? 'New task' : '新建待办';
   static String get quickAddTimeEntryTitle => isEn ? 'Log time' : '记录一段时间';
 

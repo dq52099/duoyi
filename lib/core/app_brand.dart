@@ -266,6 +266,8 @@ ThemeData _withSharedControls(
     isDark ? const Color(0xFF111827) : Colors.white,
   );
   final surfaceTint = Colors.transparent;
+  final surfaceStyle = theme.extension<AppSurfaceStyle>();
+  final isLiquidGlass = !isDark && surfaceStyle == AppSurfaceStyle.liquidGlass;
   final outline = cs.outlineVariant.withValues(alpha: isDark ? 0.12 : 0.14);
   final actionBorder = Color.alphaBlend(
     cs.outline.withValues(alpha: isDark ? 0.44 : 0.34),
@@ -280,7 +282,7 @@ ThemeData _withSharedControls(
       top: Radius.circular(feel.sheetTopRadius),
     ),
   );
-  final hasSurfaceStyle = theme.extension<AppSurfaceStyle>() != null;
+  final hasSurfaceStyle = surfaceStyle != null;
   final snackBarBackground = isDark
       ? cs.surfaceContainerHigh
       : Color.alphaBlend(cs.primary.withValues(alpha: 0.035), surface);
@@ -291,7 +293,9 @@ ThemeData _withSharedControls(
             color: cs.outlineVariant.withValues(alpha: 0.34),
             width: 0.5,
           )
-        : BorderSide.none,
+        : (isLiquidGlass
+              ? const BorderSide(color: Color(0xFFDCE2EC), width: 0.5)
+              : BorderSide.none),
   );
   final appBarForeground =
       theme.appBarTheme.titleTextStyle?.color ??
@@ -362,7 +366,6 @@ ThemeData _withSharedControls(
     );
   }
 
-  final surfaceStyle = theme.extension<AppSurfaceStyle>();
   final isBotw =
       isDark &&
       theme.cardTheme.shape is RoundedRectangleBorder &&
@@ -399,12 +402,18 @@ ThemeData _withSharedControls(
         )
       : cs.primary;
 
+  final inputFillColor = isDark
+      ? Color.alphaBlend(Colors.white.withValues(alpha: 0.065), surface)
+      : (isLiquidGlass
+            ? Colors.white.withValues(alpha: 0.72)
+            : Color.alphaBlend(
+                cs.surfaceContainerHighest.withValues(alpha: 0.48),
+                surface,
+              ));
+
   final inputTheme = InputDecorationTheme(
     filled: true,
-    fillColor: Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.58 : 0.72),
-      surface,
-    ),
+    fillColor: inputFillColor,
     isDense: true,
     contentPadding: EdgeInsets.symmetric(
       horizontal: 12,
@@ -412,11 +421,17 @@ ThemeData _withSharedControls(
     ),
     border: fieldBorder(outline),
     enabledBorder: fieldBorder(outline),
-    focusedBorder: fieldBorder(cs.primary.withValues(alpha: 0.18), width: 0.45),
+    disabledBorder: fieldBorder(
+      cs.outlineVariant.withValues(alpha: isDark ? 0.08 : 0.10),
+    ),
+    focusedBorder: fieldBorder(
+      cs.primary.withValues(alpha: isDark ? 0.55 : 0.45),
+      width: 0.6,
+    ),
     errorBorder: fieldBorder(cs.error.withValues(alpha: 0.36)),
     focusedErrorBorder: fieldBorder(
-      cs.error.withValues(alpha: 0.42),
-      width: 0.45,
+      cs.error.withValues(alpha: isDark ? 0.65 : 0.55),
+      width: 0.6,
     ),
     hintStyle: secondaryControlText?.copyWith(
       color: cs.onSurface.withValues(alpha: 0.46),
@@ -467,7 +482,7 @@ ThemeData _withSharedControls(
       elevation: isDark ? 0 : 8,
       shadowColor: Colors.black.withValues(alpha: isDark ? 0.34 : 0.12),
       shape: dialogShape,
-      actionsPadding: const EdgeInsets.fromLTRB(20, 0, 12, 12),
+      actionsPadding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
       barrierColor: Colors.black.withValues(alpha: isDark ? 0.56 : 0.36),
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       titleTextStyle: theme.textTheme.titleMedium?.copyWith(
@@ -518,12 +533,16 @@ ThemeData _withSharedControls(
       shadowColor: menuShadowColor,
       surfaceTintColor: surfaceTint,
       menuPadding: const EdgeInsets.symmetric(vertical: 6),
-      textStyle: secondaryControlText?.copyWith(
+      textStyle: (secondaryControlText ?? const TextStyle()).copyWith(
+        fontFamily: _cnFontFamily,
+        fontFamilyFallback: _cnFontFallback,
         color: cs.onSurface,
         fontWeight: FontWeight.normal,
       ),
       labelTextStyle: WidgetStatePropertyAll(
-        secondaryControlText?.copyWith(
+        (secondaryControlText ?? const TextStyle()).copyWith(
+          fontFamily: _cnFontFamily,
+          fontFamilyFallback: _cnFontFallback,
           color: cs.onSurface,
           fontWeight: FontWeight.normal,
         ),
@@ -531,7 +550,9 @@ ThemeData _withSharedControls(
       iconColor: cs.onSurfaceVariant,
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
-      textStyle: secondaryControlText?.copyWith(
+      textStyle: (secondaryControlText ?? const TextStyle()).copyWith(
+        fontFamily: _cnFontFamily,
+        fontFamilyFallback: _cnFontFallback,
         color: cs.onSurface,
         fontWeight: FontWeight.normal,
       ),
@@ -603,7 +624,7 @@ ThemeData _withSharedControls(
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: cs.onSurface,
-        side: BorderSide(color: actionBorder, width: 0.7),
+        side: BorderSide(color: actionBorder, width: 0.6),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
         minimumSize: const Size(0, 36),
         overlayColor: cs.primary.withValues(alpha: 0.07),
@@ -649,10 +670,10 @@ ThemeData _withSharedControls(
                 cs.primary.withValues(alpha: isDark ? 0.44 : 0.38),
                 surface,
               ),
-              width: 0.7,
+              width: 0.6,
             );
           }
-          return BorderSide(color: actionBorder, width: 0.6);
+          return BorderSide(color: actionBorder, width: 0.55);
         }),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
@@ -699,8 +720,8 @@ ThemeData _withSharedControls(
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       side: BorderSide(
-        color: outline.withValues(alpha: isDark ? 0.64 : 0.58),
-        width: 0.4,
+        color: outline.withValues(alpha: isDark ? 0.52 : 0.46),
+        width: 0.45,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       showCheckmark: false,
@@ -817,7 +838,7 @@ ThemeData _withSharedControls(
       color: cs.outlineVariant.withValues(
         alpha: isDark ? feel.dividerAlphaDark : feel.dividerAlphaLight,
       ),
-      thickness: 1,
+      thickness: 0.5,
       space: 1,
     ),
     listTileTheme: ListTileThemeData(
@@ -951,7 +972,7 @@ ThemeData _withSharedControls(
       todayBackgroundColor: WidgetStatePropertyAll<Color?>(
         cs.primary.withValues(alpha: 0.12),
       ),
-      todayBorder: BorderSide(color: cs.primary, width: 1.4),
+      todayBorder: BorderSide(color: cs.primary, width: 0.45),
       yearStyle: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface),
       yearForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (states.contains(WidgetState.selected)) {
@@ -991,22 +1012,50 @@ ThemeData _withSharedControls(
       backgroundColor: surface,
       shape: dialogShape,
       elevation: 0,
-      dayPeriodBorderSide: BorderSide(color: outline),
-      dayPeriodColor: cs.primary.withValues(alpha: 0.14),
+      dayPeriodBorderSide: BorderSide(
+        color: outline.withValues(alpha: isDark ? 0.44 : 0.36),
+        width: 0.5,
+      ),
+      dayPeriodColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return selectedControlBackground;
+        }
+        return fill;
+      }),
       dayPeriodShape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
-      dayPeriodTextColor: cs.onSurface,
+      dayPeriodTextColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return selectedControlForeground;
+        }
+        return cs.onSurfaceVariant;
+      }),
       dialBackgroundColor: cs.surfaceContainerHighest.withValues(
         alpha: isDark ? 0.36 : 0.56,
       ),
       dialHandColor: cs.primary,
-      dialTextColor: cs.onSurface,
-      hourMinuteColor: cs.primary.withValues(alpha: 0.12),
+      dialTextColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return primaryForeground;
+        }
+        return cs.onSurface;
+      }),
+      hourMinuteColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return selectedControlBackground;
+        }
+        return fill;
+      }),
       hourMinuteShape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
       ),
-      hourMinuteTextColor: cs.onSurface,
+      hourMinuteTextColor: WidgetStateColor.resolveWith((states) {
+        if (states.contains(WidgetState.selected)) {
+          return selectedControlForeground;
+        }
+        return cs.onSurface;
+      }),
       helpTextStyle: theme.textTheme.bodyMedium?.copyWith(
         color: cs.onSurfaceVariant,
         fontWeight: FontWeight.normal,
@@ -1151,6 +1200,14 @@ ThemeData _darkTheme({
     surface,
   );
   const outline = Color(0xFF3E485B);
+  final primaryContainer = Color.alphaBlend(
+    primary.withValues(alpha: 0.22),
+    surface,
+  );
+  final onPrimaryContainer = _highContrastForeground(
+    primaryContainer,
+    const Color(0xFFF3F6FA),
+  );
 
   final theme = ThemeData(
     useMaterial3: true,
@@ -1165,6 +1222,8 @@ ThemeData _darkTheme({
     ),
     colorScheme: ColorScheme.dark(
       primary: primary,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: onPrimaryContainer,
       secondary: secondary,
       surface: surface,
       surfaceContainerLowest: surfaceContainerLowest,

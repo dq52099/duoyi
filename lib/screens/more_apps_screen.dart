@@ -292,8 +292,6 @@ class _MoreApplicationsBody extends StatelessWidget {
                     DesignTokens.space3xl,
                   ),
                   children: [
-                _MoreAppsIntroCard(appCount: apps.length),
-                const SizedBox(height: DesignTokens.spaceXl),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final availableWidth =
@@ -355,25 +353,7 @@ class _MoreApplicationsBody extends StatelessWidget {
                                 DesignTokens.spaceSm) >=
                             (headingWidth + 8.0);
 
-                    final headingBlock = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(headingText, style: headingStyle),
-                        const SizedBox(height: DesignTokens.spaceXxs),
-                        Text(
-                          _moreAppsText(
-                            '点击卡片即可打开对应功能',
-                            'Tap a card to open a feature',
-                          ),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: cs.onSurfaceVariant.withValues(
-                                  alpha: 0.78,
-                                ),
-                              ),
-                        ),
-                      ],
-                    );
+                    final headingBlock = Text(headingText, style: headingStyle);
 
                     final countWidget = apps.isNotEmpty
                         ? Container(
@@ -576,159 +556,6 @@ Border _moreAppsCardBorder(BuildContext context) {
     return surfaceStyle.cardBorder ?? fallback;
   }
   return fallback;
-}
-
-class _MoreAppsIntroCard extends StatelessWidget {
-  final int appCount;
-
-  const _MoreAppsIntroCard({required this.appCount});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textDirection = Directionality.maybeOf(context) ?? TextDirection.ltr;
-    final textScaler = MediaQuery.textScalerOf(context);
-    final heroStart = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.14 : 0.08),
-      cs.surface,
-    );
-
-    final titleStyle =
-        Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: cs.onSurface,
-          fontWeight: FontWeight.normal,
-        ) ??
-        const TextStyle();
-    final bodyStyle =
-        Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: cs.onSurfaceVariant,
-          height: 1.45,
-        ) ??
-        const TextStyle();
-    final emptyStyle =
-        Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: appReadableForeground(heroStart, cs.primary),
-          fontWeight: FontWeight.normal,
-        ) ??
-        const TextStyle();
-
-    final titleText = _moreAppsText('隐藏入口', 'Hidden features');
-    final bodyText = _moreAppsText(
-      '这里集中放置未显示在底部导航中的功能，随时可以继续使用。',
-      'Features hidden from the bottom navigation are still available here.',
-    );
-    final emptyText = appCount == 0
-        ? _moreAppsText(
-            '所有功能都已固定在底部导航',
-            'All features are shown in the bottom navigation',
-          )
-        : null;
-
-    final iconWidget = DecoratedBox(
-      decoration: BoxDecoration(
-        color: cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
-        borderRadius: DesignTokens.borderRadiusLg,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(DesignTokens.spaceMd),
-        child: Icon(Icons.apps_rounded, color: cs.primary, size: 26),
-      ),
-    );
-
-    final textContent = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(titleText, style: titleStyle),
-        const SizedBox(height: DesignTokens.spaceXs),
-        Text(bodyText, style: bodyStyle),
-        if (emptyText != null) ...[
-          const SizedBox(height: DesignTokens.spaceSm),
-          Text(emptyText, style: emptyStyle),
-        ],
-      ],
-    );
-
-    return AppSurfaceCard(
-      padding: EdgeInsets.zero,
-      borderRadius: DesignTokens.borderRadiusXl,
-      border: _moreAppsCardBorder(context),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: DesignTokens.borderRadiusXl,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [heroStart, cs.surface],
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(DesignTokens.spaceLg),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              const iconAndGapWidth = 50.0 + DesignTokens.spaceMd; // 62.0
-              final availableTextWidth =
-                  constraints.maxWidth.isFinite && constraints.maxWidth > 0
-                  ? constraints.maxWidth - iconAndGapWidth
-                  : math.max(
-                      0.0,
-                      MediaQuery.sizeOf(context).width -
-                          DesignTokens.spaceMd * 2 -
-                          DesignTokens.spaceLg * 2 -
-                          iconAndGapWidth,
-                    );
-
-              double maxWordWidth = 0.0;
-              void checkWords(String text, TextStyle style) {
-                for (final word in text.split(RegExp(r'\s+'))) {
-                  if (word.isEmpty) continue;
-                  final painter = TextPainter(
-                    text: TextSpan(text: word, style: style),
-                    textDirection: textDirection,
-                    textScaler: textScaler,
-                    maxLines: 1,
-                  )..layout();
-                  if (painter.width > maxWordWidth) {
-                    maxWordWidth = painter.width;
-                  }
-                  painter.dispose();
-                }
-              }
-
-              checkWords(titleText, titleStyle);
-              checkWords(bodyText, bodyStyle);
-              if (emptyText != null) {
-                checkWords(emptyText, emptyStyle);
-              }
-
-              final canFitHorizontal =
-                  availableTextWidth >= (maxWordWidth + 8.0);
-
-              if (canFitHorizontal) {
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    iconWidget,
-                    const SizedBox(width: DesignTokens.spaceMd),
-                    Expanded(child: textContent),
-                  ],
-                );
-              }
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  iconWidget,
-                  const SizedBox(height: DesignTokens.spaceMd),
-                  textContent,
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class MoreAppItem {

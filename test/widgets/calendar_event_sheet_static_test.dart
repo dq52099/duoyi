@@ -17,7 +17,7 @@ void main() {
     expect(actionsStart, greaterThan(sheetStart));
     final sheet = source.substring(sheetStart, actionsStart);
 
-    expect(sheet, contains('maxWidth: 860'));
+    expect(sheet, contains('maxWidth: 540'));
     expect(sheet, contains('scrollable: false'));
     expect(
       sheet,

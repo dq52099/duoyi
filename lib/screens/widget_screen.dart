@@ -862,7 +862,7 @@ class _WidgetScreenState extends State<WidgetScreen>
                 ? const _DesktopWebWidgetFallback()
                 : ListView.builder(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-                    itemCount: 9 + filteredCatalog.length * 2,
+                    itemCount: 7 + filteredCatalog.length * 2,
                     itemBuilder: (context, index) {
                       if (index == 0) {
                         return _WidgetDisplayModePanel(
@@ -913,16 +913,7 @@ class _WidgetScreenState extends State<WidgetScreen>
                       }
                       if (filteredCatalog.isEmpty) {
                         if (index == 5) return const SizedBox(height: 12);
-                        if (index == 6) {
-                          return _buildPreviewToolbar(context, isDark);
-                        }
-                        if (index == 7) return const SizedBox(height: 16);
-                        return AppInfoBanner(
-                          icon: Icons.touch_app_outlined,
-                          color: screenCs.primary,
-                          title: WidgetUiCopy.widgetTipsBannerTitle,
-                          message: WidgetUiCopy.hostTipsMessage(_hostPlatform),
-                        );
+                        return _buildPreviewToolbar(context, isDark);
                       }
                       if (index == 5) return const SizedBox(height: 16);
                       if (index == 6) {
@@ -936,17 +927,6 @@ class _WidgetScreenState extends State<WidgetScreen>
                       if (index == 7) return const SizedBox(height: 12);
                       if (index == 8) {
                         return _buildPreviewToolbar(context, isDark);
-                      }
-                      if (index == 7 + filteredCatalog.length * 2) {
-                        return const SizedBox(height: 16);
-                      }
-                      if (index == 8 + filteredCatalog.length * 2) {
-                        return AppInfoBanner(
-                          icon: Icons.touch_app_outlined,
-                          color: screenCs.primary,
-                          title: WidgetUiCopy.widgetTipsBannerTitle,
-                          message: WidgetUiCopy.hostTipsMessage(_hostPlatform),
-                        );
                       }
                       final catalogIndex = (index - 9) ~/ 2 + 1;
                       if ((index - 9).isEven) {
@@ -1045,17 +1025,14 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
       key: const ValueKey('desktop_web_widget_fallback'),
       padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
       children: [
-        AppInfoBanner(
-          icon: Icons.desktop_windows_outlined,
-          color: cs.primary,
+        AppSectionHeader(
           title: WidgetUiCopy.desktopWebTitle,
-          message: WidgetUiCopy.desktopWebMessage,
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
         ),
         const SizedBox(height: 12),
         _WidgetCatalogTile(
           icon: Icons.calendar_month_outlined,
           title: WidgetUiCopy.catalogTitle(DuoyiWidgetKind.calendar),
-          subtitle: WidgetUiCopy.desktopWebTileSubtitle,
           color: cs.primary,
         ),
         const SizedBox(height: 10),
@@ -4780,13 +4757,13 @@ class _WidgetPreviewNav extends StatelessWidget {
 class _WidgetCatalogTile extends StatelessWidget {
   final IconData icon;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final Color color;
 
   const _WidgetCatalogTile({
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.color,
   });
 
@@ -4824,15 +4801,17 @@ class _WidgetCatalogTile extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.normal,
-                  color: cs.onSurfaceVariant,
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.normal,
+                    color: cs.onSurfaceVariant,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),

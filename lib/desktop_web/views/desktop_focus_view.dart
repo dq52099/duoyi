@@ -22,6 +22,7 @@ import '../../providers/pomodoro_provider.dart';
 import '../../providers/todo_provider.dart';
 import '../../screens/pomodoro_screen.dart';
 import '../../services/focus_sound_service.dart';
+import '../desktop_controls.dart';
 import '../desktop_web_nav.dart';
 import '../desktop_web_tokens.dart';
 
@@ -622,7 +623,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
 
           // Serene breathing circular progress timer
           ValueListenableBuilder<int>(
@@ -633,12 +634,18 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                   ? ((st.remainingSeconds % 60) / 60.0)
                   : st.progress.clamp(0.0, 1.0);
               final timeText = _formatClockSeconds(st.remainingSeconds);
+              final isPristineIdle =
+                  !st.isCountUp &&
+                  !st.isRunning &&
+                  st.remainingSeconds == st.totalSeconds;
               final subtitleText = st.isCountUp
                   ? (isEn ? 'ELAPSED' : '已持续专注')
+                  : isPristineIdle
+                  ? (isEn ? 'READY' : '准备专注')
                   : '${(progress * 100).round()}%';
 
               return _DesktopTimerRing(
-                size: 268,
+                size: 276,
                 progress: progress,
                 timeText: timeText,
                 subtitleText: subtitleText,
@@ -651,7 +658,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
             },
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
 
           // Active task & sound status bar (independent task-focus & sound targets)
           Container(
@@ -1077,15 +1084,20 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
             controller: _taskCtrl,
             focusNode: _taskFocus,
             style: tokens.bodyStyle.copyWith(fontSize: 13),
+            textInputAction: TextInputAction.done,
             onChanged: (value) {
               final trimmed = value.trim();
               _lastSyncedTaskName = trimmed;
               provider.setTaskName(trimmed.isEmpty ? null : trimmed);
             },
+            onSubmitted: (value) {
+              final trimmed = value.trim();
+              _lastSyncedTaskName = trimmed;
+              provider.setTaskName(trimmed.isEmpty ? null : trimmed);
+              _taskFocus.unfocus();
+            },
             decoration: InputDecoration(
-              hintText: isEn
-                  ? 'Type custom focus task...'
-                  : '输入自定义专注任务名...',
+              hintText: isEn ? 'Focus task name...' : '输入专注任务名...',
               isDense: true,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
@@ -1313,51 +1325,24 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
           ),
           const SizedBox(height: 8),
 
-          // 5 Categories + Silence pill
-          Wrap(
-            spacing: 5,
-            runSpacing: 5,
-            children: [
-              InkWell(
-                onTap: () => _selectSound(provider, FocusSoundCatalog.none),
-                borderRadius: BorderRadius.circular(
-                  DesktopWebTokens.radiusPill,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selectedId == FocusSoundCatalog.none
-                        ? tokens.accentSoft
-                        : tokens.mutedSurface,
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusPill,
-                    ),
-                    border: Border.all(
-                      color: selectedId == FocusSoundCatalog.none
-                          ? tokens.accentBorder
-                          : tokens.hairlineBorder,
-                      width: DesktopWebTokens.hairlineWidth,
-                    ),
-                  ),
-                  child: Text(
-                    isEn ? 'Off' : '静音',
-                    style: tokens.captionStyle.copyWith(
-                      fontSize: 11.5,
-                      color: selectedId == FocusSoundCatalog.none
-                          ? tokens.accent
-                          : tokens.textSecondary,
-                    ),
-                  ),
-                ),
+          // 5 Categories + Silence pill in distinct filter strip
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: tokens.mutedSurface,
+              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
+              border: Border.all(
+                color: tokens.hairlineBorder,
+                width: DesktopWebTokens.hairlineWidth,
               ),
-              for (final group in FocusSoundCatalog.groupedOptions)
+            ),
+            child: Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              children: [
                 InkWell(
-                  onTap: () => setState(
-                    () => _selectedSoundCategory = group.category,
-                  ),
+                  onTap: () => _selectSound(provider, FocusSoundCatalog.none),
                   borderRadius: BorderRadius.circular(
                     DesktopWebTokens.radiusPill,
                   ),
@@ -1367,31 +1352,70 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: _selectedSoundCategory == group.category
-                          ? tokens.selectedSurface
-                          : tokens.mutedSurface,
+                      color: selectedId == FocusSoundCatalog.none
+                          ? tokens.accentSoft
+                          : tokens.panelSurface,
                       borderRadius: BorderRadius.circular(
                         DesktopWebTokens.radiusPill,
                       ),
                       border: Border.all(
-                        color: _selectedSoundCategory == group.category
+                        color: selectedId == FocusSoundCatalog.none
                             ? tokens.accentBorder
                             : tokens.hairlineBorder,
                         width: DesktopWebTokens.hairlineWidth,
                       ),
                     ),
                     child: Text(
-                      group.category.displayLabel(locale: locale),
+                      isEn ? 'Off' : '静音',
                       style: tokens.captionStyle.copyWith(
                         fontSize: 11.5,
-                        color: _selectedSoundCategory == group.category
+                        color: selectedId == FocusSoundCatalog.none
                             ? tokens.accent
                             : tokens.textSecondary,
                       ),
                     ),
                   ),
                 ),
-            ],
+                for (final group in FocusSoundCatalog.groupedOptions)
+                  InkWell(
+                    onTap: () => setState(
+                      () => _selectedSoundCategory = group.category,
+                    ),
+                    borderRadius: BorderRadius.circular(
+                      DesktopWebTokens.radiusPill,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: _selectedSoundCategory == group.category
+                            ? tokens.selectedSurface
+                            : tokens.panelSurface,
+                        borderRadius: BorderRadius.circular(
+                          DesktopWebTokens.radiusPill,
+                        ),
+                        border: Border.all(
+                          color: _selectedSoundCategory == group.category
+                              ? tokens.accentBorder
+                              : tokens.hairlineBorder,
+                          width: DesktopWebTokens.hairlineWidth,
+                        ),
+                      ),
+                      child: Text(
+                        group.category.displayLabel(locale: locale),
+                        style: tokens.captionStyle.copyWith(
+                          fontSize: 11.5,
+                          color: _selectedSoundCategory == group.category
+                              ? tokens.accent
+                              : tokens.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
 
           const SizedBox(height: 10),
@@ -1432,14 +1456,33 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                             width: DesktopWebTokens.hairlineWidth,
                           ),
                         ),
-                        child: Text(
-                          opt.displayLabel(locale: locale),
-                          style: tokens.captionStyle.copyWith(
-                            fontSize: 11.5,
-                            color: isTrackActive
-                                ? tokens.accent
-                                : tokens.textPrimary,
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              isTrackActive
+                                  ? Icons.graphic_eq_rounded
+                                  : Icons.music_note_outlined,
+                              size: 12,
+                              color: isTrackActive
+                                  ? tokens.accent
+                                  : tokens.textMuted,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                opt.displayLabel(locale: locale),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tokens.captionStyle.copyWith(
+                                  fontSize: 11.5,
+                                  color: isTrackActive
+                                      ? tokens.accent
+                                      : tokens.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -1490,9 +1533,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                   if (provider.ambientMixerTracks.isEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
-                      isEn
-                          ? 'Click tracks above to blend 2–4 layers with independent volume.'
-                          : '点击上方音轨标签即可叠加 2–4 条环境音轨并独立调节音量。',
+                      isEn ? 'Tap tracks above to mix' : '点击音轨叠加混音',
                       style: tokens.captionStyle.copyWith(
                         color: tokens.textMuted,
                       ),
@@ -1774,14 +1815,41 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     final isEn = locale == AppLocale.en;
     var selected = provider.dailyFocusGoalMinutes;
     final ctrl = TextEditingController(text: '$selected');
+    String? errorText;
     try {
       final result = await showDialog<int>(
         context: context,
         builder: (ctx) => StatefulBuilder(
-          builder: (ctx, setSt) => AlertDialog(
-            title: Text(isEn ? 'Daily Focus Goal' : '设定每日专注目标'),
-            content: SizedBox(
-              width: 300,
+          builder: (ctx, setSt) {
+            void trySave() {
+              final raw = ctrl.text.trim();
+              final parsed = int.tryParse(raw);
+              if (parsed == null || parsed < 10 || parsed > 720) {
+                setSt(() {
+                  errorText = isEn
+                      ? 'Enter 10–720 minutes'
+                      : '请输入 10–720 分钟';
+                });
+                return;
+              }
+              Navigator.of(ctx).pop(parsed);
+            }
+
+            return DesktopDialogShell(
+              title: isEn ? 'Daily Focus Goal' : '设定每日专注目标',
+              icon: Icons.flag_outlined,
+              maxWidth: 400,
+              contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: Text(isEn ? 'Cancel' : '取消'),
+                ),
+                FilledButton(
+                  onPressed: trySave,
+                  child: Text(isEn ? 'Save' : '保存'),
+                ),
+              ],
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1797,6 +1865,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                           onSelected: (_) => setSt(() {
                             selected = mins;
                             ctrl.text = '$mins';
+                            errorText = null;
                           }),
                         ),
                     ],
@@ -1804,37 +1873,35 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                   const SizedBox(height: 12),
                   TextField(
                     controller: ctrl,
+                    autofocus: true,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => trySave(),
                     decoration: InputDecoration(
                       labelText: isEn
                           ? 'Target minutes (10-720)'
                           : '目标分钟数 (10-720)',
+                      errorText: errorText,
                     ),
                     onChanged: (raw) {
                       final parsed = int.tryParse(raw.trim());
-                      if (parsed != null) {
-                        selected = parsed.clamp(10, 720).toInt();
-                      }
+                      setSt(() {
+                        if (parsed == null || parsed < 10 || parsed > 720) {
+                          errorText = isEn
+                              ? 'Enter 10–720 minutes'
+                              : '请输入 10–720 分钟';
+                        } else {
+                          selected = parsed;
+                          errorText = null;
+                        }
+                      });
                     },
                   ),
                 ],
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(),
-                child: Text(isEn ? 'Cancel' : '取消'),
-              ),
-              FilledButton(
-                onPressed: () {
-                  final parsed = int.tryParse(ctrl.text.trim()) ?? selected;
-                  Navigator.of(ctx).pop(parsed.clamp(10, 720).toInt());
-                },
-                child: Text(isEn ? 'Save' : '保存'),
-              ),
-            ],
-          ),
+            );
+          },
         ),
       );
       if (result != null && mounted) {
@@ -1928,9 +1995,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Center(
                 child: Text(
-                  isEn
-                      ? 'Start your first focus round today'
-                      : '开始第一轮专注，记录就会出现在这里',
+                  isEn ? 'No focus sessions yet' : '暂无专注记录',
                   style: tokens.captionStyle.copyWith(color: tokens.textMuted),
                 ),
               ),
@@ -2700,49 +2765,83 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     final nameCtrl = TextEditingController();
     final descCtrl = TextEditingController();
     final goalCtrl = TextEditingController(text: '300');
+    String? goalError;
     final created = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text(FocusRoomUiCopy.createRoomTitle(locale)),
-        content: SizedBox(
-          width: 360,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(
-                  labelText: FocusRoomUiCopy.nameLabel(locale),
-                ),
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setSt) {
+          void submit() {
+            final mins = int.tryParse(goalCtrl.text.trim());
+            if (mins == null || mins < 30 || mins > 10080) {
+              setSt(() {
+                goalError = isEn
+                    ? 'Enter 30–10080 minutes'
+                    : '请输入 30–10080 分钟';
+              });
+              return;
+            }
+            Navigator.of(dialogCtx).pop(true);
+          }
+
+          return DesktopDialogShell(
+            title: FocusRoomUiCopy.createRoomTitle(locale),
+            icon: Icons.groups_outlined,
+            maxWidth: 420,
+            contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(false),
+                child: Text(FocusRoomUiCopy.cancel(locale)),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: descCtrl,
-                decoration: InputDecoration(
-                  labelText: FocusRoomUiCopy.descriptionLabel(locale),
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: goalCtrl,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(
-                  labelText: FocusRoomUiCopy.weeklyGoalMinutesLabel(locale),
-                ),
+              FilledButton(
+                onPressed: submit,
+                child: Text(FocusRoomUiCopy.create(locale)),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: Text(FocusRoomUiCopy.cancel(locale)),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: Text(FocusRoomUiCopy.create(locale)),
-          ),
-        ],
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  autofocus: true,
+                  decoration: InputDecoration(
+                    labelText: FocusRoomUiCopy.nameLabel(locale),
+                    hintText: isEn ? 'My Study Room' : '我的自习室',
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: descCtrl,
+                  decoration: InputDecoration(
+                    labelText: FocusRoomUiCopy.descriptionLabel(locale),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: goalCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => submit(),
+                  onChanged: (raw) {
+                    final mins = int.tryParse(raw.trim());
+                    setSt(() {
+                      goalError = (mins == null || mins < 30 || mins > 10080)
+                          ? (isEn
+                                ? 'Enter 30–10080 minutes'
+                                : '请输入 30–10080 分钟')
+                          : null;
+                    });
+                  },
+                  decoration: InputDecoration(
+                    labelText: FocusRoomUiCopy.weeklyGoalMinutesLabel(locale),
+                    errorText: goalError,
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
     if (created == true) {
@@ -2767,29 +2866,63 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
   ) async {
     final isEn = locale == AppLocale.en;
     final codeCtrl = TextEditingController();
+    String? errorText;
     final submit = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: Text(FocusRoomUiCopy.enterInviteCodeAction(locale)),
-        content: SizedBox(
-          width: 340,
-          child: TextField(
-            controller: codeCtrl,
-            decoration: InputDecoration(
-              labelText: isEn ? 'Invite code' : '输入自习室邀请码',
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setSt) {
+          void tryConfirm() {
+            if (codeCtrl.text.trim().isEmpty) {
+              setSt(() {
+                errorText = isEn ? 'Enter an invite code' : '请输入邀请码';
+              });
+              return;
+            }
+            Navigator.of(dialogCtx).pop(true);
+          }
+
+          return DesktopDialogShell(
+            title: FocusRoomUiCopy.enterInviteCodeAction(locale),
+            icon: Icons.vpn_key_outlined,
+            maxWidth: 400,
+            contentPadding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogCtx).pop(false),
+                child: Text(FocusRoomUiCopy.cancel(locale)),
+              ),
+              FilledButton(
+                onPressed: tryConfirm,
+                child: Text(FocusRoomUiCopy.ok(locale)),
+              ),
+            ],
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: codeCtrl,
+              builder: (context, val, _) => TextField(
+                controller: codeCtrl,
+                autofocus: true,
+                textInputAction: TextInputAction.done,
+                onSubmitted: (_) => tryConfirm(),
+                onChanged: (_) {
+                  if (errorText != null) {
+                    setSt(() => errorText = null);
+                  }
+                },
+                decoration: InputDecoration(
+                  hintText: isEn ? 'Enter invite code...' : '输入自习室邀请码',
+                  errorText: errorText,
+                  suffixIcon: val.text.isNotEmpty
+                      ? IconButton(
+                          tooltip: isEn ? 'Clear' : '清空',
+                          icon: const Icon(Icons.close_rounded, size: 16),
+                          onPressed: codeCtrl.clear,
+                        )
+                      : null,
+                ),
+              ),
             ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(false),
-            child: Text(FocusRoomUiCopy.cancel(locale)),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogCtx).pop(true),
-            child: Text(FocusRoomUiCopy.ok(locale)),
-          ),
-        ],
+          );
+        },
       ),
     );
     if (submit == true && codeCtrl.text.trim().isNotEmpty) {
@@ -2911,7 +3044,10 @@ class _DesktopTimerRing extends StatelessWidget {
                 Text(
                   timeText,
                   style: TextStyle(
+                    fontFamily: tokens.fontFamily,
+                    fontFamilyFallback: tokens.fontFamilyFallback,
                     fontSize: 48,
+                    height: 1.05,
                     fontWeight: FontWeight.w300,
                     letterSpacing: 1.0,
                     fontFeatures: const <FontFeature>[
@@ -3110,10 +3246,14 @@ class _MiniStatCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: tokens.mutedSurface,
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
+        border: Border.all(
+          color: tokens.hairlineBorder,
+          width: DesktopWebTokens.hairlineWidth,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

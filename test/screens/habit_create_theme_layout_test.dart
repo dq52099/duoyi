@@ -117,8 +117,8 @@ void main() {
             await probe.text(
               text(
                 english
-                    ? 'In-app popups at scheduled times, multiple times supported'
-                    : '到点应用内弹出打卡提醒，可添加多个时间（例如每天 8 杯水）',
+                    ? 'Add reminder times'
+                    : '添加提醒时间',
               ),
               role: '$stage reminder guidance',
               minimumGeometricScale: .999,
@@ -128,9 +128,9 @@ void main() {
               text(
                 negative
                     ? (english
-                          ? 'Avoid habits track zero occurrences'
-                          : '反向戒除按每日不发生统计')
-                    : (english ? 'Off tracks daily streaks' : '关闭时按每日目标连续统计'),
+                          ? 'Tracks zero-occurrence days'
+                          : '每日未发生即达标')
+                    : (english ? 'Daily streaks' : '每日连续打卡'),
               ),
               role: '$stage daily rule guidance',
               minimumGeometricScale: .999,

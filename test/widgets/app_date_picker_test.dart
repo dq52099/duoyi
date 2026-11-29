@@ -9,13 +9,13 @@ void main() {
   test('日期和时间选择器避免二级页面大字号和厚边框回退', () {
     final timePicker = _readSource('lib/widgets/app_time_picker.dart');
     expect(timePicker, isNot(contains('fontSize: 34')));
-    expect(timePicker, contains('fontSize: 24'));
+    expect(timePicker, contains('fontSize: 28'));
     expect(timePicker, contains('fontWeight: FontWeight.normal'));
     expect(
       timePicker,
       matches(
         RegExp(
-          r'Border\.all\(\s*color: cs\.primary\.withValues\(alpha: 0\.12\),\s*width: 0\.45,',
+          r'Border\.all\(\s*color: cs\.primary\.withValues\(alpha: isDark \? 0\.24 : 0\.16\),\s*width: 0\.5,',
         ),
       ),
     );
@@ -28,21 +28,9 @@ void main() {
     );
     expect(
       datePicker,
-      contains(
-        'Border.all(color: cs.primary.withValues(alpha: 0.26), width: 0.45)',
-      ),
-    );
-    expect(
-      datePicker,
-      contains(
-        'Border.all(color: cs.primary.withValues(alpha: 0.14), width: 0.45)',
-      ),
-    );
-    expect(
-      datePicker,
       isNot(contains('Border.all(color: cs.primary.withValues(alpha: 0.16))')),
     );
-    expect(datePicker, contains('color: cs.primary.withValues(alpha: 0.16),'));
+    expect(datePicker, contains('cs.surfaceContainerHighest.withValues('));
     expect(datePicker, contains('width: 0.45,'));
   });
 

@@ -56,8 +56,8 @@ class StatisticsUiCopy {
   String get shareImage => pick('分享图', 'Share image');
   String get aiHistory => pick('AI 历史', 'AI history');
   String get aiDisabledMessage => pick(
-    '管理员启用 AI 后可生成云端个性化解读',
-    'Enable AI in the admin console to generate personalized cloud reviews',
+    '管理员未启用 AI 解读',
+    'AI reviews are disabled by admin',
   );
   String get aiReviewHeading => pick('云端个性化解读', 'Personalized AI Review');
   String digestTitle(PeriodReportKind kind) => switch (kind) {
@@ -286,8 +286,8 @@ class StatisticsUiCopy {
   String get timeCategoryShareTrend =>
       pick('时间分类占比趋势', 'Time Category Distribution Trend');
   String get timeCategoryShareTrendSubtitle => pick(
-    '按当前周期展示各类时间投入结构变化',
-    'Shows category investment shifts across current cycle',
+    '各分类时间占比变化',
+    'Time share trend this period',
   );
   String get noTimeCategoryTrend =>
       pick('暂无时间分类趋势', 'No category trend data yet');
@@ -297,8 +297,8 @@ class StatisticsUiCopy {
       pick('时间投入 × 待办产出效率', 'Time Investment × Task Output Efficiency');
   String get completedPerHour => pick('每小时完成', 'Completed per hour');
   String get timeOutputEfficiencySubtitle => pick(
-    '按当前周期展示每小时完成项',
-    'Shows tasks completed per hour across current cycle',
+    '每小时完成效率',
+    'Completed items per hour',
   );
   String get noTimeOutputData =>
       pick('暂无时间投入产出数据', 'No output efficiency data yet');
@@ -310,8 +310,8 @@ class StatisticsUiCopy {
       pick('项目效率拆解', 'Project Efficiency Breakdown');
   String get highest => pick('最高', 'Peak');
   String get projectEfficiencySubtitle => pick(
-    '按清单/目标汇总完成项、目标里程碑和时间投入',
-    'Summarizes completed tasks, milestones, and time by list/goal',
+    '各清单与目标的产出统计',
+    'Completions, goals & time by list',
   );
   String get noProjectEfficiencyData =>
       pick('暂无项目效率数据', 'No project efficiency data yet');
@@ -397,16 +397,16 @@ class StatisticsUiCopy {
       pick('四象限执行分布', 'Quadrant Execution Distribution');
   String get quadrantSubtitle => pick('当前待办池', 'Current Task Pool');
   String get quadrantDescription => pick(
-    '按重要/紧急象限拆解未完成压力、今日到期和已完成沉淀。',
-    'Breaks down active pressure, due-today tasks, and completions by importance/urgency.',
+    '按重要与紧急程度分布',
+    'Tasks grouped by importance & urgency',
   );
   String get quadrantTotalTasks => pick('任务总数', 'Total Tasks');
   String get quadrantActive => pick('未完成', 'Active');
   String get quadrantOverdue => pick('逾期', 'Overdue');
   String get quadrantDueToday => pick('今日到期', 'Due Today');
   String get quadrantEmpty => pick(
-    '当前没有可统计的待办。新增任务并设置象限后，这里会显示优先级结构。',
-    'No tasks to display. Add tasks and assign quadrants to see priority structure.',
+    '暂无象限数据',
+    'No tasks yet',
   );
 
   String get quadrantUrgentImportantLabel => pick('重要紧急', 'Urgent & Important');
@@ -451,8 +451,8 @@ class StatisticsUiCopy {
   // Dialogs, Shares, and Reports
   // ---------------------------------------------------------------------------
   String get reportCopiedNotice => pick(
-    '报告已复制，可粘贴到笔记、聊天或文档',
-    'Report copied; ready to paste into notes, chat, or documents',
+    '已复制报告',
+    'Report copied',
   );
   String digestCopiedNotice(String title) =>
       isEn ? '$title copied' : '$title已复制';
@@ -493,20 +493,20 @@ class StatisticsUiCopy {
   String get pdfBriefingRecentRecords => pick('最近记录', 'Recent Records');
   String get pdfBriefingCompletedItems => pick('完成事项', 'Completed Items');
   String get pdfBriefingNotice => pick(
-    '这份简报保留可检索文字层，适合快速复盘、转发和归档。',
-    'This briefing retains a searchable text layer, suitable for quick review, sharing, and archiving.',
+    '适合快速复盘与归档（文字可检索）',
+    'Compact summary with searchable text.',
   );
   String get pdfDashboardCoreMetrics => pick('核心指标', 'Core Metrics');
   String get pdfDashboardRanking => pick('时间投入排行', 'Time Investment Ranking');
   String get pdfDashboardRecentProgress => pick('近期推进', 'Recent Progress');
   String get pdfDashboardNotice => pick(
-    '仪表版适合复盘关键指标和投入结构，保留可检索文字层。',
-    'The dashboard is ideal for reviewing key metrics and time structure with a searchable text layer.',
+    '突出关键指标与时间结构（文字可检索）',
+    'Key metrics & time breakdown (searchable text).',
   );
   String get pdfTimelineRecentRecords => pick('最近时间记录', 'Recent Time Records');
   String get pdfTimelineNotice => pick(
-    '时间线版适合按行动顺序复盘过程，兼顾记录流、完成事项和投入结构。',
-    'The timeline is ideal for chronological review, balancing logs, completed tasks, and time distribution.',
+    '按时间线展示记录与完成事项（文字可检索）',
+    'Chronological action & time log (searchable text).',
   );
   String get pdfSearchableLayerTitle => pick('可检索文字层', 'Searchable Text Layer');
   String pdfSearchableTemplateLabel(String name) =>

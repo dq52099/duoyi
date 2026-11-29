@@ -45,7 +45,7 @@ const _reminderId = 'more-apps-hidden-today-overdue-1069';
 const _reminderTitle = 'User entered overdue reminder 1069';
 const _openKey = ValueKey('open-real-more-apps-1069');
 const _layouts = [
-  (name: '200x844', size: Size(200, 844)),
+  (name: '200x480', size: Size(200, 480)),
   (name: '320x568', size: Size(320, 568)),
 ];
 
@@ -1790,12 +1790,12 @@ Finder _suggestionAction1236(Finder page) => find.descendant(
 Map<String, String> _suggestionCopy1236() => I18n.current == AppLocale.en
     ? {
         'title': 'Today suggestions',
-        'subtitle': 'Recommended by due time, priority, and Eisenhower quadrant',
+        'subtitle': 'Smart picks',
         'collapsed': 'Collapsed by default', 'action': 'Add to today',
         'reason': 'Due tomorrow · Scheduled for tomorrow · Urgent priority',
       }
     : {
-        'title': '今日建议', 'subtitle': '根据截止时间、优先级和四象限自动推荐',
+        'title': '今日建议', 'subtitle': '智能推荐',
         'collapsed': '默认收起', 'action': '加入今日',
         'reason': '明天到期 · 明天计划 · 紧急优先级',
       };

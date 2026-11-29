@@ -731,7 +731,6 @@ class _CalendarScreenState extends State<CalendarScreen>
       firstDate: DateTime(1, 1, 1),
       lastDate: DateTime(9999, 12, 31),
       titleKey: 'calendar.content.date_picker_title',
-      subtitleKey: 'calendar.content.date_picker_subtitle',
     );
     if (!origin.isValid) return;
     if (picked == null) return;
@@ -894,17 +893,7 @@ class _CalendarScreenState extends State<CalendarScreen>
             icon: const Icon(Icons.more_horiz),
             position: PopupMenuPosition.under,
             offset: const Offset(0, 4),
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            surfaceTintColor: Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-              side: BorderSide(
-                color: Theme.of(
-                  context,
-                ).colorScheme.outlineVariant.withValues(alpha: 0.24),
-                width: 0.5,
-              ),
-            ),
+            constraints: const BoxConstraints(maxHeight: 420),
             onSelected: (value) {
               if (value == 'today') {
                 final now = DateTime.now();
@@ -1161,10 +1150,12 @@ class _CalendarScreenState extends State<CalendarScreen>
                         ),
                         primary: false,
                         padding: EdgeInsets.fromLTRB(
-                          isWideMonth ? 16 : 8,
+                          isWideMonth ? 16 : 12,
                           8,
-                          isWideMonth ? 16 : 8,
-                          16,
+                          isWideMonth ? 16 : 12,
+                          isWideMonth
+                              ? 24
+                              : 88 + MediaQuery.paddingOf(context).bottom,
                         ),
                         children: isWideMonth
                             ? [
@@ -1190,10 +1181,10 @@ class _CalendarScreenState extends State<CalendarScreen>
                               ]
                             : [
                                 monthGridCard,
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 8),
                                 metaStrip,
                                 Divider(
-                                  height: 8,
+                                  height: 10,
                                   thickness: 0.5,
                                   color: Theme.of(context)
                                       .colorScheme
@@ -1228,7 +1219,12 @@ class _CalendarScreenState extends State<CalendarScreen>
                       maxWidth: DesktopTokens.reportMaxContentWidth,
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+                      padding: EdgeInsets.fromLTRB(
+                        12,
+                        8,
+                        12,
+                        88 + MediaQuery.paddingOf(context).bottom,
+                      ),
                       child: RepaintBoundary(
                         child: AppSurfaceCard(
                           key: const ValueKey('calendar_day_agenda_skin_card'),
@@ -1503,60 +1499,79 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   PopupMenuEntry<String> _buildCalendarMenuEntry(String id) {
+    Widget itemRow(IconData icon, String Function() textBuilder) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 16),
+          const SizedBox(width: 8),
+          Flexible(child: _LocaleAwareSecondaryMenuText(textBuilder)),
+        ],
+      );
+    }
+
     return switch (id) {
       'today' => PopupMenuItem(
         value: 'today',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.today_outlined,
           () => MainUiCopy.calendarBackToToday,
         ),
       ),
       'pick' => PopupMenuItem(
         value: 'pick',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.calendar_today_outlined,
           () => MainUiCopy.calendarPickDate,
         ),
       ),
       'month' => PopupMenuItem(
         value: 'month',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.calendar_view_month_outlined,
           () => MainUiCopy.calendarViewMonth,
         ),
       ),
       'week' => PopupMenuItem(
         value: 'week',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.view_week_outlined,
           () => MainUiCopy.calendarViewWeek,
         ),
       ),
       'day' => PopupMenuItem(
         value: 'day',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.view_day_outlined,
           () => MainUiCopy.calendarViewDay,
         ),
       ),
       'three_day' => PopupMenuItem(
         value: 'three_day',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.view_column_outlined,
           () => MainUiCopy.calendarViewThreeDay,
         ),
       ),
       'year' => PopupMenuItem(
         value: 'year',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.grid_view_outlined,
           () => MainUiCopy.calendarViewYear,
         ),
       ),
       _ => PopupMenuItem(
         value: 'configure',
         height: 38,
-        child: _LocaleAwareSecondaryMenuText(
+        child: itemRow(
+          Icons.tune_outlined,
           () => CalendarUiCopy.isEn ? 'Configure menu' : '配置菜单',
         ),
       ),
@@ -2180,7 +2195,6 @@ class _QuickAddMenuSheetState extends State<_QuickAddMenuSheet> {
   Widget build(BuildContext context) {
     return AppModalSheet(
       title: CalendarUiCopy.quickAddMenuTitle,
-      subtitle: CalendarUiCopy.quickAddMenuSubtitle,
       maxWidth: 520,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2194,7 +2208,6 @@ class _QuickAddMenuSheetState extends State<_QuickAddMenuSheet> {
           ListTile(
             leading: const Icon(Icons.event_note_outlined),
             title: Text(CalendarUiCopy.quickAddNewEventTitle),
-            subtitle: Text(CalendarUiCopy.quickAddNewEventSubtitle),
             onTap: () => _handleAction(widget.onNewEvent),
           ),
           ListTile(
@@ -2735,10 +2748,10 @@ class _CalendarNavigationHeader extends StatelessWidget {
           final compact = constraints.maxWidth < 390;
           return Padding(
             padding: EdgeInsets.fromLTRB(
-              compact ? 5 : 8,
-              5,
-              compact ? 5 : 8,
-              6,
+              compact ? 8 : 12,
+              4,
+              compact ? 8 : 12,
+              4,
             ),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: compact ? 62 : 68),

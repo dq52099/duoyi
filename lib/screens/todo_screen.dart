@@ -45,6 +45,7 @@ import '../services/app_access_route_gate.dart';
 import '../services/reminder_issue_copy.dart' show NotificationIssueTitle;
 import '../core/todo_templates.dart';
 import '../widgets/app_date_picker.dart';
+import '../widgets/app_time_picker.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/eisenhower_matrix.dart';
 import '../widgets/empty_state.dart';
@@ -768,44 +769,21 @@ class _TodoScreenState extends State<TodoScreen> {
           valueListenable: I18n.localeListenable,
           builder: (ctx, _, _) {
             final s = ctx.read<ThemeProvider>().brand.strings;
-            return AppSurfaceCard(
-              margin: EdgeInsets.zero,
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
-                left: 20,
-                right: 20,
-                top: 24,
-              ),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(28),
-              ),
-              child: AppSecondaryControlTheme(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: 40,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              ctx,
-                            ).colorScheme.onSurface.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      Text(
-                        s.todoCreateTitle,
-                        style: appSecondaryRouteTitleTextStyle(ctx),
-                      ),
-                      const SizedBox(height: 20),
+            return AppModalSheet(
+              title: s.todoCreateTitle,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
                       TextField(
                         controller: titleCtrl,
+                        style: appSecondaryRouteTitleTextStyle(ctx).copyWith(
+                          fontSize: 16,
+                          fontWeight: DesignTokens.fontWeightRegular,
+                          height: 1.35,
+                          color: Theme.of(ctx).colorScheme.onSurface,
+                        ),
                         decoration: InputDecoration(
                           hintText: TodoBoardUiCopy.taskHint,
                         ),
@@ -983,38 +961,38 @@ class _TodoScreenState extends State<TodoScreen> {
                         initialValue: quadrant,
                         onTap: () => FocusScope.of(ctx).unfocus(),
                         items: [
-                          DropdownMenuItem(
-                            value: EisenhowerQuadrant.urgentImportant,
-                            child: ValueListenableBuilder<AppLocale>(
-                              valueListenable: I18n.localeListenable,
-                              builder: (context, _, _) =>
-                                  Text(TodoBoardUiCopy.quadrantQ1WithEmoji),
+                          for (final q in EisenhowerQuadrant.values)
+                            DropdownMenuItem(
+                              value: q,
+                              child: ValueListenableBuilder<AppLocale>(
+                                valueListenable: I18n.localeListenable,
+                                builder: (context, _, _) => Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      width: 8,
+                                      height: 8,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: _quadrantColor(q),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Flexible(
+                                      child: Text(
+                                        '${TodoBoardUiCopy.quadrantLabel(q)} (${switch (q) {
+                                          EisenhowerQuadrant.urgentImportant => 'Q1',
+                                          EisenhowerQuadrant.notUrgentImportant => 'Q2',
+                                          EisenhowerQuadrant.urgentNotImportant => 'Q3',
+                                          EisenhowerQuadrant.notUrgentNotImportant => 'Q4',
+                                        }})',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
-                          DropdownMenuItem(
-                            value: EisenhowerQuadrant.notUrgentImportant,
-                            child: ValueListenableBuilder<AppLocale>(
-                              valueListenable: I18n.localeListenable,
-                              builder: (context, _, _) =>
-                                  Text(TodoBoardUiCopy.quadrantQ2WithEmoji),
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: EisenhowerQuadrant.urgentNotImportant,
-                            child: ValueListenableBuilder<AppLocale>(
-                              valueListenable: I18n.localeListenable,
-                              builder: (context, _, _) =>
-                                  Text(TodoBoardUiCopy.quadrantQ3WithEmoji),
-                            ),
-                          ),
-                          DropdownMenuItem(
-                            value: EisenhowerQuadrant.notUrgentNotImportant,
-                            child: ValueListenableBuilder<AppLocale>(
-                              valueListenable: I18n.localeListenable,
-                              builder: (context, _, _) =>
-                                  Text(TodoBoardUiCopy.quadrantQ4WithEmoji),
-                            ),
-                          ),
                         ],
                         onChanged: (v) => setSt(() => quadrant = v!),
                       ),
@@ -1036,7 +1014,7 @@ class _TodoScreenState extends State<TodoScreen> {
                         ],
                       ),
 
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
                       Text(
                         TodoBoardUiCopy.reminder,
                         style: appSecondaryControlLabelStyle(ctx),
@@ -1056,10 +1034,10 @@ class _TodoScreenState extends State<TodoScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              enableReminder && reminderTime != null
-                                  ? TodoBoardUiCopy.reminderAt(
-                                      reminderTime!.format(ctx),
-                                    )
+                              enableReminder
+                                  ? (I18n.current == AppLocale.en
+                                        ? 'Remind at'
+                                        : '到点提醒')
                                   : TodoBoardUiCopy.noReminder,
                               style: TextStyle(
                                 color: enableReminder
@@ -1069,36 +1047,30 @@ class _TodoScreenState extends State<TodoScreen> {
                             ),
                           ),
                           if (enableReminder)
-                            TextButton.icon(
-                              icon: const Icon(Icons.access_time, size: 18),
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.access_time, size: 16),
                               label: Text(
-                                reminderTime?.format(ctx) ??
-                                    TodoBoardUiCopy.selectTime,
+                                reminderTime != null
+                                    ? AppTimePicker.format(reminderTime!)
+                                    : TodoBoardUiCopy.selectTime,
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                minimumSize: const Size(44, 36),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                               ),
                               onPressed: () async {
-                                final picked = await showDialog<TimeOfDay>(
-                                  context: ctx,
-                                  builder: (dialogCtx) =>
-                                      ValueListenableBuilder<AppLocale>(
-                                        valueListenable: I18n.localeListenable,
-                                        builder: (context, locale, _) =>
-                                            Localizations.override(
-                                              context: dialogCtx,
-                                              locale: locale.flutterLocale,
-                                              child: TimePickerDialog(
-                                                initialTime:
-                                                    reminderTime ??
-                                                    TimeOfDay.now(),
-                                                helpText: TodoBoardUiCopy
-                                                    .selectReminderTime,
-                                                cancelText:
-                                                    TodoBoardUiCopy.cancel,
-                                                confirmText: I18n.tr(
-                                                  'action.confirm',
-                                                ),
-                                              ),
-                                            ),
-                                      ),
+                                final picked = await AppTimePicker.show(
+                                  ctx,
+                                  initialTime:
+                                      reminderTime ?? TimeOfDay.now(),
+                                  title: TodoBoardUiCopy.selectReminderTime,
                                 );
                                 if (!ctx.mounted) return;
                                 if (picked != null) {
@@ -1109,10 +1081,10 @@ class _TodoScreenState extends State<TodoScreen> {
                         ],
                       ),
 
-                      const SizedBox(height: 32),
+                      const SizedBox(height: 20),
                       SizedBox(
                         width: double.infinity,
-                        height: 42,
+                        height: 46,
                         child: ElevatedButton(
                           onPressed: submitting
                               ? null
@@ -1370,12 +1342,15 @@ class _TodoScreenState extends State<TodoScreen> {
                                     }
                                   }
                                 },
-                          style: ElevatedButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                          style: appSecondaryFilledButtonStyle(ctx).copyWith(
+                            minimumSize: const WidgetStatePropertyAll(
+                              Size(double.infinity, 46),
                             ),
-                            elevation: 0,
-                            textStyle: appSecondaryMenuItemTextStyle(ctx),
+                            shape: WidgetStatePropertyAll(
+                              RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
                           ),
                           child: submitting
                               ? const SizedBox(
@@ -1390,8 +1365,6 @@ class _TodoScreenState extends State<TodoScreen> {
                       ),
                     ],
                   ),
-                ),
-              ),
             );
           },
         ),
@@ -2289,7 +2262,7 @@ class _TodoCloudSyncNoticeBanner extends StatelessWidget {
       ),
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: background,
@@ -2465,11 +2438,12 @@ class _TodoFilterBar extends StatelessWidget {
     final active = filter.hasActiveFilters;
     final titleColor = active ? cs.onSurface : cs.onSurfaceVariant;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return AppSecondaryControlTheme(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
           LayoutBuilder(
             builder: (context, constraints) {
               final titleRow = ConstrainedBox(
@@ -2732,6 +2706,7 @@ class _TodoFilterBar extends StatelessWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -2778,21 +2753,6 @@ Border _todoConsistentCardBorder(BuildContext context) {
   );
 }
 
-ShapeBorder _todoPopupMenuShape(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  return RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(12),
-    side: BorderSide(
-      color: isDark
-          ? cs.outlineVariant.withValues(alpha: 0.28)
-          : cs.outlineVariant.withValues(alpha: 0.45),
-      width: 0.55,
-    ),
-  );
-}
-
 class _TodoFilterMenu<T> extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -2819,7 +2779,7 @@ class _TodoFilterMenu<T> extends StatelessWidget {
       tooltip: label,
       position: PopupMenuPosition.under,
       offset: const Offset(0, 4),
-      shape: _todoPopupMenuShape(context),
+      constraints: const BoxConstraints(maxHeight: 320),
       onSelected: (option) => onSelected(option.value),
       itemBuilder: (context) => [
         for (final option in options)
@@ -2843,38 +2803,45 @@ class _TodoFilterMenu<T> extends StatelessWidget {
             ),
           ),
       ],
-      child: Container(
-        height: 36,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
-        decoration: BoxDecoration(
-          color: selected
-              ? cs.primary.withValues(alpha: 0.1)
-              : cs.surfaceContainerHighest.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected
-                ? cs.primary.withValues(alpha: 0.35)
-                : cs.outlineVariant.withValues(alpha: 0.45),
-            width: 0.5,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: color),
-            const SizedBox(width: 6),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 132),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: color),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        child: Center(
+          widthFactor: 1.0,
+          heightFactor: 1.0,
+          child: Container(
+            height: 36,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              color: selected
+                  ? cs.primary.withValues(alpha: 0.1)
+                  : cs.surfaceContainerHighest.withValues(alpha: 0.45),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: selected
+                    ? cs.primary.withValues(alpha: 0.35)
+                    : cs.outlineVariant.withValues(alpha: 0.45),
+                width: 0.5,
               ),
             ),
-            const SizedBox(width: 2),
-            Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 6),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 132),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: color),
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -3105,7 +3072,6 @@ class _TodoBatchActionBar extends StatelessWidget {
                   enabled: enabled && onMove != null,
                   position: PopupMenuPosition.under,
                   offset: const Offset(0, 4),
-                  shape: _todoPopupMenuShape(context),
                   onSelected: (quadrant) => onMove?.call(quadrant),
                   itemBuilder: (context) => [
                     for (final quadrant in EisenhowerQuadrant.values)
@@ -3139,7 +3105,6 @@ class _TodoBatchActionBar extends StatelessWidget {
                   enabled: enabled && onPriority != null,
                   position: PopupMenuPosition.under,
                   offset: const Offset(0, 4),
-                  shape: _todoPopupMenuShape(context),
                   onSelected: (priority) => onPriority?.call(priority),
                   itemBuilder: (context) => [
                     for (final priority in TodoPriority.values)
@@ -3237,27 +3202,34 @@ class _BatchMenuButton extends StatelessWidget {
     final border = enabled
         ? cs.outline.withValues(alpha: 0.5)
         : cs.outline.withValues(alpha: 0.24);
-    return Container(
-      height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: border, width: 0.5),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: color),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: appSecondaryControlTextStyle(
-              context,
-            ).copyWith(color: color, fontWeight: FontWeight.normal),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+      child: Center(
+        widthFactor: 1.0,
+        heightFactor: 1.0,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: border, width: 0.5),
           ),
-          const SizedBox(width: 2),
-          Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
-        ],
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18, color: color),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: appSecondaryControlTextStyle(
+                  context,
+                ).copyWith(color: color, fontWeight: FontWeight.normal),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -3329,10 +3301,6 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
             style: appSecondaryControlTextStyle(context),
             decoration: InputDecoration(
               isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 8,
-              ),
               prefixIcon: const Icon(Icons.search, size: 18),
               prefixIconConstraints: const BoxConstraints(
                 minWidth: 34,
@@ -3341,7 +3309,7 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
               suffixIcon: widget.query.isNotEmpty
                   ? IconButton(
                       tooltip: TodoBoardUiCopy.clear,
-                      icon: const Icon(Icons.close, size: 16),
+                      icon: const Icon(Icons.close_rounded, size: 16),
                       onPressed: () {
                         _ctrl.clear();
                         widget.onQueryChanged('');
@@ -3349,20 +3317,6 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                     )
                   : null,
               hintText: isEn ? 'Search tasks, notes, tags...' : '搜索待办、备注或标签...',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.5),
-                  width: 0.5,
-                ),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.5),
-                  width: 0.5,
-                ),
-              ),
             ),
           ),
         ),
@@ -3372,7 +3326,6 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
           tooltip: isEn ? 'Sort tasks' : '排序方式',
           position: PopupMenuPosition.under,
           offset: const Offset(0, 4),
-          shape: _todoPopupMenuShape(context),
           initialValue: widget.sortOrder,
           onSelected: widget.onSortChanged,
           itemBuilder: (ctx) => [
@@ -3396,49 +3349,56 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                 ),
               ),
           ],
-          child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: widget.sortOrder != TodoSortOrder.manual
-                    ? cs.primary.withValues(alpha: 0.48)
-                    : cs.outlineVariant.withValues(alpha: 0.5),
-                width: 0.5,
-              ),
-              color: widget.sortOrder != TodoSortOrder.manual
-                  ? cs.primary.withValues(alpha: 0.08)
-                  : Colors.transparent,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.swap_vert,
-                  size: 16,
-                  color: widget.sortOrder != TodoSortOrder.manual
-                      ? cs.primary
-                      : cs.onSurfaceVariant,
-                ),
-                const SizedBox(width: 4),
-                Text(
-                  _sortLabel(widget.sortOrder, isEn),
-                  style: appSecondaryControlLabelStyle(context).copyWith(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            child: Center(
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: Container(
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
                     color: widget.sortOrder != TodoSortOrder.manual
-                        ? cs.primary
-                        : cs.onSurface,
+                        ? cs.primary.withValues(alpha: 0.48)
+                        : cs.outlineVariant.withValues(alpha: 0.5),
+                    width: 0.5,
                   ),
-                ),
-                const SizedBox(width: 2),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 16,
                   color: widget.sortOrder != TodoSortOrder.manual
-                      ? cs.primary
-                      : cs.onSurfaceVariant,
+                      ? cs.primary.withValues(alpha: 0.08)
+                      : Colors.transparent,
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.swap_vert,
+                      size: 16,
+                      color: widget.sortOrder != TodoSortOrder.manual
+                          ? cs.primary
+                          : cs.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _sortLabel(widget.sortOrder, isEn),
+                      style: appSecondaryControlLabelStyle(context).copyWith(
+                        color: widget.sortOrder != TodoSortOrder.manual
+                            ? cs.primary
+                            : cs.onSurface,
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: widget.sortOrder != TodoSortOrder.manual
+                          ? cs.primary
+                          : cs.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -3545,50 +3505,45 @@ Future<_BatchListChoice?> _showBatchListPickerDialog(
       context: context,
       builder: (ctx) => AppDialog(
         title: Text(isEn ? 'Assign to list' : '批量分配所属清单'),
-        content: SizedBox(
-          width: 320,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: customCtrl,
-                  decoration: InputDecoration(
-                    labelText: isEn ? 'Custom list name' : '输入新清单名',
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.check),
-                      onPressed: () {
-                        final text = customCtrl.text.trim();
-                        if (text.isEmpty) return;
-                        Navigator.of(ctx).pop(_BatchListChoice(text));
-                      },
-                    ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                controller: customCtrl,
+                decoration: InputDecoration(
+                  labelText: isEn ? 'Custom list name' : '输入新清单名',
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.check),
+                    onPressed: () {
+                      final text = customCtrl.text.trim();
+                      if (text.isEmpty) return;
+                      Navigator.of(ctx).pop(_BatchListChoice(text));
+                    },
                   ),
-                  onSubmitted: (val) {
-                    final text = val.trim();
-                    if (text.isEmpty) return;
-                    Navigator.of(ctx).pop(_BatchListChoice(text));
-                  },
                 ),
-                const SizedBox(height: 8),
+                onSubmitted: (val) {
+                  final text = val.trim();
+                  if (text.isEmpty) return;
+                  Navigator.of(ctx).pop(_BatchListChoice(text));
+                },
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.inbox_outlined),
+                title: Text(isEn ? 'Inbox / None' : ungroupedTodoListName),
+                onTap: () => Navigator.of(ctx).pop(const _BatchListChoice(null)),
+              ),
+              for (final name in names)
                 ListTile(
                   dense: true,
-                  leading: const Icon(Icons.inbox_outlined),
-                  title: Text(isEn ? 'Inbox / None' : ungroupedTodoListName),
-                  onTap: () =>
-                      Navigator.of(ctx).pop(const _BatchListChoice(null)),
+                  leading: const Icon(Icons.folder_outlined),
+                  title: Text(_TodoScreenState._templateDisplayName(name)),
+                  onTap: () => Navigator.of(ctx).pop(_BatchListChoice(name)),
                 ),
-                for (final name in names)
-                  ListTile(
-                    dense: true,
-                    leading: const Icon(Icons.folder_outlined),
-                    title: Text(_TodoScreenState._templateDisplayName(name)),
-                    onTap: () =>
-                        Navigator.of(ctx).pop(_BatchListChoice(name)),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
         actions: [
@@ -3617,44 +3572,41 @@ Future<List<String>?> _showBatchTagPickerDialog(
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSt) => AppDialog(
           title: Text(isEn ? 'Assign tags' : '批量添加标签'),
-          content: SizedBox(
-            width: 320,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: inputCtrl,
-                    decoration: InputDecoration(
-                      labelText: isEn
-                          ? 'New tags (comma separated)'
-                          : '输入新标签（逗号或空格分隔）',
-                    ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: inputCtrl,
+                  decoration: InputDecoration(
+                    labelText: isEn
+                        ? 'New tags (comma separated)'
+                        : '输入新标签（逗号或空格分隔）',
                   ),
-                  if (availableTags.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final tag in availableTags)
-                          FilterChip(
-                            label: Text('#$tag'),
-                            selected: selected.contains(tag),
-                            onSelected: (on) => setSt(() {
-                              if (on) {
-                                selected.add(tag);
-                              } else {
-                                selected.remove(tag);
-                              }
-                            }),
-                          ),
-                      ],
-                    ),
-                  ],
+                ),
+                if (availableTags.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final tag in availableTags)
+                        FilterChip(
+                          label: Text('#$tag'),
+                          selected: selected.contains(tag),
+                          onSelected: (on) => setSt(() {
+                            if (on) {
+                              selected.add(tag);
+                            } else {
+                              selected.remove(tag);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
           actions: [
@@ -4405,7 +4357,7 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                       tooltip: TodoBoardUiCopy.moveToTooltip,
                       position: PopupMenuPosition.under,
                       offset: const Offset(0, 4),
-                      shape: _todoPopupMenuShape(context),
+                      constraints: const BoxConstraints(maxHeight: 320),
                       padding: EdgeInsets.zero,
                       icon: Icon(
                         Icons.more_horiz,
@@ -4796,7 +4748,6 @@ class _KanbanSettingsSheetState extends State<_KanbanSettingsSheet> {
     final origin = SettingsActionOrigin(context);
     return AppModalSheet(
       title: TodoBoardUiCopy.kanbanSettingsTitle,
-      subtitle: TodoBoardUiCopy.kanbanSettingsSubtitle,
       actions: [
         FilledButton(
           onPressed: () => _save(origin),
@@ -4814,8 +4765,6 @@ class _KanbanSettingsSheetState extends State<_KanbanSettingsSheet> {
             isSelectionAllowed: () => _canEdit(origin, checkRoute: false),
             decoration: InputDecoration(
               labelText: TodoBoardUiCopy.defaultGroupingLabel,
-              helperText: TodoBoardUiCopy.defaultGroupingHelper,
-              helperMaxLines: 4,
               isDense: true,
             ),
             items: [

@@ -108,7 +108,6 @@ void main() {
             await tester.tap(find.text('Open hidden features'));
             await tester.pumpAndSettle();
             expect(find.byType(BackButton), findsOneWidget);
-            await _expectIntroWords(tester);
             await _capture(tester, captureKey, '$name-top');
             await _showGrid(tester);
             expect(find.byType(MoreApplicationButton), findsNWidgets(5));
@@ -134,7 +133,6 @@ void main() {
             await tester.pumpAndSettle();
             expect(store.mutationCount, writesBeforeLocale);
             expect(find.text(I18n.tr('mine.tile.more_apps')), findsOneWidget);
-            await _expectIntroWords(tester);
             await _showGrid(tester);
             expect(find.byType(MoreApplicationButton), findsNWidgets(5));
             _expectDensity(tester, layout.size.width, layout.scale);
@@ -199,39 +197,6 @@ void main() {
 Finder _button(int tab) => find.byWidgetPredicate(
   (widget) => widget is MoreApplicationButton && widget.app.tab == tab,
 );
-
-Future<void> _expectIntroWords(WidgetTester tester) async {
-  if (I18n.current != AppLocale.en) return;
-  await _revealFromTop(tester, find.text('Hidden features'));
-  for (final copy in [
-    'Hidden features',
-    'Features hidden from the bottom navigation are still available here.',
-  ]) {
-    final label = find.text(copy);
-    expect(label, findsOneWidget);
-    final paragraph = tester.renderObject<RenderParagraph>(label);
-    expect(paragraph.size.width, greaterThan(0));
-    expect(paragraph.didExceedMaxLines, isFalse);
-    expect(
-      paragraph.textScaler.scale(10),
-      MediaQuery.textScalerOf(tester.element(label)).scale(10),
-    );
-    for (final word in RegExp(r'[A-Za-z]+').allMatches(copy)) {
-      expect(
-        paragraph.getBoxesForSelection(
-          TextSelection(baseOffset: word.start, extentOffset: word.end),
-        ),
-        hasLength(1),
-        reason: 'Intro words must remain whole: ${word.group(0)}',
-      );
-    }
-  }
-  tester
-      .state<ScrollableState>(find.byType(Scrollable).first)
-      .position
-      .jumpTo(0);
-  await tester.pumpAndSettle();
-}
 
 Future<void> _revealFromTop(WidgetTester tester, Finder target) async {
   final scrollable = find.byType(Scrollable).first;

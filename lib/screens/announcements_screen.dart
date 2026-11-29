@@ -300,7 +300,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               const SizedBox(height: 12),
               AppSectionHeader(
                 title: I18n.tr('announcement.latest'),
-                subtitle: I18n.tr('announcement.pull_to_refresh'),
                 padding: EdgeInsets.zero,
               ),
               const SizedBox(height: 8),

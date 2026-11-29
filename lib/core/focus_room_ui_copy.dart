@@ -17,8 +17,8 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Strict Focus' : '严格专注';
 
   static String strictFocusSubtitle([AppLocale? locale]) => isEn(locale)
-      ? 'Pausing, skipping, resetting, leaving the app, or opening distracting apps will be recorded.'
-      : '暂停、跳过、重置、离开应用或打开分心 App 会留下中断记录';
+      ? 'Interruptions and distracting apps are recorded.'
+      : '暂停、切出或打开分心应用都会计入中断';
 
   static String strictFocusConfirmTitle(
     FocusPenaltyReason reason, [
@@ -86,8 +86,8 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Accessibility service' : '辅助功能拦截';
 
   static String strictFocusExplanation([AppLocale? locale]) => isEn(locale)
-      ? 'With accessibility enabled, distracting apps opened during strict focus will be pulled back to Duoyi. Without accessibility, usage access still logs distraction penalties.'
-      : '开启辅助功能后，严格专注运行时会把打开的分心 App 拉回多仪；未授权辅助功能时仍会用使用情况访问记录分心 App 惩罚。';
+      ? 'Accessibility pulls you back from distracting apps; usage access logs penalties.'
+      : '开启辅助功能可拉回分心 App；仅使用情况权限时仅记录中断';
 
   static String recentPenaltiesHeader([AppLocale? locale]) =>
       isEn(locale) ? 'Recent penalties' : '最近惩罚';
@@ -98,9 +98,8 @@ class FocusRoomUiCopy {
   static String penaltiesCountSubtitle(int count, [AppLocale? locale]) =>
       isEn(locale) ? '$count records' : '$count 条';
 
-  static String emptyPenaltiesHint([AppLocale? locale]) => isEn(locale)
-      ? 'Complete sessions without interruptions to keep this empty.'
-      : '保持完整专注后这里会继续为空。';
+  static String emptyPenaltiesHint([AppLocale? locale]) =>
+      isEn(locale) ? 'Stay focused to keep this at zero.' : '保持专注，维持零中断';
 
   static String minutesSuffix(int minutes, [AppLocale? locale]) =>
       isEn(locale) ? '$minutes min' : '$minutes 分钟';
@@ -140,8 +139,8 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Select Study Room' : '选择自习室';
 
   static String selectRoomSubtitle([AppLocale? locale]) => isEn(locale)
-      ? 'Completed sessions are credited to the selected room’s weekly ranking'
-      : '完成的专注会计入所选自习室本周排行';
+      ? 'Focus time counts toward this room’s weekly ranking'
+      : '专注时长将计入该房间本周排行';
 
   static String newRoomButton([AppLocale? locale]) =>
       isEn(locale) ? 'New' : '新建';
@@ -175,11 +174,11 @@ class FocusRoomUiCopy {
     AppLocale? locale,
   ]) => activeRoomName == null
       ? (isEn(locale)
-            ? 'Select a room to credit this focus session to its weekly leaderboard'
-            : '选择一个房间后，本轮专注会计入本周排行榜')
+            ? 'Pick a room to join its weekly ranking'
+            : '选择房间，计入本周专注排行')
       : (isEn(locale)
-            ? 'Currently credited to: $activeRoomName'
-            : '当前本轮计入：$activeRoomName');
+            ? 'Credited to: $activeRoomName'
+            : '当前计入：$activeRoomName');
 
   static String enterInviteCodeAction([AppLocale? locale]) =>
       isEn(locale) ? 'Enter invite code' : '输入邀请码';
@@ -220,8 +219,8 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Available Rooms' : '可加入房间';
 
   static String availableRoomsSubtitle([AppLocale? locale]) => isEn(locale)
-      ? 'Tap to join; copy invite code for joined rooms'
-      : '点击加入；已加入房间可复制邀请码';
+      ? 'Tap to join; joined rooms share invite codes'
+      : '点击加入；已加入可复制邀请码';
 
   static String joinedBadge([AppLocale? locale]) =>
       isEn(locale) ? 'Joined' : '已加入';
@@ -246,8 +245,8 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Friends & Global Leaderboard' : '好友与全局排行榜';
 
   static String socialLeaderboardSubtitle([AppLocale? locale]) => isEn(locale)
-      ? 'Ranked by weekly credited focus time; abnormal durations are capped automatically'
-      : '按本周有效专注时长排名，异常时长会自动封顶';
+      ? 'Weekly focus ranking; abnormal durations capped'
+      : '按本周专注时长排名';
 
   static String remoteBadge(FocusLeaderboardScope scope, [AppLocale? locale]) {
     if (scope == FocusLeaderboardScope.friends) {
@@ -365,12 +364,8 @@ class FocusRoomUiCopy {
 
   static String focusFriendsSubtitle(bool remoteActive, [AppLocale? locale]) =>
       remoteActive
-      ? (isEn(locale)
-            ? 'Server friend relations used for friends leaderboard'
-            : '服务端好友关系已用于好友专注榜')
-      : (isEn(locale)
-            ? 'Sign in to sync friends and online status'
-            : '登录后同步好友关系和在线状态');
+      ? (isEn(locale) ? 'Synced from friend list' : '已同步好友排行')
+      : (isEn(locale) ? 'Sign in to sync friends' : '登录后同步好友与在线状态');
 
   static String refreshFriendsTooltip([AppLocale? locale]) =>
       isEn(locale) ? 'Refresh friends' : '刷新好友';
@@ -472,8 +467,8 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Focus Do Not Disturb' : '专注勿扰';
 
   static String focusDndSheetSubtitle([AppLocale? locale]) => isEn(locale)
-      ? 'Temporarily enables system DND during focus; restores original status when paused, finished, or reset.'
-      : '开始专注时临时开启系统勿扰，暂停、结束或重置后恢复原状态';
+      ? 'Enables DND during focus and restores afterward.'
+      : '专注时自动勿扰，结束后恢复';
 
   static String authorizeButton([AppLocale? locale]) =>
       isEn(locale) ? 'Authorize' : '去授权';
@@ -489,12 +484,12 @@ class FocusRoomUiCopy {
       : '需要在系统设置中允许多仪控制勿扰模式';
 
   static String dndSupportedExplanation([AppLocale? locale]) => isEn(locale)
-      ? 'Timer and white noise work without authorization. When granted, DND toggles only while focus is running.'
-      : '未授权时不影响计时和白噪音播放；授权后仅在本轮专注进行中切换系统勿扰。';
+      ? 'Timer and white noise work even without DND permission.'
+      : '未授权仍可计时和播白噪音；授权后仅专注中开启勿扰';
 
   static String dndUnsupportedExplanation([AppLocale? locale]) => isEn(locale)
-      ? 'Current platform does not support controlling DND via Duoyi. Available on Android 6.0+.'
-      : '当前平台不支持通过多仪控制系统勿扰。Android 6.0 及以上可用。';
+      ? 'DND control requires Android 6.0+.'
+      : '当前系统不支持自动勿扰（需 Android 6.0+）';
 
   static String dndTileSubtitle({
     required bool supported,
@@ -565,7 +560,7 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Task name' : '任务名称';
 
   static String taskTagHint([AppLocale? locale]) =>
-      isEn(locale) ? 'Tag (optional, used for statistics)' : '标签（用于专注统计分类，可选）';
+      isEn(locale) ? 'Tag (optional)' : '标签（可选）';
 
   // ---------------------------------------------------------------------------
   // Session Editor (会话编辑)
@@ -574,7 +569,7 @@ class FocusRoomUiCopy {
       isEn(locale) ? 'Edit Focus Session' : '编辑专注会话';
 
   static String editSessionSubtitle([AppLocale? locale]) =>
-      isEn(locale) ? 'Syncs Pomodoro history and time log' : '同步更新番茄钟历史和时间足迹';
+      isEn(locale) ? 'Syncs focus history and time log' : '同步更新番茄记录与时间足迹';
 
   static String taskNameLabel([AppLocale? locale]) =>
       isEn(locale) ? 'Task' : '任务名';

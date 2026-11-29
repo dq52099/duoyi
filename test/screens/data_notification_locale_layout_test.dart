@@ -319,7 +319,6 @@ void main() {
           await tester.pumpAndSettle();
           for (final entry in [
             ('title', NotificationUiCopy.settingsTitle),
-            ('description', NotificationUiCopy.settingsHeroSubtitle),
           ]) {
             final label = find.descendant(
               of: content,

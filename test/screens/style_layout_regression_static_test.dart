@@ -889,11 +889,17 @@ void main() {
       appDatePicker.indexOf('class _SolarDayCell'),
       appDatePicker.indexOf('class _LunarPicker'),
     );
-    expect(solarDayCell, contains('final selectedFill = Color.alphaBlend('));
-    expect(solarDayCell, contains('? selectedFill'));
-    expect(solarDayCell, contains('? cs.onSurface'));
-    expect(solarDayCell, contains('color: cs.primary.withValues(alpha: 0.26)'));
-    expect(solarDayCell, isNot(contains('? cs.onPrimary')));
+    expect(
+      solarDayCell,
+      contains('_pickerActionBackground(cs, isDark: isDark)'),
+    );
+    expect(
+      solarDayCell,
+      contains('appReadableForeground(selectedBg, cs.onPrimary)'),
+    );
+    expect(solarDayCell, contains('? selectedBg'));
+    expect(solarDayCell, contains('? selectedFg'));
+    expect(solarDayCell, contains('width: 0.45'));
     expect(almanac, contains('final selectedFill = Color.alphaBlend('));
     expect(almanac, contains('final selectedText = cs.onSurface'));
     expect(almanac, isNot(contains('? cs.onPrimary')));
@@ -1237,7 +1243,7 @@ void main() {
     final eventSheet = File(
       'lib/widgets/calendar_event_sheet.dart',
     ).readAsStringSync();
-    expect(eventSheet, contains('maxWidth: 860'));
+    expect(eventSheet, contains('maxWidth: 540'));
     expect(eventSheet, contains('scrollable: false'));
     expect(eventSheet, contains('SingleChildScrollView('));
     expect(

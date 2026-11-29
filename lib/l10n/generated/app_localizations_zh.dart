@@ -660,7 +660,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get quickTemplateTitle => '快捷模板';
 
   @override
-  String get quickTemplateSubtitle => '一键套用常用待办或习惯默认值';
+  String get quickTemplateSubtitle => '一键填入常用默认值';
 
   @override
   String get quickTemplateSave => '保存模板';
@@ -786,13 +786,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authRegister => '注册';
 
   @override
-  String get authLoginSubtitlePassword => '使用用户名或邮箱登录享受云同步与公告';
+  String get authLoginSubtitlePassword => '登录后开启云端同步';
 
   @override
   String get authLoginSubtitleEmailCode => '使用已验证邮箱验证码登录';
 
   @override
-  String get authRegisterSubtitle => '创建一个账号开启多端同步';
+  String get authRegisterSubtitle => '注册账号开启云同步';
 
   @override
   String get authMaintenance => '服务正在维护中';
@@ -819,7 +819,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authEmailOptional => '邮箱（可选）';
 
   @override
-  String get authEmailRequiredHelper => '当前站点要求注册时验证邮箱';
+  String get authEmailRequiredHelper => '注册需验证邮箱';
 
   @override
   String get authEmailCode => '邮箱验证码';
@@ -885,7 +885,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authResetAccount => '用户名或已绑定邮箱';
 
   @override
-  String get authResetAccountHelper => '验证码会发送到账号已绑定邮箱';
+  String get authResetAccountHelper => '验证码发至绑定邮箱';
 
   @override
   String get authErrorEmailRequired => '请先填写邮箱';
@@ -984,10 +984,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileEmailBinding => '邮箱绑定';
 
   @override
-  String get profileEmailLocalDisplay => '邮箱（仅本地展示，不用于登录或找回）';
+  String get profileEmailLocalDisplay => '邮箱（仅本地）';
 
   @override
-  String get profileEmailCodeHelper => '换绑或验证邮箱时填写';
+  String get profileEmailCodeHelper => '验证码发至绑定邮箱';
 
   @override
   String get profileAvatarUrlOrText => '头像 URL 或文字';
@@ -1026,7 +1026,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileAccountId => '账号';
 
   @override
-  String get profileUsernameLocked => '用户名是账号唯一标识，暂不在资料页修改';
+  String get profileUsernameLocked => '用户名不可修改';
 
   @override
   String get profileAccountSecurity => '账号安全';
@@ -1344,7 +1344,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noteAttachmentDefaultName => '附件';
 
   @override
-  String get noteEditorHint => '写点什么，支持 Markdown、清单和附件...';
+  String get noteEditorHint => '记点什么...';
 
   @override
   String get noteToolbarHeading => '标题';
@@ -1473,7 +1473,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get announcementCenter => '公告中心';
 
   @override
-  String get announcementSubtitle => '系统通知、维护说明和版本更新会先出现在这里';
+  String get announcementSubtitle => '系统通知与版本更新';
 
   @override
   String get announcementLatest => '最新公告';
@@ -1611,8 +1611,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get exportHeroTitle => '日历导出';
 
   @override
-  String get exportHeroSubtitle =>
-      '生成一份 iCalendar 文件，可粘贴到系统日历、Google Calendar 或 Outlook。';
+  String get exportHeroSubtitle => '导出为通用 .ics 日历文件';
 
   @override
   String get exportRangeTitle => '导出范围';
@@ -1672,13 +1671,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockHeroTitle => '本机 PIN 锁';
 
   @override
-  String get appLockHeroSubtitle => '用于保护本地数据，切回应用或重新启动时需要验证';
+  String get appLockHeroSubtitle => '启动或切回应用时验证 PIN';
 
   @override
   String get appLockSectionStatus => '锁定状态';
 
   @override
-  String get appLockSectionStatusSubtitle => '启用后会在启动或切回前台时要求 PIN';
+  String get appLockSectionStatusSubtitle => '启动或切回前台时要求输入 PIN';
 
   @override
   String get appLockEnable => '启用应用锁';
@@ -1687,7 +1686,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockEnabled => '当前已启用';
 
   @override
-  String get appLockDisabledSubtitle => '关闭后不会再要求 PIN';
+  String get appLockDisabledSubtitle => '关闭后不再验证 PIN';
 
   @override
   String get appLockChangePin => '更换 PIN';
@@ -1726,7 +1725,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appLockLockNowSubtitle => '立刻切回输入 PIN';
 
   @override
-  String get appLockTip => '提示：应用锁仅作用于本机，云端数据不受影响；忘记 PIN 只能清应用数据找回。';
+  String get appLockTip => '仅锁定本机数据，忘记 PIN 需重置应用恢复。';
 
   @override
   String get appLockDialogSetPin => '设置 PIN (4-8 位数字)';
@@ -1837,7 +1836,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todaySuggestions => '今日建议';
 
   @override
-  String get todaySuggestionsSubtitle => '根据截止时间、优先级和四象限自动推荐';
+  String get todaySuggestionsSubtitle => '智能推荐';
 
   @override
   String get todayAddedPrefix => '已加入今日：';
@@ -1873,7 +1872,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todayActiveGoals => '进行中的目标';
 
   @override
-  String get todayGoalCreateSubtitle => '从今日页直接创建，不必进入目标管理';
+  String get todayGoalCreateSubtitle => '快速创建目标';
 
   @override
   String get todayView => '查看';
@@ -2047,7 +2046,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get countdownEditorEditTitle => '编辑倒数日';
 
   @override
-  String get countdownEditorSubtitle => '分类、到期日和提醒会同步到日历';
+  String get countdownEditorSubtitle => '日期与提醒将同步至日历';
 
   @override
   String get countdownFieldTitle => '事件名称';
@@ -2372,7 +2371,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get courseFieldFirstSessionTime => '第一节开始时间';
 
   @override
-  String get courseFieldFirstSessionTimeSubtitle => '课程表将按这个时间推算后续节次';
+  String get courseFieldFirstSessionTimeSubtitle => '用于推算后续节次';
 
   @override
   String get courseFieldBreakMinutes => '课间分钟数';
@@ -2750,10 +2749,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get habitActiveWeekdays => '生效星期';
 
   @override
-  String get habitActiveWeekdaysHint => '勾选习惯在哪些天生效，未勾选的日子不计入统计';
+  String get habitActiveWeekdaysHint => '未选日期不计入统计';
 
   @override
-  String get habitActiveWeekdaysReminderHint => '每周提醒日与生效星期相互独立，保存后互不改动';
+  String get habitActiveWeekdaysReminderHint => '与提醒日互不影响';
 
   @override
   String get syncStatusTitle => '云同步';
@@ -2792,7 +2791,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get todayNoDueDate => '无截止日期';
 
   @override
-  String get todayTodosEmpty => '今天暂无待办，点击查看或添加任务';
+  String get todayTodosEmpty => '今天暂无待办';
 
   @override
   String get todoStatusOverdue => '逾期';
@@ -2963,7 +2962,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineTileNotificationSettings => '通知设置';
 
   @override
-  String get mineTileNotificationSettingsSubtitle => '提醒时间、权限、铃声、已注册提醒和记录保留';
+  String get mineTileNotificationSettingsSubtitle => '权限、铃声与通知记录';
 
   @override
   String get mineTileAdmin => '管理员后台';
@@ -2981,8 +2980,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineLogoutConfirmTitle => '退出登录？';
 
   @override
-  String get mineLogoutConfirmContent =>
-      '退出后会清空本机账号数据（时光币、主题、习惯、待办等本地缓存），重新登录后再从当前账号同步。';
+  String get mineLogoutConfirmContent => '退出将清空本机缓存数据，重新登录后恢复同步。';
 
   @override
   String get mineLogoutDone => '已退出登录，本机账号数据已清理';
@@ -3098,8 +3096,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mineAiAssistant => 'AI 助手';
 
   @override
-  String get mineAiAssistantDisabledMessage =>
-      '管理员后台配置 AI 后，这里会显示周回顾、任务拆解和建议生成入口。';
+  String get mineAiAssistantDisabledMessage => '管理员启用 AI 后，可在此使用周回顾与任务拆解。';
 
   @override
   String get mineAiReviewTitle => 'AI 每周回顾';
@@ -3276,16 +3273,16 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiScheduleAiDisabledTitle => 'AI 未启用';
 
   @override
-  String get aiScheduleAiDisabledMessage => '将使用本地时间解析生成草稿，仍可确认创建日程或待办。';
+  String get aiScheduleAiDisabledMessage => '当前使用本地解析生成草稿，仍可创建。';
 
   @override
   String get aiScheduleInputTitle => '输入安排';
 
   @override
-  String get aiScheduleInputSubtitle => '例如：明天下午 3 点和产品开会，提前提醒我';
+  String get aiScheduleInputSubtitle => '例：明天下午 3 点开会并提醒我';
 
   @override
-  String get aiScheduleInputHint => '输入自然语言安排、待办或提醒';
+  String get aiScheduleInputHint => '输入安排、待办或提醒';
 
   @override
   String get aiScheduleEmptyInput => '请输入要创建的日程或待办内容';
@@ -3303,11 +3300,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiScheduleDraftTitle => '已生成确认草稿';
 
   @override
-  String get aiScheduleDraftAiMessage => '请核对类型、标题、时间和提醒设置。';
+  String get aiScheduleDraftAiMessage => '请核对时间与提醒后创建。';
 
   @override
-  String get aiScheduleDraftFallbackMessage =>
-      '当前不是完整 AI 识别结果，请确认本地兜底草稿无误后再写入。';
+  String get aiScheduleDraftFallbackMessage => '已用本地解析生成草稿，请核对后保存。';
 
   @override
   String get aiScheduleWarningAiIncomplete => 'AI 识别结果不完整';
@@ -3316,7 +3312,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiScheduleWarningLocalFallback => 'AI 识别未完成';
 
   @override
-  String get aiScheduleWarningAppendix => '请核对下方本地草稿后再确认创建。';
+  String get aiScheduleWarningAppendix => '请核对下方本地草稿。';
 
   @override
   String get aiScheduleConfirmCardTitle => '确认创建内容';
@@ -3440,13 +3436,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiScheduleCalendarReminderTitle => '日程提醒';
 
   @override
-  String get aiScheduleSourceAi => 'AI 已识别输入内容，请确认无误后创建';
+  String get aiScheduleSourceAi => 'AI 已识别，请核对后创建';
 
   @override
   String get aiScheduleSourceAiWithLocalFallback => 'AI 返回不完整，已用本地解析补全';
 
   @override
-  String get aiScheduleSourceLocalParser => '当前使用本地解析结果，请确认时间和类型';
+  String get aiScheduleSourceLocalParser => '本地解析结果，请确认';
 
   @override
   String get aiScheduleWarningReminderNotice => '提醒提示';
@@ -3455,22 +3451,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get aiScheduleWarningNotice => '提示';
 
   @override
-  String get aiScheduleWarningUnavailable => 'AI 服务暂不可用，已准备本地兜底草稿。';
+  String get aiScheduleWarningUnavailable => 'AI 暂不可用，已转为本地草稿。';
 
   @override
-  String get aiScheduleWarningNoUsableDraft => 'AI 未返回可用草稿，已准备本地兜底草稿。';
+  String get aiScheduleWarningNoUsableDraft => 'AI 未生成草稿，已转为本地草稿。';
 
   @override
-  String get aiScheduleWarningInvalidResponse => 'AI 返回内容无法读取，已准备本地兜底草稿。';
+  String get aiScheduleWarningInvalidResponse => 'AI 响应异常，已转为本地草稿。';
 
   @override
   String get aiScheduleWarningMissingReminderTime => '未识别到具体提醒时间，提醒已关闭。';
 
   @override
-  String get aiScheduleWarningReviewDraft => '请核对草稿内容后再确认创建。';
+  String get aiScheduleWarningReviewDraft => '请核对草稿后创建。';
 
   @override
-  String get aiScheduleWarningGenericFallback => '已准备本地草稿供你核对。';
+  String get aiScheduleWarningGenericFallback => '已准备本地草稿。';
 
   @override
   String get aiScheduleErrorNotEnabled => 'AI 功能未启用，请联系管理员。';
@@ -3497,11 +3493,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetHostSupportMobileTitle => '手机端小组件预览';
 
   @override
-  String get widgetHostSupportIosMessage => '在主屏幕长按空白处，打开小组件图库，搜索“多仪”并添加。';
+  String get widgetHostSupportIosMessage => '长按主屏幕，从小组件图库搜索「多仪」添加。';
 
   @override
-  String get widgetHostSupportMobileMessage =>
-      '这里可以查看小组件样式；添加到主屏幕需使用 Android 或 iOS 版多仪。';
+  String get widgetHostSupportMobileMessage => '可在 Android 或 iOS 版多仪中添加桌面小组件。';
 
   @override
   String get widgetHostAddIosAction => '查看添加步骤';
@@ -3517,36 +3512,33 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get widgetHostHelpIosMessage =>
-      '长按主屏幕空白处，点击“编辑”或“+”，进入小组件图库。搜索“多仪”，选择尺寸后点击“添加小组件”。系统提供小、中、大尺寸；支持的 iPad 还可选择超大尺寸。实际尺寸以系统图库为准。\n\niPhone（iOS 16 及以上）或 iPad（iPadOS 17 及以上）：长按锁定屏幕，点“自定”，再点小组件区域并选择多仪。';
+      '长按主屏幕或锁定屏幕，点「编辑」或「自定」，搜索「多仪」并选择尺寸添加（支持小、中、大及 iPad 超大尺寸）。';
 
   @override
   String get widgetHostHelpMobileMessage =>
-      '本页展示小组件样式预览。要在手机主屏幕使用，请安装并打开 Android 或 iOS 版多仪。Android 可从 App 内添加，或长按主屏幕空白处选择小组件；iOS 请从主屏幕的小组件图库搜索“多仪”并添加。';
+      '当前仅预览样式；请打开 Android 或 iOS 版多仪添加到桌面。';
 
   @override
-  String get widgetHostTipsIosMessage =>
-      '实际尺寸在系统小组件图库中选择。小组件显示最近同步的内容；若内容较旧，打开多仪后刷新。';
+  String get widgetHostTipsIosMessage => '尺寸可在系统小组件图库切换；若内容未更新，打开多仪即可刷新。';
 
   @override
-  String get widgetHostTipsPreviewMessage =>
-      '这里的预览不等同于已添加的桌面小组件。实际添加与使用需在 Android 或 iOS 手机端完成。';
+  String get widgetHostTipsPreviewMessage => '此为样式预览，实际添加请在 Android 或 iOS 端操作。';
 
   @override
-  String get widgetTipsBannerMessage =>
-      '紧凑版和详细版为固定尺寸；标准版在桌面支持时可长按调整大小。要更换尺寸版本，请移除后重新添加。添加时需在系统弹窗中确认；若未出现弹窗，请检查多仪的桌面小组件权限。';
+  String get widgetTipsBannerMessage => '紧凑/详细为固定尺寸，标准版按桌面支持缩放；更换请移除后重新添加。';
 
   @override
-  String get widgetHostStyleCompactDescription => '紧凑样式，突出核心信息。';
+  String get widgetHostStyleCompactDescription => '紧凑样式，突出核心信息';
 
   @override
-  String get widgetHostStyleDetailedDescription => '详细样式，展示更多内容。';
+  String get widgetHostStyleDetailedDescription => '详细样式，展示更多内容';
 
   @override
-  String get widgetHostStyleStandardDescription => '标准样式，平衡信息与留白。';
+  String get widgetHostStyleStandardDescription => '标准样式，信息与留白均衡';
 
   @override
   String widgetHostStyleDescriptionIos(String description) {
-    return '$description 实际尺寸在系统图库中选择。';
+    return '$description（尺寸以系统图库为准）';
   }
 
   @override
@@ -3635,14 +3627,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetDisplayModeStandardLabel => '标准';
 
   @override
-  String get widgetDisplayModeCompactDescription => '紧凑版，固定尺寸，突出核心信息';
+  String get widgetDisplayModeCompactDescription => '固定尺寸，突出核心信息';
 
   @override
-  String get widgetDisplayModeDetailedDescription => '详细版，固定尺寸，内容随可用空间调整';
+  String get widgetDisplayModeDetailedDescription => '固定尺寸，展示完整内容';
 
   @override
-  String get widgetDisplayModeStandardDescription =>
-      '标准版，内容随可用空间调整；桌面支持时可长按调整大小';
+  String get widgetDisplayModeStandardDescription => '自适应空间，部分桌面可调尺寸';
 
   @override
   String get widgetStyleSyncFailed => '桌面小组件样式同步失败，请重试';
@@ -3660,13 +3651,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetPinSupportCheckingTitle => '正在检查桌面小组件支持';
 
   @override
-  String get widgetPinSupportCheckingMessage => '正在检测当前桌面是否支持直接添加小组件。';
+  String get widgetPinSupportCheckingMessage => '正在检测桌面添加支持…';
 
   @override
   String get widgetPinSupportSupportedTitle => '当前桌面支持应用内添加';
 
   @override
-  String get widgetPinSupportSupportedMessage => '可从 App 添加到桌面，请在系统弹窗中确认。';
+  String get widgetPinSupportSupportedMessage => '点击即可添加到桌面，请在系统弹窗中确认。';
 
   @override
   String get widgetPinSupportUnsupportedPlatformTitle => '当前平台不支持应用内添加';
@@ -3688,26 +3679,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get widgetPinSupportUnsupportedPlatformMessage =>
-      '请在 Android 手机上通过系统小组件列表添加多仪。';
+      '请在 Android 手机通过系统小组件列表添加。';
 
   @override
   String get widgetPinSupportUnsupportedLauncherMessage =>
-      '当前桌面启动器未开放应用内添加，请从系统小组件列表选择添加。';
+      '当前桌面不支持应用内添加，请从系统小组件列表添加。';
 
   @override
   String get widgetPinSupportPermissionDeniedMessage =>
-      '系统未允许多仪添加桌面小组件，请在系统设置中开启权限后重试。';
+      '未获得添加权限，请开启桌面小组件权限后重试。';
 
   @override
   String get widgetPinSupportConfirmationBlockedMessage =>
-      '桌面确认弹窗可能被拦截，请检查后台弹窗或悬浮窗权限后重试。';
+      '确认弹窗可能被拦截，请检查悬浮窗或后台弹窗权限。';
 
   @override
   String get widgetPinSupportInvalidKindMessage => '请更新应用后重试。';
 
   @override
-  String get widgetPinSupportFallbackMessage =>
-      '若未弹出确认框，请打开系统设置检查桌面小组件与后台弹窗权限，或从系统小组件列表添加。';
+  String get widgetPinSupportFallbackMessage => '若未弹窗，请检查桌面权限或从系统小组件列表添加。';
 
   @override
   String get widgetActionAppSettings => '应用设置';
@@ -3722,61 +3712,57 @@ class AppLocalizationsZh extends AppLocalizations {
   String get widgetActionGotIt => '知道了';
 
   @override
-  String get widgetPinHelpUnsupportedMessage =>
-      '当前桌面不支持应用内直接添加小组件。请长按桌面空白处，从系统小组件列表添加。';
+  String get widgetPinHelpUnsupportedMessage => '当前桌面不支持直接添加，请长按桌面从系统小组件列表添加。';
 
   @override
   String get widgetPinHelpUnsupportedPlatformMessage =>
-      '当前平台不支持直接添加 Android 桌面小组件。请在 Android 手机上从系统小组件列表添加多仪。';
+      '仅 Android 支持添加；请在手机系统小组件列表选择多仪。';
 
   @override
   String get widgetPinHelpUnsupportedLauncherMessage =>
-      '当前桌面启动器未开放应用内添加，请长按桌面空白处从系统小组件列表添加。';
+      '当前桌面未开放应用内添加，请长按桌面空白处添加。';
 
   @override
   String get widgetPinHelpPermissionDeniedMessage =>
-      '系统未允许多仪添加桌面小组件。请在系统设置中开启权限后重试，或从系统小组件列表添加。';
+      '请在系统设置开启小组件权限后重试，或从桌面小组件列表添加。';
 
   @override
   String get widgetPinHelpConfirmationBlockedMessage =>
-      '系统确认弹窗可能被拦截，请检查后台弹窗或悬浮窗权限后重试。';
+      '确认弹窗可能被拦截，请开启后台弹窗/悬浮窗权限后重试。';
 
   @override
-  String get widgetPinHelpInvalidKindMessage => '当前小组件类型暂不支持添加，请更新应用后重试。';
+  String get widgetPinHelpInvalidKindMessage => '暂不支持该小组件，请更新应用后重试。';
 
   @override
-  String get widgetPinHelpUnavailableMessage =>
-      '无法发起添加请求，请检查桌面权限后重试，或从系统小组件列表添加。';
+  String get widgetPinHelpUnavailableMessage => '暂时无法发起添加，请检查权限后重试或从桌面添加。';
 
   @override
-  String get widgetPinHelpRequestedMessage => '已发起添加请求，请在桌面系统弹窗中确认。';
+  String get widgetPinHelpRequestedMessage => '已发起添加，请在系统弹窗中确认。';
 
   @override
   String get widgetPinConfirmationInvalidWidgetIdTitle => '添加未完成';
 
   @override
   String get widgetPinConfirmationInvalidWidgetIdMessage =>
-      '桌面未成功创建小组件，请重试或从系统小组件列表添加。';
+      '未能创建小组件，请重试或从桌面列表添加。';
 
   @override
   String get widgetPinConfirmationTimeoutTitle => '等待桌面确认';
 
   @override
-  String get widgetPinConfirmationTimeoutMessage =>
-      '已发起添加请求，但尚未收到系统确认。请查看桌面是否有确认弹窗，或在系统设置中检查权限。';
+  String get widgetPinConfirmationTimeoutMessage => '未收到桌面确认，请查看桌面弹窗或检查权限。';
 
   @override
   String get widgetPinConfirmationUnavailableTitle => '添加异常';
 
   @override
-  String get widgetPinConfirmationUnavailableMessage =>
-      '桌面未返回添加结果。请重试或从系统小组件列表添加。';
+  String get widgetPinConfirmationUnavailableMessage => '桌面未返回结果，请重试或从桌面列表添加。';
 
   @override
   String get widgetPinConfirmationSuccessTitle => '已添加';
 
   @override
-  String get widgetPinConfirmationSuccessMessage => '桌面小组件已添加。';
+  String get widgetPinConfirmationSuccessMessage => '已添加到桌面。';
 
   @override
   String get widgetCheckingDesktopSupport => '正在检查桌面支持';
@@ -3831,10 +3817,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get widgetDesktopWebMessage =>
-      '桌面小组件依赖 Android 或 iOS 系统；电脑网页版默认隐藏小组件入口，保留月历预览和日历入口。';
+      '电脑网页版默认展示月历；桌面小组件请在 Android 或 iOS 端添加。';
 
   @override
-  String get widgetDesktopWebTileSubtitle => '电脑网页版默认展示日历，不显示添加桌面小组件按钮';
+  String get widgetDesktopWebTileSubtitle => '电脑网页版默认显示日历，不提供添加桌面小组件';
 
   @override
   String get widgetDesktopWebOpenCalendar => '打开日历';

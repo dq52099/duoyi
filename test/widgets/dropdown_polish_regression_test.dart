@@ -293,20 +293,29 @@ void main() {
   );
 
   testWidgets(
-    'AppSurfaceStyle.ios and EmptyState use consistent 0.5px hairline borders',
+    'AppSurfaceStyle.ios cards stay borderless while EmptyState uses 0.5px hairline borders',
     (tester) async {
       final iosBorder = AppSurfaceStyle.ios.cardBorder!;
-      expect(iosBorder.top.width, 0.5);
-      expect(iosBorder.top.color, const Color(0xFFD6DDE8));
+      expect(iosBorder, const Border());
+      expect(iosBorder.top.width, 0.0);
 
+      final glassBorder = AppSurfaceStyle.liquidGlass.cardBorder!;
+      expect(glassBorder.top.width, 0.55);
+
+      final defaultTheme = AppBrands.defaultBrand.theme;
       final cardShape =
-          AppBrands.defaultBrand.theme.cardTheme.shape! as RoundedRectangleBorder;
-      expect(cardShape.side.width, 0.5);
-      expect(cardShape.side.color, iosBorder.top.color);
+          defaultTheme.cardTheme.shape! as RoundedRectangleBorder;
+      expect(cardShape.side, iosBorder.top);
+      expect(cardShape.side.width, 0.0);
+
+      final expectedEmptyBorder = Border.all(
+        color: defaultTheme.colorScheme.outlineVariant.withValues(alpha: 0.24),
+        width: 0.5,
+      );
 
       await tester.pumpWidget(
         MaterialApp(
-          theme: AppBrands.defaultBrand.theme,
+          theme: defaultTheme,
           home: const Scaffold(
             body: Column(
               children: [
@@ -339,7 +348,7 @@ void main() {
             .first,
       );
       final standaloneDecoration = cardInk.decoration! as BoxDecoration;
-      expect(standaloneDecoration.border, iosBorder);
+      expect(standaloneDecoration.border, expectedEmptyBorder);
       expect(
         standaloneDecoration.borderRadius,
         BorderRadius.circular(DesignTokens.radiusCardIos),
@@ -353,16 +362,12 @@ void main() {
                 w is Container &&
                 w.decoration is BoxDecoration &&
                 (w.decoration! as BoxDecoration).color ==
-                    AppBrands
-                        .defaultBrand
-                        .theme
-                        .colorScheme
-                        .surfaceContainerLow,
+                    defaultTheme.colorScheme.surfaceContainerLow,
           ),
         ),
       );
       final embeddedDecoration = embeddedContainer.decoration! as BoxDecoration;
-      expect(embeddedDecoration.border, iosBorder);
+      expect(embeddedDecoration.border, expectedEmptyBorder);
       expect(
         embeddedDecoration.borderRadius,
         BorderRadius.circular(DesignTokens.radiusCardIos),

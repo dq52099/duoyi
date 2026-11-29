@@ -535,7 +535,6 @@ class _ReminderRuleSheetState extends State<_ReminderRuleSheet> {
       context,
       initialTime: _time,
       titleKey: ReminderEditorUiCopy.timePickerTitleKey,
-      subtitleKey: ReminderEditorUiCopy.timePickerSubtitleKey,
       minuteStep: 5,
     );
     if (!mounted) return;
@@ -551,10 +550,13 @@ class _ReminderRuleSheetState extends State<_ReminderRuleSheet> {
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
       builder: (context, _, _) {
+        final showMethod = widget.allowAlarm && widget.showKindSelector;
         return AppModalSheet(
           title: widget.initial == null
               ? ReminderEditorUiCopy.addReminder
               : ReminderEditorUiCopy.editReminder,
+          maxWidth: 460,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           actions: [
             TextButton(
               onPressed: _cancel,
@@ -566,283 +568,404 @@ class _ReminderRuleSheetState extends State<_ReminderRuleSheet> {
             ),
           ],
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _enabled,
-                title: Text(ReminderEditorUiCopy.enabled),
-                onChanged: (v) {
-                  if (!mounted) return;
-                  if (!_isOriginValid) {
-                    _safeDismissOwnedRoute();
-                    return;
-                  }
-                  setState(() {
-                    _enabled = v;
-                    if (v && _kind == ReminderKind.off) {
-                      _kind = widget.defaultKind == ReminderKind.off
-                          ? ReminderKind.push
-                          : widget.defaultKind;
-                    }
-                  });
-                },
-              ),
-              if (widget.showTypeSelector) ...[
-                AppDropdownField<ReminderRuleType>(
-                  initialValue: _type,
-                  labelText: ReminderEditorUiCopy.reminderType,
-                  isInteractionAllowed: () {
-                    if (!mounted) return false;
-                    if (!_isOriginValid) {
-                      _safeDismissOwnedRoute();
-                      return false;
-                    }
-                    return true;
-                  },
-                  prefixIcon: const Icon(Icons.tune, size: 20),
-                  items: [
-                    for (final type in _availableTypes)
-                      DropdownMenuItem(
-                        value: type,
-                        child: ValueListenableBuilder<AppLocale>(
-                          valueListenable: I18n.localeListenable,
-                          builder: (context, _, _) => Text(_typeLabel(type)),
-                        ),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (!mounted) return;
-                    if (!_isOriginValid) {
-                      _safeDismissOwnedRoute();
-                      return;
-                    }
-                    if (v != null) setState(() => _type = v);
-                  },
-                ),
-                const SizedBox(height: DesignTokens.spaceMd),
-              ],
-              _ReminderTimeField(time: _time, onTap: _pickTime),
-              if (_type == ReminderRuleType.relativeToDue) ...[
-                const SizedBox(height: DesignTokens.spaceSm),
-                Text(
-                  ReminderEditorUiCopy.advanceTime,
-                  style: _labelStyle(context),
-                ),
-                const SizedBox(height: DesignTokens.spaceXs),
-                Wrap(
-                  spacing: DesignTokens.spaceXs,
-                  runSpacing: DesignTokens.spaceXs,
-                  key: const ValueKey('reminder_relative_offset_presets'),
-                  children: ReminderRule.relativeOffsetPresetMinutes.map((
-                    minutes,
-                  ) {
-                    final offset = minutes.abs();
-                    final selected = _offsetMinutes == minutes;
-                    return ChoiceChip(
-                      label: Text(_durationLabel(offset)),
-                      selected: selected,
-                      selectedColor: _selectedControlColor(context),
-                      checkmarkColor: _selectedControlTextColor(context),
-                      labelStyle: _selectedChipLabelStyle(context, selected),
-                      onSelected: (_) {
+              _RuleSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SwitchListTile(
+                      dense: true,
+                      visualDensity: const VisualDensity(vertical: -4),
+                      contentPadding: EdgeInsets.zero,
+                      value: _enabled,
+                      title: Text(ReminderEditorUiCopy.enabled),
+                      onChanged: (v) {
                         if (!mounted) return;
                         if (!_isOriginValid) {
                           _safeDismissOwnedRoute();
                           return;
                         }
-                        setState(() => _offsetMinutes = minutes);
+                        setState(() {
+                          _enabled = v;
+                          if (v && _kind == ReminderKind.off) {
+                            _kind = widget.defaultKind == ReminderKind.off
+                                ? ReminderKind.push
+                                : widget.defaultKind;
+                          }
+                        });
                       },
-                    );
-                  }).toList(),
-                ),
-              ],
-              if (_type == ReminderRuleType.weeklyTime) ...[
-                const SizedBox(height: DesignTokens.spaceSm),
-                Text(ReminderEditorUiCopy.weekly, style: _labelStyle(context)),
-                const SizedBox(height: DesignTokens.spaceXs),
-                Wrap(
-                  spacing: DesignTokens.spaceXs,
-                  runSpacing: DesignTokens.spaceXs,
-                  children: List.generate(7, (i) {
-                    final day = i + 1;
-                    final selected = _weekdays.contains(day);
-                    return FilterChip(
-                      label: Text(_weekdayNames[i]),
-                      selected: selected,
-                      selectedColor: _selectedControlColor(context),
-                      checkmarkColor: _selectedControlTextColor(context),
-                      labelStyle: _selectedChipLabelStyle(context, selected),
-                      showCheckmark: false,
-                      onSelected: (_) {
-                        if (!mounted) return;
-                        if (!_isOriginValid) {
-                          _safeDismissOwnedRoute();
-                          return;
-                        }
-                        final next = {..._weekdays};
-                        if (selected) {
-                          next.remove(day);
-                        } else {
-                          next.add(day);
-                        }
-                        if (next.isEmpty) next.add(day);
-                        setState(() => _weekdays = next.toList()..sort());
-                      },
-                    );
-                  }),
-                ),
-              ],
-              const SizedBox(height: DesignTokens.spaceMd),
-              if (widget.allowAlarm && widget.showKindSelector) ...[
-                Text(
-                  ReminderEditorUiCopy.reminderMethod,
-                  style: _labelStyle(context),
-                ),
-                const SizedBox(height: DesignTokens.spaceXs),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: SegmentedButton<ReminderKind>(
-                    style: _selectedSegmentStyle(context),
-                    segments: [
-                      ButtonSegment(
-                        value: ReminderKind.push,
-                        label: Text(
-                          ReminderEditorUiCopy.ruleKindLabelByName('push'),
-                        ),
-                        icon: const Icon(Icons.notifications_outlined),
+                    ),
+                    if (widget.showTypeSelector) ...[
+                      const SizedBox(height: DesignTokens.spaceXs),
+                      AppDropdownField<ReminderRuleType>(
+                        initialValue: _type,
+                        labelText: ReminderEditorUiCopy.reminderType,
+                        isInteractionAllowed: () {
+                          if (!mounted) return false;
+                          if (!_isOriginValid) {
+                            _safeDismissOwnedRoute();
+                            return false;
+                          }
+                          return true;
+                        },
+                        prefixIcon: const Icon(Icons.tune, size: 20),
+                        items: [
+                          for (final type in _availableTypes)
+                            DropdownMenuItem(
+                              value: type,
+                              child: ValueListenableBuilder<AppLocale>(
+                                valueListenable: I18n.localeListenable,
+                                builder: (context, _, _) =>
+                                    Text(_typeLabel(type)),
+                              ),
+                            ),
+                        ],
+                        onChanged: (v) {
+                          if (!mounted) return;
+                          if (!_isOriginValid) {
+                            _safeDismissOwnedRoute();
+                            return;
+                          }
+                          if (v != null) setState(() => _type = v);
+                        },
                       ),
-                      ButtonSegment(
-                        value: ReminderKind.popup,
-                        label: Text(
-                          ReminderEditorUiCopy.ruleKindLabelByName('popup'),
-                        ),
-                        icon: const Icon(Icons.open_in_new_outlined),
+                      const SizedBox(height: 6),
+                    ],
+                    _ReminderTimeField(time: _time, onTap: _pickTime),
+                    if (_type == ReminderRuleType.relativeToDue) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        ReminderEditorUiCopy.advanceTime,
+                        style: _labelStyle(context),
                       ),
-                      ButtonSegment(
-                        value: ReminderKind.alarm,
-                        label: Text(
-                          ReminderEditorUiCopy.ruleKindLabelByName('alarm'),
-                        ),
-                        icon: const Icon(Icons.alarm_outlined),
-                      ),
-                      ButtonSegment(
-                        value: ReminderKind.off,
-                        label: Text(
-                          ReminderEditorUiCopy.ruleKindLabelByName('off'),
-                        ),
-                        icon: const Icon(Icons.notifications_off_outlined),
+                      const SizedBox(height: DesignTokens.spaceXs),
+                      Wrap(
+                        spacing: DesignTokens.spaceXs,
+                        runSpacing: DesignTokens.spaceXs,
+                        key: const ValueKey('reminder_relative_offset_presets'),
+                        children: ReminderRule.relativeOffsetPresetMinutes.map((
+                          minutes,
+                        ) {
+                          final offset = minutes.abs();
+                          final selected = _offsetMinutes == minutes;
+                          return ChoiceChip(
+                            label: Text(_durationLabel(offset)),
+                            selected: selected,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            selectedColor: _selectedControlColor(context),
+                            checkmarkColor: _selectedControlTextColor(context),
+                            labelStyle: _selectedChipLabelStyle(
+                              context,
+                              selected,
+                            ),
+                            onSelected: (_) {
+                              if (!mounted) return;
+                              if (!_isOriginValid) {
+                                _safeDismissOwnedRoute();
+                                return;
+                              }
+                              setState(() => _offsetMinutes = minutes);
+                            },
+                          );
+                        }).toList(),
                       ),
                     ],
-                    selected: {_kind},
-                    onSelectionChanged: (s) {
-                      if (!mounted) return;
-                      if (!_isOriginValid) {
-                        _safeDismissOwnedRoute();
-                        return;
-                      }
-                      setState(() {
-                        _kind = s.first;
-                        _enabled = _kind != ReminderKind.off;
-                      });
-                    },
-                  ),
+                    if (_type == ReminderRuleType.weeklyTime) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        ReminderEditorUiCopy.weekly,
+                        style: _labelStyle(context),
+                      ),
+                      const SizedBox(height: DesignTokens.spaceXs),
+                      Wrap(
+                        spacing: DesignTokens.spaceXs,
+                        runSpacing: DesignTokens.spaceXs,
+                        children: List.generate(7, (i) {
+                          final day = i + 1;
+                          final selected = _weekdays.contains(day);
+                          return FilterChip(
+                            label: Text(_weekdayNames[i]),
+                            selected: selected,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            selectedColor: _selectedControlColor(context),
+                            checkmarkColor: _selectedControlTextColor(context),
+                            labelStyle: _selectedChipLabelStyle(
+                              context,
+                              selected,
+                            ),
+                            showCheckmark: false,
+                            onSelected: (_) {
+                              if (!mounted) return;
+                              if (!_isOriginValid) {
+                                _safeDismissOwnedRoute();
+                                return;
+                              }
+                              final next = {..._weekdays};
+                              if (selected) {
+                                next.remove(day);
+                              } else {
+                                next.add(day);
+                              }
+                              if (next.isEmpty) next.add(day);
+                              setState(() => _weekdays = next.toList()..sort());
+                            },
+                          );
+                        }),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                value: _vibrate,
-                title: Text(ReminderEditorUiCopy.vibrate),
-                onChanged: (v) {
-                  if (!mounted) return;
-                  if (!_isOriginValid) {
-                    _safeDismissOwnedRoute();
-                    return;
-                  }
-                  setState(() => _vibrate = v);
-                },
               ),
-              if (_kind == ReminderKind.alarm)
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _fullScreen,
-                  title: Text(ReminderEditorUiCopy.fullScreenReminder),
-                  subtitle: Text(
-                    ReminderEditorUiCopy.fullScreenReminderSubtitle,
-                  ),
-                  onChanged: (v) {
-                    if (!mounted) return;
-                    if (!_isOriginValid) {
-                      _safeDismissOwnedRoute();
-                      return;
-                    }
-                    setState(() => _fullScreen = v);
-                  },
+              const SizedBox(height: 6),
+              _RuleSectionCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (showMethod) ...[
+                      Text(
+                        ReminderEditorUiCopy.reminderMethod,
+                        style: _labelStyle(context),
+                      ),
+                      const SizedBox(height: DesignTokens.spaceXs),
+                      Builder(
+                        builder: (context) {
+                          final pushLabel = ReminderEditorUiCopy.ruleKindLabelByName('push');
+                          final popupLabel = ReminderEditorUiCopy.ruleKindLabelByName('popup');
+                          final alarmLabel = ReminderEditorUiCopy.ruleKindLabelByName('alarm');
+                          final offLabel = ReminderEditorUiCopy.ruleKindLabelByName('off');
+                          return SizedBox(
+                            width: double.infinity,
+                            child: SegmentedButton<ReminderKind>(
+                              showSelectedIcon: false,
+                              style: _selectedSegmentStyle(context),
+                              segments: [
+                                ButtonSegment(
+                                  value: ReminderKind.push,
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(pushLabel, maxLines: 1),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.notifications_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                                ButtonSegment(
+                                  value: ReminderKind.popup,
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(popupLabel, maxLines: 1),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.open_in_new_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                                ButtonSegment(
+                                  value: ReminderKind.alarm,
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(alarmLabel, maxLines: 1),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.alarm_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                                ButtonSegment(
+                                  value: ReminderKind.off,
+                                  label: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(offLabel, maxLines: 1),
+                                  ),
+                                  icon: const Icon(
+                                    Icons.notifications_off_outlined,
+                                    size: 16,
+                                  ),
+                                ),
+                              ],
+                              selected: {_kind},
+                              onSelectionChanged: (s) {
+                                if (!mounted) return;
+                                if (!_isOriginValid) {
+                                  _safeDismissOwnedRoute();
+                                  return;
+                                }
+                                setState(() {
+                                  _kind = s.first;
+                                  _enabled = _kind != ReminderKind.off;
+                                });
+                              },
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: DesignTokens.spaceXs),
+                    ],
+                    SwitchListTile(
+                      dense: true,
+                      visualDensity: const VisualDensity(vertical: -4),
+                      contentPadding: EdgeInsets.zero,
+                      value: _vibrate,
+                      title: Text(ReminderEditorUiCopy.vibrate),
+                      onChanged: (v) {
+                        if (!mounted) return;
+                        if (!_isOriginValid) {
+                          _safeDismissOwnedRoute();
+                          return;
+                        }
+                        setState(() => _vibrate = v);
+                      },
+                    ),
+                    if (_kind == ReminderKind.alarm)
+                      SwitchListTile(
+                        dense: true,
+                        visualDensity: const VisualDensity(vertical: -4),
+                        contentPadding: EdgeInsets.zero,
+                        value: _fullScreen,
+                        title: Text(ReminderEditorUiCopy.fullScreenReminder),
+                        onChanged: (v) {
+                          if (!mounted) return;
+                          if (!_isOriginValid) {
+                            _safeDismissOwnedRoute();
+                            return;
+                          }
+                          setState(() => _fullScreen = v);
+                        },
+                      ),
+                  ],
                 ),
+              ),
               if (widget.allowSnooze) ...[
-                const SizedBox(height: DesignTokens.spaceXs),
-                Text(ReminderEditorUiCopy.snooze, style: _labelStyle(context)),
-                const SizedBox(height: DesignTokens.spaceXs),
-                Wrap(
-                  spacing: DesignTokens.spaceXs,
-                  runSpacing: DesignTokens.spaceXs,
-                  key: const ValueKey('reminder_snooze_presets'),
-                  children: [0, 5, 10, 15, 30].map((preset) {
-                    final selected = _snoozeMinutes == preset;
-                    return ChoiceChip(
-                      label: Text(
-                        ReminderEditorUiCopy.snoozePresetLabel(preset),
+                const SizedBox(height: 6),
+                _RuleSectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        ReminderEditorUiCopy.snooze,
+                        style: _labelStyle(context),
                       ),
-                      selected: selected,
-                      selectedColor: _selectedControlColor(context),
-                      checkmarkColor: _selectedControlTextColor(context),
-                      labelStyle: _selectedChipLabelStyle(context, selected),
-                      onSelected: (_) {
-                        if (!mounted) return;
-                        if (!_isOriginValid) {
-                          _safeDismissOwnedRoute();
-                          return;
-                        }
-                        setState(() => _snoozeMinutes = preset);
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: DesignTokens.spaceSm),
-                Text(
-                  ReminderEditorUiCopy.repeatCount,
-                  style: _labelStyle(context),
-                ),
-                const SizedBox(height: DesignTokens.spaceXs),
-                Wrap(
-                  spacing: DesignTokens.spaceXs,
-                  key: const ValueKey('reminder_repeat_count_presets'),
-                  children: [0, 1, 2, 3].map((count) {
-                    final selected = _repeatCount == count;
-                    return ChoiceChip(
-                      label: Text(
-                        ReminderEditorUiCopy.repeatCountPresetLabel(count),
+                      const SizedBox(height: DesignTokens.spaceXs),
+                      Wrap(
+                        spacing: DesignTokens.spaceXs,
+                        runSpacing: DesignTokens.spaceXs,
+                        key: const ValueKey('reminder_snooze_presets'),
+                        children: [0, 5, 10, 15, 30].map((preset) {
+                          final selected = _snoozeMinutes == preset;
+                          return ChoiceChip(
+                            label: Text(
+                              ReminderEditorUiCopy.snoozePresetLabel(preset),
+                            ),
+                            selected: selected,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            selectedColor: _selectedControlColor(context),
+                            checkmarkColor: _selectedControlTextColor(context),
+                            labelStyle: _selectedChipLabelStyle(
+                              context,
+                              selected,
+                            ),
+                            onSelected: (_) {
+                              if (!mounted) return;
+                              if (!_isOriginValid) {
+                                _safeDismissOwnedRoute();
+                                return;
+                              }
+                              setState(() => _snoozeMinutes = preset);
+                            },
+                          );
+                        }).toList(),
                       ),
-                      selected: selected,
-                      selectedColor: _selectedControlColor(context),
-                      checkmarkColor: _selectedControlTextColor(context),
-                      labelStyle: _selectedChipLabelStyle(context, selected),
-                      onSelected: (_) {
-                        if (!mounted) return;
-                        if (!_isOriginValid) {
-                          _safeDismissOwnedRoute();
-                          return;
-                        }
-                        setState(() => _repeatCount = count);
-                      },
-                    );
-                  }).toList(),
+                      const SizedBox(height: 6),
+                      Text(
+                        ReminderEditorUiCopy.repeatCount,
+                        style: _labelStyle(context),
+                      ),
+                      const SizedBox(height: DesignTokens.spaceXs),
+                      Wrap(
+                        spacing: DesignTokens.spaceXs,
+                        runSpacing: DesignTokens.spaceXs,
+                        key: const ValueKey('reminder_repeat_count_presets'),
+                        children: [0, 1, 2, 3].map((count) {
+                          final selected = _repeatCount == count;
+                          return ChoiceChip(
+                            label: Text(
+                              ReminderEditorUiCopy.repeatCountPresetLabel(
+                                count,
+                              ),
+                            ),
+                            selected: selected,
+                            visualDensity: VisualDensity.compact,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            selectedColor: _selectedControlColor(context),
+                            checkmarkColor: _selectedControlTextColor(context),
+                            labelStyle: _selectedChipLabelStyle(
+                              context,
+                              selected,
+                            ),
+                            onSelected: (_) {
+                              if (!mounted) return;
+                              if (!_isOriginValid) {
+                                _safeDismissOwnedRoute();
+                                return;
+                              }
+                              setState(() => _repeatCount = count);
+                            },
+                          );
+                        }).toList(),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ],
           ),
         );
       },
+    );
+  }
+}
+
+class _RuleSectionCard extends StatelessWidget {
+  final Widget child;
+  const _RuleSectionCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final radius =
+        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusCard;
+    return Material(
+      color: Color.alphaBlend(
+        cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.14 : 0.22),
+        cs.surface,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(radius),
+        side: BorderSide(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.28),
+          width: 0.45,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        child: child,
+      ),
     );
   }
 }
@@ -857,8 +980,18 @@ class _ReminderTimeField extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final tileRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControl;
+    final fillColor =
+        theme.inputDecorationTheme.fillColor ??
+        Color.alphaBlend(
+          cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.24 : 0.34),
+          cs.surface,
+        );
     final borderColor = cs.outlineVariant.withValues(
-      alpha: theme.brightness == Brightness.dark ? 0.16 : 0.22,
+      alpha: isDark ? 0.16 : 0.22,
     );
 
     return Semantics(
@@ -870,16 +1003,16 @@ class _ReminderTimeField extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+          borderRadius: BorderRadius.circular(tileRadius),
           onTap: onTap,
           child: Ink(
             decoration: BoxDecoration(
-              color: cs.surface,
-              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+              color: fillColor,
+              borderRadius: BorderRadius.circular(tileRadius),
               border: Border.all(color: borderColor, width: 0.45),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 children: [
                   Icon(Icons.schedule, size: 20, color: cs.onSurfaceVariant),
@@ -903,6 +1036,7 @@ class _ReminderTimeField extends StatelessWidget {
                         maxLines: 1,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: cs.onSurface,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ),
@@ -936,6 +1070,10 @@ ButtonStyle _selectedSegmentStyle(BuildContext context) {
   final selectedBackground = _selectedControlColor(context);
   final selectedForeground = _selectedControlTextColor(context);
   return ButtonStyle(
+    padding: const WidgetStatePropertyAll(
+      EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+    ),
+    minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
     backgroundColor: WidgetStateProperty.resolveWith((states) {
       if (states.contains(WidgetState.selected)) return selectedBackground;
       return null;

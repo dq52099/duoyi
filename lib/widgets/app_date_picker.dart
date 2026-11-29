@@ -370,6 +370,14 @@ class _AppDatePickerSheetState extends State<_AppDatePickerSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final bannerRadius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusMd,
+    );
+    final bannerFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.12 : 0.055),
+      cs.surface,
+    );
     final result = AppDatePickerResult(
       date: _selectedDay,
       mode: _mode,
@@ -378,12 +386,15 @@ class _AppDatePickerSheetState extends State<_AppDatePickerSheet> {
     return AppModalSheet(
       title: _resolveTitle(),
       subtitle: _resolveSubtitle(),
-      actions: [
+      maxWidth: 420,
+      leadingActions: [
         TextButton.icon(
           onPressed: () => _setSolar(DateTime.now()),
           icon: const Icon(Icons.today_outlined, size: 18),
           label: Text(I18n.tr('picker.action.today')),
         ),
+      ],
+      actions: [
         TextButton(
           onPressed: _handleCancel,
           child: Text(I18n.tr('action.cancel')),
@@ -419,78 +430,41 @@ class _AppDatePickerSheetState extends State<_AppDatePickerSheet> {
               _mode = s.first;
             }),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           AnimatedContainer(
             duration: const Duration(milliseconds: 160),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: Color.alphaBlend(
-                cs.primary.withValues(
-                  alpha: theme.brightness == Brightness.dark ? 0.12 : 0.06,
-                ),
-                cs.surface,
-              ),
-              borderRadius: DesignTokens.borderRadiusLg,
+              color: bannerFill,
+              borderRadius: bannerRadius,
               border: Border.all(
-                color: cs.primary.withValues(alpha: 0.16),
+                color: cs.primary.withValues(alpha: isDark ? 0.22 : 0.14),
                 width: 0.45,
               ),
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.12),
-                    borderRadius: DesignTokens.borderRadiusMd,
-                  ),
-                  child: Icon(
-                    _mode == AppDatePickerMode.solar
-                        ? Icons.calendar_month_outlined
-                        : Icons.brightness_2_outlined,
-                    color: cs.primary,
-                    size: 20,
+                Text(
+                  AppDateFormat.date(context, result.date),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.normal,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        AppDateFormat.date(context, result.date),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: cs.onSurface,
-                          fontWeight: FontWeight.normal,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _lunarCandidateUnavailable
-                            ? CalendarUiCopy.unavailable
-                            : result.lunarText,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                const SizedBox(height: 2),
+                Text(
+                  _lunarCandidateUnavailable
+                      ? CalendarUiCopy.unavailable
+                      : result.lunarText,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: cs.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
           ),
-          if (widget.allowIgnoreYear) ...[
-            const SizedBox(height: 8),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _ignoreYear,
-              title: Text(I18n.tr('picker.date.ignore_year')),
-              subtitle: Text(I18n.tr('picker.date.ignore_year_desc')),
-              onChanged: (v) => setState(() => _ignoreYear = v),
-            ),
-          ],
           const SizedBox(height: 12),
           if (_mode == AppDatePickerMode.solar)
             _SolarCalendar(
@@ -513,6 +487,16 @@ class _AppDatePickerSheetState extends State<_AppDatePickerSheet> {
                 style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
               ),
             ),
+          if (widget.allowIgnoreYear) ...[
+            const SizedBox(height: 8),
+            SwitchListTile(
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+              value: _ignoreYear,
+              title: Text(I18n.tr('picker.date.ignore_year')),
+              onChanged: (v) => setState(() => _ignoreYear = v),
+            ),
+          ],
         ],
       ),
     );
@@ -638,7 +622,7 @@ class _SolarCalendarState extends State<_SolarCalendar> {
     final weekdayOrder = CalendarDateNavigation.orderedWeekdays(firstDayOfWeek);
     final leadingBlankCount = (firstOfMonth.weekday - firstDayOfWeek) % 7;
     final calendarFill = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.06 : 0.025),
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.14 : 0.20),
       cs.surface,
     );
     const rows = 6;
@@ -651,7 +635,7 @@ class _SolarCalendarState extends State<_SolarCalendar> {
         .copyWith(fontWeight: FontWeight.normal);
     final textScaler = MediaQuery.textScalerOf(context);
     var minimumColumnWidth = 0.0;
-    var dayHeight = 38.0;
+    var dayHeight = 40.0;
     void measure(
       String label,
       TextStyle style,
@@ -701,7 +685,7 @@ class _SolarCalendarState extends State<_SolarCalendar> {
         color: calendarFill,
         borderRadius: DesignTokens.borderRadiusLg,
         border: Border.all(
-          color: cs.primary.withValues(alpha: 0.16),
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
           width: 0.45,
         ),
       ),
@@ -910,12 +894,10 @@ class _SolarCalendarState extends State<_SolarCalendar> {
     final pageEnd = math.min(_yearPageStart + 11, lastYear);
     final canPrevPage = _yearPageStart > firstYear;
     final canNextPage = pageEnd < lastYear;
-    final selectedFill = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.20 : 0.13),
-      cs.surface,
-    );
+    final selectedFill = _pickerActionBackground(cs, isDark: isDark);
+    final selectedForeground = appReadableForeground(selectedFill, cs.onPrimary);
     final itemFill = cs.surfaceContainerHighest.withValues(
-      alpha: isDark ? 0.22 : 0.36,
+      alpha: isDark ? 0.18 : 0.22,
     );
     final pillRadius = BorderRadius.circular(DesignTokens.radiusSm);
 
@@ -991,24 +973,21 @@ class _SolarCalendarState extends State<_SolarCalendar> {
                             widget.onPageChanged(_clampMonth(y, month.month));
                           },
                           child: Container(
-                            padding: const EdgeInsets.symmetric(vertical: 7),
+                            constraints: const BoxConstraints(minHeight: 44),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
                               color: y == month.year ? selectedFill : itemFill,
                               borderRadius: pillRadius,
-                              border: Border.all(
-                                color: y == month.year
-                                    ? cs.primary.withValues(alpha: 0.34)
-                                    : cs.outlineVariant.withValues(alpha: 0.18),
-                                width: 0.45,
-                              ),
                             ),
                             child: Text(
                               '$y',
                               maxLines: 1,
                               style: TextStyle(
                                 fontSize: 13,
-                                color: cs.onSurface,
+                                color: y == month.year
+                                    ? selectedForeground
+                                    : cs.onSurface,
                                 fontWeight: FontWeight.normal,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
@@ -1058,8 +1037,9 @@ class _SolarCalendarState extends State<_SolarCalendar> {
                                     }
                                   : null,
                               child: Container(
+                                constraints: const BoxConstraints(minHeight: 44),
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 7,
+                                  vertical: 10,
                                 ),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
@@ -1069,23 +1049,19 @@ class _SolarCalendarState extends State<_SolarCalendar> {
                                             ? itemFill
                                             : Colors.transparent),
                                   borderRadius: pillRadius,
-                                  border: Border.all(
-                                    color: isCurrent
-                                        ? cs.primary.withValues(alpha: 0.34)
-                                        : cs.outlineVariant.withValues(
-                                            alpha: enabled ? 0.18 : 0.08,
-                                          ),
-                                    width: 0.45,
-                                  ),
                                 ),
                                 child: Text(
                                   _monthChipLabel(m),
                                   maxLines: 1,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: enabled
-                                        ? cs.onSurface
-                                        : cs.onSurface.withValues(alpha: 0.32),
+                                    color: isCurrent
+                                        ? selectedForeground
+                                        : (enabled
+                                              ? cs.onSurface
+                                              : cs.onSurface.withValues(
+                                                  alpha: 0.32,
+                                                )),
                                     fontWeight: FontWeight.normal,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
@@ -1181,7 +1157,7 @@ class _SolarDayCell extends StatelessWidget {
     final cellDate = cell.date;
     if (cellDate == null) {
       return Padding(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(2.5),
         child: Semantics(
           label: CalendarUiCopy.unavailable,
           enabled: false,
@@ -1198,50 +1174,42 @@ class _SolarDayCell extends StatelessWidget {
     final disabled =
         day.isBefore(_dateOnly(firstDay)) || day.isAfter(_dateOnly(lastDay));
     final isEnabledCurrentMonth = !disabled && cell.inCurrentMonth;
-    final currentMonthFill = Color.alphaBlend(
-      cs.primary.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.10 : 0.07,
-      ),
+    final isDark = theme.brightness == Brightness.dark;
+    final selectedBg = _pickerActionBackground(cs, isDark: isDark);
+    final selectedFg = appReadableForeground(selectedBg, cs.onPrimary);
+    final todayBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
       cs.surface,
     );
-    final todayFill = Color.alphaBlend(
-      cs.primary.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.18 : 0.13,
-      ),
-      cs.surface,
-    );
-    final selectedFill = Color.alphaBlend(
-      cs.primary.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.20 : 0.13,
-      ),
-      cs.surface,
+    final todayFg = appReadableForeground(todayBg, cs.primary);
+    final currentMonthFill = cs.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.18 : 0.22,
     );
     final background = isSelected
-        ? selectedFill
+        ? selectedBg
         : isToday
-        ? todayFill
+        ? todayBg
         : isEnabledCurrentMonth
         ? currentMonthFill
         : Colors.transparent;
     final foreground = disabled
         ? cs.onSurface.withValues(alpha: 0.30)
         : isSelected
-        ? cs.onSurface
+        ? selectedFg
         : isToday
-        ? cs.primary
+        ? todayFg
         : cell.inCurrentMonth
         ? cs.onSurface
-        : cs.onSurfaceVariant.withValues(alpha: 0.36);
-    final border = isSelected
-        ? Border.all(color: cs.primary.withValues(alpha: 0.26), width: 0.45)
-        : isToday
-        ? Border.all(color: cs.primary.withValues(alpha: 0.26), width: 0.45)
-        : isEnabledCurrentMonth
-        ? Border.all(color: cs.primary.withValues(alpha: 0.14), width: 0.45)
+        : cs.onSurfaceVariant.withValues(alpha: 0.38);
+    final border = (!isSelected && isToday)
+        ? Border.all(
+            color: cs.primary.withValues(alpha: isDark ? 0.48 : 0.42),
+            width: 0.45,
+          )
         : null;
 
     return Padding(
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(2.5),
       child: Semantics(
         label: AppDateFormat.date(context, day),
         selected: isSelected,
@@ -1252,15 +1220,15 @@ class _SolarDayCell extends StatelessWidget {
             'solar-day-${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}',
           ),
           color: background,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           child: InkWell(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             onTap: disabled ? null : () => onSelected(day),
             child: Container(
               height: height,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 border: border,
               ),
               child: Text(
@@ -1268,6 +1236,7 @@ class _SolarDayCell extends StatelessWidget {
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: foreground,
                   fontWeight: FontWeight.normal,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -1312,7 +1281,9 @@ class _LunarPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final leapMonth = LunarCalendar.leapMonthOfLunarYear(lunar.year);
     final rawDays = LunarCalendar.daysInLunarMonth(
       lunar.year,
@@ -1330,6 +1301,16 @@ class _LunarPicker extends StatelessWidget {
     final leapLabel = I18n.current == AppLocale.zh
         ? '闰月 · ${LunarCalendar.monthName(leapMonth, isLeap: true)}'
         : '${I18n.tr('picker.lunar.leap_month')} $leapMonth';
+    final containerFill = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.14 : 0.20),
+      cs.surface,
+    );
+    final dividerColor = cs.primary.withValues(alpha: isDark ? 0.28 : 0.20);
+    final headerStyle = theme.textTheme.labelSmall?.copyWith(
+      color: cs.onSurfaceVariant,
+      fontWeight: DesignTokens.fontWeightRegular,
+    );
+    final isZh = I18n.current == AppLocale.zh;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1365,40 +1346,126 @@ class _LunarPicker extends StatelessWidget {
               ),
             ),
           ),
-        Row(
-          children: [
-            Expanded(
-              child: _NumberWheel(
-                value: lunar.year,
-                min: 1900,
-                max: 2099,
-                labelBuilder: _yearLabel,
-                onChanged: (v) => onChanged(year: v),
-              ),
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 10, 8, 8),
+          decoration: BoxDecoration(
+            color: containerFill,
+            borderRadius: DesignTokens.borderRadiusLg,
+            border: Border.all(
+              color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+              width: 0.45,
             ),
-            Expanded(
-              child: _NumberWheel(
-                value: lunar.month,
-                min: 1,
-                max: 12,
-                labelBuilder: (v) =>
-                    _formatMonth(v, isLeap: lunar.isLeapMonth && v == lunar.month),
-                onChanged: (v) => onChanged(
-                  month: v,
-                  isLeapMonth: v == leapMonth ? lunar.isLeapMonth : false,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Center(
+                      child: Text(isZh ? '年' : 'Year', style: headerStyle),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Center(
+                      child: Text(
+                        isZh ? '月' : I18n.tr('picker.lunar.month'),
+                        style: headerStyle,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Center(
+                      child: Text(
+                        isZh ? '日' : I18n.tr('picker.lunar.day'),
+                        style: headerStyle,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              SizedBox(
+                height: 190,
+                child: Stack(
+                  children: [
+                    IgnorePointer(
+                      child: Center(
+                        child: Container(
+                          height: 42,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color: cs.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Divider(
+                                height: 0.5,
+                                thickness: 0.5,
+                                color: dividerColor,
+                              ),
+                              Divider(
+                                height: 0.5,
+                                thickness: 0.5,
+                                color: dividerColor,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: _NumberWheel(
+                            value: lunar.year,
+                            min: 1900,
+                            max: 2099,
+                            labelBuilder: _yearLabel,
+                            onChanged: (v) => onChanged(year: v),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: _NumberWheel(
+                            value: lunar.month,
+                            min: 1,
+                            max: 12,
+                            labelBuilder: (v) => _formatMonth(
+                              v,
+                              isLeap: lunar.isLeapMonth && v == lunar.month,
+                            ),
+                            onChanged: (v) => onChanged(
+                              month: v,
+                              isLeapMonth: v == leapMonth
+                                  ? lunar.isLeapMonth
+                                  : false,
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          flex: 3,
+                          child: _NumberWheel(
+                            value: lunar.day,
+                            min: 1,
+                            max: maxDays,
+                            labelBuilder: _formatDay,
+                            onChanged: (v) => onChanged(day: v),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            ),
-            Expanded(
-              child: _NumberWheel(
-                value: lunar.day,
-                min: 1,
-                max: maxDays,
-                labelBuilder: _formatDay,
-                onChanged: (v) => onChanged(day: v),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -1457,7 +1524,14 @@ class _NumberWheelState extends State<_NumberWheel> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final wheelStyle = (theme.textTheme.bodyLarge ?? const TextStyle(fontSize: 16))
+        .copyWith(
+          color: cs.onSurface,
+          fontWeight: DesignTokens.fontWeightRegular,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        );
     return SizedBox(
       height: 190,
       child: ListWheelScrollView.useDelegate(
@@ -1480,7 +1554,7 @@ class _NumberWheelState extends State<_NumberWheel> {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: cs.onSurface),
+                    style: wheelStyle,
                   ),
                 ),
               ),
@@ -1490,4 +1564,22 @@ class _NumberWheelState extends State<_NumberWheel> {
       ),
     );
   }
+}
+
+Color _pickerActionBackground(ColorScheme cs, {required bool isDark}) {
+  final base = cs.primary;
+  const darkForeground = Color(0xFF111827);
+  if (appContrastRatio(base, Colors.white) >= 4.5 ||
+      appContrastRatio(base, darkForeground) >= 4.5) {
+    return base;
+  }
+  final target = isDark ? Colors.white : darkForeground;
+  for (final amount in const <double>[0.10, 0.16, 0.22, 0.30, 0.38]) {
+    final candidate = Color.lerp(base, target, amount) ?? base;
+    if (appContrastRatio(candidate, Colors.white) >= 4.5 ||
+        appContrastRatio(candidate, darkForeground) >= 4.5) {
+      return candidate;
+    }
+  }
+  return Color.lerp(base, target, isDark ? 0.38 : 0.30) ?? base;
 }

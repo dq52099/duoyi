@@ -83,7 +83,6 @@ void main() {
       source.indexOf('class _AssignmentEditor'),
       source.indexOf('class _TaskCommentsPanel'),
     );
-    expect(assignment, contains('helperMaxLines: 2'));
     // Complete private-task guidance is measured by todo_detail_copy_fit_test.
     expect(assignment, contains('overflow: TextOverflow.ellipsis'));
 

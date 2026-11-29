@@ -84,13 +84,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    expect(find.text('当前没有被隐藏的底部导航功能'), findsOneWidget);
     I18n.setLocale(AppLocale.en);
     await tester.pumpAndSettle();
     expect(find.text('No hidden navigation features'), findsOneWidget);
-    expect(
-      find.text('All features are shown in the bottom navigation'),
-      findsOneWidget,
-    );
     expect(find.byType(MoreApplicationButton), findsNothing);
     expect(tester.takeException(), isNull);
   });

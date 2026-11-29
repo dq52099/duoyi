@@ -158,10 +158,10 @@ class ReminderEditorUiCopy {
   // ---------------------------------------------------------------------------
   static String get recurrenceTitle => isEn ? 'Repeat' : '重复';
   static String get recurrenceSubtitleWithMax => isEn
-      ? 'Set frequency, interval, end date, and max occurrences'
-      : '设置循环频率、间隔、结束日期和重复次数';
+      ? 'Frequency, interval, end date & count'
+      : '频率、间隔、结束日期与次数';
   static String get recurrenceSubtitleWithoutMax =>
-      isEn ? 'Set frequency, interval, and end date' : '设置循环频率、间隔和结束日期';
+      isEn ? 'Frequency, interval & end date' : '频率、间隔与结束日期';
 
   static String recurrenceFrequencyLabel(int frequencyIndex) {
     return switch (frequencyIndex) {
@@ -196,20 +196,19 @@ class ReminderEditorUiCopy {
   }
 
   static String get weeklyDaysLabel => isEn ? 'On days of week' : '每周哪几天';
-  static String get monthlyDayPrefix => isEn ? 'Day of month ' : '每月第几天 ';
-  static String get monthlyDayHint => isEn ? 'Same day' : '留空=同日';
+  static String get monthlyDayPrefix => isEn ? 'Day ' : '每月第';
+  static String get monthlyDayHint => isEn ? 'Same day' : '同日';
   static String get monthlyDaySuffix => isEn ? '' : ' 日';
 
   static String get endDateTileTitle =>
-      isEn ? 'End Date (Optional)' : '结束日期 (可选)';
+      isEn ? 'End date' : '结束日期';
   static String get endDateNever => isEn ? 'Never' : '永不结束';
   static String get clearEndDateTooltip => isEn ? 'Clear end date' : '清除结束日期';
 
   static String get maxOccurrencesLabel =>
-      isEn ? 'Occurrences (Optional)' : '重复次数 (可选)';
-  static String get maxOccurrencesHelper => isEn
-      ? 'Leave empty for unlimited; e.g. 10 for 10 times'
-      : '留空表示不限次数；例如 10 表示共 10 次';
+      isEn ? 'Repeat count' : '重复次数';
+  static String get maxOccurrencesHelper =>
+      isEn ? 'Unlimited' : '不限';
   static String get clearMaxOccurrencesTooltip =>
       isEn ? 'Clear occurrences' : '清除重复次数';
 

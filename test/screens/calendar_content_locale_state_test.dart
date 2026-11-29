@@ -710,10 +710,6 @@ void main() {
         _headerText(I18n.tr('calendar.content.date_picker_title')),
         findsOneWidget,
       );
-      expect(
-        _headerText(I18n.tr('calendar.content.date_picker_subtitle')),
-        findsOneWidget,
-      );
       final dateChoice = find.byKey(const ValueKey('solar-day-2021-02-08'));
       await tester.ensureVisible(dateChoice);
       await tester.tap(dateChoice);

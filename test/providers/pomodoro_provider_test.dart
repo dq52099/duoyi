@@ -196,7 +196,6 @@ void main() {
     expect(screen, contains('ChoiceChip('));
     expect(screen, contains('.setFocusSoundVolume(value)'));
     final copy = File('lib/core/focus_room_ui_copy.dart').readAsStringSync();
-    expect(screen, contains('FocusRoomUiCopy.soundPreviewHint(locale)'));
     expect(screen, contains('FocusRoomUiCopy.soundVolumePreviewFailed('));
     expect(screen, contains('FocusRoomUiCopy.previewAudioTooltip(locale)'));
     expect(screen, contains('final VoidCallback? onPreview;'));
