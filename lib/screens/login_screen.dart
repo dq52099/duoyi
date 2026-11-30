@@ -761,12 +761,15 @@ class _LoginScreenState extends State<LoginScreen> {
               final horizontalPadding = constraints.maxWidth < 480
                   ? 20.0
                   : 24.0;
+              final cardHorizontalPadding = constraints.maxWidth < 360
+                  ? 16.0
+                  : 18.0;
               final availableCardWidth =
                   math.min(
                     constraints.maxWidth - horizontalPadding * 2,
                     _loginContentMaxWidth,
                   ) -
-                  32.0;
+                  cardHorizontalPadding * 2;
               return ListView(
                 padding: EdgeInsets.fromLTRB(
                   horizontalPadding,
@@ -782,7 +785,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         maxWidth: _loginContentMaxWidth,
                       ),
                       child: AppSurfaceCard(
-                        padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+                        padding: EdgeInsets.fromLTRB(
+                          cardHorizontalPadding,
+                          18,
+                          cardHorizontalPadding,
+                          14,
+                        ),
                         borderRadius: BorderRadius.circular(8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
