@@ -236,14 +236,14 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
 
     if (review.metrics.isNotEmpty) {
       sections.add(
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final metric in review.metrics)
+            for (var i = 0; i < review.metrics.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
               _ParsedMetricChip(
-                metric: metric,
-                accent: switch (metric.kind) {
+                metric: review.metrics[i],
+                accent: switch (review.metrics[i].kind) {
                   _MetricKind.todos => cs.primary,
                   _MetricKind.focus => DesignTokens.defaultError,
                   _MetricKind.habits => cs.tertiary,
@@ -253,6 +253,7 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
                 isDark: isDark,
                 cs: cs,
               ),
+            ],
           ],
         ),
       );
@@ -486,6 +487,7 @@ class _ParsedMetricChip extends StatelessWidget {
     };
 
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
         color: tint,

@@ -1369,39 +1369,40 @@ class _ProfileMetricChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
-    final chipBackground = cs.primaryContainer.withValues(alpha: 0.52);
-    final Color foreground;
-    if (surfaceStyle != null) {
-      final cardFill = surfaceStyle.cardFillColor ?? cs.surface;
-      final cardBackground = Color.alphaBlend(
-        cardFill,
-        Color.alphaBlend(theme.scaffoldBackgroundColor, cs.surface),
-      );
-      final compositedBackground = Color.alphaBlend(
-        chipBackground,
-        cardBackground,
-      );
-      foreground = appReadableForeground(
-        compositedBackground,
-        cs.onPrimaryContainer,
-      );
-    } else {
-      foreground = cs.onPrimaryContainer;
-    }
+    final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
+    final cardBackground = Color.alphaBlend(
+      cardFill,
+      Color.alphaBlend(theme.scaffoldBackgroundColor, cs.surface),
+    );
+    final chipTint = cs.primary.withValues(alpha: isDark ? 0.16 : 0.085);
+    final compositedBackground = Color.alphaBlend(chipTint, cardBackground);
+    final foreground = appReadableForeground(
+      compositedBackground,
+      cs.onSurface,
+    );
+    final iconForeground = appReadableForeground(
+      compositedBackground,
+      cs.primary,
+    );
     return Semantics(
       label: '$label $value',
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
-          color: chipBackground,
+          color: chipTint,
           borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: cs.primary.withValues(alpha: isDark ? 0.26 : 0.15),
+            width: 0.45,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Icon(icon, size: 13, color: foreground),
+            Icon(icon, size: 13, color: iconForeground),
             const SizedBox(width: 4),
             Flexible(
               child: Text(
@@ -2239,6 +2240,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                     Wrap(
                       spacing: 8,
                       runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         const AccountStatusChip(
                           status: AccountDisplayStatus.loggedIn,

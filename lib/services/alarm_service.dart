@@ -84,6 +84,11 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
     _initialized = initialized;
   }
 
+  @visibleForTesting
+  static bool? debugIsWebOverride;
+
+  static bool get _isWeb => kIsWeb || (debugIsWebOverride ?? false);
+
   /// The plugin factory shares its process instance with LocalNotifications.
   final FlutterLocalNotificationsPlugin _plugin;
 
@@ -516,6 +521,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
 
   /// 初始化插件与通道；幂等。
   Future<void> init() async {
+    if (_isWeb) return;
     if (_initialized) return;
     final inFlight = _initFuture;
     if (inFlight != null) {
@@ -569,6 +575,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
   }
 
   Future<void> initForLaunchPayload() async {
+    if (_isWeb) return;
     if (_initialized || (_pluginInitialized && _launchPayloadProbed)) return;
     await _ensurePluginInitialized();
     await _probeLaunchPayload();
@@ -648,7 +655,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
   }
 
   bool get _isAndroid {
-    if (kIsWeb) return false;
+    if (_isWeb) return false;
     try {
       return Platform.isAndroid;
     } catch (_) {
@@ -681,6 +688,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
     int repeatCount = 0,
     AppLocale? locale,
   }) async {
+    if (_isWeb) return;
     final generation = AccountLocalDataCleaner.accountDataGeneration;
     final nativeLocale = locale ?? I18n.current;
     if (!_initialized) await init();
@@ -1002,6 +1010,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
     String body = '如果你看到弹屏、听到声音并有震动，强提醒通道正常。',
     String payload = 'duoyi://alarm-test',
   }) async {
+    if (_isWeb) return;
     final generation = AccountLocalDataCleaner.accountDataGeneration;
     final nativeLocale = I18n.current;
     if (!_initialized) await init();
@@ -1101,6 +1110,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
     int repeatCount = 0,
     AppLocale? locale,
   }) async {
+    if (_isWeb) return;
     final generation = AccountLocalDataCleaner.accountDataGeneration;
     final nativeLocale = locale ?? I18n.current;
     if (!_initialized) await init();
@@ -1403,6 +1413,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
 
   @override
   Future<void> cancel(int id) async {
+    if (_isWeb) return;
     if (!_initialized) await init();
     final failures = <Object>[];
     var skipPluginCancel = false;
@@ -1433,6 +1444,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
   }
 
   Future<void> cancelAll() async {
+    if (_isWeb) return;
     final failures = <Object>[];
     try {
       if (!_initialized) await init();
@@ -1461,6 +1473,7 @@ class AlarmService implements ReminderAlarmSink, ReminderPendingSink {
   /// 查询当前 AlarmService 下发的 pending id 列表（便于测试与诊断）。
   @override
   Future<List<int>> pendingIds() async {
+    if (_isWeb) return const <int>[];
     if (!_initialized) await init();
     final pending = await _plugin.pendingNotificationRequests();
     final ids = pending.map((e) => e.id).toSet();

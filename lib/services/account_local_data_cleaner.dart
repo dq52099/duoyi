@@ -19,6 +19,11 @@ import '../core/location_reminder_storage.dart';
 class AccountLocalDataCleaner {
   AccountLocalDataCleaner._();
 
+  @visibleForTesting
+  static bool? debugIsWebOverride;
+
+  static bool get _isWeb => kIsWeb || (debugIsWebOverride ?? false);
+
   static const accountDataOwnerKey = 'duoyi_account_data_owner_v1';
   static int _accountDataGeneration = 0;
   static final ValueNotifier<int> _accountDataGenerationNotifier =
@@ -487,6 +492,9 @@ class AccountLocalDataCleaner {
   static Future<AccountLocalFileCleanup> quarantineLocalFiles({
     Directory? documentsDirectory,
   }) async {
+    if (_isWeb && documentsDirectory == null) {
+      return AccountLocalFileCleanup._(null);
+    }
     final root = documentsDirectory ?? await getApplicationDocumentsDirectory();
     Directory? quarantine;
     final moved = <(Directory, String)>[];

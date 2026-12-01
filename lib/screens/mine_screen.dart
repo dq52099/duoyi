@@ -1566,7 +1566,11 @@ class _MineHeaderSection extends StatelessWidget {
                         onPressed: () {
                           if (canAct()) onConfirmLogout(actionContext);
                         },
-                        icon: const Icon(Icons.logout, size: 16),
+                        icon: Icon(
+                          Icons.logout,
+                          size: 16,
+                          semanticLabel: I18n.tr('auth.logout'),
+                        ),
                         style: IconButton.styleFrom(
                           backgroundColor: cs.errorContainer.withValues(
                             alpha: 0.58,
@@ -2722,6 +2726,26 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
   int? _accountGeneration;
   int _runSequence = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    AccountLocalDataCleaner.accountDataGenerationListenable.addListener(
+      _onAccountDataGenerationChanged,
+    );
+  }
+
+  @override
+  void dispose() {
+    AccountLocalDataCleaner.accountDataGenerationListenable.removeListener(
+      _onAccountDataGenerationChanged,
+    );
+    super.dispose();
+  }
+
+  void _onAccountDataGenerationChanged() {
+    if (mounted) setState(() {});
+  }
+
   void _syncDependencies(AiService ai, AuthProvider? auth) {
     final accountGeneration = AccountLocalDataCleaner.accountDataGeneration;
     final historyChanged =
@@ -2898,14 +2922,67 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
     final historyGeneration = aiSelection.$2;
     final hasHistory = aiSelection.$4 > 0;
     final auth = context
-        .select<AuthProvider?, (AuthProvider?, int?, bool?)>(
+        .select<
+          AuthProvider?,
+          (
+            AuthProvider?,
+            int?,
+            bool?,
+            String?,
+            String?,
+            bool?,
+            bool?,
+            Object?,
+          )
+        >(
           (provider) => (
             provider,
             provider?.sessionGeneration,
             provider?.state.isLoggedIn,
+            provider?.state.userId,
+            provider?.state.token,
+            provider?.isAccountTransitionInProgress,
+            provider?.isLocalAccountDataBlocked,
+            provider?.client,
           ),
         )
         .$1;
+    context.select<PreferencesProvider?, (PreferencesProvider?, int?)>(
+      (provider) => (provider, provider?.storageGeneration),
+    );
+    context.select<AppLockProvider?, (AppLockProvider?, bool?)>(
+      (provider) => (provider, provider?.isLocked),
+    );
+    context.select<AppUpdateService?, (AppUpdateService?, bool?)>(
+      (provider) => (provider, provider?.mustUpdate),
+    );
+    context.select<TodoProvider?, (TodoProvider?, int?, int?, int?)>(
+      (provider) => (
+        provider,
+        provider?.revision,
+        provider?.completedTodoCount,
+        provider?.todos.length,
+      ),
+    );
+    context.select<
+      PomodoroProvider?,
+      (PomodoroProvider?, int?, int?, int?, int?)
+    >(
+      (provider) => (
+        provider,
+        provider?.persistedRevision,
+        provider?.storageGeneration,
+        provider?.sessions.length,
+        provider?.mineWeeklyFocusMinutes,
+      ),
+    );
+    context.select<HabitProvider?, (HabitProvider?, int?, int?)>(
+      (provider) => (
+        provider,
+        provider?.revision,
+        provider?.longestCurrentStreak,
+      ),
+    );
     _syncDependencies(ai, auth);
 
     final theme = Theme.of(context);
