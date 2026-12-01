@@ -113,6 +113,12 @@ class _LoginScreenState extends State<LoginScreen> {
   String? _serverMessage;
   String? _messageKey;
   String? _devCode;
+  double? _cachedModeWidth;
+  TextScaler? _cachedModeTextScaler;
+  TextDirection? _cachedModeDirection;
+  TextStyle? _cachedModeStyle;
+  AppLocale? _cachedModeLocale;
+  bool _cachedUseVerticalMode = false;
 
   @override
   void initState() {
@@ -618,11 +624,20 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _shouldUseVerticalMode(BuildContext context, double availableWidth) {
     if (!availableWidth.isFinite) return false;
     final textScaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
     final style = appSecondaryControlTextStyle(context);
+    final locale = I18n.current;
+    if (_cachedModeWidth == availableWidth &&
+        _cachedModeTextScaler == textScaler &&
+        _cachedModeDirection == direction &&
+        _cachedModeStyle == style &&
+        _cachedModeLocale == locale) {
+      return _cachedUseVerticalMode;
+    }
 
     final p1 = TextPainter(
       text: TextSpan(text: I18n.tr('auth.password_login'), style: style),
-      textDirection: Directionality.of(context),
+      textDirection: direction,
       textScaler: textScaler,
     )..layout();
     final w1 = p1.width;
@@ -630,7 +645,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final p2 = TextPainter(
       text: TextSpan(text: I18n.tr('auth.email_code_login'), style: style),
-      textDirection: Directionality.of(context),
+      textDirection: direction,
       textScaler: textScaler,
     )..layout();
     final w2 = p2.width;
@@ -638,7 +653,43 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final maxLabelWidth = math.max(w1, w2);
     final availablePerSegment = (availableWidth / 2) - 32.0;
-    return maxLabelWidth > availablePerSegment;
+    final result = maxLabelWidth > availablePerSegment;
+    _cachedModeWidth = availableWidth;
+    _cachedModeTextScaler = textScaler;
+    _cachedModeDirection = direction;
+    _cachedModeStyle = style;
+    _cachedModeLocale = locale;
+    _cachedUseVerticalMode = result;
+    return result;
+  }
+
+  Widget _buildFooterSwitchLabel(
+    String rawText, {
+    required double fontSize,
+  }) {
+    final trimmed = rawText.trim();
+    final splitAt = math.max(
+      trimmed.lastIndexOf('?'),
+      trimmed.lastIndexOf('？'),
+    );
+    final style = TextStyle(fontSize: fontSize, height: 1.25);
+    if (splitAt > 0 && splitAt < trimmed.length - 1) {
+      final prefix = trimmed.substring(0, splitAt + 1).trimRight();
+      final action = trimmed.substring(splitAt + 1).trimLeft();
+      if (prefix.isNotEmpty && action.isNotEmpty) {
+        return Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          runSpacing: 2,
+          children: [
+            Text(prefix, textAlign: TextAlign.center, style: style),
+            Text(action, textAlign: TextAlign.center, style: style),
+          ],
+        );
+      }
+    }
+    return Text(trimmed, textAlign: TextAlign.center, style: style);
   }
 
   Widget _buildModeSelector({
@@ -756,6 +807,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
         body: SafeArea(
           top: false,
+          bottom: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
               final horizontalPadding = constraints.maxWidth < 480
@@ -775,7 +827,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   horizontalPadding,
                   8,
                   horizontalPadding,
-                  20,
+                  20 + MediaQuery.viewPaddingOf(context).bottom,
                 ),
                 children: [
                   Align(
@@ -803,23 +855,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 height: 1.2,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Text(
-                              _isRegister
-                                  ? I18n.tr('auth.register.subtitle')
-                                  : (_emailLogin
-                                        ? I18n.tr(
-                                            'auth.login.subtitle.email_code',
-                                          )
-                                        : I18n.tr(
-                                            'auth.login.subtitle.password',
-                                          )),
-                              style: TextStyle(
-                                color: explanationFg,
-                                fontSize: 12,
-                                height: 1.3,
-                              ),
-                            ),
                             if (auth.maintenanceMode) ...[
                               const SizedBox(height: 12),
                               Container(
@@ -845,7 +880,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                             : auth.maintenanceMessage,
                                         style: TextStyle(
                                           color: maintenanceFg,
-                                          fontSize: 12,
+                                          fontSize: 13.5,
                                           height: 1.25,
                                         ),
                                       ),
@@ -955,11 +990,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                       labelText: registrationEmailRequired
                                           ? I18n.tr('auth.email')
                                           : I18n.tr('auth.email.optional'),
-                                      helperText: registrationEmailRequired
-                                          ? I18n.tr(
-                                              'auth.email.required_helper',
-                                            )
-                                          : null,
                                     ),
                                   ),
                                 ),
@@ -1100,7 +1130,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     cardSurface,
                                     cs.error,
                                   ),
-                                  fontSize: 12,
+                                  fontSize: 13.5,
                                   height: 1.25,
                                 ),
                               ),
@@ -1136,7 +1166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         error,
                                         style: TextStyle(
                                           color: errorFg,
-                                          fontSize: 12,
+                                          fontSize: 13.5,
                                           height: 1.3,
                                           fontWeight: FontWeight.normal,
                                         ),
@@ -1177,7 +1207,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         message,
                                         style: TextStyle(
                                           color: messageFg,
-                                          fontSize: 12,
+                                          fontSize: 13.5,
                                           height: 1.3,
                                           fontWeight: FontWeight.normal,
                                         ),
@@ -1231,7 +1261,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 minimumSize: const Size(0, 38),
                                 padding: EdgeInsets.symmetric(
                                   horizontal:
-                                      constraints.maxWidth < 360 ? 8 : 12,
+                                      constraints.maxWidth < 360 ? 6 : 12,
                                   vertical: 8,
                                 ),
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1248,11 +1278,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                       _confirmPwdCtrl.clear();
                                       _clearFeedback();
                                     }),
-                              child: Text(
+                              child: _buildFooterSwitchLabel(
                                 _isRegister
                                     ? I18n.tr('auth.switch_to_login')
                                     : I18n.tr('auth.switch_to_register'),
-                                textAlign: TextAlign.center,
+                                fontSize:
+                                    constraints.maxWidth < 360 ? 13.5 : 14,
                               ),
                             ),
                           ],
@@ -1543,8 +1574,6 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                           I18n.tr('auth.reset_account'),
                           softWrap: true,
                         ),
-                        helperText: I18n.tr('auth.reset_account.helper'),
-                        helperMaxLines: 5,
                         contentPadding: inputPadding,
                       ),
                     ),
@@ -1630,7 +1659,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                             message,
                             style: TextStyle(
                               color: messageFg,
-                              fontSize: 12,
+                              fontSize: 13.5,
                               height: 1.25,
                             ),
                           ),
@@ -1663,7 +1692,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                             error,
                             style: TextStyle(
                               color: errorFg,
-                              fontSize: 12,
+                              fontSize: 13.5,
                               height: 1.25,
                             ),
                           ),

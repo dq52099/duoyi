@@ -237,7 +237,7 @@ class _HabitScreenState extends State<HabitScreen>
                 : cs.onSurfaceVariant;
 
             final scaledRecommendationHeight =
-                MediaQuery.textScalerOf(ctx).scale(13.0) + 24.0;
+                MediaQuery.textScalerOf(ctx).scale(14.0) + 24.0;
             final recommendationRowHeight = scaledRecommendationHeight < 44.0
                 ? 44.0
                 : scaledRecommendationHeight;
@@ -249,7 +249,7 @@ class _HabitScreenState extends State<HabitScreen>
                 avatar: Icon(t.icon, size: 16, color: Color(t.colorValue)),
                 label: Text(
                   '${t.localizedName} · $frequencyLabel',
-                  style: const TextStyle(fontSize: 13),
+                  style: const TextStyle(fontSize: 14),
                 ),
                 backgroundColor: Color(t.colorValue).withValues(alpha: 0.05),
                 side: BorderSide(
@@ -287,7 +287,6 @@ class _HabitScreenState extends State<HabitScreen>
                       controller: nameCtrl,
                       decoration: InputDecoration(
                         labelText: isEn ? 'Habit name' : '习惯名称',
-                        hintText: isEn ? 'Choose or enter' : '选择或输入',
                         prefixIcon: const Icon(Icons.edit, size: 20),
                       ),
                     ),
@@ -298,7 +297,6 @@ class _HabitScreenState extends State<HabitScreen>
                       decoration: isEn
                           ? const InputDecoration(
                               labelText: 'Group',
-                              hintText: 'e.g. Health, Study',
                               prefixIcon: Icon(
                                 Icons.folder_outlined,
                                 size: 20,
@@ -306,7 +304,6 @@ class _HabitScreenState extends State<HabitScreen>
                             )
                           : const InputDecoration(
                               labelText: '分组',
-                              hintText: '如：健康、学习',
                               prefixIcon: Icon(
                                 Icons.folder_outlined,
                                 size: 20,
@@ -317,23 +314,13 @@ class _HabitScreenState extends State<HabitScreen>
                     TextField(
                       enabled: !saving,
                       controller: tagsCtrl,
-                      decoration: isEn
-                          ? const InputDecoration(
-                              labelText: 'Tags',
-                              hintText: 'Comma separated',
-                              prefixIcon: Icon(
-                                Icons.sell_outlined,
-                                size: 20,
-                              ),
-                            )
-                          : const InputDecoration(
-                              labelText: '标签',
-                              hintText: '逗号或空格分隔',
-                              prefixIcon: Icon(
-                                Icons.sell_outlined,
-                                size: 20,
-                              ),
-                            ),
+                      decoration: InputDecoration(
+                        labelText: isEn ? 'Tags' : '标签',
+                        prefixIcon: const Icon(
+                          Icons.sell_outlined,
+                          size: 20,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Padding(
@@ -635,7 +622,7 @@ class _HabitScreenState extends State<HabitScreen>
                       child: Text(
                         isEn ? 'Add reminder times' : '添加提醒时间',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 12.5,
                           color: reminderGuidanceColor,
                         ),
                       ),
@@ -783,9 +770,6 @@ class _HabitScreenState extends State<HabitScreen>
                                             labelText: I18n.tr(
                                               'habit.flex.period_target',
                                             ),
-                                            hintText: I18n.tr(
-                                              'habit.flex.period_target_hint',
-                                            ),
                                             prefixIcon: const Icon(
                                               Icons.event_repeat,
                                               size: 20,
@@ -815,7 +799,7 @@ class _HabitScreenState extends State<HabitScreen>
                                                 ? 'Tracks zero-occurrence days'
                                                 : '每日未发生即达标'),
                                       style: TextStyle(
-                                        fontSize: 12,
+                                        fontSize: 13,
                                         color: ruleGuidanceColor,
                                       ),
                                     ),
@@ -851,7 +835,7 @@ class _HabitScreenState extends State<HabitScreen>
                     Text(
                       isEn ? 'Recommended Goals' : '推荐目标',
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.normal,
                         color: headingColor,
                       ),
@@ -862,7 +846,7 @@ class _HabitScreenState extends State<HabitScreen>
                         padding: const EdgeInsets.only(bottom: 8.0, top: 4.0),
                         child: Text(
                           entry.key,
-                          style: TextStyle(fontSize: 12, color: categoryColor),
+                          style: TextStyle(fontSize: 13, color: categoryColor),
                         ),
                       ),
                       SizedBox(
@@ -1324,13 +1308,13 @@ class _HabitScreenState extends State<HabitScreen>
                 dividerColor: Colors.transparent,
                 labelPadding: const EdgeInsets.symmetric(horizontal: 6),
                 labelStyle: appSecondaryControlLabelStyle(context).copyWith(
-                  fontSize: 12,
+                  fontSize: 13.5,
                   height: 1.1,
                   fontWeight: DesignTokens.fontWeightRegular,
                 ),
                 unselectedLabelStyle: appSecondaryControlLabelStyle(context)
                     .copyWith(
-                      fontSize: 12,
+                      fontSize: 13.5,
                       height: 1.1,
                       fontWeight: DesignTokens.fontWeightRegular,
                     ),
@@ -1531,7 +1515,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                 Text(
                   widget.heading,
                   style: appSecondaryRouteTitleTextStyle(context).copyWith(
-                    fontSize: 13,
+                    fontSize: 14.5,
                     fontWeight: DesignTokens.fontWeightRegular,
                     height: 1.12,
                   ),
@@ -1565,7 +1549,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                 HeatmapUiCopy(I18n.current).habitGroups,
                 style: appSecondaryControlTextStyle(context).copyWith(
                   color: cs.onSurface.withValues(alpha: 0.68),
-                  fontSize: DesignTokens.fontSizeCaption,
+                  fontSize: 13.5,
                 ),
               );
               const archivedKey = ValueKey('habit_mobile_filter_archived');
@@ -1990,7 +1974,7 @@ class _HabitGroupSection extends StatelessWidget {
                 ? I18n.tr('habit.group.ungrouped')
                 : group.category,
             style: appSecondaryMenuItemTextStyle(context).copyWith(
-              fontSize: 12,
+              fontSize: 14,
               fontWeight: DesignTokens.fontWeightRegular,
               color: cs.onSurface,
               height: 1.12,
@@ -2000,7 +1984,7 @@ class _HabitGroupSection extends StatelessWidget {
             '${group.completedTodayCount}/${group.habits.length}${I18n.tr('habit.group.today_suffix')}',
             style: appSecondaryControlLabelStyle(
               context,
-            ).copyWith(color: cs.onSurfaceVariant, fontSize: 10, height: 1.08),
+            ).copyWith(color: cs.onSurfaceVariant, fontSize: 12, height: 1.08),
           ),
           children: [
             for (final habit in previewHabits)
@@ -2009,10 +1993,10 @@ class _HabitGroupSection extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
                 child: Text(
-                  "${I18n.tr('habit.group.more_habits_prefix')}$hiddenCount${I18n.tr('habit.group.more_habits_suffix')}",
+                  '+$hiddenCount',
                   style: appSecondaryControlLabelStyle(context).copyWith(
                     color: cs.onSurfaceVariant,
-                    fontSize: DesignTokens.fontSizeCaption,
+                    fontSize: 13,
                   ),
                 ),
               ),
@@ -2049,7 +2033,7 @@ class _HabitInsightCard extends StatelessWidget {
                       ? 'Smart Habit Insights'
                       : '智能习惯洞察',
                   style: appSecondaryRouteTitleTextStyle(context).copyWith(
-                    fontSize: 13,
+                    fontSize: 14.5,
                     fontWeight: DesignTokens.fontWeightRegular,
                   ),
                 ),
@@ -2076,7 +2060,7 @@ class _HabitInsightCard extends StatelessWidget {
                         Text(
                           insight.title,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13.5,
                             fontWeight: DesignTokens.fontWeightRegular,
                           ),
                         ),
@@ -2084,7 +2068,7 @@ class _HabitInsightCard extends StatelessWidget {
                         Text(
                           insight.message,
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 12.5,
                             color: cs.onSurface.withValues(alpha: 0.62),
                           ),
                         ),
@@ -2178,7 +2162,7 @@ class _HabitSummaryTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 14,
                             height: 1.08,
                             fontWeight: DesignTokens.fontWeightRegular,
                             color: cs.onSurface,
@@ -2198,7 +2182,7 @@ class _HabitSummaryTile extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 10,
+                            fontSize: 12,
                             height: 1.05,
                             color: cs.onSurfaceVariant,
                           ),
@@ -2422,7 +2406,7 @@ _HabitCheckinCardLayout _resolveHabitCheckinCardLayout({
   final inlineActionW = hasUndo
       ? _habitPaddedTargetDim + _habitActionButtonGap + checkInSingleOuterW
       : checkInSingleOuterW;
-  final minInlineInfoW = math.max(90.0, textScaler.scale(13) * 6.9);
+  final minInlineInfoW = math.max(90.0, textScaler.scale(15) * 6.9);
   final stackActions =
       (remainingInlineWidth - _habitCardActionGap - inlineActionW) <
       minInlineInfoW;
@@ -2516,7 +2500,7 @@ Widget _buildTodayCheckinSliver(
           theme.textTheme.bodyMedium ?? DefaultTextStyle.of(context).style;
       final buttonTextStyle = (theme.textTheme.labelLarge ?? baseBodyStyle)
           .copyWith(
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: DesignTokens.fontWeightRegular,
             height: 1.15,
           );
@@ -2534,7 +2518,7 @@ Widget _buildTodayCheckinSliver(
         _habitPaddedTargetDim,
         math.max(_habitMinTouchTarget, typicalLabelSize.width + 20.0),
       );
-      final minStackedInfoWidth = math.max(90.0, textScaler.scale(13) * 5.0);
+      final minStackedInfoWidth = math.max(90.0, textScaler.scale(15) * 5.0);
       final canUseTwoColumns =
           twoColTileWidth > 0 &&
           twoColCardInnerWidth >=
@@ -2663,7 +2647,7 @@ class _HabitCheckinCard extends StatelessWidget {
         : (isDone && !isNegative ? doneTitleColor : cs.onSurface);
     final titleStyle = baseBodyStyle.copyWith(
       fontWeight: DesignTokens.fontWeightRegular,
-      fontSize: 13,
+      fontSize: 15,
       height: 1.18,
       decoration: isDone && !isNegative ? TextDecoration.lineThrough : null,
       color: titleColor,
@@ -2676,17 +2660,17 @@ class _HabitCheckinCard extends StatelessWidget {
     final metaStyle = baseBodyStyle.copyWith(
       color: metaColor,
       fontWeight: DesignTokens.fontWeightRegular,
-      fontSize: 10.5,
+      fontSize: 12.5,
       height: 1.20,
     );
     final badgeTextStyle = baseBodyStyle.copyWith(
       fontWeight: DesignTokens.fontWeightRegular,
-      fontSize: 10,
+      fontSize: 12,
       height: 1.15,
     );
     final buttonTextStyle = (theme.textTheme.labelLarge ?? baseBodyStyle)
         .copyWith(
-          fontSize: 10,
+          fontSize: 12,
           fontWeight: DesignTokens.fontWeightRegular,
           height: 1.15,
         );
@@ -2900,7 +2884,7 @@ class _HabitCheckinCard extends StatelessWidget {
                           child: Text(
                             '#$tag',
                             style: TextStyle(
-                              fontSize: 9.5,
+                              fontSize: 11.5,
                               color: habitColor,
                             ),
                           ),
@@ -3480,7 +3464,7 @@ class _HabitStreakBadge extends StatelessWidget {
             .copyWith(
               color: readableFg,
               fontWeight: DesignTokens.fontWeightRegular,
-              fontSize: 10,
+              fontSize: textStyle?.fontSize ?? 12,
               height: 1.15,
             );
     return Container(
@@ -3589,7 +3573,7 @@ class _HabitFeedbackBadge extends StatelessWidget {
                     DefaultTextStyle.of(context).style))
             .copyWith(
               color: readableFg,
-              fontSize: 10,
+              fontSize: textStyle?.fontSize ?? 12,
               fontWeight: DesignTokens.fontWeightRegular,
               height: 1.15,
             );

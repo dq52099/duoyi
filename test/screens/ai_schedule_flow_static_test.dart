@@ -23,7 +23,6 @@ void main() {
     expect(screen, contains('AiScheduleUiCopy.draftTitle'));
     expect(screen, contains('AiScheduleUiCopy.warningTitle'));
     expect(screen, contains('AiScheduleUiCopy.warningMessage'));
-    expect(screen, contains('AiScheduleUiCopy.sourceLabel'));
     expect(screen, contains('AiScheduleUiCopy.create'));
     expect(screen, contains('var reminderFailed = false;'));
     expect(screen, contains('AiScheduleUiCopy.createdItemSummary'));

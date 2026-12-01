@@ -133,9 +133,71 @@ VoidCallback _todayTodoCompletionAction(BuildContext context, TodoItem todo) {
 }
 
 /// 今日概览：登录后展示的聚合首屏。
-class TodayScreen extends StatelessWidget
+class TodayScreen extends StatefulWidget
     implements LocaleStatePreservingRoute {
   const TodayScreen({super.key});
+
+  @override
+  State<TodayScreen> createState() => _TodayScreenState();
+}
+
+class _TodayScreenState extends State<TodayScreen> {
+  (int, int, int, int, int, DateTime)? _reportCacheKey;
+  ReportComparison? _cachedReportComparison;
+
+  void _openStatistics() => _go(context, const StatisticsScreen());
+
+  ReportComparison _resolveProductivityComparison({
+    required TodoProvider todoP,
+    required HabitProvider habitP,
+    required PomodoroProvider pomoP,
+    required int pomodoroRevision,
+    required int pomodoroCount,
+    required TimeAuditProvider timeAudit,
+    required int timeAuditRevision,
+    required DateTime todayKey,
+  }) {
+    final key = (
+      todoP.revision,
+      habitP.revision,
+      pomodoroRevision,
+      pomodoroCount,
+      timeAuditRevision,
+      todayKey,
+    );
+    final cached = _cachedReportComparison;
+    if (cached != null && _reportCacheKey == key) {
+      return cached;
+    }
+    final weekStart = todayKey.subtract(Duration(days: todayKey.weekday - 1));
+    final weekEnd = todayKey;
+    final previousWeekStart = weekStart.subtract(const Duration(days: 7));
+    final previousWeekEnd = weekEnd.subtract(const Duration(days: 7));
+    final timeEntries = timeAudit.entries;
+    final weeklyReport = ReportEngine.buildReport(
+      start: weekStart,
+      end: weekEnd,
+      todos: todoP.todos,
+      habits: habitP.habits,
+      sessions: pomoP.sessions,
+      timeEntries: timeEntries,
+    );
+    final previousWeeklyReport = ReportEngine.buildReport(
+      start: previousWeekStart,
+      end: previousWeekEnd,
+      todos: todoP.todos,
+      habits: habitP.habits,
+      sessions: pomoP.sessions,
+      timeEntries: timeEntries,
+    );
+    final comparison = ReportEngine.compare(
+      current: weeklyReport,
+      previous: previousWeeklyReport,
+    );
+    _reportCacheKey = key;
+    _cachedReportComparison = comparison;
+    return comparison;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -255,7 +317,8 @@ class TodayScreen extends StatelessWidget
           onTap: () => _go(context, AlmanacScreen(initialDate: now)),
         );
         final productivityCard = _TodayProductivitySection(
-          onTap: () => _go(context, const StatisticsScreen()),
+          onTap: _openStatistics,
+          resolveComparison: _resolveProductivityComparison,
         );
 
         Widget metricsGrid({required bool desktop}) {
@@ -520,7 +583,7 @@ class TodayScreen extends StatelessWidget
                     child: Text(
                       '${c.startSection}',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 13,
                         color: Color(c.colorValue),
                         fontWeight: FontWeight.normal,
                       ),
@@ -529,7 +592,7 @@ class TodayScreen extends StatelessWidget
                   title: Text(c.name),
                   subtitle: Text(
                     '${I18n.tr('today.course.period_prefix')}${c.startSection}-${c.endSection}${I18n.tr('today.course.period_suffix')}${c.location.isEmpty ? '' : ' · ${c.location}'}${c.teacher.isEmpty ? '' : ' · ${c.teacher}'}',
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 13),
                   ),
                   onTap: () =>
                       TodayDetailRouter.open(context, TodaySectionKind.courses),
@@ -560,7 +623,7 @@ class TodayScreen extends StatelessWidget
                       style: TextStyle(
                         color: Color(a.colorValue),
                         fontWeight: FontWeight.normal,
-                        fontSize: 11,
+                        fontSize: 13,
                       ),
                     ),
                   ),
@@ -569,7 +632,7 @@ class TodayScreen extends StatelessWidget
                     d == 0
                         ? I18n.tr('today.anniversary.today')
                         : '${I18n.tr('today.anniversary.days_prefix')}$d ${I18n.tr('unit.day')}',
-                    style: const TextStyle(fontSize: 11),
+                    style: const TextStyle(fontSize: 13),
                   ),
                   onTap: () => TodayDetailRouter.open(
                     context,
@@ -633,7 +696,7 @@ class TodayScreen extends StatelessWidget
                             ),
                             Text(
                               '${(p * 100).toStringAsFixed(0)}%',
-                              style: const TextStyle(fontSize: 11),
+                              style: const TextStyle(fontSize: 13),
                             ),
                           ],
                         ),
@@ -1626,7 +1689,7 @@ class _TodayAlmanacCard extends StatelessWidget {
                             : TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: muted,
-                          fontSize: 12.5,
+                          fontSize: 14,
                           height: 1.3,
                         ),
                       );
@@ -1851,7 +1914,7 @@ class _TodayDateBadge extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: accent,
-                fontSize: 11,
+                fontSize: 12,
                 height: 1,
                 fontWeight: FontWeight.normal,
               ),
@@ -1887,7 +1950,7 @@ class _TodayDateBadge extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: muted,
-                    fontSize: 10,
+                    fontSize: 11,
                     height: 1,
                   ),
                 ),
@@ -1922,7 +1985,7 @@ class _TodayCalendarChip extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            fontSize: 11,
+            fontSize: 12.5,
             color: color,
             height: 1.1,
             fontWeight: FontWeight.normal,
@@ -1985,7 +2048,7 @@ class _TodayYijiPreview extends StatelessWidget {
                 label,
                 style: TextStyle(
                   color: labelColor,
-                  fontSize: 11,
+                  fontSize: 12.5,
                   height: 1,
                   fontWeight: FontWeight.normal,
                 ),
@@ -2000,7 +2063,7 @@ class _TodayYijiPreview extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: foreground.withValues(alpha: isDark ? 0.88 : 0.82),
-                fontSize: 11.5,
+                fontSize: 12.5,
                 height: 1.16,
               ),
             ),
@@ -2020,8 +2083,21 @@ String _wholeTermPreview(String value) {
 
 class _TodayProductivitySection extends StatefulWidget {
   final VoidCallback onTap;
+  final ReportComparison Function({
+    required TodoProvider todoP,
+    required HabitProvider habitP,
+    required PomodoroProvider pomoP,
+    required int pomodoroRevision,
+    required int pomodoroCount,
+    required TimeAuditProvider timeAudit,
+    required int timeAuditRevision,
+    required DateTime todayKey,
+  }) resolveComparison;
 
-  const _TodayProductivitySection({required this.onTap});
+  const _TodayProductivitySection({
+    required this.onTap,
+    required this.resolveComparison,
+  });
 
   @override
   State<_TodayProductivitySection> createState() =>
@@ -2029,98 +2105,48 @@ class _TodayProductivitySection extends StatefulWidget {
 }
 
 class _TodayProductivitySectionState extends State<_TodayProductivitySection> {
-  Object? _cachedSignature;
-  ReportComparison? _cachedComparison;
+  TimeAuditProvider? _listenedTimeAudit;
+  int _timeAuditRevision = 0;
 
-  Object _buildInputSignature({
-    required DateTime todayKey,
-    required List<TodoItem> todos,
-    required List<dynamic> habits,
-    required int pomoRevision,
-    required List<dynamic> timeEntries,
-  }) {
-    var todoFp = todos.length;
-    for (final t in todos) {
-      todoFp = Object.hash(
-        todoFp,
-        t.id,
-        t.updatedAt.millisecondsSinceEpoch,
-        t.completedAt?.millisecondsSinceEpoch ?? 0,
-      );
-    }
-    var habitFp = habits.length;
-    for (final h in habits) {
-      habitFp = Object.hash(
-        habitFp,
-        h.id,
-        h.updatedAt.millisecondsSinceEpoch,
-      );
-    }
-    var timeFp = timeEntries.length;
-    for (final e in timeEntries) {
-      timeFp = Object.hash(
-        timeFp,
-        e.id,
-        e.updatedAt.millisecondsSinceEpoch,
-      );
-    }
-    return Object.hash(
-      todayKey.millisecondsSinceEpoch,
-      todoFp,
-      habitFp,
-      pomoRevision,
-      timeFp,
-    );
+  void _onTimeAuditChanged() {
+    _timeAuditRevision++;
+  }
+
+  @override
+  void dispose() {
+    _listenedTimeAudit?.removeListener(_onTimeAuditChanged);
+    _listenedTimeAudit = null;
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final todoP = context.watch<TodoProvider>();
     final habitP = context.watch<HabitProvider>();
-    final pomoRevision = context.select<PomodoroProvider, int>(
-      (provider) => provider.persistedRevision,
+    final (pomoRevision, pomoCount) = context.select<PomodoroProvider, (int, int)>(
+      (provider) => (provider.persistedRevision, provider.sessions.length),
     );
     final pomoP = context.read<PomodoroProvider>();
-    final timeEntries = context.watch<TimeAuditProvider>().entries;
+    final timeAudit = context.watch<TimeAuditProvider>();
+    if (!identical(_listenedTimeAudit, timeAudit)) {
+      _listenedTimeAudit?.removeListener(_onTimeAuditChanged);
+      _listenedTimeAudit = timeAudit;
+      timeAudit.addListener(_onTimeAuditChanged);
+      _timeAuditRevision++;
+    }
 
     final now = DateTime.now();
     final todayKey = DateTime(now.year, now.month, now.day);
-    final sig = _buildInputSignature(
+    final comparison = widget.resolveComparison(
+      todoP: todoP,
+      habitP: habitP,
+      pomoP: pomoP,
+      pomodoroRevision: pomoRevision,
+      pomodoroCount: pomoCount,
+      timeAudit: timeAudit,
+      timeAuditRevision: _timeAuditRevision,
       todayKey: todayKey,
-      todos: todoP.todos,
-      habits: habitP.habits,
-      pomoRevision: pomoRevision,
-      timeEntries: timeEntries,
     );
-    var comparison = _cachedComparison;
-    if (comparison == null || _cachedSignature != sig) {
-      final weekStart = todayKey.subtract(Duration(days: todayKey.weekday - 1));
-      final weekEnd = todayKey;
-      final previousWeekStart = weekStart.subtract(const Duration(days: 7));
-      final previousWeekEnd = weekEnd.subtract(const Duration(days: 7));
-      final weeklyReport = ReportEngine.buildReport(
-        start: weekStart,
-        end: weekEnd,
-        todos: todoP.todos,
-        habits: habitP.habits,
-        sessions: pomoP.sessions,
-        timeEntries: timeEntries,
-      );
-      final previousWeeklyReport = ReportEngine.buildReport(
-        start: previousWeekStart,
-        end: previousWeekEnd,
-        todos: todoP.todos,
-        habits: habitP.habits,
-        sessions: pomoP.sessions,
-        timeEntries: timeEntries,
-      );
-      comparison = ReportEngine.compare(
-        current: weeklyReport,
-        previous: previousWeeklyReport,
-      );
-      _cachedSignature = sig;
-      _cachedComparison = comparison;
-    }
     return _TodayProductivityCard(
       comparison: comparison,
       onTap: widget.onTap,
@@ -2191,7 +2217,6 @@ class _TodayProductivityCard extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final scoreSize = math.max(60.0, textScaler.scale(40.0) + 20.0);
     final weeklyHeading = I18n.tr('today.productivity.weekly');
-    final subtitleText = I18n.tr('today.productivity.subtitle');
     final trendText = scoreDelta == 0
         ? I18n.tr('today.productivity.flat')
         : '${scoreDelta > 0 ? '+' : ''}$scoreDelta ${I18n.tr('today.unit.point')}';
@@ -2202,12 +2227,7 @@ class _TodayProductivityCard extends StatelessWidget {
           height: 1.3,
           fontWeight: FontWeight.normal,
         );
-    final trendStyle = TextStyle(fontSize: 12, color: trendColor);
-    final subtitleStyle = TextStyle(
-      fontSize: 12,
-      height: 1.35,
-      color: cs.onSurface.withValues(alpha: 0.58),
-    );
+    final trendStyle = TextStyle(fontSize: 13.5, color: trendColor);
 
     final scoreProgress =
         (comparison.current.productivityScore.clamp(0, 100)) / 100.0;
@@ -2266,7 +2286,7 @@ class _TodayProductivityCard extends StatelessWidget {
                   Text(
                     I18n.tr('today.productivity.score'),
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: 11,
                       color: cs.onSurface.withValues(alpha: 0.58),
                     ),
                   ),
@@ -2342,15 +2362,7 @@ class _TodayProductivityCard extends StatelessWidget {
           final trendRowWidth = 16.0 + 4.0 + trendTextWidth;
           final minHeadingAndTrendWidth = headingWidth + 8.0 + trendRowWidth;
 
-          final subtitleWords = subtitleText.split(RegExp(r'\s+'));
-          var maxSubtitleWordWidth = 0.0;
-          for (final word in subtitleWords) {
-            final w = _measureTextWidth(context, word, subtitleStyle);
-            if (w > maxSubtitleWordWidth) maxSubtitleWordWidth = w;
-          }
-
-          final fitsWide = wideTextWidth >= minHeadingAndTrendWidth &&
-              wideTextWidth >= maxSubtitleWordWidth;
+          final fitsWide = wideTextWidth >= minHeadingAndTrendWidth;
 
           if (fitsWide) {
             return Row(
@@ -2380,11 +2392,6 @@ class _TodayProductivityCard extends StatelessWidget {
                             style: trendStyle,
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitleText,
-                        style: subtitleStyle,
                       ),
                       const SizedBox(height: 10),
                       Wrap(
@@ -2513,11 +2520,6 @@ class _TodayProductivityCard extends StatelessWidget {
             children: [
               headerSection,
               const SizedBox(height: 10),
-              Text(
-                subtitleText,
-                style: subtitleStyle,
-              ),
-              const SizedBox(height: 10),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,
@@ -2572,14 +2574,14 @@ class _TodayProductivityPill extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            fontSize: 10,
+            fontSize: 12,
             color: cs.onSurface.withValues(alpha: 0.56),
           ),
         ),
         Text(
           value,
           style: const TextStyle(
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: FontWeight.normal,
           ),
         ),
@@ -2831,7 +2833,7 @@ class _TodoTodaySubtitle extends StatelessWidget {
                     subtask.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                    style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
                   ),
                 ),
               ],
@@ -2850,7 +2852,7 @@ class _TodayNoDueDateLabel extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Text(
       I18n.tr('today.no_due_date'),
-      style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+      style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
     );
   }
 }
@@ -2992,7 +2994,7 @@ class _TodoListTemplateLabel extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: color),
+            style: TextStyle(fontSize: 12.5, color: color),
           ),
         ),
       ],
@@ -4553,7 +4555,7 @@ class _TodayReminderTile extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 12.5,
             color: overdue
                 ? overdueSubtitleColor
                 : completed
@@ -4613,7 +4615,7 @@ class _TodayReminderTile extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12.5,
           color: overdue
               ? overdueSubtitleColor
               : completed
@@ -5002,7 +5004,7 @@ class _QuoteCardState extends State<_QuoteCard> {
               text,
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, height: 1.45),
+              style: const TextStyle(fontSize: 14.5, height: 1.45),
             ),
           ),
           const SizedBox(width: 8),

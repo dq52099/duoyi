@@ -1,4 +1,5 @@
 import 'dart:io' show Directory, File;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
@@ -34,6 +35,7 @@ import '../widgets/account_status_chip.dart';
 import '../widgets/stats_overview_cards.dart';
 import '../widgets/surface_components.dart';
 import '../widgets/sync_status_card.dart';
+import '../widgets/weekly_review_body.dart';
 import 'theme_picker_screen.dart';
 import 'login_screen.dart';
 import 'announcements_screen.dart';
@@ -198,6 +200,8 @@ class _MineScreenState extends State<MineScreen> {
           body: ListView.builder(
             key: const PageStorageKey<String>('mine_screen_list'),
             restorationId: 'mine_screen_list',
+            // ignore: deprecated_member_use
+            cacheExtent: 1200,
             itemCount: 10,
             itemBuilder: (context, index) {
               final slotIndex = (index >= 4 && index < 10)
@@ -248,7 +252,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.apps_outlined,
                             label: I18n.tr('mine.tile.more_apps'),
-                            subtitle: I18n.tr('mine.tile.more_apps.subtitle'),
                             color: cs.primary,
                             onTap: () => _openMoreApplications(context),
                           ),
@@ -347,7 +350,7 @@ class _MineScreenState extends State<MineScreen> {
                             color: cs.primary,
                             trailing: Text(
                               theme.brandName,
-                              style: TextStyle(color: cs.primary, fontSize: 11),
+                              style: TextStyle(color: cs.primary, fontSize: 12.5),
                             ),
                             onTap: () => Navigator.push(
                               context,
@@ -584,7 +587,14 @@ class _MineScreenState extends State<MineScreen> {
           builder: (dialogCtx, locale, _) => AppDialog(
             icon: const Icon(Icons.logout),
             title: Text(I18n.tr('mine.logout.confirm_title')),
-            content: Text(I18n.tr('mine.logout.confirm_content')),
+            content: Text(
+              I18n.tr('mine.logout.confirm_content'),
+              style: TextStyle(
+                fontSize: MediaQuery.sizeOf(dialogCtx).width < 360
+                    ? 12.0
+                    : 14.0,
+              ),
+            ),
             actions: [
               TextButton(
                 onPressed: () {
@@ -951,7 +961,7 @@ class _MineScreenState extends State<MineScreen> {
                           const SizedBox(height: 6),
                           Text(
                             I18n.tr('mine.update.checking'),
-                            style: const TextStyle(fontSize: 12),
+                            style: const TextStyle(fontSize: 14),
                           ),
                         ],
                         if (updater.error != null) ...[
@@ -960,7 +970,7 @@ class _MineScreenState extends State<MineScreen> {
                             AccountUiCopy.formatError(updater.error),
                             style: TextStyle(
                               color: Theme.of(context).colorScheme.error,
-                              fontSize: 12,
+                              fontSize: 14,
                             ),
                           ),
                         ],
@@ -1035,7 +1045,7 @@ class _MineScreenState extends State<MineScreen> {
                           AccountUiCopy.formatError(updater.error),
                           style: TextStyle(
                             color: Theme.of(context).colorScheme.error,
-                            fontSize: 12,
+                            fontSize: 14,
                           ),
                         ),
                       ],
@@ -1065,7 +1075,7 @@ class _MineScreenState extends State<MineScreen> {
                               child: SelectableText(
                                 notes,
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 14,
                                   height: 1.45,
                                 ),
                               ),
@@ -1102,7 +1112,7 @@ class _MineScreenState extends State<MineScreen> {
                           updater.downloadProgress == null
                               ? I18n.tr('mine.update.downloading')
                               : "${I18n.tr('mine.update.downloading_progress_prefix')}${(updater.downloadProgress! * 100).clamp(0, 100).toStringAsFixed(0)}%",
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(fontSize: 14),
                         ),
                       ] else if (updater.hasUpdate && updater.installing) ...[
                         const SizedBox(height: 12),
@@ -1223,8 +1233,6 @@ class _MineScreenState extends State<MineScreen> {
               Text(
                 "${I18n.tr('mine.about.version_prefix')}${AppVersion.display}",
               ),
-              const SizedBox(height: 4),
-              Text(I18n.tr('mine.about.tagline')),
               const SizedBox(height: 4),
               Text(I18n.tr('nav.todo')),
               Text(I18n.tr('nav.habit')),
@@ -1363,13 +1371,18 @@ class _MineHeaderSection extends StatelessWidget {
           ])
         : _firstNonEmpty([profile.avatarUrl, profile.avatarInitials]);
 
-    final syncController = context.watch<SyncStatusController?>();
+    final syncState = context.select<SyncStatusController?, (bool, bool)>(
+      (controller) => (
+        controller?.isSyncing ?? false,
+        controller?.lastError != null,
+      ),
+    );
     final AccountDisplayStatus displayStatus;
     if (!auth.isLoggedIn) {
       displayStatus = AccountDisplayStatus.notLoggedIn;
-    } else if (syncController?.isSyncing == true) {
+    } else if (syncState.$1) {
       displayStatus = AccountDisplayStatus.syncing;
-    } else if (syncController?.lastError != null) {
+    } else if (syncState.$2) {
       displayStatus = AccountDisplayStatus.syncFailed;
     } else {
       displayStatus = AccountDisplayStatus.loggedIn;
@@ -1785,21 +1798,98 @@ class _MineAiAssistantSection extends StatelessWidget {
                 pomodoroProvider: context.read<PomodoroProvider>(),
                 habitProvider: context.read<HabitProvider>(),
               )
-            : AppInfoBanner(
-                icon: Icons.auto_awesome,
+            : _MineAiDisabledCard(
                 title: I18n.tr('mine.ai_assistant'),
-                message: I18n.tr('mine.ai_assistant.disabled_message'),
-                color: Theme.of(context).colorScheme.primary,
-                onTap: isAdmin
-                    ? () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const BrandRouteSurface(child: AdminScreen()),
-                        ),
-                      )
-                    : null,
+                isAdmin: isAdmin,
+                onOpenAdmin: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const BrandRouteSurface(child: AdminScreen()),
+                  ),
+                ),
               ),
+      ),
+    );
+  }
+}
+
+class _MineAiDisabledCard extends StatelessWidget {
+  final String title;
+  final bool isAdmin;
+  final VoidCallback onOpenAdmin;
+
+  const _MineAiDisabledCard({
+    required this.title,
+    required this.isAdmin,
+    required this.onOpenAdmin,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isEn = I18n.current == AppLocale.en;
+    final iconRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
+    final iconTint = cs.primary.withValues(alpha: isDark ? 0.18 : 0.10);
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBg = surfaceStyle?.cardFillColor != null
+        ? Color.alphaBlend(surfaceStyle!.cardFillColor!, theme.scaffoldBackgroundColor)
+        : cs.surface;
+    final iconFg = appReadableForeground(
+      Color.alphaBlend(iconTint, cardBg),
+      cs.primary,
+    );
+
+    return AppSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: isAdmin ? onOpenAdmin : null,
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: iconTint,
+              borderRadius: BorderRadius.circular(iconRadius),
+            ),
+            child: Icon(Icons.auto_awesome, color: iconFg, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 15,
+                color: cs.onSurface,
+                fontWeight: FontWeight.normal,
+              ),
+            ),
+          ),
+          if (isAdmin) ...[
+            Text(
+              isEn ? 'Configure' : '去配置',
+              style: TextStyle(
+                fontSize: 13.5,
+                color: appReadableForeground(cardBg, cs.primary),
+                fontWeight: FontWeight.normal,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(
+              Icons.chevron_right,
+              size: 18,
+              color: cs.onSurface.withValues(alpha: 0.45),
+            ),
+          ] else
+            AppStatusBadge(
+              label: isEn ? 'Off' : '未启用',
+              color: cs.onSurfaceVariant,
+            ),
+        ],
       ),
     );
   }
@@ -1889,7 +1979,7 @@ class _MineRecordReviewGroup extends StatelessWidget {
                 : Text(
                     '$aiReviewHistoryCount',
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -1960,7 +2050,7 @@ class _MineNotificationSupportGroup extends StatelessWidget {
           icon: Icons.history_toggle_off_outlined,
           label: I18n.tr('mine.tile.notification_history'),
           subtitle: notificationHistoryCount == 0
-              ? I18n.tr('mine.tile.notification_history.empty')
+              ? null
               : '$notificationHistoryCount${I18n.tr('mine.tile.notification_history.count_suffix')}',
           color: cs.onSurfaceVariant,
           trailing: notificationHistoryCount == 0
@@ -1973,7 +2063,6 @@ class _MineNotificationSupportGroup extends StatelessWidget {
         _Tile(
           icon: Icons.notifications_outlined,
           label: I18n.tr('mine.tile.notification_settings'),
-          subtitle: I18n.tr('mine.tile.notification_settings.subtitle'),
           color: DesignTokens.defaultWarning,
           onTap: () => onOpenNotificationSettings(context),
         ),
@@ -2004,7 +2093,6 @@ class _MineNotificationSupportGroup extends StatelessWidget {
         _Tile(
           icon: Icons.forum_outlined,
           label: I18n.tr('mine.tile.feedback'),
-          subtitle: I18n.tr('mine.tile.feedback.subtitle'),
           color: cs.tertiary,
           onTap: () => onOpenFeedback(context, 'feature'),
         ),
@@ -2046,10 +2134,12 @@ class _UpdatePackageInfo extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
+      fontSize: 12.5,
       color: cs.onSurfaceVariant,
       fontWeight: FontWeight.normal,
     );
     final valueStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 13.5,
       color: cs.onSurface,
       height: 1.35,
     );
@@ -2569,7 +2659,7 @@ class _MineStatsGrid extends StatelessWidget {
                     children: [
                       for (var i = 0; i < rowCards.length; i++) ...[
                         if (i > 0) const SizedBox(width: 8),
-                        Expanded(child: RepaintBoundary(child: rowCards[i])),
+                        Expanded(child: rowCards[i]),
                       ],
                       for (var i = rowCards.length; i < columns; i++) ...[
                         if (i > 0) const SizedBox(width: 8),
@@ -2632,11 +2722,7 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
   int? _accountGeneration;
   int _runSequence = 0;
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final ai = context.watch<AiService>();
-    final auth = context.watch<AuthProvider?>();
+  void _syncDependencies(AiService ai, AuthProvider? auth) {
     final accountGeneration = AccountLocalDataCleaner.accountDataGeneration;
     final historyChanged =
         !identical(_owner, ai) || _historyGeneration != ai.historyGeneration;
@@ -2681,6 +2767,34 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
     return _discardedReviews.contains(candidate) ? null : candidate;
   }
 
+  WeeklyReviewStats _currentStatsFor(DateTime now) {
+    final range = _reviewRange(now);
+    final completed = widget.todoProvider.completedTodos
+        .where((t) => _inRange(t.completedAt ?? t.updatedAt, range))
+        .length;
+    final total = widget.todoProvider.todos
+        .where((t) => _inRange(t.date, range))
+        .length;
+    final focus =
+        widget.pomodoroProvider.sessions
+            .where(
+              (s) => s.type.name == 'focus' && _inRange(s.startTime, range),
+            )
+            .fold(0, (sum, s) => sum + s.durationSeconds) ~/
+        60;
+    final streak = widget.habitProvider.longestCurrentStreak;
+    return WeeklyReviewStats(
+      completedTodos: completed,
+      totalTodos: total,
+      focusMinutes: focus,
+      habitStreak: streak,
+      period: now.weekday == DateTime.monday
+          ? WeeklyReviewPeriod.lastWeek
+          : WeeklyReviewPeriod.thisWeek,
+      customPeriodLabel: _reviewRangeLabel(now),
+    );
+  }
+
   Future<void> _run(
     SettingsActionOrigin origin,
     AiService ai,
@@ -2716,31 +2830,15 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
         identical(context.read<AiService>(), ai);
     try {
       final now = DateTime.now();
-      final range = _reviewRange(now);
-      final completed = widget.todoProvider.completedTodos
-          .where((t) => _inRange(t.completedAt ?? t.updatedAt, range))
-          .length;
-      final total = widget.todoProvider.todos
-          .where((t) => _inRange(t.date, range))
-          .length;
-      final focus =
-          widget.pomodoroProvider.sessions
-              .where(
-                (s) => s.type.name == 'focus' && _inRange(s.startTime, range),
-              )
-              .fold(0, (sum, s) => sum + s.durationSeconds) ~/
-          60;
-      final streak = widget.habitProvider.longestCurrentStreak;
+      final stats = _currentStatsFor(now);
       final label = _reviewRangeLabel(now);
       await ai.weeklyReview(
-        completedTodos: completed,
-        totalTodos: total,
-        weeklyFocusMinutes: focus,
-        habitStreak: streak,
+        completedTodos: stats.completedTodos,
+        totalTodos: stats.totalTodos,
+        weeklyFocusMinutes: stats.focusMinutes,
+        habitStreak: stats.habitStreak,
         periodLabel: label,
-        period: now.weekday == DateTime.monday
-            ? WeeklyReviewPeriod.lastWeek
-            : WeeklyReviewPeriod.thisWeek,
+        period: stats.period,
         ownerIsCurrent: isCurrent,
       );
       if (!isCurrent() || sequence != _runSequence) return;
@@ -2785,11 +2883,51 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final aiSelection = context
+        .select<AiService, (AiService, int, bool, int, String?)>((service) {
+          final todayReview = service.weeklyReviewForDay(DateTime.now());
+          return (
+            service,
+            service.historyGeneration,
+            service.enabled,
+            service.reviewHistory.length,
+            todayReview?.id,
+          );
+        });
+    final ai = aiSelection.$1;
+    final historyGeneration = aiSelection.$2;
+    final hasHistory = aiSelection.$4 > 0;
+    final auth = context
+        .select<AuthProvider?, (AuthProvider?, int?, bool?)>(
+          (provider) => (
+            provider,
+            provider?.sessionGeneration,
+            provider?.state.isLoggedIn,
+          ),
+        )
+        .$1;
+    _syncDependencies(ai, auth);
+
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBg = surfaceStyle?.cardFillColor != null
+        ? Color.alphaBlend(
+            surfaceStyle!.cardFillColor!,
+            theme.scaffoldBackgroundColor,
+          )
+        : cs.surface;
+    final iconRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final iconTint = cs.primary.withValues(alpha: isDark ? 0.18 : 0.12);
+    final iconFg = appReadableForeground(
+      Color.alphaBlend(iconTint, cardBg),
+      cs.primary,
+    );
     final hasReview = _result != null;
     final actionOrigin = SettingsActionOrigin(context);
-    final ai = context.read<AiService>();
-    final historyGeneration = ai.historyGeneration;
+    final now = DateTime.now();
+
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -2797,29 +2935,102 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              final heading = Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.auto_awesome,
-                      color: cs.primary,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      I18n.tr('mine.ai.review_title'),
-                      style: const TextStyle(fontWeight: FontWeight.normal),
-                    ),
-                  ),
-                  if (hasReview)
-                    IconButton(
+              final textScaler = MediaQuery.textScalerOf(context);
+              final textScale = textScaler.scale(14) / 14;
+              final titleText = I18n.tr('mine.ai.review_title');
+              final titleStyle = TextStyle(
+                fontSize: 15.5,
+                height: 1.25,
+                color: cs.onSurface,
+                fontWeight: FontWeight.normal,
+              );
+              final direction = Directionality.of(context);
+              double measureText(String text, TextStyle style) {
+                final painter = TextPainter(
+                  text: TextSpan(text: text, style: style),
+                  textDirection: direction,
+                  textScaler: textScaler,
+                  maxLines: 1,
+                )..layout();
+                final width = painter.width;
+                painter.dispose();
+                return width;
+              }
+
+              final titleWidth = measureText(titleText, titleStyle);
+              const generateTextStyle = TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.normal,
+              );
+              final badgeTextStyle =
+                  theme.textTheme.labelSmall ??
+                  const TextStyle(fontSize: 12, fontWeight: FontWeight.normal);
+              final showGenerateButton =
+                  !hasReview && !_generatedToday && _error == null;
+              final generateWidth = showGenerateButton
+                  ? math.max(
+                      44.0,
+                      measureText(
+                            I18n.tr('mine.ai.generate'),
+                            generateTextStyle,
+                          ) +
+                          28.0,
+                    )
+                  : 0.0;
+              final statusPillWidth = hasReview
+                  ? measureText(
+                          I18n.tr('mine.ai.generated_today'),
+                          badgeTextStyle,
+                        ) +
+                        36.0
+                  : 0.0;
+              final trailingWidth =
+                  (hasHistory ? 44.0 : 0.0) +
+                  generateWidth +
+                  statusPillWidth +
+                  (hasReview ? 44.0 : 0.0);
+              final shouldWrap =
+                  constraints.maxWidth < 300 && textScale > 1.15 ||
+                  textScale > 1.45 ||
+                  (42.0 + titleWidth + 8.0 + trailingWidth >
+                      constraints.maxWidth);
+
+              final iconBox = Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: iconTint,
+                  borderRadius: BorderRadius.circular(iconRadius),
+                ),
+                child: Icon(Icons.auto_awesome, color: iconFg, size: 18),
+              );
+              final titleWidget = Text(titleText, style: titleStyle);
+              final historyButton = hasHistory
+                  ? IconButton(
+                      key: const ValueKey('mine_ai_review_history_button'),
+                      tooltip: I18n.tr('ai_history.title'),
+                      constraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      visualDensity: VisualDensity.standard,
+                      iconSize: 18,
+                      color: cs.onSurfaceVariant,
+                      onPressed: () {
+                        if (!actionOrigin.isCurrent()) return;
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const BrandRouteSurface(
+                              child: AiHistoryScreen(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.history),
+                    )
+                  : null;
+              final toggleButton = hasReview
+                  ? IconButton(
                       key: const ValueKey('mine_ai_review_toggle'),
                       tooltip: I18n.tr(
                         _reviewExpanded ? 'mine.ai.collapse' : 'mine.ai.expand',
@@ -2836,48 +3047,108 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                             ? Icons.keyboard_arrow_up
                             : Icons.keyboard_arrow_down,
                       ),
+                    )
+                  : null;
+
+              Widget? generateButton;
+              if (showGenerateButton) {
+                final buttonTint = cs.primary.withValues(
+                  alpha: isDark ? 0.22 : 0.12,
+                );
+                final buttonBg = Color.alphaBlend(buttonTint, cardBg);
+                final buttonFg = appReadableForeground(buttonBg, cs.primary);
+                generateButton = TextButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _run(actionOrigin, ai, historyGeneration),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 44),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
                     ),
-                ],
-              );
-              final generate = TextButton(
-                onPressed: _busy || _generatedToday
-                    ? null
-                    : () => _run(actionOrigin, ai, historyGeneration),
-                child: _busy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Text(
-                        I18n.tr(
-                          _generatedToday
-                              ? 'mine.ai.generated_today'
-                              : 'mine.ai.generate',
-                        ),
-                      ),
-              );
-              if (constraints.maxWidth < 440 ||
-                  MediaQuery.textScalerOf(context).scale(1) > 1.15) {
+                    backgroundColor: buttonTint,
+                    foregroundColor: buttonFg,
+                    shape: const StadiumBorder(),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: generateTextStyle,
+                  ),
+                  child: _busy
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: buttonFg,
+                          ),
+                        )
+                      : Text(I18n.tr('mine.ai.generate')),
+                );
+              }
+
+              final statusBadge = hasReview
+                  ? AppStatusBadge(
+                      label: I18n.tr('mine.ai.generated_today'),
+                      color: cs.primary,
+                      icon: Icons.check_circle_outline,
+                      maxWidth: double.infinity,
+                    )
+                  : null;
+
+              if (shouldWrap) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    heading,
-                    Align(alignment: Alignment.centerRight, child: generate),
+                    Row(
+                      children: [
+                        iconBox,
+                        const SizedBox(width: 8),
+                        Expanded(child: titleWidget),
+                        ?toggleButton,
+                      ],
+                    ),
+                    if (historyButton != null ||
+                        generateButton != null ||
+                        statusBadge != null) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          ?historyButton,
+                          ?statusBadge,
+                          ?generateButton,
+                        ],
+                      ),
+                    ],
                   ],
                 );
               }
+
               return Row(
                 children: [
-                  Expanded(child: heading),
-                  generate,
+                  iconBox,
+                  const SizedBox(width: 8),
+                  Expanded(child: titleWidget),
+                  ?historyButton,
+                  if (statusBadge != null) ...[
+                    const SizedBox(width: 4),
+                    statusBadge,
+                  ],
+                  if (generateButton != null) ...[
+                    const SizedBox(width: 4),
+                    generateButton,
+                  ],
+                  ?toggleButton,
                 ],
               );
             },
           ),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.only(top: 10),
               child: Builder(
                 builder: (context) {
                   final err = _error!;
@@ -2887,93 +3158,158 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                   final isEn = I18n.current == AppLocale.en;
                   final showLogin =
                       _authOwner != null && !_authOwner!.state.isLoggedIn;
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          message,
-                          style: TextStyle(color: cs.error, fontSize: 12),
-                        ),
+                  final errorTint = cs.error.withValues(
+                    alpha: isDark ? 0.16 : 0.08,
+                  );
+                  final errorBg = Color.alphaBlend(errorTint, cardBg);
+                  final errorFg = appReadableForeground(errorBg, cs.error);
+                  final actionTint = cs.error.withValues(
+                    alpha: isDark ? 0.24 : 0.12,
+                  );
+                  final actionBg = Color.alphaBlend(actionTint, errorBg);
+                  final actionFg = appReadableForeground(actionBg, cs.error);
+
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    decoration: BoxDecoration(
+                      color: errorTint,
+                      borderRadius: BorderRadius.circular(iconRadius),
+                      border: Border.all(
+                        color: cs.error.withValues(alpha: isDark ? 0.30 : 0.18),
+                        width: 0.45,
                       ),
-                      const SizedBox(width: 8),
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: _busy
-                            ? null
-                            : showLogin
-                            ? () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => const LoginScreen(),
+                    ),
+                    child: LayoutBuilder(
+                      builder: (context, errorConstraints) {
+                        final actionButton = TextButton(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            backgroundColor: actionTint,
+                            foregroundColor: actionFg,
+                            shape: const StadiumBorder(),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            textStyle: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
+                          onPressed: _busy
+                              ? null
+                              : showLogin
+                              ? () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute(
+                                      builder: (_) => const LoginScreen(),
+                                    ),
+                                  );
+                                }
+                              : () => _run(actionOrigin, ai, historyGeneration),
+                          child: Text(
+                            showLogin
+                                ? (isEn ? 'Sign in' : '去登录')
+                                : I18n.tr('action.retry'),
+                          ),
+                        );
+
+                        return Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: errorConstraints.maxWidth,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Icon(
+                                      Icons.error_outline,
+                                      size: 16,
+                                      color: errorFg,
+                                    ),
                                   ),
-                                );
-                              }
-                            : () => _run(actionOrigin, ai, historyGeneration),
-                        child: Text(
-                          showLogin
-                              ? (isEn ? 'Sign in' : '去登录')
-                              : I18n.tr('action.retry'),
-                        ),
-                      ),
-                    ],
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      message,
+                                      style: TextStyle(
+                                        color: errorFg,
+                                        fontSize: 13.5,
+                                        height: 1.45,
+                                        fontWeight: FontWeight.normal,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            actionButton,
+                          ],
+                        );
+                      },
+                    ),
                   );
                 },
               ),
             )
           else if (_result != null)
             Padding(
-              padding: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.only(top: 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (_summary != null) ...[
-                    Text(
-                      _summary!,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: cs.onSurface.withValues(alpha: 0.62),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                  ],
+                  WeeklyReviewStatsStrip(
+                    stats:
+                        _review?.weeklyStats ??
+                        WeeklyReviewStats.fromLegacy(_review?.summary ?? ''),
+                    fallbackSummary: _summary,
+                  ),
                   ClipRect(
                     key: const ValueKey('mine_ai_review_content'),
                     child: AnimatedSize(
                       duration: const Duration(milliseconds: 180),
                       curve: Curves.easeOutCubic,
                       child: _reviewExpanded
-                          ? Text(
-                              _result!,
-                              style: const TextStyle(fontSize: 13, height: 1.6),
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 10),
+                              child: WeeklyReviewBody(content: _result!),
                             )
                           : const SizedBox.shrink(),
                     ),
                   ),
-                  if (!_reviewExpanded)
+                  if (!_reviewExpanded) ...[
+                    const SizedBox(height: 6),
                     TextButton.icon(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(44, 44),
                         visualDensity: VisualDensity.standard,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
                       ),
                       onPressed: () => setState(() => _reviewExpanded = true),
-                      icon: const Icon(Icons.unfold_more, size: 15),
+                      icon: const Icon(Icons.unfold_more, size: 16),
                       label: Text(I18n.tr('mine.ai.expand_full')),
                     ),
+                  ],
                 ],
               ),
             )
           else
             Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                "${I18n.tr('mine.ai.hint_prefix')}${_reviewRangeLabel(DateTime.now())}${I18n.tr('mine.ai.hint_suffix')}",
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-              ),
+              padding: const EdgeInsets.only(top: 10),
+              child: WeeklyReviewStatsStrip(stats: _currentStatsFor(now)),
             ),
         ],
       ),
@@ -3016,11 +3352,11 @@ class _TileGroup extends StatelessWidget {
                       title,
                       softWrap: true,
                       style: theme.textTheme.bodySmall?.copyWith(
-                        fontSize: 12,
-                        height: 1.15,
+                        fontSize: 13.5,
+                        height: 1.2,
                         fontWeight: FontWeight.normal,
                         letterSpacing: 0.15,
-                        color: cs.onSurface.withValues(alpha: 0.76),
+                        color: cs.onSurface.withValues(alpha: 0.78),
                       ),
                     ),
                   ),
@@ -3107,7 +3443,7 @@ class _UpdateAvailableBadge extends StatelessWidget {
     final foreground = appReadableForeground(compositedBg, cs.error);
 
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 112),
+      constraints: const BoxConstraints(maxWidth: 118),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -3119,7 +3455,7 @@ class _UpdateAvailableBadge extends StatelessWidget {
           const SizedBox(width: 6),
           Flexible(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
               decoration: BoxDecoration(
                 color: fillBg,
                 borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
@@ -3129,7 +3465,7 @@ class _UpdateAvailableBadge extends StatelessWidget {
                 textAlign: TextAlign.center,
                 softWrap: true,
                 style: TextStyle(
-                  fontSize: 10,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.normal,
                   height: 1.15,
                   color: foreground,
@@ -3216,7 +3552,8 @@ class _Tile extends StatelessWidget {
                       label,
                       softWrap: true,
                       style: appSecondaryMenuItemTextStyle(context).copyWith(
-                        height: 1.2,
+                        fontSize: 14.5,
+                        height: 1.25,
                         color: cs.onSurface,
                         fontWeight: FontWeight.normal,
                       ),
@@ -3227,9 +3564,9 @@ class _Tile extends StatelessWidget {
                         subtitle!,
                         softWrap: true,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          fontSize: 11,
-                          height: 1.15,
-                          color: cs.onSurface.withValues(alpha: 0.58),
+                          fontSize: 12.5,
+                          height: 1.25,
+                          color: cs.onSurface.withValues(alpha: 0.68),
                         ),
                       ),
                     ],
@@ -3238,7 +3575,7 @@ class _Tile extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 112),
+                constraints: const BoxConstraints(maxWidth: 118),
                 child:
                     trailing ??
                     Icon(
@@ -3300,7 +3637,6 @@ class _MineMenuSortSheetState extends State<_MineMenuSortSheet> {
 
     return AppModalSheet(
       title: isEn ? 'Sort menu' : '菜单排序',
-      subtitle: isEn ? 'Reorder menu groups' : '排序菜单分组',
       maxWidth: 520,
       child: Column(
         mainAxisSize: MainAxisSize.min,

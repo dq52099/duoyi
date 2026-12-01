@@ -139,40 +139,40 @@ TextTheme _textTheme({
       weight: DesignTokens.fontWeightRegular,
     ),
     titleLarge: style(
-      18,
+      18.5,
       headingColor,
       height: 1.24,
       weight: DesignTokens.fontWeightRegular,
     ),
     titleMedium: style(
-      15.5,
+      16,
       headingColor,
       height: 1.28,
       weight: DesignTokens.fontWeightRegular,
     ),
     titleSmall: style(
-      13.5,
+      14.5,
       headingColor,
       height: 1.3,
       weight: DesignTokens.fontWeightRegular,
     ),
     bodyLarge: style(16, bodyColor, height: 1.56),
-    bodyMedium: style(14, bodyColor, height: 1.58),
-    bodySmall: style(12, mutedColor, height: 1.5, letterSpacing: 0.15),
+    bodyMedium: style(15, bodyColor, height: 1.58),
+    bodySmall: style(13, mutedColor, height: 1.5, letterSpacing: 0.15),
     labelLarge: style(
-      14,
+      14.5,
       bodyColor,
       height: 1.2,
       weight: DesignTokens.fontWeightRegular,
     ),
     labelMedium: style(
-      12,
+      13,
       bodyColor,
       height: 1.2,
       weight: DesignTokens.fontWeightRegular,
     ),
     labelSmall: style(
-      11,
+      12,
       bodyColor,
       height: 1.2,
       letterSpacing: 0.15,
@@ -325,13 +325,13 @@ ThemeData _withSharedControls(
     fontWeight: DesignTokens.fontWeightRegular,
   );
   final secondaryControlText = theme.textTheme.bodySmall?.copyWith(
-    fontSize: DesignTokens.fontSizeSm,
+    fontSize: 14,
     height: 1.2,
     fontWeight: DesignTokens.fontWeightRegular,
     color: cs.onSurface,
   );
   final secondaryLabelText = theme.textTheme.labelSmall?.copyWith(
-    fontSize: DesignTokens.fontSizeXs,
+    fontSize: 12.5,
     height: 1.16,
     fontWeight: DesignTokens.fontWeightRegular,
   );
@@ -442,6 +442,9 @@ ThemeData _withSharedControls(
       fontWeight: FontWeight.normal,
     ),
     floatingLabelStyle: secondaryLabelText?.copyWith(
+      // InputDecorator applies 0.75x visual scale on floating labels; keep
+      // nominal size under 12 so 2x text scaling retains >=4.5:1 AA check.
+      fontSize: 11.5,
       color: floatingLabelColor,
       fontWeight: FontWeight.normal,
     ),
@@ -709,12 +712,12 @@ ThemeData _withSharedControls(
       deleteIconColor: cs.onSurface.withValues(alpha: 0.72),
       checkmarkColor: selectedControlForeground,
       labelStyle: theme.textTheme.labelMedium?.copyWith(
-        fontSize: 11,
+        fontSize: 12.5,
         color: cs.onSurface,
         fontWeight: FontWeight.normal,
       ),
       secondaryLabelStyle: theme.textTheme.labelMedium?.copyWith(
-        fontSize: 11,
+        fontSize: 12.5,
         color: selectedControlForeground,
         fontWeight: FontWeight.normal,
       ),
@@ -858,15 +861,17 @@ ThemeData _withSharedControls(
       labelColor: selectedTabForeground,
       unselectedLabelColor: cs.onSurfaceVariant,
       labelStyle: theme.textTheme.labelMedium?.copyWith(
+        fontSize: 13.5,
         fontWeight: DesignTokens.fontWeightRegular,
       ),
       unselectedLabelStyle: theme.textTheme.labelMedium?.copyWith(
+        fontSize: 13.5,
         fontWeight: DesignTokens.fontWeightRegular,
       ),
       overlayColor: WidgetStatePropertyAll(cs.primary.withValues(alpha: 0.08)),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 60,
+      height: 62,
       elevation: 0,
       // 暗色主题保持既有 0.92；亮色走档位（默认主题 iOS 档 0.72）。
       backgroundColor: surface.withValues(
@@ -877,6 +882,7 @@ ThemeData _withSharedControls(
       labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
         final selected = states.contains(WidgetState.selected);
         return theme.textTheme.labelSmall?.copyWith(
+          fontSize: DesignTokens.fontSizeBottomNavLabel,
           color: selected ? selectedNavigationForeground : cs.onSurfaceVariant,
           fontWeight: selected
               ? DesignTokens.fontWeightRegular

@@ -220,10 +220,15 @@ class _ShareScreenState extends State<ShareScreen> {
               child: RefreshIndicator(
                 onRefresh: () => provider.load(force: true),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    mediaWidth < 360 ? 8 : 12,
+                    12,
+                    16,
+                  ),
                   children: [
                     AppSurfaceCard(
-                      padding: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(mediaWidth < 360 ? 14 : 16),
                       gradient: LinearGradient(
                         colors: [
                           cs.primary.withValues(alpha: 0.12),
@@ -285,7 +290,7 @@ class _ShareScreenState extends State<ShareScreen> {
                                     Expanded(child: content),
                                   ],
                                 ),
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 8),
                                 Align(
                                   alignment: Alignment.centerRight,
                                   child: createBtn,
@@ -333,6 +338,9 @@ class _ShareScreenState extends State<ShareScreen> {
                     AppSectionHeader(
                       title: ShareUiCopy.myWorkspacesTitle(locale),
                       subtitle: ShareUiCopy.myWorkspacesSubtitle(locale),
+                      padding: mediaWidth < 360
+                          ? const EdgeInsets.fromLTRB(4, 10, 4, 6)
+                          : const EdgeInsets.fromLTRB(16, 14, 12, 8),
                       wrapText: true,
                     ),
                     if (provider.loading)
@@ -1059,70 +1067,89 @@ class _WorkspaceCard extends StatelessWidget {
               (maxTitleWordWidth <= availableInlineWidth &&
                   maxSubtitleWordWidth <= availableInlineWidth);
 
-          final headerContent = Column(
+          final leadingBadge = Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              workspace.isPrivate
+                  ? Icons.lock_outline
+                  : Icons.groups_2_outlined,
+              color: color,
+            ),
+          );
+
+          final headerText = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                workspace.name,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.normal,
-                ),
-              ),
+              Text(workspace.name, style: titleBaseStyle),
               const SizedBox(height: 3),
-              Text(
-                membersSubtitle,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: appSecondaryDescriptionColor(context),
-                ),
-              ),
-              if (workspace.members.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                _MemberAvatarStack(
-                  members: workspace.members,
-                  locale: effectiveLocale,
-                ),
-              ],
+              Text(membersSubtitle, style: subtitleBaseStyle),
             ],
           );
+
+          final avatarStack = workspace.members.isEmpty
+              ? null
+              : _MemberAvatarStack(
+                  members: workspace.members,
+                  locale: effectiveLocale,
+                );
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
+              if (actionsInline)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    leadingBadge,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          headerText,
+                          if (avatarStack != null) ...[
+                            const SizedBox(height: 8),
+                            avatarStack,
+                          ],
+                        ],
+                      ),
                     ),
-                    child: Icon(
-                      workspace.isPrivate
-                          ? Icons.lock_outline
-                          : Icons.groups_2_outlined,
-                      color: color,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(child: headerContent),
-                  if (actionsInline && hasActions) ...[
-                    const SizedBox(width: 4),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: actionButtons,
+                    if (hasActions) ...[
+                      const SizedBox(width: 4),
+                      Row(mainAxisSize: MainAxisSize.min, children: actionButtons),
+                    ],
+                  ],
+                )
+              else ...[
+                // Keep card actions anchored in the top header bar when long
+                // workspace titles force wrapping, so they remain reachable
+                // without pushing below narrow mobile viewports.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    leadingBadge,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        runSpacing: 4,
+                        children: actionButtons,
+                      ),
                     ),
                   ],
-                ],
-              ),
-              if (!actionsInline && hasActions) ...[
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: actionButtons,
                 ),
+                const SizedBox(height: 8),
+                headerText,
+                if (avatarStack != null) ...[
+                  const SizedBox(height: 8),
+                  avatarStack,
+                ],
               ],
               const SizedBox(height: 12),
               Wrap(

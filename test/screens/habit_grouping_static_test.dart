@@ -57,7 +57,7 @@ void main() {
     expect(source, contains('flexTargetCtrl.text = t.flexTarget!'));
     expect(source, contains('t.localizedFrequencyLabel'));
     expect(source, contains("labelText: '分组'"));
-    expect(source, contains("hintText: '如：健康、学习'"));
+    expect(source, isNot(contains("hintText: '如：健康、学习'")));
   });
 
   test('习惯详情编辑支持修改或清空分组', () {
@@ -78,7 +78,10 @@ void main() {
     );
     expect(source, contains('clearCategory:'));
     expect(source, contains('defaultHabitCategoryName'));
-    expect(source, contains("I18n.tr('habit.field.group.empty_hint')"));
+    expect(
+      source,
+      isNot(contains("I18n.tr('habit.field.group.empty_hint')")),
+    );
   });
 
   test('习惯详情页直接暴露结束和删除操作', () {
@@ -504,7 +507,7 @@ void main() {
     expect(screen, contains('copy.weekGoal(template.flexTarget!)'));
     expect(screen, contains('copy.monthGoal(template.flexTarget!)'));
     expect(screen, contains("'habit.flex.period_target'"));
-    expect(screen, contains("'habit.flex.period_target_hint'"));
+    expect(screen, isNot(contains("'habit.flex.period_target_hint'")));
     expect(
       compactScreen,
       contains('flexTarget:shouldUseFlex?flexTarget:null,'),

@@ -157,12 +157,6 @@ Future<void> _requiredFields(
   RouteRenderProbe probe,
   String stage,
 ) async {
-  await _text(
-    tester,
-    probe,
-    find.text(I18n.tr('auth.email.required_helper')),
-    'required email guidance $stage',
-  );
   await probe.capture('$stage-guidance');
   for (final key in [
     'auth.username',

@@ -1533,9 +1533,10 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
         builder: (ctx, setSt) => ValueListenableBuilder<AppLocale>(
           valueListenable: I18n.localeListenable,
           builder: (context, _, _) {
-            final media = MediaQuery.of(context);
-            final horizontalInset = media.size.width < 360 ? 12.0 : 20.0;
-            final availableWidth = media.size.width - horizontalInset * 2;
+            final screenWidth = MediaQuery.sizeOf(context).width;
+            final media = (textScaler: MediaQuery.textScalerOf(context));
+            final horizontalInset = screenWidth < 360 ? 12.0 : 20.0;
+            final availableWidth = screenWidth - horizontalInset * 2;
             final dialogMaxWidth = availableWidth.isFinite
                 ? availableWidth.clamp(0.0, 420.0).toDouble()
                 : 420.0;
@@ -2036,7 +2037,7 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text,
       style: TextStyle(
-        fontSize: DesignTokens.fontSizeSm,
+        fontSize: 13.5,
         color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
         fontWeight: DesignTokens.fontWeightRegular,
       ),
@@ -2084,17 +2085,7 @@ class _TodoLocationReminderCard extends StatelessWidget {
               ),
             ],
           ),
-          if (reminders.isEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 28, bottom: 4),
-              child: Text(
-                TodoDetailUiCopy.locationReminderSubtitle,
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-              ),
-            )
-          else
+          if (reminders.isNotEmpty)
             ...reminders.map((reminder) {
               final trigger = reminder.trigger == LocationTrigger.enter
                   ? TodoDetailUiCopy.arriveTrigger
@@ -2738,7 +2729,7 @@ class _TaskCommentsPanelState extends State<_TaskCommentsPanel> {
               Expanded(child: Text(TodoDetailUiCopy.taskCommentsTitle)),
               Text(
                 '${widget.comments.length}',
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
               ),
             ],
           ),
@@ -2750,7 +2741,9 @@ class _TaskCommentsPanelState extends State<_TaskCommentsPanel> {
             maxLines: 3,
             decoration: InputDecoration(
               isDense: true,
-              hintText: TodoDetailUiCopy.commentHint,
+              hintText: I18n.current == AppLocale.en
+                  ? 'Write a comment'
+                  : '写评论',
               suffixIcon: IconButton(
                 tooltip: TodoDetailUiCopy.sendCommentTooltip,
                 icon: _sending
@@ -2768,7 +2761,7 @@ class _TaskCommentsPanelState extends State<_TaskCommentsPanel> {
           if (widget.comments.isEmpty)
             Text(
               TodoDetailUiCopy.noComments,
-              style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+              style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
             )
           else
             ...widget.comments
@@ -2778,13 +2771,13 @@ class _TaskCommentsPanelState extends State<_TaskCommentsPanel> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     leading: CircleAvatar(
-                      radius: 13,
+                      radius: 14,
                       backgroundColor: cs.primary.withValues(alpha: 0.12),
                       child: Text(
                         comment.authorName.isEmpty
                             ? '?'
                             : comment.authorName.substring(0, 1),
-                        style: TextStyle(fontSize: 10, color: cs.primary),
+                        style: TextStyle(fontSize: 12, color: cs.primary),
                       ),
                     ),
                     title: Text(
@@ -2796,7 +2789,7 @@ class _TaskCommentsPanelState extends State<_TaskCommentsPanel> {
                       '${comment.authorName.isEmpty ? comment.authorUserId : comment.authorName} · ${_formatCommentTime(comment.createdAt)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11),
+                      style: const TextStyle(fontSize: 12.5),
                     ),
                   ),
                 ),

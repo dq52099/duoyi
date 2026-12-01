@@ -571,6 +571,14 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
         final displaySubtitle = CalendarEventDisplayText.resolveSubtitle(
           widget.event,
         );
+        final compactHeight = MediaQuery.sizeOf(context).height < 480;
+        final actionsSection = dateItemStatus(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _buildActions(context),
+          ),
+        );
         return AppModalSheet(
           title: displayTitle,
           maxWidth: 540,
@@ -608,7 +616,7 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
                           Text(
                             _timeText(widget.event),
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 14,
                               fontWeight: FontWeight.normal,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
@@ -673,25 +681,30 @@ class _CalendarEventSheetState extends State<CalendarEventSheet>
                               displaySubtitle,
                               style: TextStyle(
                                 color: cs.onSurface.withValues(alpha: 0.74),
-                                fontSize: 13,
+                                fontSize: 14,
                                 height: 1.4,
                               ),
                             ),
                           ),
                         ],
+                        if (compactHeight) ...[
+                          SizedBox(
+                            height: displaySubtitle != null &&
+                                    displaySubtitle.isNotEmpty
+                                ? 12
+                                : 10,
+                          ),
+                          actionsSection,
+                        ],
                       ],
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                // Type-specific action buttons
-                dateItemStatus(
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _buildActions(context),
-                  ),
-                ),
+                if (!compactHeight) ...[
+                  const SizedBox(height: 16),
+                  // Type-specific action buttons
+                  actionsSection,
+                ],
               ],
             ),
           ),
@@ -1917,9 +1930,8 @@ class _PairedDateTimeRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (timeTile == null) return dateTile;
-    final mq = MediaQuery.of(context);
-    final screenWidth = mq.size.width;
-    final textScale = mq.textScaler.scale(14.0) / 14.0;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final textScale = MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
     final hInset = screenWidth < 360 ? 12.0 : 20.0;
     final innerWidth = (screenWidth - hInset * 2).clamp(0.0, 460.0) - 48.0;
     if (innerWidth >= 290 && textScale <= 1.35) {

@@ -863,9 +863,9 @@ class _AdminSettingsTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final media = MediaQuery.of(context);
     final external =
-        media.size.width < 360 || media.textScaler.scale(1.0) > 1.25;
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(1.0) > 1.25;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2268,9 +2268,11 @@ class _AdminPaginationBar extends StatelessWidget {
     final topBorderColor = cs.outlineVariant.withValues(
       alpha: theme.brightness == Brightness.dark ? 0.14 : 0.16,
     );
-    final summaryTextStyle = appSecondaryControlLabelStyle(
-      context,
-    ).copyWith(color: cs.onSurface.withValues(alpha: 0.64));
+    final compactHeight = MediaQuery.sizeOf(context).height < 640;
+    final summaryTextStyle = appSecondaryControlLabelStyle(context).copyWith(
+      fontSize: compactHeight ? 12 : null,
+      color: cs.onSurface.withValues(alpha: 0.64),
+    );
     final glassControlFill = theme.brightness == Brightness.dark
         ? cs.surfaceContainerHighest.withValues(alpha: 0.30)
         : cs.surfaceContainerHighest.withValues(alpha: 0.38);
@@ -2279,7 +2281,12 @@ class _AdminPaginationBar extends StatelessWidget {
     );
     return Container(
       key: barKey,
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 4),
+      padding: EdgeInsets.fromLTRB(
+        10,
+        compactHeight ? 2 : 4,
+        10,
+        compactHeight ? 2 : 4,
+      ),
       decoration: BoxDecoration(
         color: cs.surface.withValues(alpha: 0.92),
         border: Border(top: BorderSide(color: topBorderColor, width: 0.55)),
@@ -4420,9 +4427,9 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
     }
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final media = MediaQuery.of(context);
     final isCompactOrScaled =
-        media.size.width < 360 || media.textScaler.scale(1.0) > 1.25;
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(1.0) > 1.25;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -5891,9 +5898,9 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
     }
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final media = MediaQuery.of(context);
     final isCompactOrScaled =
-        media.size.width < 360 || media.textScaler.scale(1.0) > 1.25;
+        MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(1.0) > 1.25;
 
     final totalKb = _backups.fold<int>(
       0,
@@ -9494,9 +9501,9 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
   }
 
   Widget? _dialogIcon(BuildContext context, IconData icon) {
-    final media = MediaQuery.of(context);
+    final media = MediaQuery.sizeOf(context);
     // Give large-text titles the full row on narrow screens.
-    if (media.size.width < 360 && media.textScaler.scale(16) >= 30) {
+    if (media.width < 360 && MediaQuery.textScalerOf(context).scale(16) >= 30) {
       return null;
     }
     return Icon(icon);
@@ -10341,42 +10348,33 @@ class _FeedbackTabState extends State<_FeedbackTab> {
     late final DialogRoute<T> route;
     route = DialogRoute<T>(
       context: context,
-      builder: (ctx) => AnimatedPadding(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-        child: MediaQuery.removeViewInsets(
-          context: ctx,
-          removeBottom: true,
-          child: _FeedbackModalGuard(
-            onCovered: () => _modalCovered(operation, route),
-            child: ValueListenableBuilder<int>(
-              valueListenable: _uiRevision,
-              builder: (ctx, _, _) => ValueListenableBuilder<int>(
-                valueListenable: widget.activationRevision,
-                builder: (ctx, _, _) => ValueListenableBuilder<AppLocale>(
-                  valueListenable: I18n.localeListenable,
-                  builder: (ctx, _, _) {
-                    ModalRoute.isCurrentOf(ctx);
-                    ctx.watch<AuthProvider?>();
-                    ctx.watch<AppLockProvider?>();
-                    ctx.watch<AppUpdateService?>();
-                    if (!_operationValid(operation)) {
-                      return AppDialog(
-                        title: Text(AdminFeedbackUiCopy.expiredTitleFor()),
-                        content: Text(AdminFeedbackUiCopy.expiredBodyFor()),
-                        actions: [
-                          TextButton(
-                            onPressed: () => _cancelDialog(ctx, route),
-                            child: Text(AdminUiCopy.closeFor()),
-                          ),
-                        ],
-                      );
-                    }
-                    return builder(ctx, route);
-                  },
-                ),
-              ),
+      builder: (ctx) => _FeedbackModalGuard(
+        onCovered: () => _modalCovered(operation, route),
+        child: ValueListenableBuilder<int>(
+          valueListenable: _uiRevision,
+          builder: (ctx, _, _) => ValueListenableBuilder<int>(
+            valueListenable: widget.activationRevision,
+            builder: (ctx, _, _) => ValueListenableBuilder<AppLocale>(
+              valueListenable: I18n.localeListenable,
+              builder: (ctx, _, _) {
+                ModalRoute.isCurrentOf(ctx);
+                ctx.watch<AuthProvider?>();
+                ctx.watch<AppLockProvider?>();
+                ctx.watch<AppUpdateService?>();
+                if (!_operationValid(operation)) {
+                  return AppDialog(
+                    title: Text(AdminFeedbackUiCopy.expiredTitleFor()),
+                    content: Text(AdminFeedbackUiCopy.expiredBodyFor()),
+                    actions: [
+                      TextButton(
+                        onPressed: () => _cancelDialog(ctx, route),
+                        child: Text(AdminUiCopy.closeFor()),
+                      ),
+                    ],
+                  );
+                }
+                return builder(ctx, route);
+              },
             ),
           ),
         ),
@@ -10968,25 +10966,53 @@ class _FeedbackTabState extends State<_FeedbackTab> {
     final currentPage = _page == null || totalPages == 0
         ? 0
         : (_page!.offset ~/ (_page!.limit <= 0 ? _pageSize : _page!.limit)) + 1;
+    final summaryStyle = compact
+        ? Theme.of(context).textTheme.bodySmall?.copyWith(
+            fontSize: 11.5,
+            height: 1.15,
+            letterSpacing: 0,
+          )
+        : Theme.of(context).textTheme.bodySmall;
+    final compactButtonStyle = compact
+        ? (Theme.of(context).textButtonTheme.style ?? TextButton.styleFrom())
+              .copyWith(
+                textStyle: WidgetStatePropertyAll(
+                  appSecondaryControlTextStyle(context).copyWith(fontSize: 12),
+                ),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                ),
+                minimumSize: const WidgetStatePropertyAll(Size(0, 36)),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              )
+        : null;
+    final compactIconStyle = compact
+        ? IconButton.styleFrom(
+            minimumSize: const Size(36, 36),
+            padding: const EdgeInsets.all(6),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          )
+        : null;
     return Padding(
       key: const ValueKey('admin_feedback_pagination'),
       padding: compact
-          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 4)
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 2)
           : const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             '${_adminPageSummary(_page)} · ${_adminPageNumber(_page)}',
-            style: Theme.of(context).textTheme.bodySmall,
+            style: summaryStyle,
           ),
-          SizedBox(height: compact ? 4 : 8),
+          SizedBox(height: compact ? 2 : 8),
           Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: compact ? 4 : 8,
+            runSpacing: compact ? 4 : 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               TextButton.icon(
+                style: compactButtonStyle,
                 onPressed: busy
                     ? null
                     : () => _pick<int>(
@@ -11035,6 +11061,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                   icon: const Icon(Icons.first_page),
                 ),
               IconButton(
+                style: compactIconStyle,
                 tooltip: AdminUiCopy.previousPageFor(),
                 onPressed: busy || (_page?.offset ?? 0) <= 0
                     ? null
@@ -11045,6 +11072,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                 icon: const Icon(Icons.chevron_left),
               ),
               IconButton(
+                style: compactIconStyle,
                 tooltip: AdminUiCopy.nextPageFor(),
                 onPressed: busy || !(_page?.hasMore ?? false)
                     ? null
@@ -11171,6 +11199,8 @@ class _FeedbackTabState extends State<_FeedbackTab> {
       child: CustomScrollView(
         key: const ValueKey('admin_feedback_scroll'),
         controller: _scrollCtrl,
+        // ignore: deprecated_member_use
+        cacheExtent: 640,
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
@@ -11226,8 +11256,8 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: compact ? 4 : 6,
+                    runSpacing: compact ? 4 : 6,
                     children: [
                       for (final value in [
                         '',
@@ -11238,11 +11268,30 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                       ])
                         ChoiceChip(
                           key: ValueKey('admin_feedback_status_$value'),
+                          showCheckmark: !compact,
+                          visualDensity: compact
+                              ? VisualDensity.compact
+                              : null,
+                          materialTapTargetSize: compact
+                              ? MaterialTapTargetSize.shrinkWrap
+                              : null,
+                          padding: compact
+                              ? const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1,
+                                )
+                              : null,
+                          labelPadding: compact
+                              ? const EdgeInsets.symmetric(horizontal: 2)
+                              : null,
                           selected: _filter == value,
                           label: Text(
                             value.isEmpty
                                 ? AdminFeedbackUiCopy.allStatusesFor()
                                 : AdminFeedbackUiCopy.statusLabel(value),
+                            style: compact
+                                ? const TextStyle(fontSize: 11.5)
+                                : null,
                           ),
                           onSelected: busy
                               ? null
@@ -11380,6 +11429,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
   ) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 720;
     final status = (item['status'] ?? 'open').toString();
     final category = (item['category'] ?? '').toString();
     final username = (item['username'] ?? '').toString();
@@ -11417,7 +11467,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
-            spacing: 8,
+            spacing: compact ? 6 : 8,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
@@ -11426,6 +11476,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: compact ? 12 : null,
                   fontWeight: FontWeight.normal,
                 ),
               ),
@@ -12006,8 +12057,8 @@ class _InvitesTabState extends State<_InvitesTab> {
   }
 
   Widget? _dialogIcon(BuildContext context, IconData icon) {
-    final media = MediaQuery.of(context);
-    if (media.size.width < 360 && media.textScaler.scale(16) >= 30) {
+    if (MediaQuery.sizeOf(context).width < 360 &&
+        MediaQuery.textScalerOf(context).scale(16) >= 30) {
       return null;
     }
     return Icon(icon);
@@ -12315,6 +12366,63 @@ class _InvitesTabState extends State<_InvitesTab> {
     final error = _error == null
         ? null
         : _adminErrorMessage(_error!, AdminInviteUiCopy.listTargetFor());
+    final compactHeight = MediaQuery.sizeOf(context).height < 640;
+    final compactFilledStyle = compactHeight
+        ? (theme.filledButtonTheme.style ?? FilledButton.styleFrom()).copyWith(
+            textStyle: WidgetStatePropertyAll(
+              appSecondaryControlTextStyle(context).copyWith(fontSize: 12),
+            ),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            ),
+            minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          )
+        : null;
+    final compactTextButtonStyle = compactHeight
+        ? (theme.textButtonTheme.style ?? TextButton.styleFrom()).copyWith(
+            textStyle: WidgetStatePropertyAll(
+              appSecondaryControlTextStyle(context).copyWith(fontSize: 12),
+            ),
+            padding: const WidgetStatePropertyAll(
+              EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            ),
+            minimumSize: const WidgetStatePropertyAll(Size(0, 34)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          )
+        : null;
+    final sortField = AppDropdownField<String>(
+      key: ValueKey(('admin-invites-sort', _authorityRevision)),
+      initialValue: _sort,
+      isInteractionAllowed: () => _isCurrent(origin),
+      isSelectionAllowed: canSelectSort,
+      onMenuRouteCreated: (route) {
+        if (!_isCurrent(origin, checkRoute: false)) return;
+        _sortMenuRoute = route;
+        _sortMenuAuthorityRevision = authorityRevision;
+        _sortMenuViewRevision = viewRevision;
+      },
+      labelText: AdminInviteUiCopy.sortTitleFor(),
+      items: [
+        for (final value in [
+          'created_desc',
+          'used_desc',
+          'code_asc',
+          'note_asc',
+        ])
+          DropdownMenuItem(
+            value: value,
+            child: _AdminFeedbackText(
+              (locale) => _adminInviteSortLabel(value, locale),
+            ),
+          ),
+      ],
+      onChanged: (value) => _load(
+        origin: origin,
+        sort: value ?? 'created_desc',
+        offset: 0,
+      ),
+    );
     return Column(
       children: [
         Expanded(
@@ -12323,24 +12431,27 @@ class _InvitesTabState extends State<_InvitesTab> {
               await _load(origin: origin);
             },
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+              padding: compactHeight
+                  ? const EdgeInsets.fromLTRB(16, 8, 16, 16)
+                  : const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 Text(
                   AdminInviteUiCopy.listTitleFor(),
                   style: theme.textTheme.titleSmall,
                 ),
-                const SizedBox(height: 4),
+                SizedBox(height: compactHeight ? 2 : 4),
                 Text(
                   _adminPageSummary(_page),
                   style: theme.textTheme.bodySmall,
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: compactHeight ? 4 : 8),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: compactHeight ? 6 : 8,
+                  runSpacing: compactHeight ? 4 : 8,
                   children: [
                     FilledButton.icon(
                       key: const ValueKey('admin_invites_generate_button'),
+                      style: compactFilledStyle,
                       onPressed: _readBusy || _mutationPending
                           ? null
                           : () => _generate(origin),
@@ -12348,15 +12459,21 @@ class _InvitesTabState extends State<_InvitesTab> {
                       label: Text(AdminInviteUiCopy.generateTitleFor()),
                     ),
                     TextButton.icon(
+                      style: compactTextButtonStyle,
                       onPressed: _readBusy ? null : () => _load(origin: origin),
                       icon: const Icon(Icons.refresh),
                       label: Text(AdminUiCopy.refreshFor()),
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: compactHeight ? 6 : 12),
                 TextField(
                   controller: _searchCtrl,
+                  style: compactHeight
+                      ? appSecondaryControlTextStyle(
+                          context,
+                        ).copyWith(fontSize: 12.5)
+                      : null,
                   decoration: InputDecoration(
                     hintText: AdminInviteUiCopy.searchHintFor(),
                     prefixIcon: const Icon(Icons.search),
@@ -12372,6 +12489,12 @@ class _InvitesTabState extends State<_InvitesTab> {
                             },
                           ),
                     isDense: true,
+                    contentPadding: compactHeight
+                        ? const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          )
+                        : null,
                   ),
                   textInputAction: TextInputAction.search,
                   onSubmitted: (_) {
@@ -12384,49 +12507,36 @@ class _InvitesTabState extends State<_InvitesTab> {
                     }
                   },
                 ),
-                const SizedBox(height: 8),
+                SizedBox(height: compactHeight ? 6 : 8),
                 Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
+                  spacing: compactHeight ? 4 : 6,
+                  runSpacing: compactHeight ? 4 : 6,
                   children: [
                     for (final value in ['', 'unused', 'used'])
-                      _inviteStatusChip(origin, value),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                AppDropdownField<String>(
-                  key: ValueKey(('admin-invites-sort', _authorityRevision)),
-                  initialValue: _sort,
-                  isInteractionAllowed: () => _isCurrent(origin),
-                  isSelectionAllowed: canSelectSort,
-                  onMenuRouteCreated: (route) {
-                    if (!_isCurrent(origin, checkRoute: false)) return;
-                    _sortMenuRoute = route;
-                    _sortMenuAuthorityRevision = authorityRevision;
-                    _sortMenuViewRevision = viewRevision;
-                  },
-                  labelText: AdminInviteUiCopy.sortTitleFor(),
-                  items: [
-                    for (final value in [
-                      'created_desc',
-                      'used_desc',
-                      'code_asc',
-                      'note_asc',
-                    ])
-                      DropdownMenuItem(
-                        value: value,
-                        child: _AdminFeedbackText(
-                          (locale) => _adminInviteSortLabel(value, locale),
-                        ),
+                      _inviteStatusChip(
+                        origin,
+                        value,
+                        compact: compactHeight,
                       ),
                   ],
-                  onChanged: (value) => _load(
-                    origin: origin,
-                    sort: value ?? 'created_desc',
-                    offset: 0,
-                  ),
                 ),
-                const SizedBox(height: 12),
+                SizedBox(height: compactHeight ? 6 : 8),
+                if (compactHeight)
+                  Theme(
+                    data: theme.copyWith(
+                      inputDecorationTheme: theme.inputDecorationTheme
+                          .copyWith(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
+                          ),
+                    ),
+                    child: sortField,
+                  )
+                else
+                  sortField,
+                SizedBox(height: compactHeight ? 8 : 12),
                 _AdminInlineLoadingIndicator(
                   visible: _loading && _page != null,
                   label: AdminInviteUiCopy.updatingFor(),
@@ -12478,13 +12588,29 @@ class _InvitesTabState extends State<_InvitesTab> {
     );
   }
 
-  Widget _inviteStatusChip(_InviteAction origin, String value) {
+  Widget _inviteStatusChip(
+    _InviteAction origin,
+    String value, {
+    bool compact = false,
+  }) {
+    final labelText = switch (value) {
+      'unused' => AdminInviteUiCopy.unusedFor(),
+      'used' => AdminInviteUiCopy.usedFor(),
+      _ => AdminInviteUiCopy.allFor(),
+    };
     return ChoiceChip(
-      label: Text(switch (value) {
-        'unused' => AdminInviteUiCopy.unusedFor(),
-        'used' => AdminInviteUiCopy.usedFor(),
-        _ => AdminInviteUiCopy.allFor(),
-      }),
+      visualDensity: compact ? VisualDensity.compact : null,
+      materialTapTargetSize: compact
+          ? MaterialTapTargetSize.shrinkWrap
+          : null,
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 6, vertical: 1)
+          : null,
+      labelPadding: compact ? const EdgeInsets.symmetric(horizontal: 2) : null,
+      label: Text(
+        labelText,
+        style: compact ? const TextStyle(fontSize: 12) : null,
+      ),
       selected: _status == value,
       onSelected: (_) => _load(origin: origin, status: value, offset: 0),
     );

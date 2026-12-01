@@ -493,7 +493,7 @@ class _GoalScreenState extends State<GoalScreen> {
                       Text(
                         sortLabel,
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.normal,
                         ),
                       ),
@@ -520,7 +520,7 @@ class _GoalScreenState extends State<GoalScreen> {
                     label: Text(
                       label,
                       style: const TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         fontWeight: FontWeight.normal,
                       ),
                     ),
@@ -700,7 +700,7 @@ class _GoalCard extends StatelessWidget {
             child: Text(
               _statusText(),
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 12.5,
                 color: readableStatusColor,
                 fontWeight: FontWeight.normal,
               ),
@@ -737,7 +737,7 @@ class _GoalCard extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 15,
+                              fontSize: 16,
                               fontWeight: FontWeight.normal,
                             ),
                           ),
@@ -746,7 +746,7 @@ class _GoalCard extends StatelessWidget {
                             Text(
                               goal.description,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
                                 color: secondaryTextColor,
                                 fontWeight: FontWeight.normal,
                               ),
@@ -792,7 +792,7 @@ class _GoalCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.normal,
                                   ),
                                 ),
@@ -812,7 +812,7 @@ class _GoalCard extends StatelessWidget {
                             Text(
                               goal.description,
                               style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 14,
                                 color: secondaryTextColor,
                                 fontWeight: FontWeight.normal,
                               ),
@@ -909,7 +909,7 @@ class _GoalCard extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 14,
                                     color: secondaryTextColor,
                                     decoration: milestone.isCompleted
                                         ? TextDecoration.lineThrough
@@ -963,7 +963,7 @@ class _GoalMetaChip extends StatelessWidget {
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 12.5,
               color: color,
               fontWeight: FontWeight.normal,
               fontFeatures: const [FontFeature.tabularFigures()],
@@ -1009,7 +1009,7 @@ class _SharedGoalBadge extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: DesignTokens.fontSizeXs,
+                fontSize: 12.5,
                 color: badgeColor,
                 fontWeight: FontWeight.normal,
               ),

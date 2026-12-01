@@ -525,7 +525,9 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                       width: 0.45,
                     ),
                     child: Text(
-                      AlmanacUiCopy.noAuspiciousDaysFound,
+                      AlmanacLocaleFormat.isEn
+                          ? 'No matching dates'
+                          : '暂无匹配日期',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,

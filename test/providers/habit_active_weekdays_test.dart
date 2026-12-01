@@ -209,10 +209,10 @@ void main() {
       await tester.tap(find.byIcon(Icons.edit_outlined));
       await tester.pumpAndSettle();
 
-      // 每周提醒存在时，显示"两者相互独立"的提示。
+      // 每周提醒存在时，不再显示冗长的独立说明提示。
       expect(
         find.text(I18n.tr('habit.active_weekdays.reminder_hint')),
-        findsOneWidget,
+        findsNothing,
       );
 
       // 不改动任何字段直接保存：生效星期保持 [0,2,4]，

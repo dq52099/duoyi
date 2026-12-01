@@ -850,6 +850,9 @@ class _CalendarScreenState extends State<CalendarScreen>
     final routeBackground = Theme.of(context).brightness == Brightness.dark
         ? Theme.of(context).colorScheme.surface
         : Theme.of(context).colorScheme.surfaceContainerLowest;
+    final compactTabLabel =
+        MediaQuery.textScalerOf(context).scale(14) > 23 ||
+        MediaQuery.sizeOf(context).height < 400;
 
     return BrandScaffold(
       paintBackground: !widget.useShellBackground,
@@ -1028,8 +1031,13 @@ class _CalendarScreenState extends State<CalendarScreen>
                 Tab(height: 34, text: CalendarUiCopy.tabThreeDay),
                 Tab(height: 34, text: CalendarUiCopy.tabYear),
               ],
-              labelStyle: appSecondaryMenuItemTextStyle(context),
-              unselectedLabelStyle: appSecondaryMenuItemTextStyle(context),
+              labelStyle: appSecondaryMenuItemTextStyle(context).copyWith(
+                fontSize: compactTabLabel ? 12 : null,
+              ),
+              unselectedLabelStyle: appSecondaryMenuItemTextStyle(context)
+                  .copyWith(
+                    fontSize: compactTabLabel ? 12 : null,
+                  ),
               indicatorSize: TabBarIndicatorSize.tab,
               dividerColor: Colors.transparent,
               indicator: BoxDecoration(
@@ -2202,7 +2210,6 @@ class _QuickAddMenuSheetState extends State<_QuickAddMenuSheet> {
           ListTile(
             leading: const Icon(Icons.auto_awesome_outlined),
             title: Text(CalendarUiCopy.quickAddAiScheduleTitle),
-            subtitle: Text(CalendarUiCopy.quickAddAiScheduleSubtitle),
             onTap: () => _handleAction(widget.onAiSchedule),
           ),
           ListTile(
@@ -2284,9 +2291,6 @@ class _CalendarMenuConfigSheetState extends State<_CalendarMenuConfigSheet> {
 
     return AppModalSheet(
       title: isEn ? 'Configure menu' : '配置菜单',
-      subtitle: isEn
-          ? 'Show, hide, or reorder calendar menu items'
-          : '显示、隐藏或调整日历菜单项顺序',
       maxWidth: 520,
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -2580,7 +2584,7 @@ class _ProjectDetailSheetState extends State<_ProjectDetailSheet> {
                                   children: [
                                     Text(
                                       '${todo.date.month}/${todo.date.day}${todo.priority != TodoPriority.none ? ' · ${todo.priority.label}' : ''}',
-                                      style: const TextStyle(fontSize: 11),
+                                      style: const TextStyle(fontSize: 13),
                                     ),
                                     if (statusColor != null)
                                       Text(
@@ -2588,7 +2592,7 @@ class _ProjectDetailSheetState extends State<_ProjectDetailSheet> {
                                             ? MainUiCopy.calendarStatusCompleted
                                             : MainUiCopy.calendarStatusOverdue,
                                         style: TextStyle(
-                                          fontSize: 11,
+                                          fontSize: 13,
                                           color: statusColor,
                                         ),
                                       ),
@@ -2647,7 +2651,7 @@ class _ProjectStat extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
         ],
       ),
@@ -3017,7 +3021,7 @@ class _ThreeDayLane extends StatelessWidget {
                     CalendarUiCopy.unavailable,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.normal,
                       color: cs.onSurfaceVariant.withValues(alpha: 0.38),
                     ),
@@ -3039,7 +3043,7 @@ class _ThreeDayLane extends StatelessWidget {
                 child: Text(
                   CalendarUiCopy.unavailable,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 14.5,
                     color: cs.onSurfaceVariant.withValues(alpha: 0.38),
                   ),
                 ),
@@ -3077,7 +3081,7 @@ class _ThreeDayLane extends StatelessWidget {
                   CalendarUiCopy.threeDayLaneHeader(targetDate),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 13,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.normal,
                   ),
                 ),
@@ -3086,7 +3090,7 @@ class _ThreeDayLane extends StatelessWidget {
               Text(
                 CalendarUiCopy.laneItemCount(events.length),
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   color: cs.onSurfaceVariant,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -3269,12 +3273,14 @@ class _CalendarMetaStrip extends StatelessWidget {
                     color: cs.primary,
                   ),
                   const SizedBox(width: 4),
-                  Text(
-                    AlmanacUiCopy.fullAlmanacAndAuspiciousAction,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: cs.primary,
-                      fontWeight: FontWeight.normal,
+                  Flexible(
+                    child: Text(
+                      AlmanacUiCopy.fullAlmanacAndAuspiciousAction,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: cs.primary,
+                        fontWeight: FontWeight.normal,
+                      ),
                     ),
                   ),
                 ],
@@ -3307,7 +3313,7 @@ class _CalendarMetaStrip extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12.5,
           color: readableColor,
           fontWeight: FontWeight.normal,
           fontFeatures: const [FontFeature.tabularFigures()],
@@ -3492,16 +3498,16 @@ class _CalendarYearOverview extends StatelessWidget {
         }
         final emptyCountWidth = measureHeaderWidth(
           CalendarUiCopy.yearMonthEventCount(0),
-          10.5,
+          12,
         );
         final needsSecondHeaderLine =
             isEnlargedNarrow ||
             (maxMonthTitleWidth + 6.0 + emptyCountWidth) > cardInnerWidth;
         final headerHeight = textScaler.scale(15) * 1.3 + 4.0;
-        final countHeight = textScaler.scale(10.5) * 1.3 + 2.0;
-        final weekdayRowHeight = textScaler.scale(9.5) * 1.25 + 4.0;
+        final countHeight = textScaler.scale(12) * 1.3 + 2.0;
+        final weekdayRowHeight = textScaler.scale(10.5) * 1.25 + 4.0;
         final dayRowHeight =
-            (textScaler.scale(10) * 1.25 + 7.0).clamp(18.0, 28.0).toDouble();
+            (textScaler.scale(11) * 1.25 + 7.0).clamp(18.0, 28.0).toDouble();
         final mainAxisExtent =
             (22.0 +
                     headerHeight +
@@ -3586,7 +3592,7 @@ class _CalendarYearOverview extends StatelessWidget {
           makeupTone,
         );
         final weekdayStyle = TextStyle(
-          fontSize: 9,
+          fontSize: 10.5,
           color: cs.onSurfaceVariant.withValues(alpha: 0.70),
         );
         final weekdayHeaderRow = Row(
@@ -3670,7 +3676,7 @@ class _CalendarYearOverview extends StatelessWidget {
                             Text(
                               CalendarUiCopy.yearMonthEventCount(eventCount),
                               style: TextStyle(
-                                fontSize: 10.5,
+                                fontSize: 12,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -3764,7 +3770,7 @@ class _CalendarYearOverview extends StatelessWidget {
                                                 '$dayNum',
                                                 maxLines: 1,
                                                 style: TextStyle(
-                                                  fontSize: 9.5,
+                                                  fontSize: 11,
                                                   color: textColor,
                                                   fontWeight: FontWeight.normal,
                                                   fontFeatures: const [

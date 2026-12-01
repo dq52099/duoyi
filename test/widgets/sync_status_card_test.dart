@@ -57,7 +57,7 @@ void main() {
     expect(find.byKey(const ValueKey('sync_status_card')), findsNothing);
   });
 
-  testWidgets('从未同步：渲染引导文案，无任何手动触发按钮', (tester) async {
+  testWidgets('从未同步：精简状态文案，无任何手动触发按钮', (tester) async {
     final cloud = CloudSyncProvider();
     final controller = SyncStatusController(source: cloud);
     try {
@@ -67,7 +67,7 @@ void main() {
       expect(controller.hasEverSynced, isFalse);
       expect(find.text(I18n.tr('sync.status.title')), findsOneWidget);
       expect(find.text(I18n.tr('sync.state.never')), findsOneWidget);
-      expect(find.text(I18n.tr('sync.state.never_hint')), findsOneWidget);
+      expect(find.text(I18n.tr('sync.state.never_hint')), findsNothing);
       // 架构守卫要求：UI 不允许出现手动同步入口。
       expect(find.byType(TextButton), findsNothing);
     } finally {
@@ -179,7 +179,7 @@ void main() {
     }
   });
 
-  testWidgets('失败：显示失败原因与自动重试提示，不提供手动触发按钮', (tester) async {
+  testWidgets('失败：显示失败原因，不渲染冗余自动重试文案且不提供手动触发按钮', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'sync_pending_local_changes': true,
     });
@@ -212,7 +212,7 @@ void main() {
 
       expect(find.text(I18n.tr('sync.state.failed')), findsOneWidget);
       expect(find.text(cloud.lastError!), findsOneWidget);
-      expect(find.text(I18n.tr('sync.state.auto_retry_hint')), findsOneWidget);
+      expect(find.text(I18n.tr('sync.state.auto_retry_hint')), findsNothing);
       // 架构守卫要求：失败态同样不出现手动重试/立即同步入口。
       expect(find.byType(TextButton), findsNothing);
       expect(

@@ -119,10 +119,10 @@ void _verifyScalerFidelity(
     find.descendant(of: descFinder, matching: find.byType(RichText)),
   );
   // AppSecondaryControlTheme in BrandRouteSurface overrides textTheme:
-  // titleMedium -> controlText (fontSize: 12.0)
-  // bodySmall   -> labelText   (fontSize: 11.0)
-  const nominalTitle = 12.0;
-  const nominalDesc = 11.0;
+  // titleMedium -> controlText (fontSize: 14.0)
+  // bodySmall   -> labelText   (fontSize: 12.5)
+  const nominalTitle = 14.0;
+  const nominalDesc = 12.5;
 
   expect(
     titleParagraph.text.style!.fontSize,

@@ -795,7 +795,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                 icon: Icons.offline_bolt_outlined,
                 color: cs.tertiary,
                 title: AiScheduleUiCopy.aiDisabledTitle,
-                message: AiScheduleUiCopy.aiDisabledMessage,
+                message: '',
               ),
               const SizedBox(height: 12),
             ],
@@ -806,7 +806,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                 children: [
                   AppSectionHeader(
                     title: AiScheduleUiCopy.inputTitle,
-                    subtitle: AiScheduleUiCopy.inputSubtitle,
                     padding: EdgeInsets.zero,
                     wrapText: true,
                   ),
@@ -818,9 +817,8 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                     minLines: 3,
                     maxLines: 5,
                     textInputAction: TextInputAction.newline,
-                    decoration: InputDecoration(
-                      hintText: AiScheduleUiCopy.inputHint,
-                      prefixIcon: const Icon(Icons.auto_awesome_outlined),
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.auto_awesome_outlined),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -956,9 +954,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                 icon: Icons.fact_check_outlined,
                 color: cs.primary,
                 title: AiScheduleUiCopy.draftTitle,
-                message: _draft!.source == AiScheduleSource.ai
-                    ? AiScheduleUiCopy.draftAiMessage
-                    : AiScheduleUiCopy.draftFallbackMessage,
+                message: '',
               ),
               const SizedBox(height: 12),
               _AiScheduleDraftCard(draft: _draft!),
@@ -1093,7 +1089,6 @@ class _AiScheduleDraftCard extends StatelessWidget {
         children: [
           AppSectionHeader(
             title: AiScheduleUiCopy.confirmCardTitle,
-            subtitle: AiScheduleUiCopy.sourceLabel(draft.source),
             padding: EdgeInsets.zero,
             wrapText: true,
           ),

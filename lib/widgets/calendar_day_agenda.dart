@@ -268,21 +268,7 @@ class CalendarDayAgenda extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: 14,
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  isFilterActive
-                      ? MainUiCopy.calendarEmptyFilterHint
-                      : MainUiCopy.calendarEmptyDayHint,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.75),
-                    fontSize: 12,
+                    fontSize: 15,
                     fontWeight: FontWeight.normal,
                   ),
                 ),
@@ -1103,10 +1089,10 @@ class _AgendaOverflowNotice extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 8),
       child: Text(
-        CalendarAgendaUiCopy.overflowNotice(hiddenCount),
+        I18n.current == AppLocale.en ? '+$hiddenCount' : '+$hiddenCount 项',
         textAlign: TextAlign.center,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 12.5,
           color: cs.onSurfaceVariant.withValues(alpha: 0.72),
         ),
       ),

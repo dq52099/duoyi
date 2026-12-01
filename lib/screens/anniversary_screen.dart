@@ -1373,298 +1373,285 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
         : _editTitleForType(_type);
     final titleHint = _titleHintForType(_type);
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.8,
-      maxChildSize: 0.95,
-      minChildSize: 0.5,
-      expand: false,
-      builder: (context, controller) => AppSecondaryControlTheme(
-        child: AppModalSheet(
-          title: editorTitle,
-          scrollController: controller,
-          leadingActions: widget.editing == null
-              ? const []
-              : [
-                  TextButton(
-                    onPressed: _saving ? null : _delete,
-                    style: TextButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error,
-                    ),
-                    child: Text(I18n.tr('action.delete')),
+    return AppSecondaryControlTheme(
+      child: AppModalSheet(
+        title: editorTitle,
+        leadingActions: widget.editing == null
+            ? const []
+            : [
+                TextButton(
+                  onPressed: _saving ? null : _delete,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
                   ),
-                ],
-          actions: [
-            TextButton(
-              onPressed: () {
-                if (_origin?.isCurrent() == true) Navigator.pop(context);
-              },
-              child: Text(I18n.tr('action.cancel')),
-            ),
-            FilledButton(
-              key: const ValueKey('anniversary_editor_save_button'),
-              onPressed: _saving ? null : _save,
-              child: dateItemWriting
-                  ? const SizedBox.square(
-                      dimension: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Text(
-                      widget.editing == null
-                          ? I18n.tr('action.add')
-                          : I18n.tr('action.save'),
+                  child: Text(I18n.tr('action.delete')),
+                ),
+              ],
+        actions: [
+          TextButton(
+            onPressed: () {
+              if (_origin?.isCurrent() == true) Navigator.pop(context);
+            },
+            child: Text(I18n.tr('action.cancel')),
+          ),
+          FilledButton(
+            key: const ValueKey('anniversary_editor_save_button'),
+            onPressed: _saving ? null : _save,
+            child: dateItemWriting
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    widget.editing == null
+                        ? I18n.tr('action.add')
+                        : I18n.tr('action.save'),
+                  ),
+          ),
+        ],
+        child: dateItemStatus(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                enabled: !_saving,
+                controller: _title,
+                autofocus: widget.editing == null,
+                decoration: InputDecoration(
+                  labelText: I18n.tr('anniversary.field.title'),
+                  hintText: titleHint,
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextField(
+                enabled: !_saving,
+                controller: _desc,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: I18n.tr('anniversary.field.description'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (!isTypeLocked) ...[
+                Text(I18n.tr('anniversary.field.type'), style: fieldLabelStyle),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  children: AnniversaryType.values
+                      .where((t) {
+                        return widget.editing != null ||
+                            t != AnniversaryType.normal;
+                      })
+                      .map((t) {
+                        final label = _typeLabelFor(t);
+                        return ChoiceChip(
+                          label: Text(label),
+                          selected: _type == t,
+                          onSelected: (_) => setState(() => _type = t),
+                        );
+                      })
+                      .toList(),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Text(
+                I18n.tr('anniversary.field.date_type'),
+                style: fieldLabelStyle,
+              ),
+              const SizedBox(height: 4),
+              _AnniversaryHorizontalScroller(
+                child: SegmentedButton<AnniversaryCalendarType>(
+                  key: const ValueKey('anniversary_calendar_type_segments'),
+                  segments: [
+                    ButtonSegment(
+                      value: AnniversaryCalendarType.solar,
+                      icon: const Icon(Icons.wb_sunny_outlined),
+                      label: Text(I18n.tr('calendar.solar')),
                     ),
-            ),
-          ],
-          child: dateItemStatus(
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  enabled: !_saving,
-                  controller: _title,
-                  autofocus: widget.editing == null,
-                  decoration: InputDecoration(
-                    labelText: I18n.tr('anniversary.field.title'),
-                    hintText: titleHint,
+                    ButtonSegment(
+                      value: AnniversaryCalendarType.lunar,
+                      icon: const Icon(Icons.nightlight_round),
+                      label: Text(I18n.tr('calendar.lunar')),
+                    ),
+                  ],
+                  selected: {_cal},
+                  onSelectionChanged: (value) =>
+                      setState(() => _cal = value.first),
+                ),
+              ),
+              const SizedBox(height: 10),
+              ListTile(
+                key: const ValueKey('anniversary_editor_date_tile'),
+                contentPadding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                leading: Icon(
+                  _cal == AnniversaryCalendarType.solar
+                      ? Icons.calendar_today_outlined
+                      : Icons.nightlight_outlined,
+                ),
+                title: Text(
+                  _cal == AnniversaryCalendarType.solar
+                      ? '${I18n.tr('calendar.solar')} ${AppDateFormat.date(context, _date)}'
+                      : '${I18n.tr('calendar.chinese_lunar_calendar')} ${_formatLunarDate(lunar)}',
+                ),
+                subtitle: Text(
+                  _cal == AnniversaryCalendarType.solar
+                      ? '${I18n.tr('calendar.corresponding_lunar')}: ${AlmanacLocaleFormat.formatFullLunarDate(lunar)}'
+                      : '${I18n.tr('calendar.corresponding_solar')}: ${AppDateFormat.date(context, _date)}',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final result = await AppDatePicker.show(
+                    context,
+                    initialDate: _date,
+                    firstDate: DateTime(1900),
+                    lastDate: DateTime(2099, 12, 31),
+                    titleKey: 'anniversary.field.date_picker_title',
+                    initialMode: _cal == AnniversaryCalendarType.solar
+                        ? AppDatePickerMode.solar
+                        : AppDatePickerMode.lunar,
+                    allowIgnoreYear: _type == AnniversaryType.birthday,
+                    initialIgnoreYear: _ignoreYear,
+                  );
+                  if (!mounted) return;
+                  if (result != null) {
+                    setState(() {
+                      _date = result.date;
+                      _ignoreYear = result.ignoreYear;
+                      _cal = result.mode == AppDatePickerMode.solar
+                          ? AnniversaryCalendarType.solar
+                          : AnniversaryCalendarType.lunar;
+                    });
+                  }
+                },
+              ),
+              const SizedBox(height: 6),
+              Text(I18n.tr('anniversary.field.color'), style: fieldLabelStyle),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 10,
+                children: _presetColors.map((v) {
+                  final selected = v == _colorValue;
+                  return GestureDetector(
+                    onTap: () => setState(() => _colorValue = v),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Color(v),
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.primary.withValues(alpha: 0.34),
+                                width: 0.45,
+                              )
+                            : null,
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                value: _remind,
+                title: Text(
+                  I18n.tr('countdown.field.due_reminder'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                subtitle: _remind
+                    ? Text(
+                        '${I18n.tr('countdown.reminder.before_prefix')}$_remindDays${I18n.tr('countdown.reminder.before_suffix')} · $remindTimeText',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )
+                    : Text(
+                        I18n.tr('countdown.reminder.closed'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                onChanged: (v) => setState(() => _remind = v),
+              ),
+              if (_remind) ...[
+                AppSecondaryControlTheme(
+                  child: _AnniversaryHorizontalScroller(
+                    child: SegmentedButton<ReminderKind>(
+                      key: const ValueKey('anniversary_reminder_kind_segments'),
+                      segments: [
+                        ButtonSegment(
+                          value: ReminderKind.push,
+                          icon: const Icon(Icons.notifications_outlined),
+                          label: Text(I18n.tr('reminder.kind.push')),
+                        ),
+                        ButtonSegment(
+                          value: ReminderKind.popup,
+                          icon: const Icon(Icons.open_in_new_outlined),
+                          label: Text(I18n.tr('reminder.kind.popup')),
+                        ),
+                        ButtonSegment(
+                          value: ReminderKind.alarm,
+                          icon: const Icon(Icons.alarm_outlined),
+                          label: Text(I18n.tr('reminder.kind.alarm')),
+                        ),
+                        ButtonSegment(
+                          value: ReminderKind.off,
+                          icon: const Icon(Icons.notifications_off_outlined),
+                          label: Text(I18n.tr('reminder.kind.off')),
+                        ),
+                      ],
+                      selected: {_reminderKind},
+                      onSelectionChanged: (selected) => setState(() {
+                        _reminderKind = selected.first;
+                        if (_reminderKind == ReminderKind.off) {
+                          _remind = false;
+                        }
+                      }),
+                    ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                TextField(
-                  enabled: !_saving,
-                  controller: _desc,
-                  maxLines: 2,
-                  decoration: InputDecoration(
-                    labelText: I18n.tr('anniversary.field.description'),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (!isTypeLocked) ...[
-                  Text(
-                    I18n.tr('anniversary.field.type'),
-                    style: fieldLabelStyle,
-                  ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    children: AnniversaryType.values
-                        .where((t) {
-                          return widget.editing != null ||
-                              t != AnniversaryType.normal;
-                        })
-                        .map((t) {
-                          final label = _typeLabelFor(t);
-                          return ChoiceChip(
-                            label: Text(label),
-                            selected: _type == t,
-                            onSelected: (_) => setState(() => _type = t),
-                          );
-                        })
-                        .toList(),
-                  ),
-                  const SizedBox(height: 16),
-                ],
-                Text(
-                  I18n.tr('anniversary.field.date_type'),
-                  style: fieldLabelStyle,
-                ),
-                const SizedBox(height: 6),
-                _AnniversaryHorizontalScroller(
-                  child: SegmentedButton<AnniversaryCalendarType>(
-                    key: const ValueKey('anniversary_calendar_type_segments'),
-                    segments: [
-                      ButtonSegment(
-                        value: AnniversaryCalendarType.solar,
-                        icon: const Icon(Icons.wb_sunny_outlined),
-                        label: Text(I18n.tr('calendar.solar')),
+                Row(
+                  children: [
+                    const SizedBox(width: 16),
+                    Text('${I18n.tr('countdown.field.remind_days')}:'),
+                    Expanded(
+                      child: Slider(
+                        value: _remindDays.toDouble(),
+                        min: 0,
+                        max: 30,
+                        divisions: 30,
+                        label: '$_remindDays',
+                        onChanged: (v) =>
+                            setState(() => _remindDays = v.toInt()),
                       ),
-                      ButtonSegment(
-                        value: AnniversaryCalendarType.lunar,
-                        icon: const Icon(Icons.nightlight_round),
-                        label: Text(I18n.tr('calendar.lunar')),
-                      ),
-                    ],
-                    selected: {_cal},
-                    onSelectionChanged: (value) =>
-                        setState(() => _cal = value.first),
-                  ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
                 ListTile(
-                  key: const ValueKey('anniversary_editor_date_tile'),
                   contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    _cal == AnniversaryCalendarType.solar
-                        ? Icons.calendar_today_outlined
-                        : Icons.nightlight_outlined,
-                  ),
-                  title: Text(
-                    _cal == AnniversaryCalendarType.solar
-                        ? '${I18n.tr('calendar.solar')} ${AppDateFormat.date(context, _date)}'
-                        : '${I18n.tr('calendar.chinese_lunar_calendar')} ${_formatLunarDate(lunar)}',
-                  ),
-                  subtitle: Text(
-                    _cal == AnniversaryCalendarType.solar
-                        ? '${I18n.tr('calendar.corresponding_lunar')}: ${AlmanacLocaleFormat.formatFullLunarDate(lunar)}'
-                        : '${I18n.tr('calendar.corresponding_solar')}: ${AppDateFormat.date(context, _date)}',
-                  ),
+                  leading: const Icon(Icons.schedule),
+                  title: Text(I18n.tr('countdown.field.remind_time')),
+                  subtitle: Text(remindTimeText),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
-                    final result = await AppDatePicker.show(
+                    final picked = await AppTimePicker.show(
                       context,
-                      initialDate: _date,
-                      firstDate: DateTime(1900),
-                      lastDate: DateTime(2099, 12, 31),
-                      titleKey: 'anniversary.field.date_picker_title',
-                      initialMode: _cal == AnniversaryCalendarType.solar
-                          ? AppDatePickerMode.solar
-                          : AppDatePickerMode.lunar,
-                      allowIgnoreYear: _type == AnniversaryType.birthday,
-                      initialIgnoreYear: _ignoreYear,
+                      initialTime: _remindTime,
+                      title: I18n.tr('countdown.field.remind_time'),
+                      minuteStep: 5,
                     );
                     if (!mounted) return;
-                    if (result != null) {
-                      setState(() {
-                        _date = result.date;
-                        _ignoreYear = result.ignoreYear;
-                        _cal = result.mode == AppDatePickerMode.solar
-                            ? AnniversaryCalendarType.solar
-                            : AnniversaryCalendarType.lunar;
-                      });
-                    }
+                    if (picked != null) setState(() => _remindTime = picked);
                   },
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  I18n.tr('anniversary.field.color'),
-                  style: fieldLabelStyle,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  children: _presetColors.map((v) {
-                    final selected = v == _colorValue;
-                    return GestureDetector(
-                      onTap: () => setState(() => _colorValue = v),
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: Color(v),
-                          shape: BoxShape.circle,
-                          border: selected
-                              ? Border.all(
-                                  color: Theme.of(
-                                    context,
-                                  ).colorScheme.primary.withValues(alpha: 0.34),
-                                  width: 0.45,
-                                )
-                              : null,
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _remind,
-                  title: Text(
-                    I18n.tr('countdown.field.due_reminder'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  subtitle: _remind
-                      ? Text(
-                          '${I18n.tr('countdown.reminder.before_prefix')}$_remindDays${I18n.tr('countdown.reminder.before_suffix')} · $remindTimeText',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : Text(
-                          I18n.tr('countdown.reminder.closed'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                  onChanged: (v) => setState(() => _remind = v),
-                ),
-                if (_remind) ...[
-                  AppSecondaryControlTheme(
-                    child: _AnniversaryHorizontalScroller(
-                      child: SegmentedButton<ReminderKind>(
-                        key: const ValueKey(
-                          'anniversary_reminder_kind_segments',
-                        ),
-                        segments: [
-                          ButtonSegment(
-                            value: ReminderKind.push,
-                            icon: const Icon(Icons.notifications_outlined),
-                            label: Text(I18n.tr('reminder.kind.push')),
-                          ),
-                          ButtonSegment(
-                            value: ReminderKind.popup,
-                            icon: const Icon(Icons.open_in_new_outlined),
-                            label: Text(I18n.tr('reminder.kind.popup')),
-                          ),
-                          ButtonSegment(
-                            value: ReminderKind.alarm,
-                            icon: const Icon(Icons.alarm_outlined),
-                            label: Text(I18n.tr('reminder.kind.alarm')),
-                          ),
-                          ButtonSegment(
-                            value: ReminderKind.off,
-                            icon: const Icon(Icons.notifications_off_outlined),
-                            label: Text(I18n.tr('reminder.kind.off')),
-                          ),
-                        ],
-                        selected: {_reminderKind},
-                        onSelectionChanged: (selected) => setState(() {
-                          _reminderKind = selected.first;
-                          if (_reminderKind == ReminderKind.off) {
-                            _remind = false;
-                          }
-                        }),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      const SizedBox(width: 16),
-                      Text('${I18n.tr('countdown.field.remind_days')}:'),
-                      Expanded(
-                        child: Slider(
-                          value: _remindDays.toDouble(),
-                          min: 0,
-                          max: 30,
-                          divisions: 30,
-                          label: '$_remindDays',
-                          onChanged: (v) =>
-                              setState(() => _remindDays = v.toInt()),
-                        ),
-                      ),
-                    ],
-                  ),
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(Icons.schedule),
-                    title: Text(I18n.tr('countdown.field.remind_time')),
-                    subtitle: Text(remindTimeText),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () async {
-                      final picked = await AppTimePicker.show(
-                        context,
-                        initialTime: _remindTime,
-                        title: I18n.tr('countdown.field.remind_time'),
-                        minuteStep: 5,
-                      );
-                      if (!mounted) return;
-                      if (picked != null) setState(() => _remindTime = picked);
-                    },
-                  ),
-                ],
               ],
-            ),
-            showProgress: false,
+            ],
           ),
+          showProgress: false,
         ),
       ),
     );

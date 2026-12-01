@@ -526,7 +526,6 @@ void main() {
       'requestPasswordReset(',
       'confirmPasswordReset(',
       "I18n.tr('auth.reset_account')",
-      "I18n.tr('auth.reset_account.helper')",
       "I18n.tr('auth.email_code')",
       'account: account',
       'code: code',

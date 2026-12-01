@@ -852,7 +852,7 @@ class _NoteListCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               note.preview,
-              style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
+              style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -864,7 +864,7 @@ class _NoteListCard extends StatelessWidget {
               children: [
                 Text(
                   I18n.tr('note.action.failed'),
-                  style: TextStyle(color: cs.error, fontSize: 12),
+                  style: TextStyle(color: cs.error, fontSize: 13.5),
                 ),
                 const SizedBox(height: 4),
                 Align(
@@ -907,20 +907,20 @@ class _NoteListCard extends StatelessWidget {
                     ),
                     Text(
                       note.folder!,
-                      style: TextStyle(fontSize: 11, color: cs.primary),
+                      style: TextStyle(fontSize: 13, color: cs.primary),
                     ),
                   ],
                 ),
               for (final tag in note.tags.take(3))
                 Text(
                   '#$tag',
-                  style: TextStyle(fontSize: 11, color: cs.secondary),
+                  style: TextStyle(fontSize: 13, color: cs.secondary),
                 ),
               if (note.tags.length > 3)
                 Text(
                   '+${note.tags.length - 3}',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 13,
                     color: cs.onSurfaceVariant,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -937,7 +937,7 @@ class _NoteListCard extends StatelessWidget {
                     ),
                     Text(
                       I18n.tr('note.archived'),
-                      style: TextStyle(fontSize: 11, color: cs.primary),
+                      style: TextStyle(fontSize: 13, color: cs.primary),
                     ),
                   ],
                 ),
@@ -1204,7 +1204,10 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
         builder: (context, constraints) => SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           child: SizedBox(
-            height: math.max(400, constraints.maxHeight),
+            height: math.max(
+              MediaQuery.sizeOf(context).height < 400 ? 400.0 : 220.0,
+              constraints.maxHeight,
+            ),
             child: Column(
               children: [
                 if (_expired)
@@ -2404,7 +2407,7 @@ class _AttachmentChip extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
-      labelStyle: TextStyle(fontSize: compact ? 11 : 12),
+      labelStyle: TextStyle(fontSize: compact ? 12.5 : 13.5),
       onDeleted: onDeleted,
       onPressed: target == null || canOpen?.call() == false
           ? null

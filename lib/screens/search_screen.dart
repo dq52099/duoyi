@@ -437,7 +437,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: pillFg,
                             fontWeight: FontWeight.normal,
-                            fontSize: 11,
+                            fontSize: 12.5,
                           ),
                         ),
                       ),
@@ -447,7 +447,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: secondaryFg,
                             fontWeight: FontWeight.normal,
-                            fontSize: 11,
+                            fontSize: 12.5,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -637,8 +637,13 @@ class _SearchScreenState extends State<SearchScreen> {
         : _hits
               .where((h) => h.kind == _selectedKind)
               .toList(growable: false);
-    return BrandScaffold(
-      paintBackground: !hasBrandBackground,
+    const transparentBackground = Colors.transparent;
+    final hasQuery = _query.trim().isNotEmpty;
+    final scaffold = Scaffold(
+      backgroundColor: transparentBackground,
+      resizeToAvoidBottomInset: hasQuery
+          ? _hits.isNotEmpty
+          : _recentQueries.isNotEmpty,
       appBar: AppBar(
         backgroundColor: routeBackground.withValues(alpha: 0.96),
         surfaceTintColor: Colors.transparent,
@@ -741,6 +746,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
               ),
       ),
+    );
+    return ColoredBox(
+      color: !hasBrandBackground ? routeBackground : transparentBackground,
+      child: !hasBrandBackground ? BrandBackground(child: scaffold) : scaffold,
     );
   }
 }

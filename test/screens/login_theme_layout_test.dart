@@ -72,16 +72,6 @@ Future<void> _header(
     find.text(theme.brand.strings.appTitle),
     role: 'brand title',
   );
-  await probe.text(
-    find.text(
-      I18n.tr(
-        email
-            ? 'auth.login.subtitle.email_code'
-            : 'auth.login.subtitle.password',
-      ),
-    ),
-    role: 'mode explanation',
-  );
   final selector = find.byType(SegmentedButton<bool>);
   for (final key in ['auth.password_login', 'auth.email_code_login']) {
     final label = find.byElementPredicate(

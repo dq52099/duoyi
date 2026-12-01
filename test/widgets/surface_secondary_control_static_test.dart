@@ -15,17 +15,17 @@ void main() {
       source.indexOf('TextStyle appSecondaryControlLabelStyle'),
       source.indexOf('TextStyle appSecondaryMenuItemTextStyle'),
     );
-    expect(controlStyle, contains('fontSize: 12'));
-    expect(controlStyle, isNot(contains('fontSize: 11,')));
-    expect(labelStyle, contains('fontSize: 11'));
-    expect(labelStyle, isNot(contains('fontSize: 10')));
+    expect(controlStyle, contains('fontSize: 14'));
+    expect(controlStyle, isNot(contains('fontSize: 12,')));
+    expect(labelStyle, contains('fontSize: 12.5'));
+    expect(labelStyle, isNot(contains('fontSize: 11,')));
     expect(source, contains('TextStyle appSecondaryMenuItemTextStyle'));
     final menuStyle = source.substring(
       source.indexOf('TextStyle appSecondaryMenuItemTextStyle'),
       source.indexOf('Color _appSecondaryActionBackground'),
     );
-    expect(menuStyle, contains('fontSize: 12'));
-    expect(menuStyle, isNot(contains('fontSize: 11,')));
+    expect(menuStyle, contains('fontSize: 14'));
+    expect(menuStyle, isNot(contains('fontSize: 12,')));
     expect(source, isNot(contains('fontSize: 13.5')));
     expect(source, contains('fontWeight: FontWeight.normal'));
     expect(source, contains('class AppSecondaryControlTheme'));
@@ -295,8 +295,11 @@ void main() {
     expect(source, contains('width: 0.45'));
     expect(dialogSource, contains('class AppDialog'));
     expect(dialogSource, contains('final bool shiftForKeyboard'));
+    expect(dialogSource, contains('MediaQuery.sizeOf(context)'));
     expect(dialogSource, contains('MediaQuery.viewInsetsOf(context)'));
-    expect(dialogTokens, contains('finalmediaHeight=media.size.height;'));
+    expect(dialogSource, isNot(contains('MediaQuery.of(context)')));
+    expect(dialogTokens, contains('finalmediaSize=MediaQuery.sizeOf(context);'));
+    expect(dialogTokens, contains('finalmediaHeight=mediaSize.height;'));
     expect(dialogTokens, contains('finalviewInsets=MediaQuery.viewInsetsOf(context);'));
     expect(dialogTokens, contains(
       'finalrawBottomInset=viewInsets.bottom.isFinite&&viewInsets.bottom>0'
@@ -312,7 +315,7 @@ void main() {
       ':double.infinity;',
     ));
     expect(dialogSource, contains('maxHeight: availableHeight * 0.86'));
-    expect(dialogSource, contains('final horizontalInset = media.size.width < 360'));
+    expect(dialogSource, contains('final horizontalInset = mediaSize.width < 360'));
     expect(dialogSource, contains('final effectiveMaxWidth'));
     expect(dialogSource, contains('final effectiveMinWidth'));
     expect(dialogSource, contains('minWidth: effectiveMinWidth'));
@@ -334,26 +337,39 @@ void main() {
     expect(dialogTokens, contains('child:scopedDialog,'));
     expect(dialogSource, contains('MediaQuery.removeViewInsets('));
     expect(dialogSource, contains('removeBottom: true'));
-    expect(dialogSource, contains('AnimatedPadding('));
-    expect(dialogTokens, contains(
-      'alignment:bottomInset>0?constAlignment(0,-0.18):Alignment.center,',
-    ));
+    expect(dialogSource, isNot(contains('AnimatedPadding(')));
+    expect(dialogSource, isNot(contains('Alignment(0, -0.18)')));
+    expect(dialogSource, contains('Padding('));
+    expect(dialogTokens, contains('alignment:Alignment.center,'));
     expect(dialogSource, contains('AppSecondaryControlTheme(child: content!)'));
     expect(dialogSource, contains('actions: actions.isEmpty'));
     expect(dialogSource, contains('children: actions'));
     expect(sheetSource, contains('class AppModalSheet'));
+    expect(sheetSource, contains('MediaQuery.sizeOf(context)'));
+    expect(sheetSource, contains('MediaQuery.viewInsetsOf(context)'));
+    expect(sheetSource, contains('MediaQuery.viewPaddingOf(context)'));
+    expect(sheetSource, isNot(contains('MediaQuery.of(context)')));
     expect(
       sheetSource,
-      contains('final viewInsets = shiftForKeyboard ? media.viewInsets'),
+      contains(
+        'final viewInsets = shiftForKeyboard\n'
+        '        ? MediaQuery.viewInsetsOf(context)\n'
+        '        : EdgeInsets.zero;',
+      ),
     );
+    expect(sheetSource, isNot(contains('AnimatedPadding(')));
     expect(
       sheetSource,
       contains('padding: EdgeInsets.only(bottom: viewInsets.bottom)'),
     );
     expect(
+      sheetSource.indexOf('padding: EdgeInsets.only(bottom: viewInsets.bottom)'),
+      lessThan(sheetSource.indexOf('SafeArea(')),
+    );
+    expect(
       sheetSource,
       contains(
-        'final availableHeight = (media.size.height - viewInsets.bottom)',
+        'final availableHeight = (mediaSize.height - effectiveBottomInset)',
       ),
     );
     expect(sheetSource, contains('maxHeight: availableHeight * 0.88'));

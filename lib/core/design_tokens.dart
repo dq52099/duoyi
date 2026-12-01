@@ -112,7 +112,7 @@ class DesignTokens {
   static const double fontSizePageTitle = fontSizeLg;
   static const double fontSizeNumericHighlight = 26;
   static const double fontSizeButton = 13;
-  static const double fontSizeBottomNavLabel = 11;
+  static const double fontSizeBottomNavLabel = 12;
 
   static const FontWeight fontWeightRegular = FontWeight.normal;
 

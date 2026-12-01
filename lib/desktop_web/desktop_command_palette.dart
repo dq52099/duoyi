@@ -378,7 +378,7 @@ class _DesktopQuickCreateDialogState extends State<_DesktopQuickCreateDialog> {
                 maxLines: 2,
                 style: tokens.bodyMutedStyle,
                 decoration: InputDecoration(
-                  hintText: isEn ? 'Notes (optional)' : '备注（可选）',
+                  hintText: isEn ? 'Notes' : '备注',
                   suffixIcon: !_saving && val.text.isNotEmpty
                       ? IconButton(
                           tooltip: isEn ? 'Clear' : '清空',
@@ -819,9 +819,7 @@ class _DesktopCommandPaletteDialogState
             ),
             (
               'cmd-almanac-tools',
-              isEn
-                  ? 'Almanac · Date Calc, Converter & 24 Solar Terms'
-                  : '万年历 · 日期计算 / 公农历互转 / 节气八字',
+              isEn ? 'Almanac · Date & Terms' : '万年历 · 日期工具',
               Icons.swap_horiz_rounded,
               3,
               const [
@@ -889,9 +887,7 @@ class _DesktopCommandPaletteDialogState
         );
       }
 
-      final toggleGlassTitle = isEn
-          ? 'Toggle Frosted Glass Mode'
-          : '切换毛玻璃 / iOS 默认外观';
+      final toggleGlassTitle = isEn ? 'Toggle Frosted Glass' : '切换毛玻璃';
       if (lowerQuery.isEmpty ||
           toggleGlassTitle.toLowerCase().contains(lowerQuery) ||
           'glass'.contains(lowerQuery) ||

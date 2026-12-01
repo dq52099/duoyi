@@ -1466,30 +1466,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   color: cs.onSurface,
                                 ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            DataSettingsUiCopy.focusBackdropDescription(
-                              backdrop.id,
-                              backdrop.description,
-                            ),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: _descriptionForegroundColor(
-                                    surfaces: isActive
-                                        ? _activeOptionSurfaces(
-                                            routeBackground: routeBackground,
-                                            accent: accent,
-                                            cs: cs,
-                                            gradientStartAlpha: 0.12,
-                                          )
-                                        : unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
-                                ),
-                          ),
                         ],
                       ),
                       trailing: Column(
@@ -1611,30 +1587,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   color: cs.onSurface,
                                 ),
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            DataSettingsUiCopy.avatarFrameDescription(
-                              frame.id,
-                              frame.description,
-                            ),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: _descriptionForegroundColor(
-                                    surfaces: isActive
-                                        ? _activeOptionSurfaces(
-                                            routeBackground: routeBackground,
-                                            accent: accent,
-                                            cs: cs,
-                                            gradientStartAlpha: 0.12,
-                                          )
-                                        : unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
-                                ),
-                          ),
                         ],
                       ),
                       trailing: Column(
@@ -1748,30 +1700,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                 ?.copyWith(
                                   fontWeight: FontWeight.normal,
                                   color: cs.onSurface,
-                                ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            DataSettingsUiCopy.cardSkinDescription(
-                              skin.id,
-                              skin.description,
-                            ),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: _descriptionForegroundColor(
-                                    surfaces: isActive
-                                        ? _activeOptionSurfaces(
-                                            routeBackground: routeBackground,
-                                            accent: accent,
-                                            cs: cs,
-                                            gradientStartAlpha: 0.18,
-                                          )
-                                        : unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
                                 ),
                           ),
                         ],

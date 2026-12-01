@@ -101,10 +101,6 @@ class AchievementsScreen extends StatelessWidget
                 '每日/每周挑战',
                 'Daily and weekly challenges',
               ),
-              subtitle: AchievementUiCopy.text(
-                '完成短期目标可获得时光币',
-                'Complete short-term goals to earn time coins',
-              ),
               padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
             ),
             for (final challenge in challenges) ...[
@@ -115,10 +111,6 @@ class AchievementsScreen extends StatelessWidget
           const SizedBox(height: 12),
           AppSectionHeader(
             title: AchievementUiCopy.text('徽章墙', 'Badge collection'),
-            subtitle: AchievementUiCopy.text(
-              '按使用进度逐步解锁',
-              'Unlock badges as you make progress',
-            ),
             padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
           ),
           LayoutBuilder(

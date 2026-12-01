@@ -189,9 +189,6 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                   controller: ctrl,
                   autofocus: true,
                   readOnly: saving,
-                  decoration: InputDecoration(
-                    hintText: I18n.tr('quick.todo.hint'),
-                  ),
                   onChanged: (v) => setSt(() {
                     parsed = SmartDateParser.parse(v);
                   }),
@@ -221,7 +218,7 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                           child: Text(
                             '${I18n.tr('quick.todo.parsed_prefix')}${AppDateFormat.smartDate(ctx, parsed.dateTime!, includeTime: parsed.hasTimeOfDay)}',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               color: Theme.of(ctx).colorScheme.primary,
                             ),
                           ),
@@ -319,9 +316,6 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                     controller: ctrl,
                     autofocus: true,
                     maxLines: 3,
-                    decoration: InputDecoration(
-                      hintText: QuickCaptureUiCopy.aiCommandHint,
-                    ),
                     onChanged: (value) {
                       setSt(() => batch = AiCommandParser.parseBatch(value));
                     },
@@ -338,7 +332,7 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                     child: Text(
                       batch.preview,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: batch.executable
                             ? Theme.of(ctx).colorScheme.onSurface
                             : Theme.of(ctx).colorScheme.error,
@@ -990,7 +984,6 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                         controller: tagsCtrl,
                         decoration: InputDecoration(
                           labelText: QuickCaptureUiCopy.templateTagsLabel,
-                          hintText: QuickCaptureUiCopy.templateTagsHint,
                         ),
                       ),
                       if (kind == QuickCaptureTemplateKind.todo) ...[
@@ -1026,7 +1019,11 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                           onChanged: (value) {
                             setDialogState(() => todoReminder = value);
                           },
-                          title: Text(I18n.tr('quick.template.reminder15')),
+                          title: Text(
+                            I18n.current == AppLocale.en
+                                ? 'Due reminder'
+                                : '截止提醒',
+                          ),
                         ),
                       ] else ...[
                         const SizedBox(height: 10),
@@ -1076,7 +1073,9 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                           onChanged: (value) {
                             setDialogState(() => habitReminder = value);
                           },
-                          title: Text(I18n.tr('quick.template.habit_reminder')),
+                          title: Text(
+                            I18n.current == AppLocale.en ? 'Reminder' : '提醒',
+                          ),
                         ),
                       ],
                     ],

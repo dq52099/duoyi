@@ -864,7 +864,7 @@ class _TodoScreenState extends State<TodoScreen> {
                             TodoBoardUiCopy.aiBreakdownFailed,
                             style: TextStyle(
                               color: Theme.of(ctx).colorScheme.error,
-                              fontSize: 12,
+                              fontSize: 13,
                             ),
                           ),
                         ),
@@ -898,7 +898,7 @@ class _TodoScreenState extends State<TodoScreen> {
                                           child: Text(
                                             t,
                                             style: const TextStyle(
-                                              fontSize: 13,
+                                              fontSize: 14.5,
                                             ),
                                           ),
                                         ),
@@ -1750,6 +1750,14 @@ class _TodoScreenState extends State<TodoScreen> {
     final bottomActionsHeight = textScaler.scale(14.0) + 24.0;
     final effectiveBottomHeight =
         bottomActionsHeight > 48.0 ? bottomActionsHeight : 48.0;
+    final headerMaxHeight = math.max(
+      0.0,
+      (MediaQuery.sizeOf(context).height -
+              MediaQuery.paddingOf(context).top -
+              effectiveToolbarHeight -
+              (shouldWrapAppBarActions ? effectiveBottomHeight : 0.0)) *
+          0.62,
+    );
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -1762,12 +1770,9 @@ class _TodoScreenState extends State<TodoScreen> {
                 icon: const Icon(Icons.close),
               )
             : null,
-        title: MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: textScaler),
-          child: Text(
-            appBarTitleText,
-            textScaler: textScaler,
-          ),
+        title: Text(
+          appBarTitleText,
+          textScaler: textScaler,
         ),
         actions: shouldWrapAppBarActions ? null : appBarActions,
         bottom: shouldWrapAppBarActions
@@ -1808,58 +1813,64 @@ class _TodoScreenState extends State<TodoScreen> {
           : isWidescreen && !_batchMode
           ? widescreenBody
           : LayoutBuilder(
-              builder: (context, constraints) => Column(
-                children: [
-                  if (!_batchMode)
-                    _TodoViewSwitcher(
-                      selected: _viewMode,
-                      onChanged: (mode) => setState(() => _viewMode = mode),
-                    ),
-                  ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: constraints.maxHeight * 0.62,
-                    ),
-                    child: SingleChildScrollView(
-                      key: const ValueKey('todo_header_scroll'),
-                      child: Column(
-                        children: [
-                          if (!_batchMode)
-                            _TodoTodaySummaryCard(
-                              todos: baseTodos,
-                              habits: habitProvider.habits,
-                              activeGoalCount: goalProvider.activeGoals.length,
-                              now: now,
-                              onTodayTap: () => _setFilter(
-                                const TodoFilterState(
-                                  todayOverview: true,
-                                  completion: TodoCompletionFilter.all,
+              builder: (context, constraints) {
+                final clampedHeaderMaxHeight = math.min(
+                  headerMaxHeight,
+                  math.max(0.0, constraints.maxHeight - 120.0),
+                );
+                return Column(
+                  children: [
+                    if (!_batchMode)
+                      _TodoViewSwitcher(
+                        selected: _viewMode,
+                        onChanged: (mode) => setState(() => _viewMode = mode),
+                      ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: clampedHeaderMaxHeight,
+                      ),
+                      child: SingleChildScrollView(
+                        key: const ValueKey('todo_header_scroll'),
+                        child: Column(
+                          children: [
+                            if (!_batchMode)
+                              _TodoTodaySummaryCard(
+                                todos: baseTodos,
+                                habits: habitProvider.habits,
+                                activeGoalCount: goalProvider.activeGoals.length,
+                                now: now,
+                                onTodayTap: () => _setFilter(
+                                  const TodoFilterState(
+                                    todayOverview: true,
+                                    completion: TodoCompletionFilter.all,
+                                  ),
+                                ),
+                                onOverdueTap: () => _setFilter(
+                                  const TodoFilterState(
+                                    due: TodoDueFilter.overdue,
+                                    completion: TodoCompletionFilter.active,
+                                  ),
                                 ),
                               ),
-                              onOverdueTap: () => _setFilter(
-                                const TodoFilterState(
-                                  due: TodoDueFilter.overdue,
-                                  completion: TodoCompletionFilter.active,
-                                ),
-                              ),
+                            if (!_batchMode && cloudSyncNotice != null)
+                              _TodoCloudSyncNoticeBanner(notice: cloudSyncNotice),
+                            _TodoFilterBar(
+                              filter: _filter,
+                              totalCount: baseTodos.length,
+                              filteredCount: filteredTodos.length,
+                              availableTags: availableTags,
+                              availableListGroups: availableListGroups,
+                              onChanged: _setFilter,
+                              onClear: _clearFilter,
                             ),
-                          if (!_batchMode && cloudSyncNotice != null)
-                            _TodoCloudSyncNoticeBanner(notice: cloudSyncNotice),
-                          _TodoFilterBar(
-                            filter: _filter,
-                            totalCount: baseTodos.length,
-                            filteredCount: filteredTodos.length,
-                            availableTags: availableTags,
-                            availableListGroups: availableListGroups,
-                            onChanged: _setFilter,
-                            onClear: _clearFilter,
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                  Expanded(child: viewContent),
-                ],
-              ),
+                    Expanded(child: viewContent),
+                  ],
+                );
+              },
             ),
       bottomNavigationBar: _batchMode
           ? _TodoBatchActionBar(
@@ -1962,7 +1973,7 @@ class _SmartDatePreview extends StatelessWidget {
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: cs.primary),
+              style: TextStyle(fontSize: 13, color: cs.primary),
             ),
           ),
         ],
@@ -2834,7 +2845,7 @@ class _TodoFilterMenu<T> extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 13, color: color),
+                    style: TextStyle(fontSize: 14, color: color),
                   ),
                 ),
                 const SizedBox(width: 2),
@@ -2947,17 +2958,17 @@ class _TodoNoMatches extends StatelessWidget {
                         TodoBoardUiCopy.noMatchingTasks,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: compact ? 14 : 15,
+                          fontSize: compact ? 14.5 : 15.5,
                           color: cs.onSurface,
                           fontWeight: FontWeight.normal,
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        TodoBoardUiCopy.adjustFiltersHint,
+                        I18n.current == AppLocale.en ? 'No matches' : '无匹配',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          fontSize: compact ? 12 : 13,
+                          fontSize: compact ? 13 : 14,
                           color: cs.onSurface.withValues(alpha: 0.72),
                           height: 1.4,
                           fontWeight: FontWeight.normal,
@@ -3048,7 +3059,7 @@ class _TodoBatchActionBar extends StatelessWidget {
                         ? TodoBoardUiCopy.batchProcessing
                         : TodoBoardUiCopy.batchSelected(selectedCount),
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 14,
                       color: cs.primary,
                       fontWeight: FontWeight.normal,
                     ),
@@ -3580,9 +3591,7 @@ Future<List<String>?> _showBatchTagPickerDialog(
                 TextField(
                   controller: inputCtrl,
                   decoration: InputDecoration(
-                    labelText: isEn
-                        ? 'New tags (comma separated)'
-                        : '输入新标签（逗号或空格分隔）',
+                    labelText: isEn ? 'New tags' : '输入新标签',
                   ),
                 ),
                 if (availableTags.isNotEmpty) ...[
@@ -3679,7 +3688,7 @@ class _TodoKanbanView extends StatelessWidget {
                 Text(
                   TodoBoardUiCopy.kanbanGrouping(config.groupMode.label),
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 13.5,
                     color: cs.onSurface.withValues(alpha: 0.66),
                   ),
                 ),
@@ -3963,7 +3972,7 @@ class _KanbanColumn extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 15,
                           color: cs.onSurface,
                           fontWeight: FontWeight.normal,
                         ),
@@ -4028,7 +4037,7 @@ class _KanbanColumn extends StatelessWidget {
                                         : TodoBoardUiCopy.kanbanNoTasks,
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      fontSize: 12,
+                                      fontSize: 14,
                                       color: cs.onSurface.withValues(alpha: 0.62),
                                       fontWeight: FontWeight.normal,
                                     ),
@@ -4064,7 +4073,7 @@ class _KanbanColumn extends StatelessWidget {
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
-                                            fontSize: 12,
+                                            fontSize: 14,
                                             color: cs.onSurface.withValues(
                                               alpha: 0.62,
                                             ),
@@ -4339,7 +4348,7 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13,
+                        fontSize: 15,
                         color: isCompleted
                             ? cs.onSurface.withValues(alpha: 0.54)
                             : isOverdue
@@ -5351,6 +5360,7 @@ class _ListGroupHeader extends StatelessWidget {
             TodoBoardUiCopy.sharedWorkspacePrefix(workspace.name),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12.5),
           );
 
     // 自定义长组保留原 ellipsis 策略及原 ListTile 结构与几何交互
@@ -5366,7 +5376,10 @@ class _ListGroupHeader extends StatelessWidget {
             displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.normal),
+            style: const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.normal,
+            ),
           ),
           subtitle: subtitleWidget,
           trailing: trailingWidget,
@@ -5411,7 +5424,7 @@ class _ListGroupHeader extends StatelessWidget {
                 displayName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.normal),
+                style: titleStyle,
               ),
               subtitle: subtitleWidget,
               trailing: trailingWidget,
@@ -5519,7 +5532,10 @@ class _ListGroupTileState extends State<_ListGroupTile> {
               _todoListDisplayName(widget.groupName, widget.todos),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.normal),
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.normal,
+              ),
             ),
             subtitle: workspace == null
                 ? null
@@ -5527,6 +5543,7 @@ class _ListGroupTileState extends State<_ListGroupTile> {
                     TodoBoardUiCopy.sharedWorkspacePrefix(workspace.name),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5),
                   ),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
@@ -6179,7 +6196,7 @@ class _MetaRow extends StatelessWidget {
           child: Text(
             todo.priority.label,
             style: TextStyle(
-              fontSize: DesignTokens.fontSizeXs,
+              fontSize: 12.5,
               color: c,
               fontWeight: DesignTokens.fontWeightRegular,
             ),
@@ -6213,7 +6230,7 @@ class _MetaRow extends StatelessWidget {
               Text(
                 TodoBoardUiCopy.cardCompletedBadge,
                 style: TextStyle(
-                  fontSize: DesignTokens.fontSizeXs,
+                  fontSize: 12.5,
                   color: completedForeground,
                   fontWeight: DesignTokens.fontWeightRegular,
                 ),
@@ -6238,7 +6255,7 @@ class _MetaRow extends StatelessWidget {
               Text(
                 TodoBoardUiCopy.badgeDueSoon,
                 style: TextStyle(
-                  fontSize: DesignTokens.fontSizeXs,
+                  fontSize: 12.5,
                   color: c,
                   fontWeight: DesignTokens.fontWeightRegular,
                 ),
@@ -6258,7 +6275,7 @@ class _MetaRow extends StatelessWidget {
           child: Text(
             TodoBoardUiCopy.badgeOverdue,
             style: TextStyle(
-              fontSize: DesignTokens.fontSizeXs,
+              fontSize: 12.5,
               color: c,
               fontWeight: DesignTokens.fontWeightRegular,
             ),
@@ -6281,7 +6298,7 @@ class _MetaRow extends StatelessWidget {
             Text(
               '${todo.subtasks.where((s) => s.isCompleted).length}/${todo.subtasks.length}',
               style: TextStyle(
-                fontSize: DesignTokens.fontSizeSm,
+                fontSize: 13,
                 color: cs.onSurfaceVariant,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
@@ -6306,7 +6323,7 @@ class _MetaRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: DesignTokens.fontSizeXs,
+                fontSize: 12.5,
                 color: tagFg,
               ),
             ),
@@ -6323,7 +6340,7 @@ class _MetaRow extends StatelessWidget {
             child: Text(
               '+$overflow',
               style: TextStyle(
-                fontSize: DesignTokens.fontSizeXs,
+                fontSize: 12.5,
                 color: overflowFg,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
@@ -6350,7 +6367,7 @@ class _MetaRow extends StatelessWidget {
                 child: Text(
                   TodoBoardUiCopy.badgeTargetMinutes(tSec ~/ 60),
                   style: TextStyle(
-                    fontSize: DesignTokens.fontSizeXs,
+                    fontSize: 12.5,
                     color: durationFg,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -6393,7 +6410,7 @@ class _MetaRow extends StatelessWidget {
                 child: Text(
                   TodoBoardUiCopy.badgeNextReminder(reminderTime),
                   style: TextStyle(
-                    fontSize: DesignTokens.fontSizeXs,
+                    fontSize: 12.5,
                     color: reminderFg,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -6417,7 +6434,7 @@ class _MetaRow extends StatelessWidget {
               Text(
                 I18nDateFormat.monthDay(todo.dueDate!),
                 style: TextStyle(
-                  fontSize: DesignTokens.fontSizeXs,
+                  fontSize: 12.5,
                   color: quadrantColor,
                 ),
               ),
@@ -6443,7 +6460,7 @@ class _MetaRow extends StatelessWidget {
               Text(
                 TodoBoardUiCopy.badgeShared,
                 style: TextStyle(
-                  fontSize: DesignTokens.fontSizeXs,
+                  fontSize: 12.5,
                   color: Theme.of(context).colorScheme.primary,
                 ),
               ),
@@ -6475,7 +6492,7 @@ class _MetaRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: DesignTokens.fontSizeXs,
+                    fontSize: 12.5,
                     color: assigneeFg,
                   ),
                 ),

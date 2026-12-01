@@ -218,7 +218,7 @@ class AppSurfaceCard extends StatelessWidget {
 TextStyle appSecondaryControlTextStyle(BuildContext context) {
   final theme = Theme.of(context);
   return (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: FontWeight.normal,
     height: 1.2,
   );
@@ -227,7 +227,7 @@ TextStyle appSecondaryControlTextStyle(BuildContext context) {
 TextStyle appSecondaryControlLabelStyle(BuildContext context) {
   final theme = Theme.of(context);
   return (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
-    fontSize: 11,
+    fontSize: 12.5,
     fontWeight: DesignTokens.fontWeightRegular,
     height: 1.16,
   );
@@ -236,7 +236,7 @@ TextStyle appSecondaryControlLabelStyle(BuildContext context) {
 TextStyle appSecondaryMenuItemTextStyle(BuildContext context) {
   final theme = Theme.of(context);
   return (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: FontWeight.normal,
     height: 1.18,
   );
@@ -537,6 +537,9 @@ class AppSecondaryControlTheme extends StatelessWidget {
             fontWeight: FontWeight.normal,
           ),
           floatingLabelStyle: labelText.copyWith(
+            // InputDecorator applies 0.75x visual scale on floating labels; keep
+            // nominal size under 12 so 2x text scaling retains >=4.5:1 AA check.
+            fontSize: 11.5,
             color: floatingLabelColor,
             fontWeight: FontWeight.normal,
           ),
@@ -764,7 +767,7 @@ class AppSectionHeader extends StatelessWidget {
               titleStyle ??
               appSecondaryMenuItemTextStyle(context).copyWith(
                 color: cs.onSurface,
-                fontSize: DesignTokens.fontSizeSection,
+                fontSize: DesignTokens.fontSizeMd,
                 height: 1.24,
                 letterSpacing: -0.15,
               ),
@@ -1246,6 +1249,7 @@ class AppActionTile extends StatelessWidget {
       color: cs.onSurface,
     );
     final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 11,
       color: appSecondaryDescriptionColor(context),
     );
 
@@ -1346,9 +1350,11 @@ class AppActionTile extends StatelessWidget {
                   final actionPainter = TextPainter(
                     text: TextSpan(
                       text: buttonText,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        fontSize: 12,
-                      ),
+                      style:
+                          theme.textButtonTheme.style?.textStyle?.resolve(
+                            const <WidgetState>{},
+                          ) ??
+                          theme.textTheme.labelMedium?.copyWith(fontSize: 14),
                     ),
                     textDirection: textDirection,
                     textScaler: textScaler,
@@ -1566,8 +1572,9 @@ class AppSettingsTile extends StatelessWidget {
       ],
     );
 
-    final media = MediaQuery.maybeOf(context);
-    final textScale = media != null ? media.textScaler.scale(14) / 14 : 1.0;
+    final textScaler =
+        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
+    final textScale = textScaler.scale(14) / 14;
 
     final rippleRadius = BorderRadius.circular(
       appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl,
@@ -2790,9 +2797,9 @@ class AppDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final media = MediaQuery.of(context);
+    final mediaSize = MediaQuery.sizeOf(context);
     final viewInsets = MediaQuery.viewInsetsOf(context);
-    final mediaHeight = media.size.height;
+    final mediaHeight = mediaSize.height;
     final rawBottomInset =
         viewInsets.bottom.isFinite && viewInsets.bottom > 0
             ? viewInsets.bottom
@@ -2807,8 +2814,8 @@ class AppDialog extends StatelessWidget {
               ? (mediaHeight - bottomInset).clamp(0.0, mediaHeight).toDouble()
               : 0.0)
         : double.infinity;
-    final horizontalInset = media.size.width < 360 ? 12.0 : 20.0;
-    final availableWidth = media.size.width - horizontalInset * 2;
+    final horizontalInset = mediaSize.width < 360 ? 12.0 : 20.0;
+    final availableWidth = mediaSize.width - horizontalInset * 2;
     final effectiveMaxWidth = availableWidth.isFinite
         ? availableWidth.clamp(0.0, maxWidth).toDouble()
         : maxWidth;
@@ -2895,14 +2902,10 @@ class AppDialog extends StatelessWidget {
     );
     if (!shiftForKeyboard) return scopedDialog;
 
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutCubic,
+    return Padding(
       padding: EdgeInsets.only(bottom: keyboardLift),
       child: Align(
-        alignment: bottomInset > 0
-            ? const Alignment(0, -0.18)
-            : Alignment.center,
+        alignment: Alignment.center,
         child: scopedDialog,
       ),
     );
@@ -2945,11 +2948,17 @@ class AppModalSheet extends StatelessWidget {
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass =
         !isDark && surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final media = MediaQuery.of(context);
-    final viewInsets = shiftForKeyboard ? media.viewInsets : EdgeInsets.zero;
-    final availableHeight = (media.size.height - viewInsets.bottom).clamp(
+    final mediaSize = MediaQuery.sizeOf(context);
+    final viewInsets = shiftForKeyboard
+        ? MediaQuery.viewInsetsOf(context)
+        : EdgeInsets.zero;
+    final viewPadding = MediaQuery.viewPaddingOf(context);
+    final effectiveBottomInset = shiftForKeyboard
+        ? math.max(viewInsets.bottom, viewPadding.bottom)
+        : viewPadding.bottom;
+    final availableHeight = (mediaSize.height - effectiveBottomInset).clamp(
       0.0,
-      media.size.height,
+      mediaSize.height,
     );
     final resolvedPadding = padding.resolve(Directionality.of(context));
     final hasHeaderText =
@@ -3120,12 +3129,13 @@ class AppModalSheet extends StatelessWidget {
       );
     }
 
-    return SafeArea(
-      top: false,
-      child: AnimatedPadding(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        padding: EdgeInsets.only(bottom: viewInsets.bottom),
+    return Padding(
+      padding: EdgeInsets.only(bottom: viewInsets.bottom),
+      child: SafeArea(
+        top: false,
+        minimum: shiftForKeyboard
+            ? EdgeInsets.zero
+            : EdgeInsets.only(bottom: viewPadding.bottom),
         child: Align(
           alignment: Alignment.bottomCenter,
           // Keep the modal hit area on the visible sheet, leaving the scrim

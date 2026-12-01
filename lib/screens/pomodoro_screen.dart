@@ -517,7 +517,10 @@ class _PomodoroDialogBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final media = MediaQuery.of(context);
+    final media = (
+      size: MediaQuery.sizeOf(context),
+      viewInsets: MediaQuery.viewInsetsOf(context),
+    );
     final maxHeight = (media.size.height - media.viewInsets.bottom - 180)
         .clamp(220.0, 520.0)
         .toDouble();
@@ -789,7 +792,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                       Text(
                                         focusBackdrop.name,
                                         style: TextStyle(
-                                          fontSize: 10,
+                                          fontSize: 12,
                                           color: focusBackdrop.colors.first,
                                         ),
                                       ),
@@ -863,7 +866,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                       statusText,
                                       softWrap: true,
                                       style: TextStyle(
-                                        fontSize: 11,
+                                        fontSize: 12.5,
                                         fontWeight: FontWeight.normal,
                                         color: cs.onSurface,
                                       ),
@@ -900,8 +903,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   child: ConstrainedBox(
                                     constraints: BoxConstraints(
                                       maxWidth:
-                                          MediaQuery.of(context).size.width -
-                                          96,
+                                          MediaQuery.sizeOf(context).width - 96,
                                     ),
                                     child: Container(
                                       padding: EdgeInsets.symmetric(
@@ -935,7 +937,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                                 color: cs.onSurface.withValues(
                                                   alpha: 0.72,
                                                 ),
-                                                fontSize: 12,
+                                                fontSize: 13.5,
                                                 fontWeight: FontWeight.normal,
                                               ),
                                             ),
@@ -1357,7 +1359,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                   final recent = provider.penalties.take(8).toList();
               return AppModalSheet(
                 title: FocusRoomUiCopy.strictFocusTitle(locale),
-                subtitle: FocusRoomUiCopy.strictFocusSubtitle(locale),
                 shiftForKeyboard: true,
                 actions: [
                   TextButton(
@@ -1487,7 +1488,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
         valueListenable: I18n.localeListenable,
         builder: (ctx, locale, _) => AppModalSheet(
           title: FocusRoomUiCopy.selectRoomTitle(locale),
-          subtitle: FocusRoomUiCopy.selectRoomSubtitle(locale),
           actions: [
             TextButton.icon(
               onPressed: () {
@@ -1951,7 +1951,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                     isEn
                                         ? 'Multi-track Ambient Mixer (${mixerEntries.length}/${PomodoroProvider.maxAmbientMixerTracks})'
                                         : '多音轨混音 (${mixerEntries.length}/${PomodoroProvider.maxAmbientMixerTracks})',
-                                    style: const TextStyle(fontSize: 13),
+                                    style: const TextStyle(fontSize: 14.5),
                                   ),
                                 ),
                                 if (mixerEntries.isNotEmpty)
@@ -1976,65 +1976,57 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   ),
                               ],
                             ),
-                            if (mixerEntries.isEmpty)
-                              Text(
-                                isEn
-                                    ? 'Tap the layer icon on 2+ sounds below to blend tracks.'
-                                    : '点击下方音轨右侧叠加图标，可自由混合 2-4 条环境音轨并独立调音。',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              )
-                            else
-                              for (final entry in mixerEntries)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 4),
-                                  child: Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 82,
-                                        child: Text(
-                                          FocusSoundCatalog.labelFor(
-                                            entry.key,
-                                            locale: locale,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 12),
+                            for (final entry in mixerEntries)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Row(
+                                  children: [
+                                    SizedBox(
+                                      width: 82,
+                                      child: Text(
+                                        FocusSoundCatalog.labelFor(
+                                          entry.key,
+                                          locale: locale,
                                         ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 13.5),
                                       ),
-                                      Expanded(
-                                        child: Slider(
-                                          value: entry.value.clamp(0.1, 1.0),
-                                          min: 0.1,
-                                          max: 1.0,
-                                          onChanged: (v) async {
-                                            await provider.setMixerTrackVolume(
-                                              entry.key,
-                                              v,
-                                            );
-                                            if (ctx.mounted) {
-                                              setSheetState(() {});
-                                            }
-                                          },
-                                        ),
-                                      ),
-                                      Text(
-                                        '${(entry.value * 100).round()}%',
-                                        style: const TextStyle(fontSize: 11),
-                                      ),
-                                      IconButton(
-                                        visualDensity: VisualDensity.compact,
-                                        iconSize: 16,
-                                        icon: const Icon(Icons.close),
-                                        onPressed: () async {
-                                          await provider.toggleMixerTrack(
+                                    ),
+                                    Expanded(
+                                      child: Slider(
+                                        value: entry.value.clamp(0.1, 1.0),
+                                        min: 0.1,
+                                        max: 1.0,
+                                        onChanged: (v) async {
+                                          await provider.setMixerTrackVolume(
                                             entry.key,
+                                            v,
                                           );
-                                          if (ctx.mounted) setSheetState(() {});
+                                          if (ctx.mounted) {
+                                            setSheetState(() {});
+                                          }
                                         },
                                       ),
-                                    ],
-                                  ),
+                                    ),
+                                    Text(
+                                      '${(entry.value * 100).round()}%',
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                    IconButton(
+                                      visualDensity: VisualDensity.compact,
+                                      iconSize: 16,
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () async {
+                                        await provider.toggleMixerTrack(
+                                          entry.key,
+                                        );
+                                        if (ctx.mounted) setSheetState(() {});
+                                      },
+                                    ),
+                                  ],
                                 ),
+                              ),
                           ],
                         ),
                       ),
@@ -2444,7 +2436,7 @@ class _FocusRoomTile extends StatelessWidget {
                             softWrap: true,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
-                                  fontSize: 11,
+                                  fontSize: 13,
                                   height: 1.22,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
@@ -2453,11 +2445,10 @@ class _FocusRoomTile extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             roomName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            softWrap: true,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
-                                  fontSize: compact ? 12 : 13,
+                                  fontSize: compact ? 13.5 : 14.5,
                                   height: 1.25,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
@@ -2470,7 +2461,7 @@ class _FocusRoomTile extends StatelessWidget {
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
                                   color: cs.onSurface,
-                                  fontSize: 11,
+                                  fontSize: 13,
                                   height: 1.25,
                                 ),
                           ),
@@ -2649,7 +2640,7 @@ class _DailyFocusGoalRingTile extends StatelessWidget {
                           Text(
                             isEn ? 'Daily Focus Goal' : '今日专注目标',
                             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: cs.onSurfaceVariant,
                             ),
                           ),
@@ -2659,7 +2650,7 @@ class _DailyFocusGoalRingTile extends StatelessWidget {
                                 ? '$todayMins / $goalMins min'
                                 : '$todayMins / $goalMins 分钟',
                             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontSize: compact ? 12 : 13,
+                              fontSize: compact ? 13.5 : 14.5,
                               color: cs.onSurface,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -2824,7 +2815,7 @@ class _StrictFocusTile extends StatelessWidget {
                                 softWrap: true,
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
-                                      fontSize: 11,
+                                      fontSize: 13,
                                       height: 1.22,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
@@ -2836,7 +2827,7 @@ class _StrictFocusTile extends StatelessWidget {
                                 softWrap: true,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
-                                      fontSize: compact ? 12 : 13,
+                                      fontSize: compact ? 13.5 : 14.5,
                                       height: 1.25,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
@@ -3044,7 +3035,7 @@ class _PomodoroLiveTimer extends StatelessWidget {
               softWrap: true,
               style: TextStyle(
                 color: textColor,
-                fontSize: tight ? 12 : 13,
+                fontSize: tight ? 13 : 14,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -4138,7 +4129,6 @@ class _FocusSocialLeaderboardSection extends StatelessWidget {
                 children: [
                   AppSectionHeader(
                     title: FocusRoomUiCopy.socialLeaderboardTitle(locale),
-                    subtitle: FocusRoomUiCopy.socialLeaderboardSubtitle(locale),
                     padding: EdgeInsets.zero,
                   ),
                   const SizedBox(height: 12),
@@ -4246,10 +4236,6 @@ class _JoinedFocusRoomRankingSection extends StatelessWidget {
                 children: [
                   AppSectionHeader(
                     title: FocusRoomUiCopy.studyRoomTitle(locale),
-                    subtitle: FocusRoomUiCopy.joinedSectionSubtitle(
-                      activeRoomName,
-                      locale,
-                    ),
                     padding: EdgeInsets.zero,
                     actionLabel: FocusRoomUiCopy.enterInviteCodeAction(locale),
                     actionIcon: Icons.key_outlined,
@@ -4362,9 +4348,6 @@ class _FocusRoomCatalogSection extends StatelessWidget {
               children: [
                 AppSectionHeader(
                   title: FocusRoomUiCopy.availableRoomsTitle(state.locale),
-                  subtitle: FocusRoomUiCopy.availableRoomsSubtitle(
-                    state.locale,
-                  ),
                   padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                 ),
                 ...state.rooms.map((room) {
@@ -5408,7 +5391,7 @@ class _FocusDndTile extends StatelessWidget {
                                 softWrap: true,
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(
-                                      fontSize: 11,
+                                      fontSize: 13,
                                       height: 1.22,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
@@ -5420,7 +5403,7 @@ class _FocusDndTile extends StatelessWidget {
                                 softWrap: true,
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(
-                                      fontSize: compact ? 12 : 13,
+                                      fontSize: compact ? 13.5 : 14.5,
                                       height: 1.25,
                                       color: cs.onSurface,
                                       fontWeight: FontWeight.normal,
@@ -5521,7 +5504,7 @@ class _FocusControlTile extends StatelessWidget {
                             softWrap: true,
                             style: Theme.of(context).textTheme.bodySmall
                                 ?.copyWith(
-                                  fontSize: 11,
+                                  fontSize: 13,
                                   height: 1.22,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
@@ -5537,7 +5520,7 @@ class _FocusControlTile extends StatelessWidget {
                                 : TextOverflow.clip,
                             style: Theme.of(context).textTheme.bodyMedium
                                 ?.copyWith(
-                                  fontSize: compact ? 12 : 13,
+                                  fontSize: compact ? 13.5 : 14.5,
                                   height: 1.25,
                                   color: cs.onSurface,
                                   fontWeight: FontWeight.normal,
@@ -5862,11 +5845,11 @@ class _HistoryTabState extends State<_HistoryTab> {
                                         leftTitles: AxisTitles(
                                           sideTitles: SideTitles(
                                             showTitles: true,
-                                            reservedSize: 30,
+                                            reservedSize: 34,
                                             getTitlesWidget: (v, _) => Text(
                                               '${v.toInt()}m',
                                               style: const TextStyle(
-                                                fontSize: 10,
+                                                fontSize: 12,
                                               ),
                                             ),
                                           ),
@@ -5883,7 +5866,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                                               return Text(
                                                 labels[idx],
                                                 style: const TextStyle(
-                                                  fontSize: 10,
+                                                  fontSize: 12,
                                                 ),
                                               );
                                             },
@@ -5973,7 +5956,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                           child: Text(
                             header,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 14.5,
                               fontWeight: FontWeight.normal,
                               color: headerSubtitleColor,
                             ),
@@ -6149,7 +6132,7 @@ class _MiniStat extends StatelessWidget {
           label,
           style: TextStyle(
             color: cs.onSurface.withValues(alpha: 0.62),
-            fontSize: 12,
+            fontSize: 13.5,
             fontWeight: FontWeight.normal,
           ),
         ),

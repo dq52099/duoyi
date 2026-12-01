@@ -4517,21 +4517,10 @@ class _ExpandableYijiDictionaryCardState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.menu_book_outlined, size: 17, color: cs.primary),
-              const SizedBox(width: 7),
-              Expanded(
-                child: Text(
-                  AlmanacUiCopy.tapTermForExplanationHint,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurface,
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-              ),
-              if (hasOverflow)
+          if (hasOverflow) ...[
+            Row(
+              children: [
+                const Spacer(),
                 InkWell(
                   key: const ValueKey('almanac_yiji_expand_toggle'),
                   borderRadius: BorderRadius.circular(999),
@@ -4553,9 +4542,10 @@ class _ExpandableYijiDictionaryCardState
                     ),
                   ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 10),
+              ],
+            ),
+            const SizedBox(height: 6),
+          ],
           Text(
             isEn
                 ? 'Suitable Activities (${suitableAll.length})'

@@ -24,8 +24,8 @@ void main() {
       expect(surface, contains('defaultCardSkinId'));
       expect(surface, contains('Radius.circular(DesignTokens.radiusMd)'));
       expect(surface, contains('iconBoxSize = 28'));
-      expect(surface, contains('fontSize: 12'));
-      expect(surface, contains('fontSize: 11'));
+      expect(surface, contains('fontSize: 14'));
+      expect(surface, contains('fontSize: 12.5'));
       expect(surface, contains('Text.rich'));
 
       expect(today, contains("unit: I18n.tr('today.unit.item')"));
@@ -78,7 +78,6 @@ void main() {
       expect(today, contains("I18n.tr('today.add_to_today')"));
       expect(today, contains("I18n.tr('today.suggestions')"));
       expect(today, contains("I18n.tr('today.productivity.weekly')"));
-      expect(today, contains("I18n.tr('today.productivity.subtitle')"));
       expect(today, contains("I18n.tr('today.productivity.score')"));
       expect(today, isNot(contains("const Text('加入今日')")));
     });
@@ -375,7 +374,7 @@ void main() {
       }
       expect(
         mine,
-        contains("subtitle: I18n.tr('mine.tile.more_apps.subtitle')"),
+        isNot(contains("subtitle: I18n.tr('mine.tile.more_apps.subtitle')")),
       );
       expect(mine, isNot(contains("label: '黄历'")));
       expect(
@@ -454,8 +453,10 @@ void main() {
       );
       expect(
         mine,
-        contains(
-          "subtitle: I18n.tr('mine.tile.notification_settings.subtitle')",
+        isNot(
+          contains(
+            "subtitle: I18n.tr('mine.tile.notification_settings.subtitle')",
+          ),
         ),
       );
       expect(mine, contains("key: const ValueKey('mine_ai_review_toggle')"));

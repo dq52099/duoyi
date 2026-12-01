@@ -816,10 +816,6 @@ class _BasicSection extends StatelessWidget {
           controller: titleCtrl,
           decoration: InputDecoration(
             labelText: _goalText('目标', 'Goal'),
-            hintText: _goalText(
-              '如：今年读 24 本书',
-              'For example: read 24 books this year',
-            ),
           ),
         ),
         const SizedBox(height: DesignTokens.spaceMd),
@@ -827,7 +823,7 @@ class _BasicSection extends StatelessWidget {
           controller: descCtrl,
           maxLines: 3,
           decoration: InputDecoration(
-            labelText: _goalText('描述 (可选)', 'Description (optional)'),
+            labelText: _goalText('描述', 'Description'),
             alignLabelWithHint: true,
           ),
         ),
@@ -1537,16 +1533,7 @@ class _FixedScheduling extends StatelessWidget {
         ],
       );
     }
-    return Text(
-      _goalText(
-        '当前重复规则下无需额外配置固定派发日。',
-        'This repeat rule needs no extra scheduled days.',
-      ),
-      style: TextStyle(
-        fontSize: DesignTokens.fontSizeSm,
-        color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-      ),
-    );
+    return const SizedBox.shrink();
   }
 }
 
@@ -1654,12 +1641,6 @@ class _SkipHolidaysSection extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           value: enabled,
           title: Text(_goalText('遇法定节假日顺延', 'Move past public holidays')),
-          subtitle: Text(
-            _goalText(
-              '节假日顺延至工作日',
-              'Move to next workday on holidays',
-            ),
-          ),
           onChanged: onChange,
         ),
       ],
@@ -1714,12 +1695,6 @@ class _FocusSection extends StatelessWidget {
           contentPadding: EdgeInsets.zero,
           value: focus.enabled,
           title: Text(_goalText('开启专注联动', 'Enable focus integration')),
-          subtitle: Text(
-            _goalText(
-              '派发时打开番茄钟并播放白噪音',
-              'Open focus timer with white noise',
-            ),
-          ),
           onChanged: onToggle,
         ),
         if (focus.enabled) ...[
@@ -1965,14 +1940,9 @@ class _MilestonesSection extends StatelessWidget {
           title: Text(
             _goalText('按里程碑自动计算进度', 'Calculate progress from milestones'),
           ),
-          subtitle: Text(
-            autoProgress
-                ? _goalText(
-                    '完成度 = 已完成里程碑 / 总里程碑',
-                    'Completed milestones / all milestones',
-                  )
-                : _goalText('手动设置当前进度', 'Set current progress manually'),
-          ),
+          subtitle: autoProgress
+              ? null
+              : Text(_goalText('手动设置当前进度', 'Set current progress manually')),
           onChanged: onAutoChange,
         ),
         if (!autoProgress)

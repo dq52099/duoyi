@@ -876,10 +876,13 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final typeColor = _notificationColor(item.type, cs);
-    final media = MediaQuery.of(context);
-    final availableHeight =
-        (media.size.height - media.padding.bottom - media.viewInsets.bottom)
-            .clamp(0.0, media.size.height);
+    final size = MediaQuery.sizeOf(context);
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final availableHeight = (size.height - bottomPadding - bottomInset).clamp(
+      0.0,
+      size.height,
+    );
     final maxScrollHeight = (availableHeight * 0.88 - 48.0).clamp(
       96.0,
       availableHeight,
@@ -2433,9 +2436,6 @@ class _NotificationSettingsScreenState
                           const SizedBox(height: 12),
                           AppSettingsSection(
                             title: NotificationUiCopy.sectionSystem,
-                            subtitle: service.permissionGranted
-                                ? NotificationUiCopy.permissionGrantedFeedback
-                                : NotificationUiCopy.permissionDeniedFeedback,
                             showDividers: true,
                             border: _notificationCardBorder(context),
                             children: [
@@ -2519,10 +2519,6 @@ class _NotificationSettingsScreenState
                                 icon: Icons.music_note_outlined,
                                 color: cs.onSurfaceVariant,
                                 title: NotificationUiCopy.channelStatusTitle,
-                                subtitle: _channelSubtitle(
-                                  NotificationUiCopy.channelStatusSubtitle,
-                                  NativeReminderRingtone.statusChannelId,
-                                ),
                                 trailing: _channelStatusTrailing(
                                   NativeReminderRingtone.statusChannelId,
                                   cs,
@@ -2545,7 +2541,6 @@ class _NotificationSettingsScreenState
                                 icon: Icons.notifications_active_outlined,
                                 color: cs.primary,
                                 title: NotificationUiCopy.testNowTitle,
-                                subtitle: NotificationUiCopy.testNowSubtitle,
                                 onTap: _busy ? null : _sendTest,
                               ),
                               AppSettingsTile(
@@ -2553,8 +2548,6 @@ class _NotificationSettingsScreenState
                                 color: DesignTokens.defaultAccent,
                                 title:
                                     NotificationUiCopy.testScheduledPushTitle,
-                                subtitle: NotificationUiCopy
-                                    .testScheduledPushSubtitle,
                                 onTap: _busy ? null : _sendScheduledPushTest,
                               ),
                               AppSettingsTile(
@@ -2582,8 +2575,6 @@ class _NotificationSettingsScreenState
                                 color: DesignTokens.defaultWarning,
                                 title:
                                     NotificationUiCopy.testScheduledAlarmTitle,
-                                subtitle: NotificationUiCopy
-                                    .testScheduledAlarmSubtitle,
                                 onTap: _busy ? null : _sendScheduledAlarmTest,
                               ),
                               AppSettingsTile(
@@ -2591,8 +2582,6 @@ class _NotificationSettingsScreenState
                                 color: cs.error,
                                 title: NotificationUiCopy
                                     .testScheduledFullScreenTitle,
-                                subtitle: NotificationUiCopy
-                                    .testScheduledFullScreenSubtitle,
                                 onTap: _busy
                                     ? null
                                     : _sendScheduledFullScreenAlarmTest,
@@ -2602,8 +2591,6 @@ class _NotificationSettingsScreenState
                                 color: cs.onSurfaceVariant,
                                 title: NotificationUiCopy
                                     .testScheduledDefaultTitle,
-                                subtitle: NotificationUiCopy
-                                    .testScheduledDefaultSubtitle,
                                 onTap: _busy ? null : _sendScheduledTest,
                               ),
                               AppSettingsTile(
@@ -2611,8 +2598,6 @@ class _NotificationSettingsScreenState
                                 color: cs.error,
                                 title:
                                     NotificationUiCopy.testStrongRingtoneTitle,
-                                subtitle: NotificationUiCopy
-                                    .testStrongRingtoneSubtitle,
                                 onTap: _busy ? null : _sendStrongTest,
                               ),
                             ],
@@ -2885,9 +2870,6 @@ class _NotificationSettingsScreenState
                           AppSettingsSection(
                             title: I18n.tr(
                               'preferences.section.daily_reminder',
-                            ),
-                            subtitle: I18n.tr(
-                              'preferences.section.daily_reminder.subtitle',
                             ),
                             showDividers: true,
                             border: _notificationCardBorder(context),
@@ -4088,73 +4070,74 @@ class _RegisteredRemindersScreenState extends State<RegisteredRemindersScreen> {
                     key: const ValueKey('registered_reminders_scroll_view'),
                     slivers: [
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                          child: Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              _filterChip(
-                                NotificationUiCopy.filterAll,
-                                _RegisteredReminderFilter.all,
-                                _entries.length,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _filterChip(
+                                    NotificationUiCopy.filterAll,
+                                    _RegisteredReminderFilter.all,
+                                    _entries.length,
+                                  ),
+                                  _filterChip(
+                                    NotificationUiCopy.filterChipCurrent,
+                                    _RegisteredReminderFilter.current,
+                                    currentCount,
+                                  ),
+                                  _filterChip(
+                                    NotificationUiCopy.filterChipQueued,
+                                    _RegisteredReminderFilter.queued,
+                                    queuedCount,
+                                  ),
+                                  _filterChip(
+                                    NotificationUiCopy.filterChipPartial,
+                                    _RegisteredReminderFilter.partial,
+                                    partialCount,
+                                  ),
+                                  _filterChip(
+                                    NotificationUiCopy.filterChipMissing,
+                                    _RegisteredReminderFilter.missing,
+                                    missingCount,
+                                  ),
+                                  _filterChip(
+                                    NotificationUiCopy.filterChipUnconfirmed,
+                                    _RegisteredReminderFilter.unconfirmed,
+                                    unconfirmedCount,
+                                  ),
+                                ],
                               ),
-                              _filterChip(
-                                NotificationUiCopy.filterChipCurrent,
-                                _RegisteredReminderFilter.current,
-                                currentCount,
-                              ),
-                              _filterChip(
-                                NotificationUiCopy.filterChipQueued,
-                                _RegisteredReminderFilter.queued,
-                                queuedCount,
-                              ),
-                              _filterChip(
-                                NotificationUiCopy.filterChipPartial,
-                                _RegisteredReminderFilter.partial,
-                                partialCount,
-                              ),
-                              _filterChip(
-                                NotificationUiCopy.filterChipMissing,
-                                _RegisteredReminderFilter.missing,
-                                missingCount,
-                              ),
-                              _filterChip(
-                                NotificationUiCopy.filterChipUnconfirmed,
-                                _RegisteredReminderFilter.unconfirmed,
-                                unconfirmedCount,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (!_snapshotFailed &&
-                          (_queueProbe !=
-                                  _RegisteredReminderQueueProbe.resolved ||
-                              partialCount > 0 ||
-                              missingCount > 0))
-                        SliverToBoxAdapter(
-                          child: _RegisteredReminderProbeBanner(
-                            probe: _queueProbe,
-                            partialCount: partialCount,
-                            missingCount: missingCount,
-                            onRefresh: _loading ? null : _load,
-                          ),
-                        ),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              _statusHint(missingCount: missingCount),
-                              key: const ValueKey(
-                                'registered_reminders_status_hint',
-                              ),
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(color: cs.onSurfaceVariant),
                             ),
-                          ),
+                            if (!_snapshotFailed &&
+                                (_queueProbe !=
+                                        _RegisteredReminderQueueProbe.resolved ||
+                                    partialCount > 0 ||
+                                    missingCount > 0))
+                              _RegisteredReminderProbeBanner(
+                                probe: _queueProbe,
+                                partialCount: partialCount,
+                                missingCount: missingCount,
+                                onRefresh: _loading ? null : _load,
+                              ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _statusHint(missingCount: missingCount),
+                                  key: const ValueKey(
+                                    'registered_reminders_status_hint',
+                                  ),
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(color: cs.onSurfaceVariant),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       if (_snapshotFailed || filtered.isEmpty)
@@ -4249,9 +4232,17 @@ class _RegisteredRemindersScreenState extends State<RegisteredRemindersScreen> {
     _RegisteredReminderFilter filter,
     int count,
   ) {
+    final compactHeight = MediaQuery.sizeOf(context).height < 420;
     return ChoiceChip(
       key: ValueKey('registered_reminders_filter_${filter.name}'),
-      label: Text('$label · $count'),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+      label: Text(
+        '$label · $count',
+        style: compactHeight ? const TextStyle(fontSize: 12) : null,
+      ),
       selected: _filter == filter,
       onSelected: (_) => _setFilter(filter),
     );
@@ -4916,7 +4907,6 @@ class _NotificationReminderSlotTileState
                 icon: Icons.schedule,
                 color: DesignTokens.defaultWarning,
                 title: I18n.tr('preferences.daily_reminder.time'),
-                subtitle: I18n.tr('preferences.daily_reminder.time.subtitle'),
                 trailing: TextButton(
                   key: ValueKey('daily_reminder_slot_${index}_time_button'),
                   onPressed: _saving
@@ -5915,7 +5905,6 @@ class _NotificationRingtoneSectionState
     if (!_policy.supportsBuiltInSoundPicker) {
       return AppSettingsSection(
         title: I18n.tr('preferences.ringtone.section'),
-        subtitle: I18n.tr(_policy.sectionSubtitleKey),
         showDividers: true,
         border: _notificationCardBorder(context),
         children: [
@@ -5923,7 +5912,6 @@ class _NotificationRingtoneSectionState
             icon: Icons.notifications_active_outlined,
             color: DesignTokens.defaultWarning,
             title: I18n.tr(_policy.tileTitleKey),
-            subtitle: I18n.tr(_policy.tileSubtitleKey),
             trailing: const SizedBox.shrink(),
           ),
         ],
@@ -5932,7 +5920,6 @@ class _NotificationRingtoneSectionState
 
     return AppSettingsSection(
       title: I18n.tr('preferences.ringtone.section'),
-      subtitle: I18n.tr(_policy.sectionSubtitleKey),
       showDividers: true,
       border: _notificationCardBorder(context),
       children: [
@@ -6353,9 +6340,6 @@ class _QuietHoursSectionState extends State<_QuietHoursSection> {
             icon: Icons.alarm_on_outlined,
             title: isEn ? 'Allow Alarms' : '允许强闹钟穿透',
             color: DesignTokens.defaultWarning,
-            subtitle: isEn
-                ? 'Alarm reminders still ring'
-                : '强提醒闹钟仍会响铃',
             trailing: _CompactSettingsSwitch(
               key: const ValueKey('quiet_hours_allow_alarms_switch'),
               value: prefs.quietHoursAllowAlarms,
@@ -6371,9 +6355,6 @@ class _QuietHoursSectionState extends State<_QuietHoursSection> {
             icon: Icons.schedule_send_outlined,
             title: isEn ? 'Defer Until End' : '结束后自动补发',
             color: DesignTokens.defaultAccent,
-            subtitle: isEn
-                ? 'Deliver after quiet hours'
-                : '免打扰结束后补发',
             trailing: _CompactSettingsSwitch(
               key: const ValueKey('quiet_hours_defer_switch'),
               value: prefs.quietHoursDeferUntilEnd,

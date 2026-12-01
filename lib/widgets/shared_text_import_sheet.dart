@@ -86,7 +86,8 @@ class _SharedTextImportSheetState extends State<SharedTextImportSheet> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final media = MediaQuery.of(context);
+    final mediaSize = MediaQuery.sizeOf(context);
+    final viewInsets = MediaQuery.viewInsetsOf(context);
 
     final isEn =
         I18n.current == AppLocale.en ||
@@ -96,9 +97,9 @@ class _SharedTextImportSheetState extends State<SharedTextImportSheet> {
     final saveNoteLabel = isEn ? 'Save note' : '保存笔记';
     final cancelLabel = I18n.tr('action.cancel');
 
-    final availableHeight = (media.size.height - media.viewInsets.bottom).clamp(
+    final availableHeight = (mediaSize.height - viewInsets.bottom).clamp(
       0.0,
-      media.size.height,
+      mediaSize.height,
     );
     final maxPreviewHeight = (availableHeight * 0.32).clamp(96.0, 220.0);
 

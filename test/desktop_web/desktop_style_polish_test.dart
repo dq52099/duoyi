@@ -377,18 +377,15 @@ void main() {
           findsNothing,
         );
 
-        const expectedSubtitle = 'Notes & library';
-        final subtitleFinder = find.descendant(
-          of: topbar,
-          matching: find.text(expectedSubtitle),
+        expect(
+          find.descendant(
+            of: topbar,
+            matching: find.text('Notes & library'),
+          ),
+          findsNothing,
         );
-        expect(subtitleFinder, findsOneWidget);
-        final subtitleParagraph = tester.renderObject<RenderParagraph>(
-          subtitleFinder,
-        );
-        expect(subtitleParagraph.didExceedMaxLines, isFalse);
 
-        // Verify a standalone DesktopTopBar with a long date subtitle does not truncate prematurely.
+        // Verify a standalone DesktopTopBar with an explicit subtitle does not truncate prematurely.
         final standaloneCtrl = DesktopWebNavController(
           initialDestination: DesktopWebDestination.almanac,
         )..setTopBarSpec(
@@ -416,6 +413,13 @@ void main() {
         );
         await _pumpBounded(tester);
 
+        expect(find.text('Insights & Records'), findsOneWidget);
+        final titleFinder = find.text('Almanac');
+        expect(titleFinder, findsOneWidget);
+        expect(
+          tester.renderObject<RenderParagraph>(titleFinder).didExceedMaxLines,
+          isFalse,
+        );
         final longSubtitleFinder = find.text('Nov 24, 2026 · Month 10, Day 15');
         expect(longSubtitleFinder, findsOneWidget);
         expect(

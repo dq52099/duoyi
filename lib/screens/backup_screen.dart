@@ -2936,16 +2936,6 @@ class _BackupScreenState extends State<BackupScreen> {
                                     color: cs.onSurface,
                                   ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              DataSettingsUiCopy.backupHeroSubtitle(
-                                restoreFirst,
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: cs.onSurface.withValues(alpha: 0.66),
-                                  ),
-                            ),
                           ],
                         ),
                       ),

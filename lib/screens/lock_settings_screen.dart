@@ -269,9 +269,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                       ? DesignTokens.defaultSuccess
                       : DesignTokens.defaultWarning,
                   title: I18n.tr('app_lock.enable'),
-                  subtitle: lock.enabled
-                      ? I18n.tr('app_lock.enabled')
-                      : I18n.tr('app_lock.disabled.subtitle'),
+                  subtitle: lock.enabled ? I18n.tr('app_lock.enabled') : null,
                   value: lock.enabled,
                   onChanged: _isBusy
                       ? null

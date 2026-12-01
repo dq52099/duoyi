@@ -11,6 +11,7 @@ class EmptyState extends StatelessWidget {
   final IconData icon;
   final Widget? iconWidget;
   final String message;
+  final String? subtitle;
   final String? actionLabel;
   final VoidCallback? onAction;
   final double? minCardHeight;
@@ -21,6 +22,7 @@ class EmptyState extends StatelessWidget {
     required this.icon,
     this.iconWidget,
     required this.message,
+    this.subtitle,
     this.actionLabel,
     this.onAction,
     this.minCardHeight,
@@ -37,24 +39,32 @@ class EmptyState extends StatelessWidget {
         final narrow = constraints.maxWidth.isFinite
             ? constraints.maxWidth < 320
             : false;
-        final compact =
-            narrow ||
-            (constraints.maxHeight.isFinite
-                ? constraints.maxHeight < 280
-                : false);
+        // Smoothly interpolate vertical compactness between 180px and 300px so
+        // keyboard animations do not trigger a jarring snap at 280px, while
+        // unbounded / tall containers (>=300px) resolve identically.
+        final heightScale = !constraints.maxHeight.isFinite
+            ? 1.0
+            : ((constraints.maxHeight - 180.0) / 120.0).clamp(0.0, 1.0);
+        final scale = narrow ? 0.0 : heightScale;
         final outerPadding = embedded
             ? 0.0
-            : (narrow ? 8.0 : (compact ? 12.0 : 24.0));
+            : (narrow ? 8.0 : 12.0 + (24.0 - 12.0) * scale);
         final cardPadding = narrow
             ? const EdgeInsets.symmetric(horizontal: 12, vertical: 14)
-            : compact
-            ? const EdgeInsets.symmetric(horizontal: 18, vertical: 14)
-            : (embedded
-                  ? const EdgeInsets.symmetric(horizontal: 24, vertical: 22)
-                  : const EdgeInsets.symmetric(horizontal: 32, vertical: 28));
-        final iconSize = compact ? 44.0 : (embedded ? 56.0 : 72.0);
-        final iconGlyphSize = compact ? 24.0 : (embedded ? 28.0 : 36.0);
-        final gap = compact ? 10.0 : (embedded ? 14.0 : 20.0);
+            : EdgeInsets.lerp(
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                embedded
+                    ? const EdgeInsets.symmetric(horizontal: 24, vertical: 22)
+                    : const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+                scale,
+              )!;
+        final baseIconSize = embedded ? 56.0 : 72.0;
+        final baseGlyphSize = embedded ? 28.0 : 36.0;
+        final baseGap = embedded ? 14.0 : 20.0;
+        final iconSize = 44.0 + (baseIconSize - 44.0) * scale;
+        final iconGlyphSize = 24.0 + (baseGlyphSize - 24.0) * scale;
+        final iconRadius = 14.0 + (20.0 - 14.0) * scale;
+        final gap = 10.0 + (baseGap - 10.0) * scale;
         final cardWidth = constraints.maxWidth.isFinite
             ? math.max(
                 0.0,
@@ -72,6 +82,7 @@ class EmptyState extends StatelessWidget {
         final surfaceStyle = appSurfaceStyleOf(context);
         final buttonRadius =
             surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+        final hasSubtitle = subtitle != null && subtitle!.isNotEmpty;
         final content = Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -81,7 +92,7 @@ class EmptyState extends StatelessWidget {
               height: iconSize,
               decoration: BoxDecoration(
                 color: cs.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(compact ? 14 : 20),
+                borderRadius: BorderRadius.circular(iconRadius),
                 border: Border.all(
                   color: cs.primary.withValues(alpha: 0.12),
                   width: 0.45,
@@ -97,11 +108,24 @@ class EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: cs.onSurface.withValues(alpha: 0.78),
-                fontSize: compact ? 13 : 15,
-                height: compact ? 1.35 : 1.55,
+                fontSize: narrow ? 14 : 15,
+                height: narrow ? 1.4 : 1.55,
                 fontWeight: FontWeight.normal,
               ),
             ),
+            if (hasSubtitle) ...[
+              const SizedBox(height: 6),
+              Text(
+                subtitle!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: appSecondaryDescriptionColor(context),
+                  fontSize: 13,
+                  height: 1.45,
+                  fontWeight: FontWeight.normal,
+                ),
+              ),
+            ],
             if (actionLabel != null && onAction != null) ...[
               SizedBox(height: gap),
               SizedBox(

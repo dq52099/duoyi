@@ -289,9 +289,12 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
             builder: (context, constraints) {
               final width = constraints.maxWidth;
               final textScaler = MediaQuery.textScalerOf(context);
+              final locale = Localizations.maybeLocaleOf(context);
               final btnTextStyle =
-                  Theme.of(context).textTheme.labelLarge ??
-                  const TextStyle(fontSize: 14);
+                  OutlinedButtonTheme.of(context).style?.textStyle?.resolve(
+                    const <WidgetState>{},
+                  ) ??
+                  appSecondaryControlTextStyle(context);
               final textDirection = Directionality.of(context);
 
               double maxBtnWidth = 0;
@@ -304,6 +307,7 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
                   ),
                   textDirection: textDirection,
                   textScaler: textScaler,
+                  locale: locale,
                   maxLines: 1,
                 )..layout();
                 if (painter.width > maxBtnWidth) maxBtnWidth = painter.width;
@@ -349,6 +353,7 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
                       Navigator.pop(context);
                     },
                     style: OutlinedButton.styleFrom(
+                      textStyle: btnTextStyle,
                       padding: const EdgeInsets.symmetric(
                         horizontal: 4,
                         vertical: 2,

@@ -417,7 +417,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                 label: Text(
                   'MD',
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.normal,
                   ),
                 ),
@@ -460,7 +460,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       key: const ValueKey('diary_clear_filters_btn'),
                       label: Text(
                         isEn ? 'Clear' : '重置',
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 13),
                       ),
                       onPressed: () {
                         _searchController.clear();
@@ -481,7 +481,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       key: ValueKey('diary_mood_filter_${m.name}'),
                       label: Text(
                         '${m.emoji} ${_moodLabel(m)}',
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 13),
                       ),
                       selected: _moodFilter == m,
                       onSelected: (_) => setState(
@@ -497,7 +497,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       key: ValueKey('diary_weather_filter_${w.name}'),
                       label: Text(
                         '${w.emoji} ${_weatherLabel(w)}',
-                        style: const TextStyle(fontSize: 12),
+                        style: const TextStyle(fontSize: 13),
                       ),
                       selected: _weatherFilter == w,
                       onSelected: (_) => setState(
@@ -511,7 +511,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   for (final t in tags) ...[
                     ChoiceChip(
                       key: ValueKey('diary_tag_filter_$t'),
-                      label: Text('#$t', style: const TextStyle(fontSize: 12)),
+                      label: Text('#$t', style: const TextStyle(fontSize: 13)),
                       selected: _tagFilter == t,
                       onSelected: (_) => setState(
                         () => _tagFilter = _tagFilter == t ? null : t,
@@ -571,7 +571,6 @@ class _DiaryScreenState extends State<DiaryScreen> {
         children: [
           AppSectionHeader(
             title: I18n.tr('diary.summary.title'),
-            subtitle: I18n.tr('diary.summary.subtitle'),
             padding: EdgeInsets.zero,
           ),
           const SizedBox(height: 12),
@@ -940,7 +939,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                           width: 52,
                           child: Text(
                             '${m.emoji} ${_moodLabel(m)}',
-                            style: const TextStyle(fontSize: 13),
+                            style: const TextStyle(fontSize: 13.5),
                           ),
                         ),
                         Expanded(
@@ -963,7 +962,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                             _formatDiaryEntryCount(c),
                             textAlign: TextAlign.end,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 13,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -1021,7 +1020,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
               child: SingleChildScrollView(
                 child: SelectableText(
                   review,
-                  style: const TextStyle(height: 1.45),
+                  style: const TextStyle(fontSize: 14.5, height: 1.5),
                 ),
               ),
             ),
@@ -1158,7 +1157,7 @@ class _DiaryInsightCard extends StatelessWidget {
                         Text(
                           insight.title,
                           style: const TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: FontWeight.normal,
                           ),
                         ),
@@ -1166,7 +1165,7 @@ class _DiaryInsightCard extends StatelessWidget {
                         Text(
                           insight.message,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13.0,
                             color: cs.onSurface.withValues(alpha: 0.62),
                             height: 1.35,
                           ),
@@ -1271,9 +1270,12 @@ class _DiaryCard extends StatelessWidget {
       ),
     );
 
+    final compactWidth = MediaQuery.sizeOf(context).width < 360;
+    final titleFontSize = compactWidth ? 13.5 : 15.5;
     final titleWidget = Text(
       entry.title,
-      style: theme.textTheme.titleMedium?.copyWith(
+      style: (theme.textTheme.titleMedium ?? const TextStyle()).copyWith(
+        fontSize: titleFontSize,
         fontWeight: FontWeight.normal,
         color: cs.onSurface,
       ),
@@ -1335,8 +1337,10 @@ class _DiaryCard extends StatelessWidget {
                         ? (availableWidth - badgeWidth - 10.0)
                         : 0.0;
 
-                    final titleStyle = theme.textTheme.titleMedium ??
-                        const TextStyle(fontSize: 16);
+                    final titleStyle =
+                        (theme.textTheme.titleMedium ??
+                                TextStyle(fontSize: titleFontSize))
+                            .copyWith(fontSize: titleFontSize);
                     double maxTokenWidth = 0.0;
                     for (final match in RegExp(r'[A-Za-z0-9%+.,−-]+').allMatches(entry.title)) {
                       final w = measureText(match.group(0)!, titleStyle);
@@ -1396,6 +1400,7 @@ class _DiaryCard extends StatelessWidget {
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 14.5,
                         color: cs.onSurface.withValues(alpha: 0.72),
                         height: 1.55,
                       ),
@@ -1434,6 +1439,7 @@ class _DiaryCard extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 13,
                             color: cs.onSurface.withValues(alpha: 0.72),
                             fontWeight: FontWeight.normal,
                           ),
@@ -1463,6 +1469,7 @@ class _DiaryCard extends StatelessWidget {
                             child: Text(
                               '#$t',
                               style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
                                 color: cs.onSurface.withValues(alpha: 0.7),
                                 fontWeight: FontWeight.normal,
                               ),
@@ -1504,13 +1511,13 @@ class _DiaryCard extends StatelessWidget {
         }
 
         final timeStyle = TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           color: cs.onSurface.withValues(alpha: 0.5),
         );
         final effectiveTimeStyle = resolveEffectiveTextStyle(timeStyle);
 
         final badgeStyle = TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.normal,
           color: cs.onSurface.withValues(alpha: 0.68),
         );
@@ -1628,7 +1635,7 @@ class _DiaryBadge extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.normal,
           color: cs.onSurface.withValues(alpha: 0.68),
         ),
@@ -1971,7 +1978,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                         AlmanacLocaleFormat.formatLunarDate(lunar),
                         style: TextStyle(
                           color: cs.primary.withValues(alpha: 0.7),
-                          fontSize: 12,
+                          fontSize: 13,
                         ),
                       ),
                     ],
@@ -1982,7 +1989,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
               // Mood selector.
               Text(
                 I18n.tr('diary.editor.mood_prompt'),
-                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -2016,7 +2023,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                           const SizedBox(height: 2),
                           Text(
                             _moodLabel(m),
-                            style: const TextStyle(fontSize: 11),
+                            style: const TextStyle(fontSize: 12.5),
                           ),
                         ],
                       ),
@@ -2028,7 +2035,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
               // Weather selector.
               Text(
                 I18n.tr('diary.editor.weather'),
-                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -2211,7 +2218,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                         key: const ValueKey('diary_editor_edit_mode'),
                         label: Text(
                           I18n.current == AppLocale.en ? 'Edit' : '编辑',
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(fontSize: 13),
                         ),
                         selected: !_markdownPreview,
                         onSelected: (_) =>
@@ -2225,7 +2232,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                           I18n.current == AppLocale.en
                               ? 'Preview'
                               : 'Markdown 预览',
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(fontSize: 13),
                         ),
                         selected: _markdownPreview,
                         onSelected: (_) =>
@@ -2489,7 +2496,7 @@ class _DiaryMarkdownBody extends StatelessWidget {
         child: Text(
           block.text,
           style: TextStyle(
-            fontSize: 13.5,
+            fontSize: 14.5,
             color: cs.onSurface.withValues(alpha: 0.8),
             fontStyle: FontStyle.italic,
             height: 1.45,
@@ -2501,12 +2508,12 @@ class _DiaryMarkdownBody extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('• ', style: TextStyle(fontSize: 14, color: cs.primary)),
+            Text('• ', style: TextStyle(fontSize: 14.5, color: cs.primary)),
             Expanded(
               child: Text(
                 block.text,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 14.5,
                   color: cs.onSurface.withValues(alpha: 0.82),
                   height: 1.45,
                 ),
@@ -2530,7 +2537,7 @@ class _DiaryMarkdownBody extends StatelessWidget {
               child: Text(
                 block.text,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 14.5,
                   decoration: block.checked ? TextDecoration.lineThrough : null,
                   color: cs.onSurface.withValues(alpha: 0.82),
                   height: 1.45,
@@ -2552,7 +2559,7 @@ class _DiaryMarkdownBody extends StatelessWidget {
           block.text,
           style: TextStyle(
             fontFamily: 'monospace',
-            fontSize: 12.5,
+            fontSize: 13.5,
             color: cs.onSurface,
           ),
         ),
@@ -2562,7 +2569,7 @@ class _DiaryMarkdownBody extends StatelessWidget {
         child: Text(
           block.text,
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 14.5,
             color: cs.onSurface.withValues(alpha: 0.84),
             height: 1.5,
           ),

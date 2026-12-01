@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -12,6 +13,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart'
         MacOSFlutterLocalNotificationsPlugin;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'core/app_brand.dart' show AppBrand, BrandStyle;
 import 'core/app_version.dart';
 import 'core/account_preference_writes.dart';
 import 'core/account_ui_copy.dart';
@@ -1789,10 +1791,14 @@ void main() async {
     }
   };
 
+  var postSyncDeferDepth = 0;
+  var deferredUserStatsRefreshPending = false;
+  var deferredHomeWidgetPushPending = false;
+  Timer? postSyncHomeWidgetStaggerTimer;
   Timer? userStatsRefreshDebounce;
   void refreshUserStatsNow() {
     userProvider.recalc(
-      completedTodos: todoProvider.completedTodos.length,
+      completedTodos: todoProvider.completedTodoCount,
       totalFocusMinutes: pomodoroProvider.totalFocusMinutes,
       currentStreak: habitProvider.longestCurrentStreak,
       bestStreak: habitProvider.longestBestStreak,
@@ -1802,6 +1808,10 @@ void main() async {
   void queueUserStatsRefresh({
     Duration delay = const Duration(milliseconds: 700),
   }) {
+    if (postSyncDeferDepth > 0) {
+      deferredUserStatsRefreshPending = true;
+      return;
+    }
     userStatsRefreshDebounce?.cancel();
     userStatsRefreshDebounce = Timer(delay, refreshUserStatsNow);
   }
@@ -1963,7 +1973,7 @@ void main() async {
     await achievementProvider.updateContext(
       AchievementContext(
         totalTodos: todoProvider.todos.length,
-        completedTodos: todoProvider.completedTodos.length,
+        completedTodos: todoProvider.completedTodoCount,
         longestHabitStreak: habitProvider.longestBestStreak,
         habitCount: habitProvider.habits.length,
         focusMinutes: pomodoroProvider.totalFocusMinutes,
@@ -2284,6 +2294,7 @@ void main() async {
 
   VoidCallback? invalidateHomeWidgetDataSignatureHook;
   VoidCallback? queueHomeWidgetPushHook;
+  VoidCallback? scheduleStaggeredPostSyncHomeWidgetPushHook;
   Timer? notificationProgressMidnightTimer;
   void scheduleNotificationProgressMidnightRefresh() {
     notificationProgressMidnightTimer?.cancel();
@@ -2372,9 +2383,10 @@ void main() async {
   if (authProvider.serverConfig.isNotEmpty) {
     aiService.updateFromServerConfig(authProvider.serverConfig);
   }
-  cloudSyncProvider.onSynced = (changedCollections) async {
+  cloudSyncProvider.onSynced = (changedCollections) {
+    postSyncDeferDepth++;
     // 同步完成后服务端回写可能覆盖本地数据；这段 reload 不应被当作“脏改动”。
-    await cloudSyncProvider.suppressDirtyMarkWhile(() async {
+    return cloudSyncProvider.suppressDirtyMarkWhile(() async {
       const achievementSyncCollections = <String>{
         'todos',
         'habits',
@@ -2507,6 +2519,9 @@ void main() async {
           await ReminderRingtoneSettings.applyPersistedSettingsToNative();
         });
       }
+      if (reloadTasks.isNotEmpty && postReloadTasks.isNotEmpty) {
+        await _yieldForNextFrame();
+      }
       await _runSyncReloadTasksInBatches(
         postReloadTasks,
         continueOnError: true,
@@ -2524,6 +2539,18 @@ void main() async {
           ),
         );
       }
+    }).whenComplete(() {
+      postSyncDeferDepth--;
+      if (postSyncDeferDepth == 0) {
+        if (deferredUserStatsRefreshPending) {
+          deferredUserStatsRefreshPending = false;
+          queueUserStatsRefresh(delay: const Duration(milliseconds: 900));
+        }
+        if (deferredHomeWidgetPushPending) {
+          deferredHomeWidgetPushPending = false;
+          scheduleStaggeredPostSyncHomeWidgetPushHook?.call();
+        }
+      }
     });
   };
 
@@ -2538,7 +2565,10 @@ void main() async {
     Duration delay = const Duration(milliseconds: 1600),
   }) async {
     final serial = ++cloudSyncStartSerial;
-    await Future<void>.delayed(delay);
+    const minAuthSettleDelay = Duration(milliseconds: 2200);
+    final effectiveDelay =
+        delay < minAuthSettleDelay ? minAuthSettleDelay : delay;
+    await Future<void>.delayed(effectiveDelay);
     if (serial != cloudSyncStartSerial) return;
     cloudSyncProvider.resumeForActiveAccount();
     if (!authProvider.state.isLoggedIn || !cloudSyncProvider.config.autoSync) {
@@ -2943,11 +2973,34 @@ void main() async {
 
   void queueHomeWidgetPush() {
     if (!deferredLocalStorageHydrated) return;
+    if (postSyncDeferDepth > 0) {
+      deferredHomeWidgetPushPending = true;
+      return;
+    }
+    postSyncHomeWidgetStaggerTimer?.cancel();
+    postSyncHomeWidgetStaggerTimer = null;
     homeWidgetPushQueue.queue();
+  }
+
+  void scheduleStaggeredPostSyncHomeWidgetPush() {
+    if (!deferredLocalStorageHydrated) return;
+    postSyncHomeWidgetStaggerTimer?.cancel();
+    // 400ms + HomeWidgetPushQueue.debounceDelay (2200ms) = 2600ms total settle
+    // so home widget projection staggers behind post-sync reloads and stats.
+    postSyncHomeWidgetStaggerTimer = Timer(
+      const Duration(milliseconds: 400),
+      () {
+        postSyncHomeWidgetStaggerTimer = null;
+        if (postSyncDeferDepth > 0 || !deferredLocalStorageHydrated) return;
+        homeWidgetPushQueue.queue();
+      },
+    );
   }
 
   invalidateHomeWidgetDataSignatureHook = invalidateHomeWidgetDataSignature;
   queueHomeWidgetPushHook = queueHomeWidgetPush;
+  scheduleStaggeredPostSyncHomeWidgetPushHook =
+      scheduleStaggeredPostSyncHomeWidgetPush;
 
   _refreshHomeWidgetsOnRolloverCallback = () {
     invalidateHomeWidgetDataSignature();
@@ -6870,7 +6923,8 @@ class MainShellState extends State<MainShell> {
           );
         });
     // 底导航标签随主题品牌文案变化（BrandStrings.nav*）。
-    final brand = context.watch<ThemeProvider>().brand.strings;
+    final activeBrand = context.watch<ThemeProvider>().brand;
+    final brand = activeBrand.strings;
     final safeVisibleTabs = _visibleBottomNavTabsForSlice(prefs);
     var safeIndex = _currentIndex.clamp(0, _tabCount - 1);
     if (!safeVisibleTabs.contains(safeIndex) && !_allowHiddenCurrentIndex) {
@@ -6979,6 +7033,7 @@ class MainShellState extends State<MainShell> {
           );
         }
         return _buildMobileShell(
+          activeBrand: activeBrand,
           quickCaptureFab: prefs.quickCaptureFab,
           safeIndex: safeIndex,
           safeVisibleTabs: safeVisibleTabs,
@@ -6991,6 +7046,7 @@ class MainShellState extends State<MainShell> {
   }
 
   Widget _buildMobileShell({
+    required AppBrand activeBrand,
     required bool quickCaptureFab,
     required int safeIndex,
     required List<int> safeVisibleTabs,
@@ -6998,10 +7054,13 @@ class MainShellState extends State<MainShell> {
     required bool showingHiddenTab,
     required List<NavigationDestination> destinations,
   }) {
-    // 底部导航"液态玻璃"：仅注册了 AppSurfaceStyle（默认主题）时启用——
-    // 半透明底色由 navigationBarTheme 档位控制，模糊在此包 BackdropFilter，
-    // 其余 7 套主题（navBarBlurSigma=0）保持原样，不引入模糊开销。
+    // 底部导航"液态玻璃"：仅主题带非纯色背景（backgroundAsset != null 或
+    // liquidGlass 渐变底）且注册了 navBarBlurSigma > 0 时启用 BackdropFilter；
+    // 纯色背景（如 defaultBrand #F6F7F9）跳过 GPU 模糊改用干净实底容器。
     final navBarBlurSigma = appSurfaceStyleOf(context)?.navBarBlurSigma ?? 0;
+    final hasTexturedBackdrop =
+        activeBrand.backgroundAsset != null ||
+        activeBrand.style == BrandStyle.liquidGlass;
     final navBar = NavigationBar(
       selectedIndex: selectedNavIndex < 0 ? 0 : selectedNavIndex,
       onDestinationSelected: (i) => setState(() {
@@ -7015,15 +7074,11 @@ class MainShellState extends State<MainShell> {
     );
     // 液态玻璃需要真实内容垫在导航条下：Scaffold 默认（extendBody=false）
     // 的 body 不延伸到 bottomNavigationBar 之下，BackdropFilter 无内容可
-    // 模糊，半透明白底色只能合成在根背景上呈灰条。仅对玻璃主题开启
-    // extendBody，让 BrandBackground 铺到条下；页面内容用与导航条等高的
-    // 内层 Padding 避让，并把 Scaffold 因 extendBody 对 body 提升的
-    // MediaQuery bottom padding/viewInsets 归零——不延伸时 Scaffold 对 body
-    // 的基线本就是移除这两个 bottom 值（bottomNavigationBar 槽位
-    // removeBottomPadding、resizeToAvoidBottomInset 时 removeBottomInset），
-    // 归零后屏内 SafeArea/滚动尾部 padding/键盘消费者与 7 套非玻璃主题一致。
-    // 隐藏页返回条（不透明）与其余 7 套主题不延伸，观感不变。
-    final glassNavBarActive = navBarBlurSigma > 0 && !showingHiddenTab;
+    // 模糊；仅对带非纯色纹理的玻璃主题开启 extendBody，让背景铺到条下；
+    // 页面内容用与导航条等高的内层 Padding 避让，并修正内层 MediaQuery
+    // 底部 padding / viewInsets。
+    final glassNavBarActive =
+        navBarBlurSigma > 0 && !showingHiddenTab && hasTexturedBackdrop;
     // web 渲染器下 BackdropFilter 逐帧回读像素、开销显著高于原生：模糊
     // 降到轻量档（毛玻璃观感保留、像素回读量减半），原生保持全档。
     final navBarBlurEffectiveSigma =
@@ -7031,12 +7086,13 @@ class MainShellState extends State<MainShell> {
             navBarBlurSigma > DesignTokens.navBarWebBlurSigma
         ? DesignTokens.navBarWebBlurSigma
         : navBarBlurSigma;
-    final rootMediaQuery = MediaQuery.of(context);
+    final bottomViewPadding = MediaQuery.viewPaddingOf(context).bottom;
+    final windowSize = MediaQuery.sizeOf(context);
+    final textScaler = MediaQuery.textScalerOf(context);
     // NavigationBar 结构为 Material > SafeArea > SizedBox(height)，
-    // 总高 = navigationBarTheme.height + 系统底部 inset。
+    // 总高 = navigationBarTheme.height + 系统底部 viewPadding（IME 期间保持稳定）。
     final navBarTotalHeight =
-        (NavigationBarTheme.of(context).height ?? 80.0) +
-        rootMediaQuery.padding.bottom;
+        (NavigationBarTheme.of(context).height ?? 80.0) + bottomViewPadding;
     final tabStack = IndexedStack(
       index: safeIndex,
       children: List.generate(
@@ -7046,70 +7102,84 @@ class MainShellState extends State<MainShell> {
             : _LazyTabPlaceholder(tab: tab),
       ),
     );
+    final theme = Theme.of(context);
     final outlinedNavBar = DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
-            color: Theme.of(
-              context,
-            ).colorScheme.outlineVariant.withValues(alpha: 0.22),
+            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.22),
             width: 0.5,
           ),
         ),
       ),
       child: navBar,
     );
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      extendBody: glassNavBarActive,
-      body: glassNavBarActive
-          ? MediaQuery(
-              // 对齐不延伸时的 Scaffold body 基线：两个 bottom 值归零，而非
-              // 还原为系统原值。系统 inset 已由导航条内部 SafeArea 消费
-              // （条高 = height + inset），也含在内层 Padding 里；若还原成
-              // 系统原值，屏内 SafeArea/滚动尾部 padding 会在其上再多避让
-              // 一次 inset（如批量操作条与导航条之间露出背景空条）。
-              data: rootMediaQuery.copyWith(
-                padding: rootMediaQuery.padding.copyWith(bottom: 0),
-                viewInsets: rootMediaQuery.viewInsets.copyWith(bottom: 0),
-              ),
-              child: BrandBackground(
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: navBarTotalHeight),
-                  child: tabStack,
+    final tabBody = Builder(
+      builder: (insetContext) {
+        final viewInsets = MediaQuery.viewInsetsOf(insetContext);
+        final bodyMediaQuery = MediaQuery.of(insetContext);
+        final effectiveBottomInset = showingHiddenTab
+            ? viewInsets.bottom
+            : math.max(0.0, viewInsets.bottom - navBarTotalHeight);
+        return MediaQuery(
+          data: bodyMediaQuery.copyWith(
+            textScaler: textScaler,
+            padding: glassNavBarActive
+                ? bodyMediaQuery.padding.copyWith(bottom: 0)
+                : null,
+            viewInsets: viewInsets.copyWith(bottom: effectiveBottomInset),
+          ),
+          child: tabStack,
+        );
+      },
+    );
+    return BrandBackground(
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: false,
+        extendBody: glassNavBarActive,
+        body: glassNavBarActive
+            ? Padding(
+                padding: EdgeInsets.only(bottom: navBarTotalHeight),
+                child: tabBody,
+              )
+            : tabBody,
+        floatingActionButton:
+            safeIndex == 0 && quickCaptureFab && windowSize.width < 1200
+            ? const QuickCaptureFab()
+            : null,
+        bottomNavigationBar: showingHiddenTab
+            ? _HiddenTabReturnBar(
+                onClose: () => setState(() {
+                  _currentIndex = safeVisibleTabs.contains(6)
+                      ? 6
+                      : safeVisibleTabs.first;
+                  _builtTabs.add(_currentIndex);
+                  _allowHiddenCurrentIndex = false;
+                  _hasExplicitNavigation = true;
+                }),
+              )
+            : glassNavBarActive
+            ? ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: navBarBlurEffectiveSigma,
+                    sigmaY: navBarBlurEffectiveSigma,
+                  ),
+                  child: outlinedNavBar,
                 ),
-              ),
-            )
-          : BrandBackground(child: tabStack),
-      floatingActionButton:
-          safeIndex == 0 &&
-              quickCaptureFab &&
-              MediaQuery.sizeOf(context).width < 1200
-          ? const QuickCaptureFab()
-          : null,
-      bottomNavigationBar: showingHiddenTab
-          ? _HiddenTabReturnBar(
-              onClose: () => setState(() {
-                _currentIndex = safeVisibleTabs.contains(6)
-                    ? 6
-                    : safeVisibleTabs.first;
-                _builtTabs.add(_currentIndex);
-                _allowHiddenCurrentIndex = false;
-                _hasExplicitNavigation = true;
-              }),
-            )
-          : glassNavBarActive
-          ? ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(
-                  sigmaX: navBarBlurEffectiveSigma,
-                  sigmaY: navBarBlurEffectiveSigma,
+              )
+            : navBarBlurSigma > 0
+            ? ColoredBox(
+                color: Color.alphaBlend(
+                  theme.colorScheme.surface.withValues(alpha: 0.94),
+                  theme.scaffoldBackgroundColor,
                 ),
                 child: outlinedNavBar,
-              ),
-            )
-          : outlinedNavBar,
+              )
+            : outlinedNavBar,
+      ),
     );
   }
 

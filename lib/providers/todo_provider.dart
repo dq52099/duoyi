@@ -158,6 +158,7 @@ class TodoProvider extends ChangeNotifier {
   int _nextReminderSyncGeneration = 0;
   int _lastAppliedReminderSyncGeneration = 0;
   int _mineCompletionRate = 0;
+  int _completedTodoCount = 0;
   // 最近一次云同步提示镜像（由 main.dart 从 CloudSyncProvider 单向透传）。
   // break-local-fallback: UI 层只读本字段、不直接持有 CloudSyncProvider，符合
   // "云同步由后台排队触发、UI 层不暴露同步入口"的架构守卫。
@@ -203,6 +204,7 @@ class TodoProvider extends ChangeNotifier {
 
   List<TodoItem> get todos => _todos;
   int get mineCompletionRate => _mineCompletionRate;
+  int get completedTodoCount => _completedTodoCount;
   String? get lastReminderSyncIssue => _lastReminderSyncIssue;
   ReminderSyncIssue? get lastReminderSyncIssueCopy =>
       _lastReminderSyncIssueCopy;
@@ -254,12 +256,14 @@ class TodoProvider extends ChangeNotifier {
   void _recomputeMineStats() {
     if (_todos.isEmpty) {
       _mineCompletionRate = 0;
+      _completedTodoCount = 0;
       return;
     }
     var completed = 0;
     for (final todo in _todos) {
       if (todo.isCompleted) completed += 1;
     }
+    _completedTodoCount = completed;
     _mineCompletionRate = (completed / _todos.length * 100).round();
   }
 

@@ -51,6 +51,7 @@ const _openMineKey = ValueKey<String>('weekly_review_test_open_mine');
 const _reviewToggleKey = ValueKey<String>('mine_ai_review_toggle');
 const _reviewContentKey = ValueKey<String>('mine_ai_review_content');
 const _reviewBody = '本周回顾\n总览：这段缓存内容在切换语言后保持原样。';
+const _expectedCachedRenderedBody = '总览\n这段缓存内容在切换语言后保持原样。';
 const _legacySummary = '本周数据：完成 3 / 5 项待办，专注 60 分钟，习惯连续打卡 4 天。';
 
 void main() {
@@ -92,7 +93,7 @@ void main() {
 
         await tester.tap(find.byKey(_reviewToggleKey));
         await tester.pumpAndSettle();
-        expect(_reviewBodyText(tester), _reviewBody);
+        expect(_reviewBodyText(tester), _expectedCachedRenderedBody);
 
         for (final locale in [
           AppLocale.zh,
@@ -111,7 +112,7 @@ void main() {
             streak: 4,
           );
           _expectGenerationDisabled(tester);
-          expect(_reviewBodyText(tester), _reviewBody);
+          expect(_reviewBodyText(tester), _expectedCachedRenderedBody);
         }
       } finally {
         await _unmountHarness(tester, harness);
@@ -147,7 +148,7 @@ void main() {
         _expectGenerationDisabled(tester);
         await tester.tap(find.byKey(_reviewToggleKey));
         await tester.pumpAndSettle();
-        expect(_reviewBodyText(tester), _reviewBody);
+        expect(_reviewBodyText(tester), _expectedCachedRenderedBody);
 
         Navigator.of(tester.element(find.byType(MineScreen))).pop();
         await tester.pumpAndSettle();
@@ -201,7 +202,7 @@ void main() {
         _expectGenerationDisabled(tester);
         await tester.tap(find.byKey(_reviewToggleKey));
         await tester.pumpAndSettle();
-        expect(_reviewBodyText(tester), _reviewBody);
+        expect(_reviewBodyText(tester), _expectedCachedRenderedBody);
       } finally {
         await _unmountHarness(tester, harness);
       }
@@ -294,7 +295,7 @@ void main() {
         await _openMineRoute(tester);
         await tester.tap(find.byKey(_reviewToggleKey));
         await tester.pumpAndSettle();
-        expect(_reviewBodyText(tester), _reviewBody);
+        expect(_reviewBodyText(tester), _expectedCachedRenderedBody);
         var allowed = false;
         harness.ai.historyAccessAllowed = () => allowed;
         harness.auth.changeSession();
@@ -304,7 +305,8 @@ void main() {
         allowed = true;
         harness.ai.updateFromServerConfig({'ai_enabled': true});
         await tester.pumpAndSettle();
-        expect(find.text(_legacySummary), findsNothing);
+        expect(find.text('待办 3/5'), findsNothing);
+        expect(find.text('Tasks 3/5'), findsNothing);
         expect(find.byKey(_reviewToggleKey), findsNothing);
         await tester.tap(find.text(I18n.tr('mine.ai.generate')));
         await tester.pumpAndSettle();
@@ -333,7 +335,8 @@ void main() {
       harness.replaceAuth();
       await tester.pumpAndSettle();
       expect(find.byKey(_reviewToggleKey), findsNothing);
-      expect(find.text(_legacySummary), findsNothing);
+      expect(find.text('待办 3/5'), findsNothing);
+      expect(find.text('Tasks 3/5'), findsNothing);
       expect(tester.takeException(), isNull);
     } finally {
       await _unmountHarness(tester, harness);
@@ -468,7 +471,7 @@ void main() {
             }
             await tester.tap(expand);
             await tester.pumpAndSettle();
-            expect(_reviewBodyText(tester), _reviewBody);
+            expect(_reviewBodyText(tester), _expectedCachedRenderedBody);
             expect(find.byTooltip(I18n.tr('mine.ai.collapse')), findsOneWidget);
             await tester.ensureVisible(header);
             await tester.pumpAndSettle();
@@ -606,34 +609,44 @@ void _registerGeneratedLayoutCase(
         await tester.ensureVisible(generate);
         await tester.tap(generate);
         await tester.pumpAndSettle();
-        final content = _reviewBodyText(tester);
-        expect(content.split('\n'), hasLength(10));
-        expect(content, malformed ? isNot(raw) : raw);
+        final stored = harness.ai.weeklyReviewForDay(DateTime.now())!.content;
+        expect(stored.split('\n'), hasLength(10));
+        expect(stored, malformed ? isNot(raw) : raw);
         expect(
-          content,
+          stored,
           matches(
             locale == AppLocale.en
                 ? RegExp(r'^(this|last) week review\n')
                 : RegExp(r'^(本周|上周)回顾\n'),
           ),
         );
-        final body = find
-            .descendant(
-              of: find.byKey(_reviewContentKey),
-              matching: find.byType(Text),
-            )
-            .first;
-        await Scrollable.ensureVisible(tester.element(body), alignment: 0);
+        final content = _reviewBodyText(tester);
+        expect(
+          content,
+          isNot(
+            startsWith(
+              locale == AppLocale.en ? 'this week review' : '本周回顾',
+            ),
+          ),
+        );
+        final bodyTexts = find.descendant(
+          of: find.byKey(_reviewContentKey),
+          matching: find.byType(Text),
+        );
+        expect(bodyTexts, findsWidgets);
+        final firstBody = bodyTexts.first;
+        final lastBody = bodyTexts.last;
+        await Scrollable.ensureVisible(tester.element(firstBody), alignment: 0);
         await tester.pumpAndSettle();
         final stem =
             '${locale.name}-${size.width.toInt()}x${size.height.toInt()}-${malformed ? 'fallback' : 'valid'}';
         if (capture) await _captureGeneratedBody(tester, '$stem-top');
-        await Scrollable.ensureVisible(tester.element(body), alignment: 1);
+        await Scrollable.ensureVisible(tester.element(lastBody), alignment: 1);
         await tester.pumpAndSettle();
-        final paragraph = tester.renderObject<RenderParagraph>(body);
-        final lastLine = content.lastIndexOf('\n') + 1;
+        final paragraph = tester.renderObject<RenderParagraph>(lastBody);
+        final lastPlainText = paragraph.text.toPlainText();
         final boxes = paragraph.getBoxesForSelection(
-          TextSelection(baseOffset: lastLine, extentOffset: content.length),
+          TextSelection(baseOffset: 0, extentOffset: lastPlainText.length),
         );
         expect(boxes, isNotEmpty);
         final lastBox = boxes.last.toRect().shift(
@@ -827,65 +840,39 @@ void _expectStatsSummary(
   required int focus,
   required int streak,
 }) {
-  final lines = find.byWidgetPredicate((widget) {
-    if (widget is! Text) return false;
-    final text = widget.data ?? widget.textSpan?.toPlainText() ?? '';
-    return text.contains('$completed / $total');
-  });
-  expect(lines, findsOneWidget);
-  final line = tester.widget<Text>(lines.first);
-  final actual = line.data ?? line.textSpan?.toPlainText() ?? '';
-  expect(
-    actual,
-    _localizedSummary(
-      now,
-      completed: completed,
-      total: total,
-      focus: focus,
-      streak: streak,
-    ),
-  );
-}
-
-String _localizedSummary(
-  DateTime now, {
-  required int completed,
-  required int total,
-  required int focus,
-  required int streak,
-}) {
-  final rangeKey = completed == 0 && now.weekday == DateTime.monday
-      ? 'mine.ai.range.last_week'
-      : 'mine.ai.range.this_week';
-  return '${I18n.tr(rangeKey)}'
-      '${I18n.tr('mine.ai.summary.header_suffix')}'
-      '$completed / $total'
-      '${I18n.tr('mine.ai.summary.todos_suffix')}'
-      '$focus'
-      '${I18n.tr('mine.ai.summary.focus_suffix')}'
-      '$streak'
-      '${I18n.tr('mine.ai.summary.streak_suffix')}';
+  final isEn = I18n.current == AppLocale.en;
+  final isLastWeek = completed == 0 && now.weekday == DateTime.monday;
+  final expectedChips = [
+    isLastWeek ? (isEn ? 'Last week' : '上周') : (isEn ? 'This week' : '本周'),
+    isEn ? 'Tasks $completed/$total' : '待办 $completed/$total',
+    isEn ? 'Focus ${focus}m' : '专注 $focus分钟',
+    isEn ? 'Streak ${streak}d' : '习惯 $streak天',
+  ];
+  for (final chip in expectedChips) {
+    expect(find.text(chip), findsOneWidget);
+  }
 }
 
 void _expectGenerationDisabled(WidgetTester tester) {
-  final generated = find.widgetWithText(
-    TextButton,
-    I18n.tr('mine.ai.generated_today'),
+  expect(find.text(I18n.tr('mine.ai.generated_today')), findsOneWidget);
+  expect(
+    find.widgetWithText(TextButton, I18n.tr('mine.ai.generate')),
+    findsNothing,
   );
-  expect(generated, findsOneWidget);
-  expect(tester.widget<TextButton>(generated).onPressed, isNull);
 }
 
 String _reviewBodyText(WidgetTester tester) {
-  final text = tester.widget<Text>(
-    find
-        .descendant(
+  final texts = tester
+      .widgetList<Text>(
+        find.descendant(
           of: find.byKey(_reviewContentKey),
           matching: find.byType(Text),
-        )
-        .first,
-  );
-  return text.data ?? text.textSpan?.toPlainText() ?? '';
+        ),
+      )
+      .map((t) => t.data ?? t.textSpan?.toPlainText() ?? '')
+      .where((s) => s.isNotEmpty)
+      .toList(growable: false);
+  return texts.join('\n');
 }
 
 String _mockStructuredReview(String period, {bool isEnglish = false}) =>

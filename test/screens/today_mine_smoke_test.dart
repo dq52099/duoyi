@@ -1592,8 +1592,8 @@ void main() {
     expect(mine, contains("ValueKey('mine_stats_stable_grid')"));
     expect(mine, contains('RepaintBoundary('));
     expect(mine, isNot(contains('GridView.count(')));
-    expect(surface, contains('fontSize: 12'));
-    expect(surface, contains('fontSize: 11'));
+    expect(surface, contains('fontSize: 14'));
+    expect(surface, contains('fontSize: 12.5'));
     expect(surface, contains('fontSize: DesignTokens.fontSizeMd'));
     expect(surface, contains('iconBoxSize = 28'));
 

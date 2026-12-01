@@ -31,8 +31,6 @@ const _secondReviewId = 'locale-origin-second-review';
 const _reviewBody = 'Literal AI body 原文 stays exactly as saved.';
 const _secondReviewBody = 'Second literal review body 保留.';
 const _legacySummary = 'this week数据：完成 2 / 3 项待办，专注 45 分钟，习惯连续打卡 4 天。';
-const _localizedEnglishSummary =
-    'this week summary: tasks done 2 / 3, focus 45 min, longest habit streak 4 days.';
 
 Finder _reviewToggle(String id) =>
     find.byKey(ValueKey<String>('ai_history_toggle_$id'));
@@ -136,10 +134,9 @@ void main() {
       final route = ModalRoute.of(tester.element(history));
 
       expect(find.byType(BrandRouteSurface), findsOneWidget);
-      expect(
-        find.text('本周数据：完成 2 / 3 项待办，专注 45 分钟，习惯连续打卡 4 天。'),
-        findsOneWidget,
-      );
+      for (final chip in const ['周回顾', '本周', '待办 2/3', '专注 45分钟', '习惯 4天']) {
+        expect(find.text(chip), findsOneWidget);
+      }
       expect(find.text(_reviewBody), findsNothing);
       expect(find.byTooltip('展开回顾'), findsOneWidget);
 
@@ -151,7 +148,15 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.state<State<AiHistoryScreen>>(history), same(state));
       expect(ModalRoute.of(tester.element(history)), same(route));
-      expect(find.text(_localizedEnglishSummary), findsOneWidget);
+      for (final chip in const [
+        'Weekly review',
+        'This week',
+        'Tasks 2/3',
+        'Focus 45m',
+        'Streak 4d',
+      ]) {
+        expect(find.text(chip), findsOneWidget);
+      }
       expect(find.text(_reviewBody), findsOneWidget);
       expect(find.byTooltip('Collapse review'), findsOneWidget);
 
@@ -252,7 +257,7 @@ void main() {
       await tester.tap(find.text('清空'));
       await tester.pumpAndSettle();
       expect(fixture.ai.reviewHistory, isEmpty);
-      expect(find.text('还没有 AI 回顾\n在"我的"页生成一份吧'), findsOneWidget);
+      expect(find.text('暂无 AI 回顾'), findsOneWidget);
       expect(await fixture.storedReviews(), isEmpty);
       expect(tester.takeException(), isNull);
     },

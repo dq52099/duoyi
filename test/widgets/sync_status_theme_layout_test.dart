@@ -148,8 +148,6 @@ void main() {
             final labels = <(String, double)>[
               (I18n.tr('sync.status.title'), 13),
               (I18n.tr('sync.state.$stateKey'), 12),
-              if (controller.scene == 'never')
-                (I18n.tr('sync.state.never_hint'), 11),
               if (controller.hasEverSynced)
                 (
                   '${I18n.tr('sync.last_sync_prefix')}${I18nDateFormat.shortDateTime(controller.lastSync)}',
@@ -157,12 +155,23 @@ void main() {
                 ),
               if (controller.scene == 'pending')
                 (I18n.tr('sync.pending_badge'), 11),
-              if (controller.scene == 'failed') ...[
-                (controller.lastError!, 11),
-                (I18n.tr('sync.state.auto_retry_hint'), 11),
-              ],
+              if (controller.scene == 'failed') (controller.lastError!, 11),
             ];
             final cardFinder = find.byType(SyncStatusCard);
+            expect(
+              find.descendant(
+                of: cardFinder,
+                matching: find.text(I18n.tr('sync.state.never_hint')),
+              ),
+              findsNothing,
+            );
+            expect(
+              find.descendant(
+                of: cardFinder,
+                matching: find.text(I18n.tr('sync.state.auto_retry_hint')),
+              ),
+              findsNothing,
+            );
             final actual = tester
                 .widgetList<Text>(
                   find.descendant(of: cardFinder, matching: find.byType(Text)),

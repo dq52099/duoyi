@@ -104,7 +104,7 @@ class _WidgetQuickTodoDialogState extends State<WidgetQuickTodoDialog> {
                       Expanded(
                         child: Text(
                           '${isEnglish ? 'Detected' : '识别到'}: ${AppDateFormat.smartDate(context, _parsed.dateTime!, includeTime: _parsed.hasTimeOfDay)}',
-                          style: TextStyle(fontSize: 12, color: primaryColor),
+                          style: TextStyle(fontSize: 13, color: primaryColor),
                         ),
                       ),
                     ],

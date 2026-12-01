@@ -34,10 +34,9 @@ class CriticalStorageGate extends StatelessWidget {
         final isEnglish = locale == AppLocale.en;
         final showError = failed && !busy;
 
-        final media = MediaQuery.maybeOf(context);
         final reduceMotion =
-            media?.disableAnimations == true ||
-            media?.accessibleNavigation == true;
+            (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+            (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
 
         final titleStyle = TextStyle(
           fontSize: theme.textTheme.titleLarge?.fontSize ?? 18.0,

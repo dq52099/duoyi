@@ -220,8 +220,10 @@ void main() {
       );
       expect(
         group,
-        contains(
-          "subtitle: I18n.tr('mine.tile.notification_settings.subtitle')",
+        isNot(
+          contains(
+            "subtitle: I18n.tr('mine.tile.notification_settings.subtitle')",
+          ),
         ),
       );
       expect(

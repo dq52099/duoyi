@@ -228,8 +228,7 @@ class SettingsPickerTile<T> extends StatelessWidget {
 
         return LayoutBuilder(
           builder: (context, constraints) {
-            final media = MediaQuery.of(context);
-            final textScale = media.textScaler.scale(1.0);
+            final textScale = MediaQuery.textScalerOf(context).scale(1.0);
             final shouldStack = constraints.maxWidth < 300 || textScale >= 1.25;
 
             final iconWidget = Container(

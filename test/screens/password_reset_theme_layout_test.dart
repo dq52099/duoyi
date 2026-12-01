@@ -394,10 +394,6 @@ void main() {
 
           await _label(tester, probe, 'auth.reset_account');
           await probe.text(
-            find.text(I18n.tr('auth.reset_account.helper')),
-            role: 'account guidance',
-          );
-          await probe.text(
             find.text(I18n.tr('auth.password_reset.send_email')),
             role: 'send action',
           );

@@ -1204,9 +1204,17 @@ class _CategoryBreakdownTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(
-          children: [
-            Container(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final textScaler = MediaQuery.textScalerOf(context);
+            final bodyStyle =
+                Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+            final effectiveFontSize = bodyStyle.fontSize ?? 14.0;
+            final scaledFontSize = textScaler.scale(effectiveFontSize);
+            final shouldStack =
+                constraints.maxWidth < 300 && scaledFontSize >= 25.0;
+
+            final iconBox = Container(
               width: 36,
               height: 36,
               decoration: BoxDecoration(
@@ -1214,38 +1222,71 @@ class _CategoryBreakdownTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(_iconFor(category), color: color, size: 18),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
+            );
+            final durationText = Text(
+              _formatDuration(seconds),
+              style: const TextStyle(
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            );
+            final progressBar = ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: ratio,
+                minHeight: 7,
+                color: color,
+                backgroundColor: color.withValues(alpha: 0.12),
+              ),
+            );
+
+            if (shouldStack) {
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
+                      iconBox,
+                      const SizedBox(width: 10),
                       Expanded(child: Text(category.label)),
-                      const SizedBox(width: 8),
-                      Text(
-                        _formatDuration(seconds),
-                        style: const TextStyle(
-                          fontFeatures: [FontFeature.tabularFigures()],
-                        ),
-                      ),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  durationText,
                   const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: LinearProgressIndicator(
-                      value: ratio,
-                      minHeight: 7,
-                      color: color,
-                      backgroundColor: color.withValues(alpha: 0.12),
-                    ),
-                  ),
+                  progressBar,
                 ],
-              ),
-            ),
-          ],
+              );
+            }
+
+            return Row(
+              children: [
+                iconBox,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 2,
+                          children: [
+                            Text(category.label),
+                            durationText,
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      progressBar,
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );

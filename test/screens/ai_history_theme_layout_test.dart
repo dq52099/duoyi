@@ -125,7 +125,9 @@ void main() {
             find.text(I18nDateFormat.fullDateTime(_entry.createdAt)),
             role: 'timestamp',
           );
-          await probe.text(find.text(_entry.displaySummary), role: 'summary');
+          for (final chip in _summaryChips(locale)) {
+            await probe.text(find.text(chip), role: 'summary $chip');
+          }
           await probe.text(find.text(_entry.model), role: 'model');
           final toggle = find.byKey(
             const ValueKey('ai_history_toggle_synthetic-theme-review'),
@@ -149,20 +151,24 @@ void main() {
           await probe.text(find.text(_body), role: 'saved body');
           await probe.capture('expanded');
           final state = tester.state(find.byType(AiHistoryScreen));
-          I18n.setLocale(locale == AppLocale.en ? AppLocale.zh : AppLocale.en);
+          final switchedLocale = locale == AppLocale.en
+              ? AppLocale.zh
+              : AppLocale.en;
+          I18n.setLocale(switchedLocale);
           await tester.pumpAndSettle();
           expect(tester.state(find.byType(AiHistoryScreen)), same(state));
           expect(find.text(_body), findsOneWidget);
           expect(ai.reviewHistory.single.content, _body);
-          expect(find.text(_entry.displaySummary), findsOneWidget);
+          for (final chip in _summaryChips(switchedLocale)) {
+            expect(find.text(chip), findsOneWidget);
+          }
           await probe.text(
             find.text(I18nDateFormat.fullDateTime(_entry.createdAt)),
             role: 'live timestamp',
           );
-          await probe.text(
-            find.text(_entry.displaySummary),
-            role: 'live summary',
-          );
+          for (final chip in _summaryChips(switchedLocale)) {
+            await probe.text(find.text(chip), role: 'live summary $chip');
+          }
           await probe.reveal(menu);
           await tester.tap(menu);
           await tester.pumpAndSettle();
@@ -194,3 +200,7 @@ void main() {
     }
   }
 }
+
+List<String> _summaryChips(AppLocale locale) => locale == AppLocale.en
+    ? const ['Weekly review', 'This week', 'Tasks 2/3', 'Focus 45m', 'Streak 4d']
+    : const ['周回顾', '本周', '待办 2/3', '专注 45分钟', '习惯 4天'];

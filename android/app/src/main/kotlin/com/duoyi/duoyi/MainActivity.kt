@@ -20,6 +20,8 @@ import android.os.Process
 import android.provider.Settings
 import android.provider.OpenableColumns
 import android.util.Log
+import android.view.Display
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import com.duoyi.duoyi.services.FocusSoundForegroundService
 import java.io.File
@@ -61,15 +63,47 @@ class MainActivity : FlutterActivity() {
         // in the process bridge; only a new Activity launch receives a new ID.
         if (savedInstanceState == null) DuoyiWidgetLaunchBridge.capture(intent)
         super.onCreate(savedInstanceState)
+        applyPreferredHighRefreshRate()
         stopReminderRingtoneIfRequested(intent)
         pendingInitialDeepLink = duoyiDeepLinkFrom(intent)
         pendingInitialOAuthLink = oauthDeepLinkFrom(intent)
         pendingInitialSharedText = sharedTextFrom(intent)
     }
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        applyPreferredHighRefreshRate()
+    }
+
     override fun onResume() {
         super.onResume()
+        applyPreferredHighRefreshRate()
         scheduleWidgetRestoreAfterResume()
+    }
+
+    private fun applyPreferredHighRefreshRate() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        runCatching {
+            @Suppress("DEPRECATION")
+            val activeDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                display ?: windowManager.defaultDisplay
+            } else {
+                windowManager.defaultDisplay
+            }
+            val currentMode = activeDisplay?.mode ?: return
+            val bestMode = activeDisplay.supportedModes
+                .filter {
+                    it.physicalWidth == currentMode.physicalWidth &&
+                        it.physicalHeight == currentMode.physicalHeight
+                }
+                .maxByOrNull { it.refreshRate }
+                ?: return
+            val params = window.attributes ?: WindowManager.LayoutParams()
+            if (params.preferredDisplayModeId != bestMode.modeId) {
+                params.preferredDisplayModeId = bestMode.modeId
+                window.attributes = params
+            }
+        }
     }
 
     override fun onDestroy() {

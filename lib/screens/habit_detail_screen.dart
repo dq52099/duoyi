@@ -662,7 +662,6 @@ Future<void> showHabitEditor(
                     controller: categoryCtrl,
                     decoration: InputDecoration(
                       labelText: I18n.tr('habit.field.group'),
-                      hintText: I18n.tr('habit.field.group.empty_hint'),
                       prefixIcon: const Icon(Icons.folder_outlined, size: 20),
                     ),
                   ),
@@ -672,9 +671,6 @@ Future<void> showHabitEditor(
                     controller: tagsCtrl,
                     decoration: InputDecoration(
                       labelText: I18n.current == AppLocale.en ? 'Tags' : '标签',
-                      hintText: I18n.current == AppLocale.en
-                          ? 'Comma separated, e.g. morning, health'
-                          : '逗号或空格分隔，例如 晨间, 健康',
                       prefixIcon: const Icon(Icons.sell_outlined, size: 20),
                     ),
                   ),
@@ -886,9 +882,6 @@ Future<void> showHabitEditor(
                                           labelText: I18n.tr(
                                             'habit.flex.period_target',
                                           ),
-                                          hintText: I18n.tr(
-                                            'habit.flex.period_target_hint',
-                                          ),
                                           prefixIcon: const Icon(
                                             Icons.event_repeat,
                                             size: 20,
@@ -898,23 +891,7 @@ Future<void> showHabitEditor(
                                     ],
                                   ),
                                 )
-                              : Padding(
-                                  key: const ValueKey('habit-daily-edit-note'),
-                                  padding: const EdgeInsets.only(
-                                    top: DesignTokens.spaceXs,
-                                  ),
-                                  child: Text(
-                                    selectedKind == HabitKind.positive
-                                        ? I18n.tr('habit.flex.daily_note')
-                                        : I18n.tr('habit.flex.negative_note'),
-                                    style: TextStyle(
-                                      fontSize: DesignTokens.fontSizeSm,
-                                      color: Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ),
+                              : const SizedBox.shrink(),
                         ),
                       ],
                     ),
@@ -931,15 +908,12 @@ Future<void> showHabitEditor(
                     weekdays: selectedActiveWeekdays,
                     onChanged: (value) =>
                         setSt(() => selectedActiveWeekdays = value),
-                    warning: _habitPlanHasWeeklyReminder(reminderPlan)
-                        ? I18n.tr('habit.active_weekdays.reminder_hint')
-                        : null,
                   ),
                   const SizedBox(height: DesignTokens.spaceMd),
                   Text(
                     I18n.tr('habit.kind'),
                     style: const TextStyle(
-                      fontSize: DesignTokens.fontSizeSm,
+                      fontSize: 13.5,
                       fontWeight: DesignTokens.fontWeightRegular,
                     ),
                   ),
@@ -969,7 +943,7 @@ Future<void> showHabitEditor(
                   Text(
                     I18n.tr('habit.color'),
                     style: const TextStyle(
-                      fontSize: DesignTokens.fontSizeSm,
+                      fontSize: 13.5,
                       fontWeight: DesignTokens.fontWeightRegular,
                     ),
                   ),
@@ -1471,7 +1445,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                         Text(
                           '${localizedFlexPeriodGoalLabel(habit, locale)} · ${I18n.tr('habit.daily_prefix')} ${habit.targetCount} ${habitUnit(habit, locale, habit.targetCount)}',
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13.5,
                             color: cs.onSurface.withValues(alpha: 0.62),
                           ),
                         ),
@@ -1485,7 +1459,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                             pattern: AppDateFormat.patternOf(context),
                           ),
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13.5,
                             color: cs.onSurface.withValues(alpha: 0.62),
                           ),
                         ),
@@ -1509,7 +1483,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                 ),
                                 child: Text(
                                   '#$tag',
-                                  style: TextStyle(fontSize: 11, color: color),
+                                  style: TextStyle(fontSize: 12.5, color: color),
                                 ),
                               ),
                           ],
@@ -1547,7 +1521,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                       ? 'Rest passes: ${habit.freezeTokens}'
                                       : '休息卡: ${habit.freezeTokens} 张',
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     color: cs.onSurface,
                                   ),
                                 ),
@@ -1574,7 +1548,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                     : (locale == AppLocale.en
                                           ? 'Use rest pass today'
                                           : '今日用休息卡保连胜'),
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: 12.5),
                               ),
                               onPressed: () => _handleToggleFreeze(
                                 context,
@@ -1858,7 +1832,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 12.5,
                               color: cs.onSurfaceVariant,
                             ),
                           )
@@ -1869,7 +1843,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                         Text(
                           countLabel,
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             fontFeatures: const [FontFeature.tabularFigures()],
                             color: !activeForDay
                                 ? cs.onSurfaceVariant
@@ -2030,7 +2004,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                 Text(
                                   entry.key,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: 13,
                                     color: cs.onSurfaceVariant,
                                   ),
                                 ),
@@ -2038,7 +2012,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                 Expanded(
                                   child: Text(
                                     entry.value,
-                                    style: const TextStyle(fontSize: 13),
+                                    style: const TextStyle(fontSize: 14.5),
                                   ),
                                 ),
                               ],
@@ -2091,13 +2065,13 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                 showYearDate
                     ? AppDateFormat.date(context, d)
                     : '${d.month}/${d.day}',
-                style: const TextStyle(fontSize: 13),
+                style: const TextStyle(fontSize: 14),
               ),
             ),
             Text(
               countLabel,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 fontFeatures: const [FontFeature.tabularFigures()],
                 color: !activeForDay
                     ? cs.onSurfaceVariant
@@ -2132,7 +2106,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
               if (frozen) (locale == AppLocale.en ? 'Rest pass' : '休息卡'),
               ?note,
             ].join(' · '),
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
           ),
         ],
         const SizedBox(height: 4),
@@ -2259,8 +2233,8 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
             autofocus: true,
             decoration: InputDecoration(
               hintText: locale == AppLocale.en
-                  ? 'Write how this check-in felt...'
-                  : '记录本次打卡的感受、收获或阻滞…',
+                  ? 'Check-in note'
+                  : '打卡备注',
             ),
           ),
           actions: [
@@ -2329,7 +2303,7 @@ class _HabitTrendCardState extends State<_HabitTrendCard> {
               Text(
                 '${(summary.completionRate * 100).round()}%',
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14.5,
                   color: color,
                   fontWeight: FontWeight.normal,
                 ),
@@ -2419,7 +2393,7 @@ class _HabitTrendCardState extends State<_HabitTrendCard> {
           Text(
             I18n.tr('habit.trend.bucket_details'),
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: cs.onSurface.withValues(alpha: 0.62),
             ),
           ),
@@ -2467,7 +2441,7 @@ class _HabitTrendMetric extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 3),
           Row(
@@ -2480,7 +2454,7 @@ class _HabitTrendMetric extends StatelessWidget {
               Text(
                 value,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 14,
                   color: effectiveColor,
                   fontWeight: FontWeight.normal,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -2517,9 +2491,9 @@ class _HabitTrendBucketRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          const labelStyle = TextStyle(fontSize: 11);
+          const labelStyle = TextStyle(fontSize: 12.5);
           final valueStyle = TextStyle(
-            fontSize: 11,
+            fontSize: 12.5,
             color: bucket.completedDays > 0 ? rowColor : cs.onSurfaceVariant,
             fontFeatures: const [FontFeature.tabularFigures()],
           );
@@ -2771,13 +2745,6 @@ ReminderPlan _habitReminderPlan(Habit habit) {
   );
 }
 
-/// 编辑表单当前是否配置了"每周某几天"的提醒，用于提示生效星期独立。
-bool _habitPlanHasWeeklyReminder(ReminderPlan plan) {
-  return plan.rules.any(
-    (rule) => rule.enabled && rule.type == ReminderRuleType.weeklyTime,
-  );
-}
-
 ReminderPlan _normalizeHabitReminderPlan(ReminderPlan plan) {
   final rules = plan.rules.map(_normalizeHabitReminderRule).toList();
   return ReminderPlan(enabled: plan.enabled, rules: rules);
@@ -2896,7 +2863,7 @@ class _StatChip extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 12,
+              fontSize: 13,
             ),
           ),
         ],

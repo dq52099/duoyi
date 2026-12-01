@@ -41,9 +41,12 @@ const double _kMoreAppMinTouchTarget = 44.0;
 
 TextStyle _moreAppButtonTextStyle(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
-  return appSecondaryMenuItemTextStyle(
-    context,
-  ).copyWith(color: cs.onSurface, fontWeight: FontWeight.normal, height: 1.25);
+  return appSecondaryMenuItemTextStyle(context).copyWith(
+    fontSize: 14.5,
+    color: cs.onSurface,
+    fontWeight: FontWeight.normal,
+    height: 1.25,
+  );
 }
 
 bool _canFitColumns({
@@ -92,7 +95,7 @@ double _calculateCardHeight({
   required double availableLabelWidth,
   required bool canFitSingleLine,
 }) {
-  final labelScale = (textScaler.scale(12) / 12).clamp(0.0, 4.0);
+  final labelScale = (textScaler.scale(14.5) / 14.5).clamp(0.0, 4.0);
   final baseCardHeight = 56.0 + (labelScale - 1.0).clamp(0.0, 2.0) * 20.0;
 
   double maxItemHeight = 0.0;
@@ -310,6 +313,7 @@ class _MoreApplicationsBody extends StatelessWidget {
                     final headingText = _moreAppsText('功能入口', 'Features');
                     final headingStyle = appSecondaryMenuItemTextStyle(context)
                         .copyWith(
+                          fontSize: 14.5,
                           color: cs.onSurface,
                           fontWeight: FontWeight.normal,
                           letterSpacing: 0.1,
@@ -427,6 +431,7 @@ class _MoreApplicationsBody extends StatelessWidget {
                             ),
                             style: appSecondaryMenuItemTextStyle(context)
                                 .copyWith(
+                                  fontSize: 14.5,
                                   color: cs.onSurface.withValues(alpha: 0.68),
                                 ),
                           ),
@@ -680,6 +685,7 @@ class MoreApplicationButton extends StatelessWidget {
                       maxLines: allowWrap ? null : 1,
                       overflow: allowWrap ? null : TextOverflow.ellipsis,
                       style: appSecondaryMenuItemTextStyle(context).copyWith(
+                        fontSize: 14.5,
                         color: cs.onSurface,
                         fontWeight: FontWeight.normal,
                         height: 1.25,

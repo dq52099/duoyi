@@ -70,7 +70,6 @@ class _DesktopEmbeddedPageState extends State<DesktopEmbeddedPage> {
     final signature = '${widget.destination.name}|${locale.storageValue}';
     if (_lastTopBarSignature == signature) return;
     _lastTopBarSignature = signature;
-    final isEn = locale == AppLocale.en;
     final label = widget.destination.localizedLabel(locale);
     final section = widget.destination.sectionLabel(locale);
     nav.setTopBarSpec(
@@ -78,26 +77,8 @@ class _DesktopEmbeddedPageState extends State<DesktopEmbeddedPage> {
       DesktopTopBarSpec(
         title: label,
         breadcrumb: section,
-        subtitle: _subtitleFor(widget.destination, isEn),
       ),
     );
-  }
-
-  String _subtitleFor(DesktopWebDestination dest, bool isEn) {
-    return switch (dest) {
-      DesktopWebDestination.goals => isEn ? 'Goals & progress' : '目标追踪',
-      DesktopWebDestination.notes => isEn ? 'Notes & library' : '随手记',
-      DesktopWebDestination.diary => isEn ? 'Daily journal' : '每日日记',
-      DesktopWebDestination.stats => isEn ? 'Analytics' : '统计报表',
-      DesktopWebDestination.timeAudit => isEn ? 'Time tracking' : '时间足迹',
-      DesktopWebDestination.schedule => isEn ? 'Timetable' : '每周课表',
-      DesktopWebDestination.anniversary => isEn ? 'Milestones' : '纪念日',
-      DesktopWebDestination.countdown => isEn ? 'Countdowns' : '倒计时',
-      DesktopWebDestination.themes => isEn ? 'Themes & skins' : '主题皮肤',
-      DesktopWebDestination.settings => isEn ? 'Account & sync' : '账号与设置',
-      DesktopWebDestination.moreApps => isEn ? 'More tools' : '更多工具',
-      _ => '',
-    };
   }
 
   @override
@@ -441,7 +422,6 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.tune_rounded,
             color: t.info,
             title: isEn ? 'Preferences' : '个性化偏好',
-            subtitle: isEn ? 'Date, week & reminders' : '日期、周首日与提醒',
             actionLabel: isEn ? 'Open' : '配置',
             onTap: () => _openEmbeddedRoute(context, const PreferencesScreen()),
           ),
@@ -464,7 +444,6 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.backup_outlined,
             color: t.success,
             title: isEn ? 'Backup & Restore' : '数据备份与恢复',
-            subtitle: isEn ? 'Export & restore' : '导出与恢复',
             actionLabel: isEn ? 'Manage' : '打开备份',
             onTap: () => _openEmbeddedRoute(
               context,
@@ -476,7 +455,6 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.event_note_outlined,
             color: t.warning,
             title: isEn ? 'iCalendar & Integrations' : '日历导出与扩展集成',
-            subtitle: isEn ? 'Export .ics & feeds' : '导出 .ics 日历',
             actionLabel: isEn ? 'Export' : '导出 .ics',
             onTap: () => _openEmbeddedRoute(context, const ExportScreen()),
           ),
@@ -485,7 +463,6 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.extension_outlined,
             color: const Color(0xFF7E57C2),
             title: isEn ? 'Integrations & Subscriptions' : '扩展功能与订阅',
-            subtitle: isEn ? 'Subscriptions & location' : '日历订阅与位置提醒',
             actionLabel: isEn ? 'Configure' : '进入扩展',
             onTap: () =>
                 _openEmbeddedRoute(context, const IntegrationsScreen()),
@@ -495,9 +472,6 @@ class DesktopAccountOverviewView extends StatelessWidget {
             icon: Icons.dashboard_customize_outlined,
             color: t.textSecondary,
             title: isEn ? 'Classic Profile & All Modules' : '完整个人中心与全部工具',
-            subtitle: isEn
-                ? 'Lock, notifications & tools'
-                : '应用锁、通知记录与更多工具',
             actionLabel: isEn ? 'Open All' : '打开面板',
             onTap: () => _openEmbeddedRoute(
               context,
@@ -1055,7 +1029,7 @@ class _SettingsQuickCardData {
   final IconData icon;
   final Color color;
   final String title;
-  final String subtitle;
+  final String? subtitle;
   final String actionLabel;
   final VoidCallback onTap;
 
@@ -1064,7 +1038,7 @@ class _SettingsQuickCardData {
     required this.icon,
     required this.color,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
     required this.actionLabel,
     required this.onTap,
   });
@@ -1104,13 +1078,15 @@ class _SettingsQuickCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: t.cardTitleStyle.copyWith(fontSize: 14.5),
                 ),
-                const SizedBox(height: 3),
-                Text(
-                  data.subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.captionStyle,
-                ),
+                if (data.subtitle != null && data.subtitle!.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    data.subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.captionStyle,
+                  ),
+                ],
               ],
             ),
           ),

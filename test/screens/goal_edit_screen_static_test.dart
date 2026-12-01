@@ -153,7 +153,7 @@ void main() {
     expect(basic, contains("labelText: _goalText('目标', 'Goal')"));
     expect(
       basic,
-      contains("labelText: _goalText('描述 (可选)', 'Description (optional)')"),
+      contains("labelText: _goalText('描述', 'Description')"),
     );
     expect(basic, isNot(matches(RegExp(r"\bText\(\s*'目标'"))));
     expect(basic, isNot(matches(RegExp(r"\bText\(\s*'描述 \(可选\)'"))));

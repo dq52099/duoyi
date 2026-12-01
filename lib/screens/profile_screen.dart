@@ -661,20 +661,8 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   Locale? _lastLocalizationsLocale;
   AppLocale? _lastI18nLocale;
   Size? _lastMediaSize;
-  EdgeInsets? _lastViewInsets;
-  EdgeInsets? _lastPadding;
-  EdgeInsets? _lastViewPadding;
   TextScaler? _lastTextScaler;
   bool _revealScheduled = false;
-  bool _insetTransitionPending = false;
-  Duration? _insetTransitionStart;
-  int _insetSettleProbes = 0;
-  double? _lastNotifiedViewportDimension;
-  double? _lastNotifiedMinScrollExtent;
-  double? _lastNotifiedMaxScrollExtent;
-  double? _lastRevealedViewportDimension;
-  double? _lastRevealedMinScrollExtent;
-  double? _lastRevealedMaxScrollExtent;
 
   @override
   void initState() {
@@ -697,9 +685,6 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     final localizationsLocale = Localizations.maybeLocaleOf(context);
     final i18nLocale = I18n.localeListenable.value;
     final mediaSize = MediaQuery.maybeSizeOf(context);
-    final viewInsets = MediaQuery.maybeViewInsetsOf(context);
-    final padding = MediaQuery.maybePaddingOf(context);
-    final viewPadding = MediaQuery.maybeViewPaddingOf(context);
     final textScaler = MediaQuery.maybeTextScalerOf(context);
 
     if (!_hasDependencySnapshot) {
@@ -708,38 +693,22 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       _lastLocalizationsLocale = localizationsLocale;
       _lastI18nLocale = i18nLocale;
       _lastMediaSize = mediaSize;
-      _lastViewInsets = viewInsets;
-      _lastPadding = padding;
-      _lastViewPadding = viewPadding;
       _lastTextScaler = textScaler;
       return;
     }
 
-    final viewInsetsChanged = _lastViewInsets?.bottom != viewInsets?.bottom;
     final layoutChanged =
         _lastTheme != theme ||
         _lastLocalizationsLocale != localizationsLocale ||
         _lastI18nLocale != i18nLocale ||
         _lastMediaSize != mediaSize ||
-        _lastViewInsets != viewInsets ||
-        _lastPadding != padding ||
-        _lastViewPadding != viewPadding ||
         _lastTextScaler != textScaler;
 
     _lastTheme = theme;
     _lastLocalizationsLocale = localizationsLocale;
     _lastI18nLocale = i18nLocale;
     _lastMediaSize = mediaSize;
-    _lastViewInsets = viewInsets;
-    _lastPadding = padding;
-    _lastViewPadding = viewPadding;
     _lastTextScaler = textScaler;
-
-    if (viewInsetsChanged && TickerMode.valuesOf(context).enabled) {
-      _insetTransitionPending = true;
-      _insetTransitionStart = null;
-      _insetSettleProbes = 0;
-    }
 
     if (layoutChanged) {
       _scheduleFocusedSelectionReveal();
@@ -749,9 +718,6 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
   @override
   void dispose() {
     _revealScheduled = false;
-    _insetTransitionPending = false;
-    _insetTransitionStart = null;
-    _insetSettleProbes = 0;
     I18n.localeListenable.removeListener(_handleLocaleChanged);
     _currentCtrl.dispose();
     _newCtrl.dispose();
@@ -766,88 +732,17 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     setState(() {});
   }
 
-  bool _handleScrollMetricsNotification(ScrollMetricsNotification notification) {
-    if (!mounted) return false;
-    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
-      return false;
-    }
-    final metrics = notification.metrics;
-    if (!metrics.hasViewportDimension || !metrics.hasContentDimensions) {
-      return false;
-    }
-    final sameAsNotified =
-        _lastNotifiedViewportDimension != null &&
-        (metrics.viewportDimension - _lastNotifiedViewportDimension!).abs() <
-            0.01 &&
-        (metrics.minScrollExtent - _lastNotifiedMinScrollExtent!).abs() <
-            0.01 &&
-        (metrics.maxScrollExtent - _lastNotifiedMaxScrollExtent!).abs() < 0.01;
-    if (sameAsNotified) {
-      return false;
-    }
-    _lastNotifiedViewportDimension = metrics.viewportDimension;
-    _lastNotifiedMinScrollExtent = metrics.minScrollExtent;
-    _lastNotifiedMaxScrollExtent = metrics.maxScrollExtent;
-
-    final sameAsRevealed =
-        _lastRevealedViewportDimension != null &&
-        (metrics.viewportDimension - _lastRevealedViewportDimension!).abs() <
-            0.01 &&
-        (metrics.minScrollExtent - _lastRevealedMinScrollExtent!).abs() <
-            0.01 &&
-        (metrics.maxScrollExtent - _lastRevealedMaxScrollExtent!).abs() < 0.01;
-    if (!sameAsRevealed &&
-        metrics.viewportDimension > 0 &&
-        FocusManager.instance.primaryFocus?.hasFocus == true) {
-      _scheduleFocusedSelectionReveal(
-        requestFrame:
-            !_insetTransitionPending ||
-            WidgetsBinding.instance.transientCallbackCount == 0,
-      );
-    }
-    return false;
-  }
-
-  void _scheduleFocusedSelectionReveal({bool requestFrame = false}) {
-    if (!mounted) return;
-    if (requestFrame) {
-      WidgetsBinding.instance.scheduleFrame();
-    }
-    if (_revealScheduled) return;
+  void _scheduleFocusedSelectionReveal() {
+    if (!mounted || _revealScheduled) return;
     _revealScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback(_onRevealPostFrame);
   }
 
-  void _onRevealPostFrame(Duration timeStamp) {
+  void _onRevealPostFrame(Duration _) {
     _revealScheduled = false;
-    if (!mounted) {
-      _insetTransitionPending = false;
-      return;
-    }
+    if (!mounted) return;
     final ownerRoute = ModalRoute.of(context);
-    if (ownerRoute != null && !ownerRoute.isCurrent) {
-      _insetTransitionPending = false;
-      return;
-    }
-    if (_insetTransitionPending) {
-      _insetTransitionStart ??= timeStamp;
-      final elapsed = timeStamp - _insetTransitionStart!;
-      final hasActiveTickers =
-          WidgetsBinding.instance.transientCallbackCount > 0;
-      final transitionSettled =
-          (!hasActiveTickers &&
-              elapsed >= const Duration(milliseconds: 180)) ||
-          elapsed >= const Duration(milliseconds: 250) ||
-          _insetSettleProbes >= 60;
-      if (!transitionSettled) {
-        _insetSettleProbes++;
-        _scheduleFocusedSelectionReveal(requestFrame: !hasActiveTickers);
-        return;
-      }
-      _insetTransitionPending = false;
-      _insetTransitionStart = null;
-      _insetSettleProbes = 0;
-    }
+    if (ownerRoute != null && !ownerRoute.isCurrent) return;
     _revealFocusedSelectionIfNeeded();
   }
 
@@ -890,17 +785,6 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
     if (editableRender == null || !editableRender.attached) return;
     final renderEditable = editableState.renderEditable;
     if (!renderEditable.attached || !renderEditable.hasSize) return;
-
-    final scrollable = Scrollable.maybeOf(editableState.context);
-    if (scrollable != null) {
-      final position = scrollable.position;
-      if (!position.hasPixels || position.viewportDimension <= 0) {
-        return;
-      }
-      _lastRevealedViewportDimension = position.viewportDimension;
-      _lastRevealedMinScrollExtent = position.minScrollExtent;
-      _lastRevealedMaxScrollExtent = position.maxScrollExtent;
-    }
 
     editableState.bringIntoView(selection.extent);
   }
@@ -997,144 +881,141 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return NotificationListener<ScrollMetricsNotification>(
-      onNotification: _handleScrollMetricsNotification,
-      child: AppDialog(
-        title: Text(I18n.tr('profile.change_password')),
-        icon: const Icon(Icons.lock_reset_outlined),
-        shiftForKeyboard: true,
-        content: AppSecondaryControlTheme(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: _currentCtrl,
-                obscureText: _obscureCurrent,
-                decoration: InputDecoration(
-                  labelText: I18n.tr('profile.current_password'),
-                  suffixIconConstraints: const BoxConstraints.tightFor(
+    return AppDialog(
+      title: Text(I18n.tr('profile.change_password')),
+      icon: const Icon(Icons.lock_reset_outlined),
+      shiftForKeyboard: true,
+      content: AppSecondaryControlTheme(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _currentCtrl,
+              obscureText: _obscureCurrent,
+              decoration: InputDecoration(
+                labelText: I18n.tr('profile.current_password'),
+                suffixIconConstraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                suffixIcon: IconButton(
+                  tooltip: _obscureCurrent
+                      ? AccountUiCopy.tooltipShowPassword
+                      : AccountUiCopy.tooltipHidePassword,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
                     width: 34,
                     height: 34,
                   ),
-                  suffixIcon: IconButton(
-                    tooltip: _obscureCurrent
-                        ? AccountUiCopy.tooltipShowPassword
-                        : AccountUiCopy.tooltipHidePassword,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 34,
-                      height: 34,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      _obscureCurrent
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 18,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscureCurrent = !_obscureCurrent),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    _obscureCurrent
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 18,
                   ),
+                  onPressed: () =>
+                      setState(() => _obscureCurrent = !_obscureCurrent),
                 ),
               ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _newCtrl,
+              obscureText: _obscureNew,
+              decoration: InputDecoration(
+                labelText: I18n.tr('auth.new_password'),
+                suffixIconConstraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                suffixIcon: IconButton(
+                  tooltip: _obscureNew
+                      ? AccountUiCopy.tooltipShowPassword
+                      : AccountUiCopy.tooltipHidePassword,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    _obscureNew
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 18,
+                  ),
+                  onPressed: () => setState(() => _obscureNew = !_obscureNew),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _confirmCtrl,
+              obscureText: _obscureConfirm,
+              decoration: InputDecoration(
+                labelText: I18n.tr('profile.confirm_new_password'),
+                suffixIconConstraints: const BoxConstraints.tightFor(
+                  width: 34,
+                  height: 34,
+                ),
+                suffixIcon: IconButton(
+                  tooltip: _obscureConfirm
+                      ? AccountUiCopy.tooltipShowPassword
+                      : AccountUiCopy.tooltipHidePassword,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 34,
+                    height: 34,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(
+                    _obscureConfirm
+                        ? Icons.visibility_off_outlined
+                        : Icons.visibility_outlined,
+                    size: 18,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscureConfirm = !_obscureConfirm),
+                ),
+              ),
+            ),
+            if (_error != null) ...[
               const SizedBox(height: 10),
-              TextField(
-                controller: _newCtrl,
-                obscureText: _obscureNew,
-                decoration: InputDecoration(
-                  labelText: I18n.tr('auth.new_password'),
-                  suffixIconConstraints: const BoxConstraints.tightFor(
-                    width: 34,
-                    height: 34,
-                  ),
-                  suffixIcon: IconButton(
-                    tooltip: _obscureNew
-                        ? AccountUiCopy.tooltipShowPassword
-                        : AccountUiCopy.tooltipHidePassword,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 34,
-                      height: 34,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      _obscureNew
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 18,
-                    ),
-                    onPressed: () => setState(() => _obscureNew = !_obscureNew),
-                  ),
-                ),
+              AppInfoBanner(
+                icon: Icons.error_outline,
+                title: I18n.tr('profile.save_failed'),
+                message: _error!.resolve(),
+                color: Theme.of(context).colorScheme.error,
+                margin: EdgeInsets.zero,
               ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: _confirmCtrl,
-                obscureText: _obscureConfirm,
-                decoration: InputDecoration(
-                  labelText: I18n.tr('profile.confirm_new_password'),
-                  suffixIconConstraints: const BoxConstraints.tightFor(
-                    width: 34,
-                    height: 34,
-                  ),
-                  suffixIcon: IconButton(
-                    tooltip: _obscureConfirm
-                        ? AccountUiCopy.tooltipShowPassword
-                        : AccountUiCopy.tooltipHidePassword,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints.tightFor(
-                      width: 34,
-                      height: 34,
-                    ),
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(
-                      _obscureConfirm
-                          ? Icons.visibility_off_outlined
-                          : Icons.visibility_outlined,
-                      size: 18,
-                    ),
-                    onPressed: () =>
-                        setState(() => _obscureConfirm = !_obscureConfirm),
-                  ),
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 10),
-                AppInfoBanner(
-                  icon: Icons.error_outline,
-                  title: I18n.tr('profile.save_failed'),
-                  message: _error!.resolve(),
-                  color: Theme.of(context).colorScheme.error,
-                  margin: EdgeInsets.zero,
-                ),
-              ],
             ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context, false),
+          child: Text(I18n.tr('action.cancel')),
+        ),
+        SizedBox(
+          width: _profileActionButtonWidth,
+          height: _profileActionButtonHeight,
+          child: FilledButton(
+            onPressed: _saving ? null : _submit,
+            style: appSecondaryFilledButtonStyle(context),
+            child: _saving
+                ? const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(I18n.tr('action.save'), maxLines: 1),
+                  ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context, false),
-            child: Text(I18n.tr('action.cancel')),
-          ),
-          SizedBox(
-            width: _profileActionButtonWidth,
-            height: _profileActionButtonHeight,
-            child: FilledButton(
-              onPressed: _saving ? null : _submit,
-              style: appSecondaryFilledButtonStyle(context),
-              child: _saving
-                  ? const SizedBox.square(
-                      dimension: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(I18n.tr('action.save'), maxLines: 1),
-                    ),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -1415,7 +1296,6 @@ class _EmailBindingDialogState extends State<_EmailBindingDialog> {
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: I18n.tr('auth.email_code'),
-                  helperText: I18n.tr('profile.email_code.helper'),
                 ),
               ),
               action: _sendButton(context),
@@ -1527,7 +1407,8 @@ class _ProfileMetricChip extends StatelessWidget {
               child: Text(
                 '$label $value',
                 softWrap: true,
-                style: theme.textTheme.labelSmall?.copyWith(
+                style: TextStyle(
+                  fontSize: 13.5,
                   color: foreground,
                   fontFeatures: tabularFigures
                       ? const [FontFeature.tabularFigures()]
@@ -1556,7 +1437,14 @@ class _ProfileSectionHeader extends StatelessWidget {
         Icon(icon, size: 20, color: cs.primary),
         const SizedBox(width: 8),
         Expanded(
-          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.normal,
+              color: cs.onSurface,
+            ),
+          ),
         ),
       ],
     );
@@ -1597,7 +1485,7 @@ class _ProfileLabeledField extends StatelessWidget {
               softWrap: true,
               style: appSecondaryControlLabelStyle(
                 context,
-              ).copyWith(color: cs.onSurfaceVariant),
+              ).copyWith(fontSize: 13.5, color: cs.onSurfaceVariant),
             ),
           ),
         ),
@@ -2341,7 +2229,8 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                             ? '${account.email}${account.emailVerified ? ' · ${I18n.tr('profile.email.verified')}' : ' · ${I18n.tr('profile.email.unverified')}'}'
                             : I18n.tr('profile.email.unbound'),
                         softWrap: true,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        style: TextStyle(
+                          fontSize: 13.5,
                           color: cs.onSurface.withValues(alpha: 0.62),
                         ),
                       ),
@@ -2438,9 +2327,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                     Text(
                       I18n.tr('profile.email.unbound'),
                       softWrap: true,
-                      style: Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(color: cs.onSurface),
+                      style: TextStyle(fontSize: 13.5, color: cs.onSurface),
                     )
                   else
                     Wrap(
@@ -2451,9 +2338,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                         Text(
                           account.email!.trim(),
                           softWrap: true,
-                          style: Theme.of(
-                            context,
-                          ).textTheme.bodySmall?.copyWith(color: cs.onSurface),
+                          style: TextStyle(fontSize: 13.5, color: cs.onSurface),
                         ),
                         AppStatusBadge(
                           label: account.emailVerified
@@ -2927,10 +2812,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
     final avatarCacheKey = _avatarCacheKey(previewAvatar, null);
     final emailText = _emailCtrl.text.trim();
     final bioText = _bioCtrl.text.trim();
-    final localHint = AccountUiCopy.profileLocalHint;
-    final bioOrHint = bioText.isNotEmpty
-        ? bioText
-        : (emailText.isEmpty ? localHint : '');
+    final bioOrHint = bioText;
     final cs = Theme.of(context).colorScheme;
     final routeBackground = Colors.transparent;
 
@@ -3026,7 +2908,8 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       Text(
                         emailText,
                         softWrap: true,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        style: TextStyle(
+                          fontSize: 13.5,
                           color: cs.onSurface.withValues(alpha: 0.62),
                           height: 1.25,
                         ),
@@ -3037,7 +2920,8 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       Text(
                         bioOrHint,
                         softWrap: true,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        style: TextStyle(
+                          fontSize: 13.5,
                           color: cs.onSurface.withValues(alpha: 0.62),
                           height: 1.25,
                         ),
@@ -3086,9 +2970,6 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       decoration: InputDecoration(
                         labelText: I18n.tr('profile.display_name'),
                         floatingLabelBehavior: FloatingLabelBehavior.always,
-                        hintText: I18n.current == AppLocale.en
-                            ? 'Optional public name'
-                            : '选填，优先用于页面展示',
                       ),
                     ),
                   ),
@@ -3116,9 +2997,11 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                           child: Text(
                             I18n.tr('profile.email.local_display'),
                             softWrap: true,
-                            style: appSecondaryControlLabelStyle(
-                              context,
-                            ).copyWith(color: cs.onSurfaceVariant),
+                            style: appSecondaryControlLabelStyle(context)
+                                .copyWith(
+                                  fontSize: 13.5,
+                                  color: cs.onSurfaceVariant,
+                                ),
                           ),
                         ),
                       ),
@@ -3146,9 +3029,6 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       decoration: InputDecoration(
                         labelText: I18n.tr('profile.bio'),
                         floatingLabelBehavior: FloatingLabelBehavior.always,
-                        hintText: I18n.current == AppLocale.en
-                            ? 'Add a short note or bio'
-                            : '写一句简介或签名',
                       ),
                     ),
                   ),

@@ -45,9 +45,9 @@ class _LoadingStateState extends State<LoadingState>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final media = MediaQuery.maybeOf(context);
     final reduceMotion =
-        media?.disableAnimations == true || media?.accessibleNavigation == true;
+        (MediaQuery.maybeDisableAnimationsOf(context) ?? false) ||
+        (MediaQuery.maybeAccessibleNavigationOf(context) ?? false);
     if (reduceMotion) {
       _controller.stop();
       _controller.value = 0.5;

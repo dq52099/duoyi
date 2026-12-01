@@ -61,20 +61,8 @@ class AccountUiCopy {
   static String get tooltipHidePassword => isEn ? 'Hide password' : '隐藏密码';
 
   // --- 页面文本与提示 ---
-  static String get loginHeaderHint =>
-      isEn ? 'Sign in to sync your data' : '登录后同步习惯、待办与专注';
-  static String get registerHeaderHint => isEn
-      ? 'Create an account to sync across devices'
-      : '注册账号，开启云端同步';
-  static String get emailLoginHeaderHint =>
-      isEn ? 'Sign in with a bound email code' : '使用绑定邮箱验证码登录';
-
   static String get profileLocalHint =>
       isEn ? 'Local profile; sign in to sync' : '本地资料，登录后可同步';
-  static String get profileAccountSecuritySubtitle =>
-      isEn ? 'Password & account security' : '密码与安全设置';
-  static String get profileEmailBindingSubtitle =>
-      isEn ? 'For code login and recovery' : '用于验证码登录与找回';
 
   // --- 错误提示格式化 ---
   /// 将任意异常（ApiException、网络异常、本地异常）格式化为语义明确、可操作的用户友好文案。

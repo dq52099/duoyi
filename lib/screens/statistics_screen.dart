@@ -497,7 +497,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 final bodyMedium =
                     Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
                 final titleStyle = bodyMedium.copyWith(
-                  fontSize: 11,
+                  fontSize: 13,
                   fontWeight: FontWeight.normal,
                 );
                 final valueStyle = bodyMedium.copyWith(
@@ -1136,7 +1136,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
+            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
           ),
           const SizedBox(height: 10),
           child,
@@ -1240,7 +1240,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         children: [
           Text(
             effectiveCopy.focusTagRanking,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
+            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
           ),
           const SizedBox(height: 8),
           if (stats.isEmpty)
@@ -1281,7 +1281,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                               Text(
                                 effectiveCopy.minutesCount(stat.totalMinutes),
                                 style: const TextStyle(
-                                  fontSize: 12,
+                                  fontSize: 13,
                                   fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
@@ -1296,7 +1296,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                               stat.averageMinutes,
                             ),
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 13,
                               color: cs.onSurfaceVariant,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -1348,7 +1348,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   effectiveCopy.focusTagTrend,
                   style: const TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -1356,7 +1356,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 range == _Range.year
                     ? effectiveCopy.byMonth
                     : effectiveCopy.byDay,
-                style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
               ),
             ],
           ),
@@ -1420,11 +1420,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 34,
+              reservedSize: 38,
               getTitlesWidget: (value, _) => Text(
                 value.toInt().toString(),
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   color: cs.onSurface.withValues(alpha: 0.56),
                 ),
               ),
@@ -1433,7 +1433,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 24,
+              reservedSize: 26,
               interval: 1,
               getTitlesWidget: (value, _) {
                 final index = value.toInt();
@@ -1448,7 +1448,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   child: Text(
                     points[index].label,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: 11,
                       color: cs.onSurface.withValues(alpha: 0.62),
                     ),
                   ),
@@ -1472,7 +1472,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 LineTooltipItem(
                   '${series[item.barIndex].tag}\n'
                   '${points[item.x.toInt()].label} · ${effectiveCopy.minutesCount(item.y.toInt())}',
-                  TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                  TextStyle(color: cs.onInverseSurface, fontSize: 12),
                 ),
             ],
           ),
@@ -1522,7 +1522,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final rText = r == null
         ? effectiveCopy.insufficientSamples
         : r.toStringAsFixed(2);
-    final insight = effectiveCopy.focusTodoInsight(r);
 
     return AppSurfaceCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -1536,7 +1535,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   effectiveCopy.focusTodoCorrelation,
                   style: const TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -1546,7 +1545,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           const SizedBox(height: 2),
           Text(
             effectiveCopy.focusTodoAxisLabel,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -1557,15 +1556,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     message: effectiveCopy.noCrossAnalysisData,
                   )
                 : _buildFocusTodoScatter(correlation, cs, copy: effectiveCopy),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            insight,
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.45,
-              color: cs.onSurface.withValues(alpha: 0.64),
-            ),
           ),
         ],
       ),
@@ -1628,7 +1618,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         spot.y.toInt(),
                       )
                     : '${point.label}\n${effectiveCopy.minutesAndItems(point.focusMinutes, point.completedTodos)}',
-                textStyle: TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                textStyle: TextStyle(color: cs.onInverseSurface, fontSize: 12),
               );
             },
           ),
@@ -1637,11 +1627,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 30,
+              reservedSize: 34,
               getTitlesWidget: (value, _) => Text(
                 value.toInt().toString(),
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   color: cs.onSurface.withValues(alpha: 0.56),
                 ),
               ),
@@ -1650,13 +1640,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 24,
+              reservedSize: 26,
               getTitlesWidget: (value, _) => Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
                   value.toInt().toString(),
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 11,
                     color: cs.onSurface.withValues(alpha: 0.56),
                   ),
                 ),
@@ -1698,7 +1688,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final rText = r == null
         ? effectiveCopy.insufficientSamples
         : r.toStringAsFixed(2);
-    final insight = effectiveCopy.habitTodoInsight(r);
 
     return AppSurfaceCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -1712,7 +1701,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   effectiveCopy.habitTodoCorrelation,
                   style: const TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -1722,7 +1711,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           const SizedBox(height: 2),
           Text(
             effectiveCopy.habitTodoAxisLabel,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -1733,15 +1722,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     message: effectiveCopy.noHabitCrossData,
                   )
                 : _buildHabitTodoScatter(correlation, cs, copy: effectiveCopy),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            insight,
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.45,
-              color: cs.onSurface.withValues(alpha: 0.64),
-            ),
           ),
         ],
       ),
@@ -1804,7 +1784,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         spot.y.toInt(),
                       )
                     : '${point.label}\n${effectiveCopy.timesAndItems(point.habitCheckIns, point.completedTodos)}',
-                textStyle: TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                textStyle: TextStyle(color: cs.onInverseSurface, fontSize: 12),
               );
             },
           ),
@@ -1813,11 +1793,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 30,
+              reservedSize: 34,
               getTitlesWidget: (value, _) => Text(
                 value.toInt().toString(),
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   color: cs.onSurface.withValues(alpha: 0.56),
                 ),
               ),
@@ -1826,13 +1806,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 24,
+              reservedSize: 26,
               getTitlesWidget: (value, _) => Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
                   value.toInt().toString(),
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 11,
                     color: cs.onSurface.withValues(alpha: 0.56),
                   ),
                 ),
@@ -1874,7 +1854,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final rText = r == null
         ? effectiveCopy.insufficientSamples
         : r.toStringAsFixed(2);
-    final insight = effectiveCopy.diaryFocusInsight(r);
 
     return AppSurfaceCard(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -1888,7 +1867,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   effectiveCopy.diaryFocusCorrelation,
                   style: const TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -1898,7 +1877,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           const SizedBox(height: 2),
           Text(
             effectiveCopy.diaryFocusAxisLabel,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -1909,15 +1888,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     message: effectiveCopy.noDiaryFocusCrossData,
                   )
                 : _buildDiaryFocusScatter(correlation, cs, copy: effectiveCopy),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            insight,
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.45,
-              color: cs.onSurface.withValues(alpha: 0.64),
-            ),
           ),
         ],
       ),
@@ -1980,7 +1950,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         spot.y.toInt(),
                       )
                     : '${point.label}\n${effectiveCopy.diaryAndMinutes(point.diaryEntries, point.focusMinutes)}',
-                textStyle: TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                textStyle: TextStyle(color: cs.onInverseSurface, fontSize: 12),
               );
             },
           ),
@@ -1989,11 +1959,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 34,
+              reservedSize: 38,
               getTitlesWidget: (value, _) => Text(
                 value.toInt().toString(),
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   color: cs.onSurface.withValues(alpha: 0.56),
                 ),
               ),
@@ -2002,13 +1972,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 24,
+              reservedSize: 26,
               getTitlesWidget: (value, _) => Padding(
                 padding: const EdgeInsets.only(top: 5),
                 child: Text(
                   value.toInt().toString(),
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 11,
                     color: cs.onSurface.withValues(alpha: 0.56),
                   ),
                 ),
@@ -2052,12 +2022,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         children: [
           Text(
             effectiveCopy.timeCategoryShareTrend,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
+            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
           ),
           const SizedBox(height: 2),
           Text(
             effectiveCopy.timeCategoryShareTrendSubtitle,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -2123,7 +2093,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               ];
               return BarTooltipItem(
                 lines.join('\n'),
-                TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                TextStyle(color: cs.onInverseSurface, fontSize: 12),
               );
             },
           ),
@@ -2132,12 +2102,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 36,
+              reservedSize: 42,
               interval: 25,
               getTitlesWidget: (value, _) => Text(
                 '${value.toInt()}%',
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   color: cs.onSurface.withValues(alpha: 0.56),
                 ),
               ),
@@ -2146,7 +2116,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 24,
+              reservedSize: 26,
               interval: 1,
               getTitlesWidget: (value, _) {
                 final index = value.toInt();
@@ -2161,7 +2131,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   child: Text(
                     buckets[index].label,
                     style: TextStyle(
-                      fontSize: 9,
+                      fontSize: 11,
                       color: cs.onSurface.withValues(alpha: 0.62),
                     ),
                   ),
@@ -2218,7 +2188,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   effectiveCopy.timeOutputEfficiencyTitle,
                   style: const TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -2230,11 +2200,6 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 cs: cs,
               ),
             ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            effectiveCopy.timeOutputEfficiencySubtitle,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           SizedBox(
@@ -2293,7 +2258,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 '${_timeOutputPeriodLabel(point)}\n'
                 '${effectiveCopy.completedPerHour}: ${point.completedTodosPerHour.toStringAsFixed(1)}\n'
                 '${effectiveCopy.minutesAndItems(point.timeMinutes, point.completedTodos)}',
-                TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                TextStyle(color: cs.onInverseSurface, fontSize: 12),
               );
             },
           ),
@@ -2302,12 +2267,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 34,
+              reservedSize: 38,
               interval: interval,
               getTitlesWidget: (value, _) => Text(
                 _formatTimeOutputRate(value),
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   color: cs.onSurface.withValues(alpha: 0.56),
                 ),
               ),
@@ -2316,7 +2281,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 24,
+              reservedSize: 26,
               interval: 1,
               getTitlesWidget: (value, _) {
                 final index = value.toInt();
@@ -2329,14 +2294,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(top: 5),
                   child: SizedBox(
-                    width: 38,
+                    width: 44,
                     child: Text(
                       _timeOutputPeriodLabel(points[index]),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: 11,
                         color: cs.onSurface.withValues(alpha: 0.62),
                       ),
                     ),
@@ -2451,7 +2416,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   effectiveCopy.projectEfficiencyTitle,
                   style: const TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -2467,7 +2432,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           const SizedBox(height: 2),
           Text(
             effectiveCopy.projectEfficiencySubtitle,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           if (items.isEmpty)
@@ -2538,7 +2503,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 '${item.projectLabel}\n'
                 '${effectiveCopy.projectEfficiencyTooltipOutput(outputCount: item.outputCount, timeMinutes: item.timeMinutes)}\n'
                 '${effectiveCopy.itemsPerHour(item.outputPerHour)}',
-                TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                TextStyle(color: cs.onInverseSurface, fontSize: 12),
               );
             },
           ),
@@ -2547,12 +2512,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 34,
+              reservedSize: 38,
               interval: interval,
               getTitlesWidget: (value, _) => Text(
                 _formatTimeOutputRate(value),
                 style: TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   color: cs.onSurface.withValues(alpha: 0.56),
                 ),
               ),
@@ -2561,7 +2526,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 34,
+              reservedSize: 38,
               interval: 1,
               getTitlesWidget: (value, _) {
                 final index = value.toInt();
@@ -2571,14 +2536,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 return Padding(
                   padding: const EdgeInsets.only(top: 5),
                   child: SizedBox(
-                    width: 44,
+                    width: 48,
                     child: Text(
                       items[index].projectLabel,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 9,
+                        fontSize: 11,
                         color: cs.onSurface.withValues(alpha: 0.62),
                       ),
                     ),
@@ -2797,7 +2762,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       titleStyle: const TextStyle(
         color: Colors.white,
         fontWeight: FontWeight.normal,
-        fontSize: 11,
+        fontSize: 12,
       ),
     );
     final chart = PieChart(
@@ -2865,7 +2830,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12),
+              style: const TextStyle(fontSize: 13),
             ),
           ),
         ],
@@ -3410,11 +3375,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 30,
+              reservedSize: 34,
               getTitlesWidget: (v, _) => Text(
                 v.toInt().toString(),
                 style: const TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -3423,7 +3388,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 22,
+              reservedSize: 26,
               interval: 1,
               getTitlesWidget: (v, _) {
                 final i = v.toInt();
@@ -3433,7 +3398,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     entries[i].key,
-                    style: const TextStyle(fontSize: 9),
+                    style: const TextStyle(fontSize: 11),
                   ),
                 );
               },
@@ -4787,7 +4752,7 @@ class _ReportShareCard extends StatelessWidget {
           Text(
             rangeText,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               color: cs.onSurface.withValues(alpha: 0.58),
             ),
           ),
@@ -4823,7 +4788,7 @@ class _ReportShareCard extends StatelessWidget {
             Text(
               effectiveCopy.timeInvestment,
               style: TextStyle(
-                fontSize: 12,
+                fontSize: 13,
                 color: cs.onSurface.withValues(alpha: 0.62),
               ),
             ),
@@ -4849,7 +4814,7 @@ class _ReportShareCard extends StatelessWidget {
           Text(
             effectiveCopy.generatedByDuoyi,
             style: TextStyle(
-              fontSize: 11,
+              fontSize: 13,
               color: cs.onSurface.withValues(alpha: 0.44),
             ),
           ),
@@ -4888,7 +4853,7 @@ class _ShareMetric extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 12,
               color: cs.onSurface.withValues(alpha: 0.56),
             ),
           ),
@@ -4967,7 +4932,7 @@ class _QuadrantDistributionCard extends StatelessWidget {
                   effectiveCopy.quadrantTitle,
                   style: const TextStyle(
                     fontWeight: FontWeight.normal,
-                    fontSize: 13,
+                    fontSize: 15,
                   ),
                 ),
               ),
@@ -4975,7 +4940,7 @@ class _QuadrantDistributionCard extends StatelessWidget {
                 effectiveCopy.quadrantSubtitle,
                 style: TextStyle(
                   color: cs.onSurface.withValues(alpha: 0.56),
-                  fontSize: 11,
+                  fontSize: 13,
                 ),
               ),
             ],
@@ -4983,7 +4948,7 @@ class _QuadrantDistributionCard extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             effectiveCopy.quadrantDescription,
-            style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -5064,7 +5029,7 @@ class _QuadrantMetric extends StatelessWidget {
             label,
             style: TextStyle(
               color: cs.onSurface.withValues(alpha: 0.58),
-              fontSize: 11,
+              fontSize: 13,
             ),
           ),
           const SizedBox(height: 2),
@@ -5124,7 +5089,7 @@ class _QuadrantDistributionRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontWeight: FontWeight.normal,
-                          fontSize: 13,
+                          fontSize: 15,
                         ),
                       ),
                     ),
@@ -5132,7 +5097,7 @@ class _QuadrantDistributionRow extends StatelessWidget {
                       '$percent%',
                       style: TextStyle(
                         color: cs.onSurface.withValues(alpha: 0.62),
-                        fontSize: 11,
+                        fontSize: 13,
                       ),
                     ),
                   ],
@@ -5170,7 +5135,7 @@ class _QuadrantDistributionRow extends StatelessWidget {
                   ),
                   style: TextStyle(
                     color: cs.onSurface.withValues(alpha: 0.62),
-                    fontSize: 11,
+                    fontSize: 13,
                     height: 1.25,
                   ),
                 ),
@@ -5239,7 +5204,7 @@ class _Kpi extends StatelessWidget {
     final bodyMedium =
         Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
     final effectiveTitleStyle = bodyMedium.copyWith(
-      fontSize: 11,
+      fontSize: 13,
       color: titleColor,
       fontWeight: FontWeight.normal,
     );
@@ -5437,42 +5402,270 @@ class _PeriodReportDigestCard extends StatelessWidget {
           ],
           if (aiReview != null) ...[
             const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: cs.primary.withValues(alpha: 0.18)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Builder(
+              builder: (context) {
+                final reviewTintBg = Color.alphaBlend(
+                  cs.primary.withValues(alpha: 0.08),
+                  cs.surface,
+                );
+                final headingColor = appReadableForeground(
+                  reviewTintBg,
+                  cs.primary,
+                );
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: cs.primary.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: cs.primary.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.auto_awesome, size: 16, color: cs.primary),
-                      const SizedBox(width: 6),
-                      Text(
-                        effectiveCopy.aiReviewHeading,
-                        style: Theme.of(
-                          context,
-                        ).textTheme.labelLarge?.copyWith(color: cs.primary),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.auto_awesome,
+                            size: 16,
+                            color: headingColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            effectiveCopy.aiReviewHeading,
+                            style: Theme.of(context).textTheme.labelLarge
+                                ?.copyWith(color: headingColor),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      _AiReportReviewBody(
+                        markdown: aiReview!,
+                        headingColor: headingColor,
+                        cs: cs,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    aiReview!,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(height: 1.58),
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ],
         ],
       ),
+    );
+  }
+}
+
+class _AiReportReviewBody extends StatelessWidget {
+  final String markdown;
+  final Color headingColor;
+  final ColorScheme cs;
+
+  const _AiReportReviewBody({
+    required this.markdown,
+    required this.headingColor,
+    required this.cs,
+  });
+
+  static final RegExp _headingPattern = RegExp(r'^(#{1,6})\s+(.+)$');
+  static final RegExp _bulletPattern = RegExp(r'^\s*(?:[-*+•]\s+)(.+)$');
+  static final RegExp _numberedPattern = RegExp(
+    r'^\s*(\d+[.)])\s+(.+)$',
+  );
+  static final RegExp _quotePattern = RegExp(r'^\s*>\s*(.*)$');
+  static final RegExp _rulePattern = RegExp(r'^\s*(?:-{3,}|\*{3,}|_{3,})\s*$');
+  static final RegExp _inlinePattern = RegExp(
+    r'\*\*(.+?)\*\*|__(.+?)__|`([^`]+)`|\*([^*\s][^*]*?)\*',
+  );
+
+  static bool _hasInlineMarkers(String text) => _inlinePattern.hasMatch(text);
+
+  static String _stripInlineMarkers(String text) => text.replaceAllMapped(
+    _inlinePattern,
+    (m) => m.group(1) ?? m.group(2) ?? m.group(3) ?? m.group(4) ?? '',
+  );
+
+  Widget _buildInlineText(String raw, TextStyle baseStyle) {
+    if (!_hasInlineMarkers(raw)) {
+      return Text(raw, style: baseStyle);
+    }
+    final spans = <InlineSpan>[];
+    var cursor = 0;
+    for (final match in _inlinePattern.allMatches(raw)) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: raw.substring(cursor, match.start)));
+      }
+      final boldDouble = match.group(1) ?? match.group(2);
+      final code = match.group(3);
+      final italic = match.group(4);
+      if (boldDouble != null) {
+        spans.add(
+          TextSpan(
+            text: boldDouble,
+            style: baseStyle.copyWith(color: headingColor),
+          ),
+        );
+      } else if (code != null) {
+        spans.add(
+          TextSpan(
+            text: code,
+            style: baseStyle.copyWith(color: headingColor),
+          ),
+        );
+      } else if (italic != null) {
+        spans.add(
+          TextSpan(
+            text: italic,
+            style: baseStyle.copyWith(color: cs.onSurfaceVariant),
+          ),
+        );
+      }
+      cursor = match.end;
+    }
+    if (cursor < raw.length) {
+      spans.add(TextSpan(text: raw.substring(cursor)));
+    }
+    return Text.rich(TextSpan(style: baseStyle, children: spans));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final normalized = markdown.replaceAll('\r\n', '\n').trim();
+    if (normalized.isEmpty) return const SizedBox.shrink();
+
+    final baseStyle =
+        (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
+          fontSize: 14.5,
+          height: 1.55,
+          fontWeight: FontWeight.normal,
+          color: cs.onSurface,
+        );
+    final headingStyle = baseStyle.copyWith(
+      fontSize: 15,
+      height: 1.45,
+      fontWeight: FontWeight.normal,
+      color: headingColor,
+    );
+
+    final rawLines = normalized.split('\n');
+    final children = <Widget>[];
+    var previousWasSpacer = false;
+
+    for (final raw in rawLines) {
+      final line = raw.trimRight();
+      if (line.trim().isEmpty) {
+        if (children.isNotEmpty && !previousWasSpacer) {
+          children.add(const SizedBox(height: 6));
+          previousWasSpacer = true;
+        }
+        continue;
+      }
+
+      if (_rulePattern.hasMatch(line)) {
+        if (children.isNotEmpty && !previousWasSpacer) {
+          children.add(const SizedBox(height: 6));
+        }
+        children.add(
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: cs.outlineVariant.withValues(alpha: 0.5),
+          ),
+        );
+        children.add(const SizedBox(height: 6));
+        previousWasSpacer = true;
+        continue;
+      }
+
+      final headingMatch = _headingPattern.firstMatch(line.trimLeft());
+      if (headingMatch != null) {
+        final rawHeading = headingMatch.group(2)!.trim();
+        final cleanHeading = _stripInlineMarkers(rawHeading);
+        if (children.isNotEmpty && !previousWasSpacer) {
+          children.add(const SizedBox(height: 8));
+        }
+        children.add(Text(cleanHeading, style: headingStyle));
+        children.add(const SizedBox(height: 3));
+        previousWasSpacer = true;
+        continue;
+      }
+
+      final bulletMatch = _bulletPattern.firstMatch(line);
+      if (bulletMatch != null) {
+        final itemRaw = bulletMatch.group(1)!.trim();
+        if (children.isNotEmpty && !previousWasSpacer) {
+          children.add(const SizedBox(height: 4));
+        }
+        children.add(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('• ', style: baseStyle.copyWith(color: headingColor)),
+              Expanded(child: _buildInlineText(itemRaw, baseStyle)),
+            ],
+          ),
+        );
+        previousWasSpacer = false;
+        continue;
+      }
+
+      final numberedMatch = _numberedPattern.firstMatch(line);
+      if (numberedMatch != null) {
+        final marker = numberedMatch.group(1)!;
+        final itemRaw = numberedMatch.group(2)!.trim();
+        if (children.isNotEmpty && !previousWasSpacer) {
+          children.add(const SizedBox(height: 4));
+        }
+        children.add(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$marker ', style: baseStyle.copyWith(color: headingColor)),
+              Expanded(child: _buildInlineText(itemRaw, baseStyle)),
+            ],
+          ),
+        );
+        previousWasSpacer = false;
+        continue;
+      }
+
+      final quoteMatch = _quotePattern.firstMatch(line);
+      if (quoteMatch != null) {
+        final quoteRaw = quoteMatch.group(1)!.trim();
+        if (quoteRaw.isEmpty) continue;
+        if (children.isNotEmpty && !previousWasSpacer) {
+          children.add(const SizedBox(height: 4));
+        }
+        children.add(
+          Container(
+            padding: const EdgeInsets.only(left: 8),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color: headingColor.withValues(alpha: 0.45),
+                  width: 2,
+                ),
+              ),
+            ),
+            child: _buildInlineText(quoteRaw, baseStyle),
+          ),
+        );
+        previousWasSpacer = false;
+        continue;
+      }
+
+      if (children.isNotEmpty && !previousWasSpacer) {
+        children.add(const SizedBox(height: 4));
+      }
+      children.add(_buildInlineText(line.trim(), baseStyle));
+      previousWasSpacer = false;
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
     );
   }
 }
@@ -5528,7 +5721,7 @@ class _CrossMetricBadge extends StatelessWidget {
       child: Text(
         '$label $value',
         style: TextStyle(
-          fontSize: 11,
+          fontSize: 13,
           fontWeight: FontWeight.normal,
           color: cs.primary,
         ),
@@ -5569,7 +5762,7 @@ class _ProjectEfficiencyRow extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.normal,
                   ),
                 ),
@@ -5578,7 +5771,7 @@ class _ProjectEfficiencyRow extends StatelessWidget {
               Text(
                 effectiveCopy.itemsPerHour(item.outputPerHour),
                 style: TextStyle(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: cs.primary,
                   fontWeight: FontWeight.normal,
                 ),
@@ -5595,7 +5788,7 @@ class _ProjectEfficiencyRow extends StatelessWidget {
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 10, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
           const SizedBox(height: 5),
           ClipRRect(
@@ -5700,7 +5893,7 @@ class _ProductivityTrendCard extends StatelessWidget {
                 style:
                     (Theme.of(context).textTheme.bodyMedium ??
                             const TextStyle())
-                        .copyWith(fontSize: 13, fontWeight: FontWeight.normal),
+                        .copyWith(fontSize: 15, fontWeight: FontWeight.normal),
               ),
               const SizedBox(height: 2),
               Text(
@@ -5708,7 +5901,7 @@ class _ProductivityTrendCard extends StatelessWidget {
                 style:
                     (Theme.of(context).textTheme.bodyMedium ??
                             const TextStyle())
-                        .copyWith(fontSize: 11, color: secondaryTextColor),
+                        .copyWith(fontSize: 13, color: secondaryTextColor),
               ),
             ],
           );
@@ -5749,7 +5942,7 @@ class _ProductivityTrendCard extends StatelessWidget {
           final axisStyle =
               (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
                   .copyWith(
-                    fontSize: 10,
+                    fontSize: 12,
                     height: 1.2,
                     fontWeight: FontWeight.normal,
                     color: secondaryTextColor,
@@ -5803,10 +5996,12 @@ class _ProductivityTrendCard extends StatelessWidget {
                 Row(
                   children: [
                     if (latest != null)
-                      _TrendSummaryBadge(
-                        score: latest.score,
-                        delta: delta,
-                        copy: effectiveCopy,
+                      Flexible(
+                        child: _TrendSummaryBadge(
+                          score: latest.score,
+                          delta: delta,
+                          copy: effectiveCopy,
+                        ),
                       ),
                     const Spacer(),
                     detailIconButton,
@@ -5852,29 +6047,40 @@ class _ProductivityTrendCard extends StatelessWidget {
                       ),
               ),
               if (latest != null && best != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  effectiveCopy.trendInsights,
-                  style:
-                      (Theme.of(context).textTheme.bodyMedium ??
-                              const TextStyle())
-                          .copyWith(
-                            fontSize: 12,
-                            color: secondaryTextColor,
-                            fontWeight: FontWeight.normal,
-                          ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  _insightText(effectiveCopy),
-                  style:
-                      (Theme.of(context).textTheme.bodyMedium ??
-                              const TextStyle())
-                          .copyWith(
-                            fontSize: 11,
-                            height: 1.45,
-                            color: secondaryTextColor,
-                          ),
+                Builder(
+                  builder: (context) {
+                    final insightText = _insightText(effectiveCopy);
+                    if (insightText.isEmpty) return const SizedBox.shrink();
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: 12),
+                        Text(
+                          effectiveCopy.trendInsights,
+                          style:
+                              (Theme.of(context).textTheme.bodyMedium ??
+                                      const TextStyle())
+                                  .copyWith(
+                                    fontSize: 13,
+                                    color: secondaryTextColor,
+                                    fontWeight: FontWeight.normal,
+                                  ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          insightText,
+                          style:
+                              (Theme.of(context).textTheme.bodyMedium ??
+                                      const TextStyle())
+                                  .copyWith(
+                                    fontSize: 13,
+                                    height: 1.45,
+                                    color: secondaryTextColor,
+                                  ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -5946,7 +6152,7 @@ class _ProductivityTrendCard extends StatelessWidget {
     final effectiveAxisStyle =
         axisStyle ??
         (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(
-          fontSize: 10,
+          fontSize: 12,
           height: 1.2,
           fontWeight: FontWeight.normal,
           color: appSecondaryDescriptionColor(context),
@@ -6024,7 +6230,7 @@ class _ProductivityTrendCard extends StatelessWidget {
               for (final item in items)
                 LineTooltipItem(
                   '${points[item.x.toInt()].displayLabel(copy)}\n${copy.pointsCount(item.y.toInt())}',
-                  TextStyle(color: cs.onInverseSurface, fontSize: 11),
+                  TextStyle(color: cs.onInverseSurface, fontSize: 12),
                 ),
             ],
           ),
@@ -6087,7 +6293,7 @@ class _ProductivityTrendCard extends StatelessWidget {
   }
 
   String _insightText(StatisticsUiCopy copy) {
-    if (points.length < 2) return copy.trendInsightInsufficient;
+    if (points.length < 2) return '';
     final latest = points.last;
     final previous = points[points.length - 2];
     final best = _bestPoint;
@@ -6187,7 +6393,7 @@ class _ProductivityTrendDetailScreenState
                           (Theme.of(context).textTheme.bodyMedium ??
                                   const TextStyle())
                               .copyWith(
-                                fontSize: 11,
+                                fontSize: 13,
                                 color: secondaryTextColor,
                               ),
                     ),
@@ -6234,19 +6440,32 @@ class _ProductivityTrendDetailScreenState
                             ),
                         ],
                       ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _insightText(copy),
-                      style:
-                          (Theme.of(context).textTheme.bodyMedium ??
-                                  const TextStyle())
-                              .copyWith(
-                                fontSize: 12,
-                                height: 1.45,
-                                color: secondaryTextColor,
-                              ),
+                    Builder(
+                      builder: (context) {
+                        final insightText = _insightText(copy);
+                        if (insightText.isEmpty) {
+                          return const SizedBox(height: 12);
+                        }
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 12),
+                            Text(
+                              insightText,
+                              style:
+                                  (Theme.of(context).textTheme.bodyMedium ??
+                                          const TextStyle())
+                                      .copyWith(
+                                        fontSize: 13,
+                                        height: 1.45,
+                                        color: secondaryTextColor,
+                                      ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                        );
+                      },
                     ),
-                    const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -6350,7 +6569,7 @@ class _ProductivityTrendDetailScreenState
 
   String _insightText(StatisticsUiCopy copy) {
     final points = widget.points;
-    if (points.length < 2) return copy.trendInsightInsufficient;
+    if (points.length < 2) return '';
     final latest = points.last;
     final previous = points[points.length - 2];
     final best = _bestPoint;
@@ -6423,11 +6642,13 @@ class _TrendDetailTile extends StatelessWidget {
           final titleWidget = Text(
             '${point.displayLabel(effectiveCopy)} · ${point.dateRangeLabel(effectiveCopy)}',
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                .copyWith(fontSize: 12, fontWeight: FontWeight.normal),
+                .copyWith(fontSize: 13, fontWeight: FontWeight.normal),
           );
 
-          final trailingRow = Row(
-            mainAxisSize: MainAxisSize.min,
+          final trailingRow = Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               if (isBest)
                 AppStatusBadge(
@@ -6436,27 +6657,25 @@ class _TrendDetailTile extends StatelessWidget {
                 )
               else if (isLatest)
                 AppStatusBadge(label: effectiveCopy.current, color: cs.primary),
-              if (isBest || isLatest) const SizedBox(width: 8),
               Text(
                 effectiveCopy.pointsCount(point.score),
                 style:
                     (Theme.of(context).textTheme.bodyMedium ??
                             const TextStyle())
                         .copyWith(
-                          fontSize: 12,
+                          fontSize: 13,
                           color: scoreColor,
                           fontWeight: FontWeight.normal,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
               ),
-              const SizedBox(width: 6),
               Text(
                 deltaText,
                 style:
                     (Theme.of(context).textTheme.bodyMedium ??
                             const TextStyle())
                         .copyWith(
-                          fontSize: 11,
+                          fontSize: 13,
                           color: deltaColor,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -6553,20 +6772,21 @@ class _TrendDetailMetric extends StatelessWidget {
         color: cs.surface.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 4,
+        runSpacing: 2,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
             label,
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                .copyWith(fontSize: 10, color: secondaryTextColor),
+                .copyWith(fontSize: 12, color: secondaryTextColor),
           ),
-          const SizedBox(width: 4),
           Text(
             value,
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
                 .copyWith(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: cs.onSurface,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -6601,25 +6821,26 @@ class _TrendSummaryBadge extends StatelessWidget {
         color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
             effectiveCopy.pointsCount(score),
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
                 .copyWith(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.normal,
                   color: color,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
           ),
-          const SizedBox(width: 6),
           Text(
             label,
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
                 .copyWith(
-                  fontSize: 11,
+                  fontSize: 13,
                   color: color,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -6653,14 +6874,14 @@ class _TrendHistoryMetric extends StatelessWidget {
           Text(
             label,
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                .copyWith(fontSize: 10, color: secondaryTextColor),
+                .copyWith(fontSize: 12, color: secondaryTextColor),
           ),
           const SizedBox(height: 2),
           Text(
             value,
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
                 .copyWith(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.normal,
                   color: cs.onSurface,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -6707,31 +6928,31 @@ class _ProductivityComparisonCard extends StatelessWidget {
             fontFeatures: const [FontFeature.tabularFigures()],
           );
           final effStyle = bodyMedium.copyWith(
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.normal,
           );
           final valueStyle = bodyMedium.copyWith(
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.normal,
             fontFeatures: const [FontFeature.tabularFigures()],
           );
           final smallStyle = bodyMedium.copyWith(
-            fontSize: 10,
+            fontSize: 12,
             fontWeight: FontWeight.normal,
             fontFeatures: const [FontFeature.tabularFigures()],
           );
           final badgeStyle = bodyMedium.copyWith(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.normal,
             color: trendColor,
             fontFeatures: const [FontFeature.tabularFigures()],
           );
           final titleStyle = bodyMedium.copyWith(
-            fontSize: 13,
+            fontSize: 15,
             fontWeight: FontWeight.normal,
           );
           final subTitleStyle = bodyMedium.copyWith(
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: FontWeight.normal,
             color: appSecondaryDescriptionColor(context),
           );
@@ -7060,12 +7281,12 @@ class _ComparisonMetric extends StatelessWidget {
     final bodyMedium =
         Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
     final valueStyle = bodyMedium.copyWith(
-      fontSize: 14,
+      fontSize: 15,
       fontWeight: FontWeight.normal,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final smallStyle = bodyMedium.copyWith(
-      fontSize: 10,
+      fontSize: 12,
       fontWeight: FontWeight.normal,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
@@ -7130,7 +7351,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
         children: [
           Text(
             effectiveCopy.weeklyTimeOverview,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 13),
+            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
           ),
           const SizedBox(height: 10),
           // Headline total
@@ -7163,7 +7384,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
                   Text(
                     effectiveCopy.weeklyTotalInvested,
                     style: TextStyle(
-                      fontSize: 11,
+                      fontSize: 13,
                       color: appSecondaryDescriptionColor(context),
                     ),
                   ),
@@ -7214,7 +7435,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
                     titleStyle: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.normal,
-                      fontSize: 11,
+                      fontSize: 12,
                       fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -7223,7 +7444,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
           ),
         ),
         SizedBox(
-          width: 100,
+          width: 104,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -7245,7 +7466,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
                       Expanded(
                         child: Text(
                           copy.sourceLabel(entry.key),
-                          style: const TextStyle(fontSize: 12),
+                          style: const TextStyle(fontSize: 13),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -7285,11 +7506,11 @@ class _WeeklyTimeOverview extends StatelessWidget {
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 30,
+              reservedSize: 34,
               getTitlesWidget: (v, _) => Text(
                 v.toInt().toString(),
                 style: const TextStyle(
-                  fontSize: 9,
+                  fontSize: 11,
                   fontFeatures: [FontFeature.tabularFigures()],
                 ),
               ),
@@ -7298,7 +7519,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
           bottomTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
-              reservedSize: 22,
+              reservedSize: 26,
               interval: 1,
               getTitlesWidget: (v, _) {
                 final i = v.toInt();
@@ -7307,7 +7528,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     entries[i].key,
-                    style: const TextStyle(fontSize: 9),
+                    style: const TextStyle(fontSize: 11),
                   ),
                 );
               },

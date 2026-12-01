@@ -703,9 +703,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                           child: Text(
                             state.taskName?.trim().isNotEmpty == true
                                 ? state.taskName!
-                                : (isEn
-                                      ? 'Select or type focus task →'
-                                      : '点击选择或输入专注任务 →'),
+                                : (isEn ? 'Focus task' : '专注任务'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: tokens.bodyMutedStyle.copyWith(
@@ -818,41 +816,34 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
           const SizedBox(height: 20),
 
           // Duration Presets + Count-Up toggle
-          Tooltip(
-            message: state.isRunning
-                ? (isEn
-                      ? 'Pause timer to change duration mode'
-                      : '暂停计时后可切换时长预设')
-                : '',
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: [
-                for (final mins in _presetMinutes)
-                  _PresetDurationChip(
-                    label: isEn ? '${mins}m' : '$mins 分钟',
-                    selected: !state.isCountUp && selectedMinutes == mins,
-                    tokens: tokens,
-                    accentColor: phaseColor,
-                    enabled: !state.isRunning,
-                    onTap: () {
-                      if (state.isCountUp) {
-                        provider.setCountUpMode(false);
-                      }
-                      provider.setFocusDuration(mins * 60);
-                    },
-                  ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              for (final mins in _presetMinutes)
                 _PresetDurationChip(
-                  label: isEn ? 'Count-Up' : '正计时',
-                  selected: state.isCountUp,
+                  label: isEn ? '${mins}m' : '$mins 分钟',
+                  selected: !state.isCountUp && selectedMinutes == mins,
                   tokens: tokens,
                   accentColor: phaseColor,
                   enabled: !state.isRunning,
-                    onTap: () => provider.setCountUpMode(true),
-                  ),
-              ],
-            ),
+                  onTap: () {
+                    if (state.isCountUp) {
+                      provider.setCountUpMode(false);
+                    }
+                    provider.setFocusDuration(mins * 60);
+                  },
+                ),
+              _PresetDurationChip(
+                label: isEn ? 'Count-Up' : '正计时',
+                selected: state.isCountUp,
+                tokens: tokens,
+                accentColor: phaseColor,
+                enabled: !state.isRunning,
+                onTap: () => provider.setCountUpMode(true),
+              ),
+            ],
           ),
 
           const SizedBox(height: 24),
@@ -1530,15 +1521,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                         ),
                     ],
                   ),
-                  if (provider.ambientMixerTracks.isEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      isEn ? 'Tap tracks above to mix' : '点击音轨叠加混音',
-                      style: tokens.captionStyle.copyWith(
-                        color: tokens.textMuted,
-                      ),
-                    ),
-                  ] else
+                  if (provider.ambientMixerTracks.isNotEmpty)
                     for (final entry in provider.ambientMixerTracks.entries)
                       Padding(
                         padding: const EdgeInsets.only(top: 4),
@@ -1826,9 +1809,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
               final parsed = int.tryParse(raw);
               if (parsed == null || parsed < 10 || parsed > 720) {
                 setSt(() {
-                  errorText = isEn
-                      ? 'Enter 10–720 minutes'
-                      : '请输入 10–720 分钟';
+                  errorText = isEn ? '10–720 min' : '10–720 分钟';
                 });
                 return;
               }
@@ -1888,9 +1869,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                       final parsed = int.tryParse(raw.trim());
                       setSt(() {
                         if (parsed == null || parsed < 10 || parsed > 720) {
-                          errorText = isEn
-                              ? 'Enter 10–720 minutes'
-                              : '请输入 10–720 分钟';
+                          errorText = isEn ? '10–720 min' : '10–720 分钟';
                         } else {
                           selected = parsed;
                           errorText = null;

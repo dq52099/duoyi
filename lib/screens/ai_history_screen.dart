@@ -9,8 +9,11 @@ import 'package:provider/provider.dart';
 import '../services/ai_service.dart';
 import '../widgets/empty_state.dart';
 import '../core/design_tokens.dart';
+import '../core/desktop_tokens.dart';
+import '../core/weekly_review_summary.dart';
 import '../widgets/surface_components.dart';
 import '../widgets/controller_dialog.dart';
+import '../widgets/weekly_review_body.dart';
 import 'package:duoyi/desktop_web/desktop_embedded_scope.dart';
 
 import '../widgets/brand_background.dart'
@@ -353,7 +356,9 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
       body: items.isEmpty
           ? EmptyState(
               icon: Icons.auto_awesome,
-              message: I18n.tr('ai_history.empty'),
+              message: I18n.current == AppLocale.en
+                  ? 'No AI reviews yet'
+                  : '暂无 AI 回顾',
             )
           : ListView.separated(
               padding: const EdgeInsets.all(12),
@@ -363,129 +368,179 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                 final e = items[i];
                 final theme = Theme.of(context);
                 final cs = theme.colorScheme;
+                final isEn = I18n.current == AppLocale.en;
                 final createdAt = I18nDateFormat.fullDateTime(
                   e.createdAt,
                   pattern: datePattern,
                 );
                 final expanded = _expandedReviewIds.contains(e.id);
-                return AppSurfaceCard(
-                  padding: const EdgeInsets.all(14),
-                  child: Padding(
-                    padding: EdgeInsets.zero,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.auto_awesome,
-                              size: 18,
-                              color: cs.primary,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                createdAt,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: cs.onSurface.withValues(alpha: 0.68),
-                                  fontWeight: FontWeight.normal,
+                final cardFill = surfaceStyle?.cardFillColor;
+                final cardBg = cardFill != null
+                    ? Color.alphaBlend(cardFill, routeBackground)
+                    : cs.surface;
+                final dateFg = appReadableForeground(
+                  cardBg,
+                  cs.onSurface.withValues(alpha: 0.74),
+                );
+                final (kindLabel, kindColor) = _reviewKindMeta(
+                  e,
+                  cs,
+                  isEn: isEn,
+                );
+                final weeklyStats =
+                    e.weeklyStats ?? WeeklyReviewStats.fromLegacy(e.summary);
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: DesktopTokens.secondaryMaxContentWidth,
+                    ),
+                    child: AppSurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Icon(
+                                  Icons.auto_awesome,
+                                  size: 18,
+                                  color: cs.primary,
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              key: ValueKey('ai_history_toggle_${e.id}'),
-                              tooltip: I18n.tr(
-                                expanded
-                                    ? 'mine.ai.collapse'
-                                    : 'mine.ai.expand',
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    top: 12,
+                                    bottom: 4,
+                                  ),
+                                  child: Text(
+                                    createdAt,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontSize: 13,
+                                      height: 1.35,
+                                      color: dateFg,
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                ),
                               ),
-                              visualDensity: VisualDensity.standard,
-                              constraints: const BoxConstraints(
-                                minWidth: 44,
-                                minHeight: 44,
-                              ),
-                              iconSize: 18,
-                              onPressed: () {
-                                if (!_isCurrent(ai, origin)) return;
-                                setState(() {
-                                  if (expanded) {
-                                    _expandedReviewIds.remove(e.id);
-                                  } else {
-                                    _expandedReviewIds.add(e.id);
-                                  }
-                                });
-                              },
-                              icon: Icon(
-                                expanded
-                                    ? Icons.keyboard_arrow_up
-                                    : Icons.keyboard_arrow_down,
-                              ),
-                            ),
-                            Builder(
-                              builder: (buttonContext) => IconButton(
-                                key: ValueKey('ai_history_menu_${e.id}'),
-                                iconSize: 18,
+                              IconButton(
+                                key: ValueKey('ai_history_toggle_${e.id}'),
+                                tooltip: I18n.tr(
+                                  expanded
+                                      ? 'mine.ai.collapse'
+                                      : 'mine.ai.expand',
+                                ),
                                 visualDensity: VisualDensity.standard,
                                 constraints: const BoxConstraints(
                                   minWidth: 44,
                                   minHeight: 44,
                                 ),
-                                tooltip: MaterialLocalizations.of(
-                                  context,
-                                ).showMenuTooltip,
-                                icon: const Icon(Icons.more_vert),
-                                onPressed: () => _showEntryMenu(
-                                  buttonContext,
-                                  ai,
-                                  e,
-                                  origin,
+                                iconSize: 18,
+                                onPressed: () {
+                                  if (!_isCurrent(ai, origin)) return;
+                                  setState(() {
+                                    if (expanded) {
+                                      _expandedReviewIds.remove(e.id);
+                                    } else {
+                                      _expandedReviewIds.add(e.id);
+                                    }
+                                  });
+                                },
+                                icon: Icon(
+                                  expanded
+                                      ? Icons.keyboard_arrow_up
+                                      : Icons.keyboard_arrow_down,
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                        if (e.model.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          AppStatusBadge(
-                            label: e.model,
-                            color: cs.primary,
-                            icon: Icons.memory_outlined,
-                            maxWidth: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
+                              Builder(
+                                builder: (buttonContext) => IconButton(
+                                  key: ValueKey('ai_history_menu_${e.id}'),
+                                  iconSize: 18,
+                                  visualDensity: VisualDensity.standard,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                  ),
+                                  tooltip: MaterialLocalizations.of(
+                                    context,
+                                  ).showMenuTooltip,
+                                  icon: const Icon(Icons.more_vert),
+                                  onPressed: () => _showEntryMenu(
+                                    buttonContext,
+                                    ai,
+                                    e,
+                                    origin,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              AppStatusBadge(
+                                label: kindLabel,
+                                color: kindColor,
+                                maxWidth: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                              ),
+                              if (e.model.isNotEmpty)
+                                AppStatusBadge(
+                                  label: e.model,
+                                  color: cs.primary,
+                                  icon: Icons.memory_outlined,
+                                  maxWidth: double.infinity,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          WeeklyReviewStatsStrip(
+                            stats: weeklyStats,
+                            fallbackSummary: e.displaySummary,
+                          ),
+                          ClipRect(
+                            key: ValueKey('ai_history_content_${e.id}'),
+                            child: AnimatedSize(
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              child: expanded
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(top: 10),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Divider(
+                                            height: 1,
+                                            thickness: 0.45,
+                                            color: cs.outlineVariant.withValues(
+                                              alpha: 0.25,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          WeeklyReviewBody(content: e.content),
+                                        ],
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
                             ),
                           ),
                         ],
-                        const SizedBox(height: 6),
-                        Text(
-                          e.displaySummary,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: cs.onSurface.withValues(alpha: 0.68),
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                        ClipRect(
-                          key: ValueKey('ai_history_content_${e.id}'),
-                          child: AnimatedSize(
-                            duration: const Duration(milliseconds: 180),
-                            curve: Curves.easeOutCubic,
-                            child: expanded
-                                ? Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Text(
-                                      e.content,
-                                      style: theme.textTheme.bodyMedium
-                                          ?.copyWith(
-                                            color: cs.onSurface,
-                                            height: 1.62,
-                                          ),
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 );
@@ -509,4 +564,26 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
       child: BrandBackground(child: scaffold),
     );
   }
+}
+
+(String, Color) _reviewKindMeta(
+  AiReviewEntry entry,
+  ColorScheme cs, {
+  required bool isEn,
+}) {
+  if (entry.kind == AiService.weeklyReviewKind ||
+      entry.weeklyStats != null ||
+      WeeklyReviewStats.fromLegacy(entry.summary) != null ||
+      RegExp(r'^(本周|上周|this week|last week)').hasMatch(entry.summary)) {
+    return (isEn ? 'Weekly review' : '周回顾', cs.secondary);
+  }
+  if (entry.summary.startsWith('统计报告 AI 解读：') ||
+      entry.summary.startsWith('Report AI review:')) {
+    return (isEn ? 'Report review' : '统计解读', cs.tertiary);
+  }
+  if (entry.summary.startsWith('日记深度复盘：') ||
+      entry.summary.startsWith('Diary deep review:')) {
+    return (isEn ? 'Diary review' : '日记复盘', cs.tertiary);
+  }
+  return (isEn ? 'AI review' : 'AI 回顾', cs.secondary);
 }

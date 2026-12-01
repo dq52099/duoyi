@@ -12,7 +12,6 @@ void main() {
       'diary.empty.message',
       'diary.stats.tooltip',
       'diary.summary.title',
-      'diary.summary.subtitle',
       'diary.summary.total',
       'diary.summary.this_month',
       'diary.summary.streak',
