@@ -2606,7 +2606,7 @@ void main() async {
     }
     return initialStartup
         ? const Duration(seconds: 120)
-        : const Duration(seconds: 28);
+        : const Duration(milliseconds: 2500);
   }
 
   var lastAuthReminderIdentity = currentAuthReminderIdentity();
@@ -3280,7 +3280,7 @@ void main() async {
         ChangeNotifierProvider.value(value: pomodoroProvider),
         ChangeNotifierProvider.value(value: themeProvider),
         ChangeNotifierProvider.value(value: cloudSyncProvider),
-        // 云同步状态只读展示层：状态卡仅消费状态，无手动触发入口。
+        // 云同步状态展示层：状态卡消费只读状态，并在登录后提供 1 键手动同步入口。
         ChangeNotifierProvider.value(
           value: SyncStatusController(source: cloudSyncProvider),
         ),

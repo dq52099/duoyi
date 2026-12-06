@@ -264,7 +264,18 @@ void main() {
     expect(adminScreen, contains('width: 54'));
     expect(adminScreen, contains('maxWidth: 300'));
     expect(adminScreen, contains('maxWidth: 300'));
-    expect(adminScreen, contains('fromLTRB(10, 4, 10, 4)'));
+    expect(
+      adminScreen,
+      contains(
+        'final compactHeight = MediaQuery.sizeOf(context).height < 640;',
+      ),
+    );
+    expect(
+      RegExp(
+        r'EdgeInsets\.fromLTRB\(\s*10,\s*compactHeight \? 2 : 4,\s*10,\s*compactHeight \? 2 : 4,?\s*\)',
+      ).hasMatch(adminScreen),
+      isTrue,
+    );
     expect(
       adminScreen,
       contains(

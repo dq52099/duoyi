@@ -12,6 +12,7 @@ import '../providers/theme_provider.dart';
 import '../providers/anniversary_provider.dart';
 import '../providers/course_provider.dart';
 import '../providers/diary_provider.dart';
+import '../providers/habit_provider.dart';
 import '../providers/time_audit_provider.dart';
 import '../providers/todo_provider.dart';
 import '../core/completion_visibility_policy.dart';
@@ -22,6 +23,7 @@ import '../core/i18n.dart';
 import '../core/i18n_date_format.dart';
 import '../core/main_ui_copy.dart';
 import '../models/diary_entry.dart';
+import '../models/habit.dart';
 import '../models/todo.dart';
 import '../core/calendar_agenda_ui_copy.dart';
 import '../core/lunar_calendar.dart';
@@ -81,6 +83,10 @@ class CalendarDayAgenda extends StatelessWidget {
   final bool scrollable;
   final int? previewLimit;
   final bool? hasActiveFilters;
+  final Key? headerKey;
+  final bool compactEmptyDiary;
+  final double bottomPadding;
+  final VoidCallback? onQuickAdd;
 
   const CalendarDayAgenda({
     super.key,
@@ -93,6 +99,10 @@ class CalendarDayAgenda extends StatelessWidget {
     this.scrollable = true,
     this.previewLimit,
     this.hasActiveFilters,
+    this.headerKey,
+    this.compactEmptyDiary = false,
+    this.bottomPadding = 24,
+    this.onQuickAdd,
   });
 
   @override
@@ -106,6 +116,7 @@ class CalendarDayAgenda extends StatelessWidget {
     final showLunar = context.select<PreferencesProvider?, bool>(
       (p) => p?.showLunar ?? true,
     );
+    context.select<HabitProvider?, int?>((p) => p?.revision);
     final anniversaries = context.watch<AnniversaryProvider>();
     final courses = context.watch<CourseProvider>();
     final diary = context.watch<DiaryProvider>();
@@ -116,7 +127,7 @@ class CalendarDayAgenda extends StatelessWidget {
       workspaceId: workspaceId,
     );
     final todoById = {
-      for (final todo in context.read<TodoProvider>().todos) todo.id: todo,
+      for (final todo in context.watch<TodoProvider>().todos) todo.id: todo,
     };
     final visibleEvents = previewLimit == null
         ? events
@@ -149,8 +160,9 @@ class CalendarDayAgenda extends StatelessWidget {
     final isFilterActive =
         hasActiveFilters ?? (activeTypes != null || projectKey != null);
 
+    final cs = Theme.of(context).colorScheme;
     final children = [
-      // 农历 / 节日 / 节气 / 放假 / 周数星座头
+      // 农历 / 节日 / 节气 / 放假 / 周数星座头（统一单行简洁栏）
       _dayHeader(
         context,
         lunar,
@@ -158,10 +170,15 @@ class CalendarDayAgenda extends StatelessWidget {
         solarFes,
         lunarFes,
         showLunar: showLunar,
+        showCompactDiaryAction: compactEmptyDiary && todayDiary == null,
       ),
 
-      // 日记按钮
-      _DiaryQuickEntry(date: date, entry: todayDiary),
+      // 已有日记时展开为紧凑预览行；未设置 compactEmptyDiary 时保留独立入口卡片
+      if (!compactEmptyDiary || todayDiary != null)
+        Padding(
+          padding: EdgeInsets.only(top: compactEmptyDiary ? 10 : 0),
+          child: _DiaryQuickEntry(date: date, entry: todayDiary),
+        ),
 
       if (hitAnniversaries.isNotEmpty) ...[
         const SizedBox(height: 8),
@@ -209,7 +226,7 @@ class CalendarDayAgenda extends StatelessWidget {
                         '${CalendarAgendaUiCopy.coursePeriod(c.startSection, c.endSection)}${c.location.isNotEmpty ? ' · ${c.location}' : ''}${c.teacher.isNotEmpty ? ' · ${c.teacher}' : ''}',
                         style: TextStyle(
                           fontSize: 11,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          color: cs.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -244,7 +261,7 @@ class CalendarDayAgenda extends StatelessWidget {
 
       if (events.isEmpty && hitAnniversaries.isEmpty && todayCourses.isEmpty)
         Padding(
-          padding: const EdgeInsets.all(32),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -253,12 +270,12 @@ class CalendarDayAgenda extends StatelessWidget {
                   isFilterActive
                       ? Icons.filter_alt_off_outlined
                       : Icons.event_available_outlined,
-                  size: 44,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.outlineVariant.withValues(alpha: 0.6),
+                  size: 38,
+                  color: isFilterActive
+                      ? cs.onSurfaceVariant.withValues(alpha: 0.48)
+                      : cs.primary.withValues(alpha: 0.42),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Text(
                   isFilterActive
                       ? MainUiCopy.calendarNoEventsDayFilter
@@ -267,16 +284,37 @@ class CalendarDayAgenda extends StatelessWidget {
                             : s.calendarEmpty),
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontSize: 15,
+                    color: cs.onSurface,
+                    fontSize: 14.5,
                     fontWeight: FontWeight.normal,
                   ),
                 ),
+                if (onQuickAdd != null && !isFilterActive) ...[
+                  const SizedBox(height: 12),
+                  FilledButton.tonalIcon(
+                    onPressed: onQuickAdd,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 36),
+                      textStyle: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(
+                      I18n.current == AppLocale.en ? 'Add schedule' : '添加安排',
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
         ),
-      const SizedBox(height: 24),
+      if (!scrollable) const SizedBox(height: 12),
     ];
 
     if (!scrollable) {
@@ -294,7 +332,12 @@ class CalendarDayAgenda extends StatelessWidget {
       child: ListView(
         key: const ValueKey('calendar_day_agenda_scroll_view'),
         primary: false,
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          0,
+          horizontalPadding,
+          bottomPadding,
+        ),
         children: children,
       ),
     );
@@ -307,20 +350,22 @@ class CalendarDayAgenda extends StatelessWidget {
     String? solarFes,
     String? lunarFes, {
     bool showLunar = true,
+    bool showCompactDiaryAction = false,
   }) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final headerSurface = Color.alphaBlend(
-      cs.primary.withValues(alpha: 0.06),
-      Color.alphaBlend(
-        surfaceStyle?.cardFillColor ?? cs.surface,
-        theme.scaffoldBackgroundColor,
-      ),
+      surfaceStyle?.cardFillColor ?? cs.surface,
+      theme.scaffoldBackgroundColor,
     );
-    final headerForeground = surfaceStyle == null
-        ? cs.primary
-        : appReadableForeground(headerSurface, cs.primary);
+    final lunarForeground = appReadableForeground(headerSurface, cs.onSurface);
+    final metaForeground = appReadableForeground(
+      headerSurface,
+      cs.onSurfaceVariant,
+    );
+    final actionForeground = appReadableForeground(headerSurface, cs.primary);
     final isHoliday = HolidayCalendar.isHoliday(date);
     final isMakeup = HolidayCalendar.isWorkMakeupDay(date);
     final holidayName = isHoliday ? HolidayCalendar.holidayName(date) : null;
@@ -332,161 +377,208 @@ class CalendarDayAgenda extends StatelessWidget {
     final weekConstellationText = xingZuo.isEmpty
         ? AlmanacUiCopy.isoWeekBadge(isoWeek)
         : '${AlmanacUiCopy.isoWeekBadge(isoWeek)} · $xingZuo';
-    return Container(
-      margin: const EdgeInsets.only(top: 8, bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: cs.primary.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Icon(Icons.wb_sunny_outlined, size: 16, color: cs.primary),
+    final metaChildren = <Widget>[
+      if (showLunar)
+        Text(
+          '${I18n.tr('calendar.chinese_lunar_calendar')} ${AlmanacLocaleFormat.formatLunarDate(lunar)}',
+          style: TextStyle(
+            fontSize: 13,
+            color: lunarForeground,
+            fontWeight: FontWeight.normal,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 5,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (showLunar)
+        ),
+      Text(
+        showLunar ? '· $weekConstellationText' : weekConstellationText,
+        style: TextStyle(
+          fontSize: 12,
+          color: metaForeground,
+          fontWeight: FontWeight.normal,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      if (isHoliday)
+        _dayBadge(
+          holidayName != null && holidayName.isNotEmpty
+              ? '${AlmanacUiCopy.holidayTag} · $holidayName'
+              : AlmanacUiCopy.holidayBadge,
+          isDark ? const Color(0xFF4DB6AC) : const Color(0xFF00796B),
+          (isDark ? const Color(0xFF4DB6AC) : const Color(0xFF00796B))
+              .withValues(alpha: 0.10),
+          surface: headerSurface,
+        ),
+      if (isMakeup)
+        _dayBadge(
+          AlmanacUiCopy.makeupWorkdayBadge,
+          isDark ? const Color(0xFFB39DDB) : const Color(0xFF5E35B1),
+          (isDark ? const Color(0xFFB39DDB) : const Color(0xFF5E35B1))
+              .withValues(alpha: 0.10),
+          surface: headerSurface,
+        ),
+      if (term != null)
+        _dayBadge(
+          AlmanacLocaleFormat.formatSolarTerm(term)!,
+          isDark ? DesignTokens.todoCompletedDark : DesignTokens.defaultSuccess,
+          (isDark ? DesignTokens.todoCompletedDark : DesignTokens.defaultSuccess)
+              .withValues(alpha: 0.10),
+          surface: headerSurface,
+        ),
+      if (solarFes != null)
+        _dayBadge(
+          AlmanacLocaleFormat.formatFestival(solarFes)!,
+          isDark ? DesignTokens.todoOverdueDark : DesignTokens.defaultError,
+          (isDark ? DesignTokens.todoOverdueDark : DesignTokens.defaultError)
+              .withValues(alpha: 0.10),
+          surface: headerSurface,
+        ),
+      if (lunarFes != null)
+        _dayBadge(
+          AlmanacLocaleFormat.formatFestival(lunarFes)!,
+          isDark ? DesignTokens.todoDueSoonDark : DesignTokens.todoDueSoon,
+          (isDark ? DesignTokens.todoDueSoonDark : DesignTokens.todoDueSoon)
+              .withValues(alpha: 0.10),
+          surface: headerSurface,
+        ),
+    ];
+
+    final actionsRow = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showCompactDiaryAction) ...[
+          Semantics(
+            button: true,
+            label: I18n.tr('diary.write'),
+            child: InkWell(
+              key: const ValueKey('agenda_compact_write_diary_button'),
+              borderRadius: BorderRadius.circular(999),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => DiaryEditScreen(entry: null, initialDate: date),
+                ),
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: Color.alphaBlend(
+                    cs.surfaceContainerHighest.withValues(
+                      alpha: isDark ? 0.36 : 0.52,
+                    ),
+                    headerSurface,
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.edit_note_rounded,
+                      size: 14,
+                      color: actionForeground,
+                    ),
+                    const SizedBox(width: 3),
+                    Text(
+                      I18n.current == AppLocale.en
+                          ? 'Diary'
+                          : I18n.tr('diary.write'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: actionForeground,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        Semantics(
+          button: true,
+          label: AlmanacUiCopy.openAlmanacLabel,
+          child: InkWell(
+            key: const ValueKey('agenda_open_almanac_chip'),
+            borderRadius: BorderRadius.circular(8),
+            onTap: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BrandRouteSurface(
+                    child: AlmanacScreen(initialDate: date),
+                  ),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
                   Text(
-                    '${I18n.tr('calendar.chinese_lunar_calendar')} ${AlmanacLocaleFormat.formatLunarDate(lunar)}',
+                    AlmanacUiCopy.openAlmanacLabel,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
-                      color: headerForeground,
+                      fontSize: 12,
+                      color: actionForeground,
                       fontWeight: FontWeight.normal,
                     ),
                   ),
-                if (isHoliday)
-                  _dayBadge(
-                    holidayName != null && holidayName.isNotEmpty
-                        ? '${AlmanacUiCopy.holidayTag} · $holidayName'
-                        : AlmanacUiCopy.holidayBadge,
-                    cs.brightness == Brightness.dark
-                        ? const Color(0xFF4DB6AC)
-                        : const Color(0xFF00796B),
-                    (cs.brightness == Brightness.dark
-                            ? const Color(0xFF4DB6AC)
-                            : const Color(0xFF00796B))
-                        .withValues(alpha: 0.12),
-                    surface: surfaceStyle == null ? null : headerSurface,
+                  const SizedBox(width: 1),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 15,
+                    color: actionForeground,
                   ),
-                if (isMakeup)
-                  _dayBadge(
-                    AlmanacUiCopy.makeupWorkdayBadge,
-                    cs.brightness == Brightness.dark
-                        ? const Color(0xFFB39DDB)
-                        : const Color(0xFF5E35B1),
-                    (cs.brightness == Brightness.dark
-                            ? const Color(0xFFB39DDB)
-                            : const Color(0xFF5E35B1))
-                        .withValues(alpha: 0.12),
-                    surface: surfaceStyle == null ? null : headerSurface,
-                  ),
-                if (term != null)
-                  _dayBadge(
-                    AlmanacLocaleFormat.formatSolarTerm(term)!,
-                    cs.brightness == Brightness.dark
-                        ? DesignTokens.todoCompletedDark
-                        : DesignTokens.defaultSuccess,
-                    (cs.brightness == Brightness.dark
-                            ? DesignTokens.todoCompletedDark
-                            : DesignTokens.defaultSuccess)
-                        .withValues(alpha: 0.12),
-                    surface: surfaceStyle == null ? null : headerSurface,
-                  ),
-                if (solarFes != null)
-                  _dayBadge(
-                    AlmanacLocaleFormat.formatFestival(solarFes)!,
-                    cs.brightness == Brightness.dark
-                        ? DesignTokens.todoOverdueDark
-                        : DesignTokens.defaultError,
-                    (cs.brightness == Brightness.dark
-                            ? DesignTokens.todoOverdueDark
-                            : DesignTokens.defaultError)
-                        .withValues(alpha: 0.12),
-                    surface: surfaceStyle == null ? null : headerSurface,
-                  ),
-                if (lunarFes != null)
-                  _dayBadge(
-                    AlmanacLocaleFormat.formatFestival(lunarFes)!,
-                    cs.brightness == Brightness.dark
-                        ? DesignTokens.todoDueSoonDark
-                        : DesignTokens.todoDueSoon,
-                    (cs.brightness == Brightness.dark
-                            ? DesignTokens.todoDueSoonDark
-                            : DesignTokens.todoDueSoon)
-                        .withValues(alpha: 0.12),
-                    surface: surfaceStyle == null ? null : headerSurface,
-                  ),
-                _dayBadge(
-                  weekConstellationText,
-                  cs.primary,
-                  cs.primary.withValues(alpha: 0.09),
-                  surface: surfaceStyle == null ? null : headerSurface,
-                ),
-                Semantics(
-                  button: true,
-                  label: AlmanacUiCopy.openAlmanacLabel,
-                  child: InkWell(
-                    key: const ValueKey('agenda_open_almanac_chip'),
-                    borderRadius: BorderRadius.circular(999),
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => BrandRouteSurface(
-                            child: AlmanacScreen(initialDate: date),
-                          ),
-                        ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: cs.primary.withValues(alpha: 0.25),
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Text(
-                              AlmanacUiCopy.openAlmanacLabel,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: headerForeground,
-                                fontWeight: FontWeight.normal,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 2),
-                          Icon(
-                            Icons.chevron_right_rounded,
-                            size: 13,
-                            color: headerForeground,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        ],
+        ),
+      ],
+    );
+
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return Container(
+      key: headerKey,
+      padding: const EdgeInsets.fromLTRB(6, 11, 4, 10),
+      margin: const EdgeInsets.only(bottom: 4),
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: 0.14),
+            width: 0.5,
+          ),
+        ),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (textScale <= 1.2 && constraints.maxWidth >= 300) {
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 5,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: metaChildren,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                actionsRow,
+              ],
+            );
+          }
+          return SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 5,
+              children: [...metaChildren, actionsRow],
+            ),
+          );
+        },
       ),
     );
   }
@@ -506,7 +598,14 @@ class CalendarDayAgenda extends StatelessWidget {
         color: backgroundColor,
         borderRadius: BorderRadius.circular(4),
       ),
-      child: Text(text, style: TextStyle(fontSize: 11, color: foreground)),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          color: foreground,
+          fontWeight: FontWeight.normal,
+        ),
+      ),
     );
   }
 
@@ -531,7 +630,7 @@ class CalendarDayAgenda extends StatelessWidget {
   ) {
     final theme = Theme.of(context);
     final connectorColor = theme.colorScheme.outlineVariant.withValues(
-      alpha: theme.brightness == Brightness.dark ? 0.28 : 0.45,
+      alpha: theme.brightness == Brightness.dark ? 0.24 : 0.35,
     );
     return List.generate(events.length, (index) {
       final e = events[index];
@@ -542,25 +641,32 @@ class CalendarDayAgenda extends StatelessWidget {
           children: [
             if (!isLast)
               Positioned(
-                left: 11,
-                top: 24,
+                left: 7.5,
+                top: 22,
                 bottom: 0,
-                width: 2,
+                width: 1,
                 child: ColoredBox(color: connectorColor),
               ),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: e.color.withValues(alpha: 0.1),
-                    shape: BoxShape.circle,
+                SizedBox(
+                  width: 16,
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 15),
+                    child: Center(
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: visual.color.withValues(alpha: 0.85),
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
                   ),
-                  child: Icon(visual.icon, color: visual.color, size: 14),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -792,7 +898,7 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
     }
 
     final baseWidth = 16.0 +
-        19.0 +
+        32.0 +
         (event.time != null ? (6.0 + timeWidth) : 0.0) +
         (event.hasConflict ? 18.0 : 0.0) +
         badgeWidth +
@@ -1170,6 +1276,144 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
       (widget.event.type == CalendarEventType.todo ||
           widget.event.type == CalendarEventType.timeEntry);
 
+  bool _isTodoCompletedLive(CalendarEvent e) {
+    if (e.type == CalendarEventType.todo && e.sourceId != null) {
+      return widget.todoById[e.sourceId]?.isCompleted ?? e.isCompleted;
+    }
+    return e.isCompleted;
+  }
+
+  HabitProvider? _maybeHabitProvider(BuildContext context) {
+    try {
+      return Provider.of<HabitProvider?>(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Habit? _findHabit(HabitProvider? provider, String? habitId) {
+    if (provider == null || habitId == null) return null;
+    for (final item in provider.habits) {
+      if (item.id == habitId) return item;
+    }
+    return null;
+  }
+
+  bool _isHabitCompletedLive(BuildContext context, CalendarEvent e) {
+    if (e.type != CalendarEventType.habit || e.sourceId == null) {
+      return e.isCompleted;
+    }
+    final habit = _findHabit(_maybeHabitProvider(context), e.sourceId);
+    if (habit != null) {
+      return habit.isCompletedForDate(e.date);
+    }
+    return e.isCompleted;
+  }
+
+  Future<void> _toggleTodoCompletion(BuildContext context, String todoId) async {
+    try {
+      await context.read<TodoProvider>().toggleTodo(todoId);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleHabitCompletion(
+    BuildContext context,
+    CalendarEvent e,
+  ) async {
+    final habitId = e.sourceId;
+    if (habitId == null) return;
+    final provider = _maybeHabitProvider(context);
+    if (provider == null) return;
+    final habit = _findHabit(provider, habitId);
+    final completed = habit?.isCompletedForDate(e.date) ?? e.isCompleted;
+    try {
+      if (completed) {
+        await provider.decrementHabitForDate(habitId, e.date);
+      } else {
+        await provider.incrementHabitForDate(habitId, e.date);
+      }
+    } catch (_) {}
+  }
+
+  Widget _buildLeadingIndicatorOrToggle(
+    BuildContext context,
+    CalendarEvent e, {
+    required String title,
+    required TodoVisualState visual,
+    required _CalendarTodoVisual eventVisual,
+    required bool compact,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final isTodoCompleted = visual == TodoVisualState.completed;
+    final isOverdue = visual == TodoVisualState.overdue;
+    final statusColor = isTodoCompleted
+        ? cs.tertiary
+        : isOverdue
+        ? cs.error
+        : null;
+    if (e.type == CalendarEventType.todo && e.sourceId != null) {
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _toggleTodoCompletion(context, e.sourceId!),
+        child: Semantics(
+          button: true,
+          toggled: isTodoCompleted,
+          label: title,
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: Icon(
+              isTodoCompleted
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: compact ? 15 : 17,
+              color: statusColor ?? eventVisual.color,
+            ),
+          ),
+        ),
+      );
+    }
+    if (e.type == CalendarEventType.habit &&
+        e.sourceId != null &&
+        _maybeHabitProvider(context) != null) {
+      final habitCompleted = _isHabitCompletedLive(context, e);
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _toggleHabitCompletion(context, e),
+        child: Semantics(
+          button: true,
+          toggled: habitCompleted,
+          label: title,
+          child: Padding(
+            padding: const EdgeInsets.all(2),
+            child: Icon(
+              habitCompleted
+                  ? Icons.check_circle_rounded
+                  : Icons.radio_button_unchecked_rounded,
+              size: compact ? 15 : 17,
+              color: habitCompleted ? cs.tertiary : eventVisual.color,
+            ),
+          ),
+        ),
+      );
+    }
+    return Tooltip(
+      message: isTodoCompleted
+          ? MainUiCopy.calendarStatusCompleted
+          : isOverdue
+          ? MainUiCopy.calendarStatusOverdue
+          : e.type.label,
+      child: Icon(
+        isTodoCompleted
+            ? Icons.check_circle_outline
+            : isOverdue
+            ? Icons.schedule
+            : eventVisual.icon,
+        size: compact ? 14 : 16,
+        color: statusColor ?? eventVisual.color,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final e = widget.event;
@@ -1186,7 +1430,10 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
         (widget.timelineHeight != null &&
             widget.timelineHeight! - 20.9 < regularHeight);
     final cs = Theme.of(context).colorScheme;
-    final visual = _eventVisualState(e);
+    final visual = _eventVisualState(
+      e,
+      isCompletedOverride: _isTodoCompletedLive(e),
+    );
     final isCompleted = visual == TodoVisualState.completed;
     final isOverdue = visual == TodoVisualState.overdue;
     final statusColor = isCompleted
@@ -1210,7 +1457,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
             : null,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: statusColor?.withValues(alpha: 0.07),
+            color: statusColor?.withValues(alpha: 0.03),
             borderRadius: radius,
           ),
           child: Padding(
@@ -1237,7 +1484,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
           color: statusColor == null
               ? cs.surface
               : Color.alphaBlend(
-                  statusColor.withValues(alpha: 0.07),
+                  statusColor.withValues(alpha: 0.035),
                   cs.surface,
                 ),
           borderRadius: radius,
@@ -1280,33 +1527,40 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
     CalendarEvent e, {
     required String title,
   }) {
-    final visual = _eventVisualState(e);
+    final visual = _eventVisualState(
+      e,
+      isCompletedOverride: _isTodoCompletedLive(e),
+    );
     final eventVisual = _calendarEventVisual(e, widget.todoById);
     final cs = Theme.of(context).colorScheme;
     final isCompleted = visual == TodoVisualState.completed;
     final isOverdue = visual == TodoVisualState.overdue;
-    final statusColor = isCompleted
+    final habitCompleted =
+        e.type == CalendarEventType.habit && _isHabitCompletedLive(context, e);
+    final showStrike = isCompleted || habitCompleted;
+    final accentColor = isCompleted
         ? cs.tertiary
         : isOverdue
         ? cs.error
-        : null;
+        : eventVisual.color;
     return Row(
       children: [
-        Tooltip(
-          message: isCompleted
-              ? MainUiCopy.calendarStatusCompleted
-              : isOverdue
-              ? MainUiCopy.calendarStatusOverdue
-              : e.type.label,
-          child: Icon(
-            isCompleted
-                ? Icons.check_circle_outline
-                : isOverdue
-                ? Icons.schedule
-                : eventVisual.icon,
-            size: 14,
-            color: statusColor ?? eventVisual.color,
+        Container(
+          width: 3,
+          height: 14,
+          decoration: BoxDecoration(
+            color: accentColor.withValues(alpha: showStrike ? 0.55 : 0.88),
+            borderRadius: BorderRadius.circular(999),
           ),
+        ),
+        const SizedBox(width: 5),
+        _buildLeadingIndicatorOrToggle(
+          context,
+          e,
+          title: title,
+          visual: visual,
+          eventVisual: eventVisual,
+          compact: true,
         ),
         const SizedBox(width: 5),
         Expanded(
@@ -1318,7 +1572,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.normal,
-              color: isCompleted
+              color: showStrike
                   ? cs.onSurfaceVariant
                   : isOverdue
                   ? _readableStateForeground(
@@ -1326,7 +1580,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
                       isDark: cs.brightness == Brightness.dark,
                     )
                   : null,
-              decoration: isCompleted ? TextDecoration.lineThrough : null,
+              decoration: showStrike ? TextDecoration.lineThrough : null,
             ),
           ),
         ),
@@ -1366,7 +1620,10 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
     required String? subtitle,
     required bool limitedHeight,
   }) {
-    final visual = _eventVisualState(e);
+    final visual = _eventVisualState(
+      e,
+      isCompletedOverride: _isTodoCompletedLive(e),
+    );
     final eventVisual = _calendarEventVisual(e, widget.todoById);
     final cs = Theme.of(context).colorScheme;
     final isCompleted = visual == TodoVisualState.completed;
@@ -1376,17 +1633,37 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
         : isOverdue
         ? cs.error
         : null;
+    final habitCompleted =
+        e.type == CalendarEventType.habit && _isHabitCompletedLive(context, e);
+    final showStrike = isCompleted || habitCompleted;
+    final accentColor = statusColor ?? eventVisual.color;
     final stackStatus = !limitedHeight && appSurfaceStyleOf(context) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
+            Container(
+              width: 3,
+              height: 18,
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: showStrike ? 0.55 : 0.88),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            const SizedBox(width: 8),
             if (_canDrag) ...[
               Icon(Icons.drag_indicator, size: 16, color: cs.onSurfaceVariant),
               const SizedBox(width: 4),
             ],
-            Icon(eventVisual.icon, size: 16, color: eventVisual.color),
+            _buildLeadingIndicatorOrToggle(
+              context,
+              e,
+              title: title,
+              visual: visual,
+              eventVisual: eventVisual,
+              compact: false,
+            ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -1397,7 +1674,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
                   fontSize: 13,
                   height: 1.2,
                   fontWeight: FontWeight.normal,
-                  color: isCompleted
+                  color: showStrike
                       ? cs.onSurfaceVariant
                       : isOverdue
                       ? _readableStateForeground(
@@ -1405,7 +1682,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
                           isDark: cs.brightness == Brightness.dark,
                         )
                       : null,
-                  decoration: isCompleted ? TextDecoration.lineThrough : null,
+                  decoration: showStrike ? TextDecoration.lineThrough : null,
                 ),
               ),
             ),
@@ -1427,6 +1704,14 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
                   color: Theme.of(context).colorScheme.error,
                 ),
               ),
+            if (!limitedHeight) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right,
+                size: 15,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+            ],
           ],
         ),
         if (stackStatus && (statusColor != null || e.hasConflict))
@@ -1487,14 +1772,6 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
               ),
             ),
           ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Icon(
-            Icons.chevron_right,
-            size: 16,
-            color: cs.onSurfaceVariant,
-          ),
-        ),
       ],
     );
   }
@@ -1617,9 +1894,12 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
   }
 }
 
-TodoVisualState _eventVisualState(CalendarEvent event) {
+TodoVisualState _eventVisualState(
+  CalendarEvent event, {
+  bool? isCompletedOverride,
+}) {
   if (event.type != CalendarEventType.todo) return TodoVisualState.normal;
-  if (event.isCompleted) return TodoVisualState.completed;
+  if (isCompletedOverride ?? event.isCompleted) return TodoVisualState.completed;
   final dueAt = event.endDate;
   if (dueAt != null && dueAt.isBefore(DateTime.now())) {
     return TodoVisualState.overdue;

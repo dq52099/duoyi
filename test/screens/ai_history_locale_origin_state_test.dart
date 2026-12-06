@@ -134,7 +134,10 @@ void main() {
       final route = ModalRoute.of(tester.element(history));
 
       expect(find.byType(BrandRouteSurface), findsOneWidget);
-      for (final chip in const ['周回顾', '本周', '待办 2/3', '专注 45分钟', '习惯 4天']) {
+      for (final chip in const [
+        '周回顾',
+        '本周 · 待办 2/3 · 专注 45分钟 · 习惯 4天',
+      ]) {
         expect(find.text(chip), findsOneWidget);
       }
       expect(find.text(_reviewBody), findsNothing);
@@ -150,10 +153,7 @@ void main() {
       expect(ModalRoute.of(tester.element(history)), same(route));
       for (final chip in const [
         'Weekly review',
-        'This week',
-        'Tasks 2/3',
-        'Focus 45m',
-        'Streak 4d',
+        'This week · Tasks 2/3 · Focus 45m · Streak 4d',
       ]) {
         expect(find.text(chip), findsOneWidget);
       }

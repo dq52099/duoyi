@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,28 +9,50 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:duoyi/core/i18n.dart';
+import 'package:duoyi/core/i18n_date_format.dart';
+import 'package:duoyi/providers/auth_provider.dart';
 import 'package:duoyi/providers/cloud_sync_provider.dart';
 import 'package:duoyi/providers/sync_status_presenter.dart';
 import 'package:duoyi/services/api_client.dart';
 import 'package:duoyi/widgets/sync_status_card.dart';
 
-Widget _wrap(SyncStatusController? controller) {
-  final child = const MaterialApp(
-    home: Scaffold(body: SingleChildScrollView(child: SyncStatusCard())),
+Widget _wrap(
+  SyncStatusController? controller, {
+  CloudSyncProvider? cloud,
+  AuthProvider? auth,
+  Future<void> Function()? onManualSync,
+  bool? isLoggedInOverride,
+}) {
+  final child = MaterialApp(
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: SyncStatusCard(
+          onManualSync: onManualSync,
+          isLoggedInOverride: isLoggedInOverride,
+        ),
+      ),
+    ),
   );
-  if (controller == null) return child;
-  return ChangeNotifierProvider<SyncStatusController>.value(
-    value: controller,
-    child: child,
-  );
+  final providers = [
+    if (controller != null)
+      ChangeNotifierProvider<SyncStatusController>.value(value: controller),
+    if (cloud != null)
+      ChangeNotifierProvider<CloudSyncProvider>.value(value: cloud),
+    if (auth != null) ChangeNotifierProvider<AuthProvider>.value(value: auth),
+  ];
+  if (providers.isEmpty) return child;
+  return MultiProvider(providers: providers, child: child);
 }
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() async {
+    I18n.setLocale(AppLocale.zh);
     SharedPreferences.setMockInitialValues(<String, Object>{});
   });
+
+  tearDown(() => I18n.setLocale(AppLocale.zh));
 
   test('SyncStatusController 转发底层 provider 的状态通知', () async {
     final cloud = CloudSyncProvider();
@@ -57,55 +80,128 @@ void main() {
     expect(find.byKey(const ValueKey('sync_status_card')), findsNothing);
   });
 
-  testWidgets('从未同步：精简状态文案，无任何手动触发按钮', (tester) async {
+  testWidgets('从未同步：未登录时显示精简状态且不展示手动同步按钮', (tester) async {
     final cloud = CloudSyncProvider();
     final controller = SyncStatusController(source: cloud);
+    final auth = AuthProvider(initialState: const AuthState());
     try {
-      await tester.pumpWidget(_wrap(controller));
+      await tester.pumpWidget(_wrap(controller, cloud: cloud, auth: auth));
       await tester.pump();
 
       expect(controller.hasEverSynced, isFalse);
-      expect(find.text(I18n.tr('sync.status.title')), findsOneWidget);
-      expect(find.text(I18n.tr('sync.state.never')), findsOneWidget);
+      expect(
+        find.text(
+          '${I18n.tr('sync.status.title')} · ${I18n.tr('sync.state.never')}',
+        ),
+        findsOneWidget,
+      );
       expect(find.text(I18n.tr('sync.state.never_hint')), findsNothing);
-      // 架构守卫要求：UI 不允许出现手动同步入口。
-      expect(find.byType(TextButton), findsNothing);
+      expect(
+        find.byKey(const ValueKey('sync_status_card_sync_button')),
+        findsNothing,
+      );
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
       controller.dispose();
       cloud.dispose();
     }
   });
 
-  testWidgets('已同步：显示上次同步时间，无待同步角标', (tester) async {
+  testWidgets('已同步：展示精简同步时间与“刚刚”，登录后提供 >=44x44 立即同步按钮', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'sync_last_time': '2026-06-07T12:00:00.000Z',
     });
+    var syncHit = false;
+    final release = Completer<http.Response>();
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/sync') {
+        syncHit = true;
+      }
+      return release.future;
+    });
+    final apiClient = ApiClient(
+      baseUrl: 'https://duoyi.test',
+      token: 'test-token',
+      httpClient: mockClient,
+    );
     final cloud = CloudSyncProvider();
+    cloud.apiClientGetter = () => apiClient;
+    cloud.serverConfigGetter = () => <String, dynamic>{'backup_enabled': true};
     await cloud.loadFromStorage();
     final controller = SyncStatusController(source: cloud);
+    final auth = AuthProvider(
+      initialState: const AuthState(token: 'test-token', username: 'tester'),
+      client: apiClient,
+    );
     try {
-      await tester.pumpWidget(_wrap(controller));
+      final justNowClock = Clock.fixed(
+        DateTime.parse('2026-06-07T12:00:25.000Z'),
+      );
+      await withClock(justNowClock, () async {
+        await tester.pumpWidget(_wrap(controller, cloud: cloud, auth: auth));
+        await tester.pump();
+        expect(
+          find.text(
+            '${I18n.tr('sync.status.title')} · ${I18n.tr('sync.state.synced')} · 刚刚',
+          ),
+          findsOneWidget,
+        );
+      });
+
+      await tester.pumpWidget(_wrap(controller, cloud: cloud, auth: auth));
       await tester.pump();
 
       expect(controller.hasEverSynced, isTrue);
-      expect(find.text(I18n.tr('sync.state.synced')), findsOneWidget);
       expect(
-        find.textContaining(I18n.tr('sync.last_sync_prefix')),
+        find.text(
+          '${I18n.tr('sync.status.title')} · ${I18n.tr('sync.state.synced')} · '
+          '${I18nDateFormat.shortDateTime(controller.lastSync.toLocal())}',
+        ),
         findsOneWidget,
       );
       expect(
         find.byKey(const ValueKey('sync_status_card_pending_badge')),
         findsNothing,
       );
+
+      final buttonFinder = find.byKey(
+        const ValueKey('sync_status_card_sync_button'),
+      );
+      expect(buttonFinder, findsOneWidget);
+      expect(find.text('立即同步'), findsOneWidget);
+      final buttonSize = tester.getSize(buttonFinder);
+      expect(buttonSize.width, greaterThanOrEqualTo(44));
+      expect(buttonSize.height, greaterThanOrEqualTo(44));
+
+      await tester.tap(buttonFinder);
+      for (var i = 0; i < 50 && !syncHit; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await tester.pump();
+      expect(syncHit, isTrue);
+      expect(controller.isSyncing, isTrue);
+      expect(
+        find.byKey(const ValueKey('sync_status_card_sync_button')),
+        findsNothing,
+      );
     } finally {
+      if (!release.isCompleted) {
+        release.complete(http.Response('{"detail":"fixture released"}', 500));
+      }
+      for (var i = 0; i < 50 && controller.isSyncing; i++) {
+        await tester.pump(const Duration(milliseconds: 10));
+      }
+      await tester.pump();
       await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
       controller.dispose();
       cloud.dispose();
+      mockClient.close();
     }
   });
 
-  testWidgets('有本地改动未同步：已同步态追加待同步角标', (tester) async {
+  testWidgets('有本地改动未同步：显示待同步角标', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'sync_last_time': '2026-06-07T12:00:00.000Z',
       'sync_pending_local_changes': true,
@@ -114,11 +210,10 @@ void main() {
     await cloud.loadFromStorage();
     final controller = SyncStatusController(source: cloud);
     try {
-      await tester.pumpWidget(_wrap(controller));
+      await tester.pumpWidget(_wrap(controller, cloud: cloud));
       await tester.pump();
 
       expect(controller.hasPendingChanges, isTrue);
-      expect(find.text(I18n.tr('sync.state.synced')), findsOneWidget);
       expect(find.text(I18n.tr('sync.pending_badge')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('sync_status_card_pending_badge')),
@@ -131,7 +226,7 @@ void main() {
     }
   });
 
-  testWidgets('同步中：渲染转圈与正在同步文案', (tester) async {
+  testWidgets('同步中：渲染旋转图标与正在同步文案，且隐藏手动同步按钮', (tester) async {
     final cloud = CloudSyncProvider();
     // 保持请求、状态持久化与收尾都在同一个 fake-async zone。
     var mockHit = false;
@@ -148,13 +243,26 @@ void main() {
     cloud.apiClientGetter = () => client;
     cloud.serverConfigGetter = () => <String, dynamic>{'backup_enabled': true};
     final controller = SyncStatusController(source: cloud);
+    final auth = AuthProvider(
+      initialState: const AuthState(token: 'test-token', username: 'tester'),
+      client: client,
+    );
 
     Future<void>? sync;
     try {
-      await tester.pumpWidget(_wrap(controller));
+      await tester.pumpWidget(_wrap(controller, cloud: cloud, auth: auth));
       await tester.pump();
-      // 卡片初始为"尚未同步"态。
-      expect(find.text(I18n.tr('sync.state.never')), findsOneWidget);
+      // 卡片初始为"尚未同步"态，登录后展示立即同步按钮。
+      expect(
+        find.text(
+          '${I18n.tr('sync.status.title')} · ${I18n.tr('sync.state.never')}',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('sync_status_card_sync_button')),
+        findsOneWidget,
+      );
 
       sync = cloud.syncNow();
       for (var i = 0; i < 50 && !mockHit; i++) {
@@ -164,22 +272,32 @@ void main() {
 
       expect(mockHit, isTrue, reason: '同步请求应已到达 mock 客户端并保持阻塞');
       expect(controller.isSyncing, isTrue);
-      expect(find.text(I18n.tr('sync.state.syncing')), findsOneWidget);
+      expect(
+        find.text(
+          '${I18n.tr('sync.status.title')} · ${I18n.tr('sync.state.syncing')}',
+        ),
+        findsOneWidget,
+      );
       expect(
         find.byKey(const ValueKey('sync_status_card_spinner')),
         findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('sync_status_card_sync_button')),
+        findsNothing,
       );
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
       release.complete(http.Response('{"detail":"fixture released"}', 500));
       if (sync != null) await sync;
+      auth.dispose();
       controller.dispose();
       cloud.dispose();
       mockClient.close();
     }
   });
 
-  testWidgets('失败：显示失败原因，不渲染冗余自动重试文案且不提供手动触发按钮', (tester) async {
+  testWidgets('失败：显示同步异常与失败原因，登录后可点击立即同步重试', (tester) async {
     SharedPreferences.setMockInitialValues(<String, Object>{
       'sync_pending_local_changes': true,
     });
@@ -200,6 +318,10 @@ void main() {
     cloud.apiClientGetter = () => client;
     cloud.serverConfigGetter = () => <String, dynamic>{'backup_enabled': true};
     final controller = SyncStatusController(source: cloud);
+    final auth = AuthProvider(
+      initialState: const AuthState(token: 'test-token', username: 'tester'),
+      client: client,
+    );
     try {
       await cloud.loadFromStorage();
       await cloud.syncNow();
@@ -207,20 +329,22 @@ void main() {
       expect(cloud.lastError, isNot(contains('local upload failed')));
       expect(cloud.hasPendingChanges, isTrue);
 
-      await tester.pumpWidget(_wrap(controller));
+      await tester.pumpWidget(_wrap(controller, cloud: cloud, auth: auth));
       await tester.pump();
 
-      expect(find.text(I18n.tr('sync.state.failed')), findsOneWidget);
+      expect(
+        find.text('${I18n.tr('sync.status.title')} · 同步异常'),
+        findsOneWidget,
+      );
       expect(find.text(cloud.lastError!), findsOneWidget);
       expect(find.text(I18n.tr('sync.state.auto_retry_hint')), findsNothing);
-      // 架构守卫要求：失败态同样不出现手动重试/立即同步入口。
-      expect(find.byType(TextButton), findsNothing);
       expect(
-        find.byKey(const ValueKey('sync_status_card_retry')),
-        findsNothing,
+        find.byKey(const ValueKey('sync_status_card_sync_button')),
+        findsOneWidget,
       );
     } finally {
       await tester.pumpWidget(const SizedBox.shrink());
+      auth.dispose();
       controller.dispose();
       cloud.dispose();
       mockClient.close();

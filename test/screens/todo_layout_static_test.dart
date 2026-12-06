@@ -21,7 +21,7 @@ void main() {
       source.indexOf('class _TodoTodaySummaryCard'),
       source.indexOf('class _TodoSummaryChipData'),
     );
-    expect(summary, contains('constraints.maxWidth < 420'));
+    expect(summary, contains('constraints.maxWidth < 360'));
     expect(summary, contains('TodoBoardUiCopy.todayRemainingTasks(remaining)'));
     expect(
       summary,
@@ -49,9 +49,9 @@ void main() {
       source.indexOf('class _TodoSummaryChip'),
       source.indexOf('class _TodoFilterBar'),
     );
-    expect(chip, contains('minWidth: 86'));
-    expect(chip, contains('? 168'));
-    expect(chip, contains(': 118'));
+    expect(chip, contains('minWidth: 52'));
+    expect(chip, contains('? 156'));
+    expect(chip, contains(': 96'));
     expect(chip, contains('Wrap('));
     expect(summary, contains('final chipRow = Wrap('));
 

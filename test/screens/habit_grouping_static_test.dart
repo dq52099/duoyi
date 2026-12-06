@@ -235,7 +235,7 @@ void main() {
 
     expect(
       cardSource,
-      contains('this.margin = const EdgeInsets.fromLTRB(10, 0, 10, 1)'),
+      contains('this.margin = const EdgeInsets.fromLTRB(10, 0, 10, 6)'),
     );
     // 2351 observes full paragraphs and real card/row bounds; density cannot
     // require fixed body/title/control heights or the old vertical padding.
@@ -245,8 +245,8 @@ void main() {
     // Lazy paired rows retain reachability without a uniform private extent.
     expect(checkinSliverSource, contains('SliverList.builder('));
     expect(checkinSliverSource, contains('itemBuilder:'));
-    expect(cardSource, contains('width: 20'));
-    expect(cardSource, contains('height: 20'));
+    expect(cardSource, contains('width: 24'));
+    expect(cardSource, contains('height: 24'));
     expect(cardSource, contains('height: 2'));
     // Public target/semantics rectangles and edge taps own minimum sizing.
     expect(cardSource, contains('minimumSize: const Size('));

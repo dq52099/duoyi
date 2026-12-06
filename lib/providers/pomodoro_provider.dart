@@ -182,7 +182,13 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   List<PomodoroFocusPenalty> get penalties => List.unmodifiable(_penalties);
   int get persistedRevision => _persistedRevision;
   int get storageGeneration => _storageGeneration;
-  int get sessionCountToday => _sessionCountToday;
+  int get sessionCountToday {
+    final now = clock.now();
+    if (_lastDate != null && _lastDate != _todayKey(now)) {
+      return _countTodayFocusSessions(now);
+    }
+    return _sessionCountToday;
+  }
   int get mineWeeklyFocusMinutes {
     final computedAt = _mineWeeklyFocusComputedAt;
     if (computedAt == null ||
@@ -277,7 +283,12 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final sessionsData = prefs.getString('pomodoro_sessions');
     if (sessionsData != null) {
       _sessions = (json.decode(sessionsData) as List)
-          .map((e) => PomodoroSession.fromJson(e))
+          .whereType<Map>()
+          .map(
+            (e) => _normalizeLoadedSession(
+              PomodoroSession.fromJson(Map<String, dynamic>.from(e)),
+            ),
+          )
           .toList();
     }
 
@@ -325,7 +336,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
       _ambientMixerTracks = <String, double>{};
     }
     // 先过跨天重置再恢复/结算，保证逾期补结算的当日计数归属恢复当天。
-    _checkDayReset();
+    final dayReset = _checkDayReset(persist: false);
     var snapshotHandled = false;
     final hydrateRuntime = !_runningSnapshotHydrated;
     if (hydrateRuntime) {
@@ -357,7 +368,31 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     } else {
       _refreshPreparedFocus();
     }
-    _recomputeMineWeeklyFocus();
+    final now = clock.now();
+    final todayKey = _todayKey(now);
+    final countFromSessions = _countTodayFocusSessions(now);
+    if (sessionsData != null) {
+      final nextCount =
+          snapshotHandled && countFromSessions == 0 && _sessionCountToday > 0
+          ? _sessionCountToday
+          : countFromSessions;
+      final metaChanged =
+          dayReset || _sessionCountToday != nextCount || _lastDate != todayKey;
+      _sessionCountToday = nextCount;
+      _lastDate = todayKey;
+      if (metaChanged && !snapshotHandled) {
+        unawaited(_saveMeta());
+      }
+    } else if (countFromSessions > _sessionCountToday) {
+      _sessionCountToday = countFromSessions;
+      _lastDate = todayKey;
+      if (!snapshotHandled) {
+        unawaited(_saveMeta());
+      }
+    } else if (dayReset && !snapshotHandled) {
+      unawaited(_saveMeta());
+    }
+    _recomputeMineWeeklyFocus(now: now);
     _persistedRevision++;
     notifyListeners();
   }
@@ -413,22 +448,58 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
   }
 
-  void _checkDayReset() {
+  bool _checkDayReset({bool persist = true}) {
     final today = _todayKey();
     if (_lastDate != today) {
       _sessionCountToday = 0;
       _lastDate = today;
-      _saveMeta();
+      if (persist) {
+        _saveMeta();
+      }
+      return true;
     }
+    return false;
   }
 
-  String _todayKey() {
-    final n = clock.now();
+  String _todayKey([DateTime? now]) {
+    final n = now ?? clock.now();
     return '${n.year}-${n.month}-${n.day}';
   }
 
   bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
+
+  PomodoroSession _normalizeLoadedSession(PomodoroSession session) {
+    if (!session.startTime.isUtc &&
+        !session.endTime.isUtc &&
+        !session.updatedAt.isUtc) {
+      return session;
+    }
+    return PomodoroSession(
+      id: session.id,
+      startTime: session.startTime.isUtc
+          ? session.startTime.toLocal()
+          : session.startTime,
+      endTime: session.endTime.isUtc
+          ? session.endTime.toLocal()
+          : session.endTime,
+      durationSeconds: session.durationSeconds,
+      type: session.type,
+      taskName: session.taskName,
+      whiteNoiseSound: session.whiteNoiseSound,
+      tag: session.tag,
+      focusRoomId: session.focusRoomId,
+      updatedAt: session.updatedAt.isUtc
+          ? session.updatedAt.toLocal()
+          : session.updatedAt,
+    );
+  }
+
+  int _countTodayFocusSessions(DateTime now) => _sessions
+      .where(
+        (s) => s.type == PomodoroType.focus && _isSameDay(s.startTime, now),
+      )
+      .length;
 
   bool _isCurrentStorageGeneration(int generation, int accountGeneration) =>
       generation == _storageGeneration &&
@@ -619,6 +690,10 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> debugAddSessionsForTest(List<PomodoroSession> sessions) async {
     _sessions.addAll(sessions);
     _trimSessions();
+    final now = clock.now();
+    _recomputeMineWeeklyFocus(now: now);
+    _sessionCountToday = _countTodayFocusSessions(now);
+    _lastDate = _todayKey(now);
     await _saveSessions();
     notifyListeners();
   }
@@ -973,8 +1048,9 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final removed = _sessions.removeAt(idx);
     _recomputeMineWeeklyFocus();
     await CloudSyncProvider.recordDeletedItem('pomodoro_sessions', removed.id);
-    if (removed.type == PomodoroType.focus &&
-        _isSameDay(removed.startTime, clock.now())) {
+    if ((removed.type == PomodoroType.focus &&
+            _isSameDay(removed.startTime, clock.now())) ||
+        _lastDate != _todayKey()) {
       await _refreshTodayFocusMeta();
     }
 
@@ -994,7 +1070,9 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final previous = _sessions[idx];
     _sessions[idx] = updated;
     _recomputeMineWeeklyFocus();
-    if (_affectsTodayFocusCount(previous) || _affectsTodayFocusCount(updated)) {
+    if (_affectsTodayFocusCount(previous) ||
+        _affectsTodayFocusCount(updated) ||
+        _lastDate != _todayKey()) {
       await _refreshTodayFocusMeta();
     }
 
@@ -1280,15 +1358,23 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
       tag: completedState.tag,
       focusRoomId: completedState.focusRoomId,
     );
-    _trimSessions();
     _sessions.add(session);
+    _trimSessions();
     _recomputeMineWeeklyFocus(now: completedAt);
 
     int newCount = completedState.completedSessions;
     final shouldSaveMeta = completedType == PomodoroType.focus;
     if (completedType == PomodoroType.focus) {
       newCount++;
-      _sessionCountToday++;
+      final completedDayKey = _todayKey(completedAt);
+      if (_lastDate != completedDayKey) {
+        _sessionCountToday = 0;
+        _lastDate = completedDayKey;
+      }
+      final countedFromSessions = _countTodayFocusSessions(completedAt);
+      _sessionCountToday = countedFromSessions > _sessionCountToday
+          ? countedFromSessions
+          : _sessionCountToday + 1;
     }
 
     PomodoroType nextType;

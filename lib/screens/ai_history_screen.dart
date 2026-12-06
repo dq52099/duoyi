@@ -481,31 +481,108 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                             ],
                           ),
                           const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              AppStatusBadge(
-                                label: kindLabel,
-                                color: kindColor,
-                                maxWidth: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                              ),
-                              if (e.model.isNotEmpty)
-                                AppStatusBadge(
-                                  label: e.model,
-                                  color: cs.primary,
-                                  icon: Icons.memory_outlined,
-                                  maxWidth: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final isDark = theme.brightness == Brightness.dark;
+                              final isPrimaryKind = kindColor == cs.primary;
+                              final kindTint = isPrimaryKind
+                                  ? cs.primary.withValues(
+                                      alpha: isDark ? 0.18 : 0.09,
+                                    )
+                                  : cs.surfaceContainerHighest.withValues(
+                                      alpha: isDark ? 0.36 : 0.55,
+                                    );
+                              final kindBg = Color.alphaBlend(kindTint, cardBg);
+                              final kindFg = appReadableForeground(
+                                kindBg,
+                                isPrimaryKind
+                                    ? cs.primary
+                                    : cs.onSurface.withValues(alpha: 0.74),
+                              );
+                              final modelFg = appReadableForeground(
+                                cardBg,
+                                cs.onSurface.withValues(alpha: 0.68),
+                              );
+
+                              return Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: constraints.maxWidth,
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: kindTint,
+                                        borderRadius: BorderRadius.circular(
+                                          DesignTokens.radiusPill,
+                                        ),
+                                        border: Border.all(
+                                          color: isPrimaryKind
+                                              ? cs.primary.withValues(
+                                                  alpha: isDark ? 0.24 : 0.14,
+                                                )
+                                              : cs.outlineVariant.withValues(
+                                                  alpha: isDark ? 0.22 : 0.16,
+                                                ),
+                                          width: 0.45,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        kindLabel,
+                                        softWrap: true,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              fontSize: 12,
+                                              color: kindFg,
+                                              fontWeight: FontWeight.normal,
+                                              height: 1.15,
+                                            ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                            ],
+                                  if (e.model.isNotEmpty)
+                                    ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: constraints.maxWidth,
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          ExcludeSemantics(
+                                            child: Icon(
+                                              Icons.memory_outlined,
+                                              size: 13,
+                                              color: modelFg,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              e.model,
+                                              softWrap: true,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    fontSize: 12,
+                                                    color: modelFg,
+                                                    fontWeight:
+                                                        FontWeight.normal,
+                                                    height: 1.15,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
                           ),
                           const SizedBox(height: 8),
                           WeeklyReviewStatsStrip(
@@ -575,15 +652,15 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
       entry.weeklyStats != null ||
       WeeklyReviewStats.fromLegacy(entry.summary) != null ||
       RegExp(r'^(本周|上周|this week|last week)').hasMatch(entry.summary)) {
-    return (isEn ? 'Weekly review' : '周回顾', cs.secondary);
+    return (isEn ? 'Weekly review' : '周回顾', cs.primary);
   }
   if (entry.summary.startsWith('统计报告 AI 解读：') ||
       entry.summary.startsWith('Report AI review:')) {
-    return (isEn ? 'Report review' : '统计解读', cs.tertiary);
+    return (isEn ? 'Report review' : '统计解读', cs.onSurfaceVariant);
   }
   if (entry.summary.startsWith('日记深度复盘：') ||
       entry.summary.startsWith('Diary deep review:')) {
-    return (isEn ? 'Diary review' : '日记复盘', cs.tertiary);
+    return (isEn ? 'Diary review' : '日记复盘', cs.onSurfaceVariant);
   }
-  return (isEn ? 'AI review' : 'AI 回顾', cs.secondary);
+  return (isEn ? 'AI review' : 'AI 回顾', cs.onSurfaceVariant);
 }

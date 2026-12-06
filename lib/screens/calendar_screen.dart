@@ -2,7 +2,6 @@ import 'dart:collection';
 
 import '../widgets/app_date_format.dart';
 import 'package:flutter/material.dart';
-import '../core/almanac_locale_format.dart';
 import '../core/almanac_ui_copy.dart';
 import '../core/brand_strings.dart';
 import '../core/completion_visibility_policy.dart';
@@ -12,7 +11,6 @@ import '../core/design_tokens.dart';
 import '../core/desktop_tokens.dart';
 import '../core/i18n.dart';
 import '../core/i18n_date_format.dart';
-import '../core/lunar_calendar.dart';
 import '../core/main_ui_copy.dart';
 import '../services/account_local_data_cleaner.dart';
 import '../services/holiday_calendar.dart';
@@ -561,25 +559,42 @@ class _CalendarScreenState extends State<CalendarScreen>
     required ValueChanged<bool> onSelected,
   }) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isLiquidGlass =
+        appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass;
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: 4),
       child: FilterChip(
         avatar: avatar,
         label: label,
         selected: selected,
         onSelected: onSelected,
         showCheckmark: false,
-        labelStyle: appSecondaryControlLabelStyle(context),
+        elevation: 0,
+        pressElevation: 0,
+        backgroundColor: isLiquidGlass
+            ? cs.surface.withValues(alpha: 0.28)
+            : cs.surface,
+        selectedColor: Color.alphaBlend(
+          cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
+          cs.surface,
+        ),
+        labelStyle: appSecondaryControlLabelStyle(context).copyWith(
+          color: selected ? cs.onSurface : cs.onSurfaceVariant,
+        ),
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.padded,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+        ),
         side: BorderSide(
           color: selected
-              ? cs.primary.withValues(alpha: 0.24)
-              : cs.outlineVariant.withValues(alpha: 0.16),
+              ? cs.primary.withValues(alpha: 0.22)
+              : cs.outlineVariant.withValues(alpha: 0.0),
           width: 0.45,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 3),
       ),
     );
   }
@@ -591,7 +606,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   }) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: 4),
       child: ActionChip(
         avatar: avatar,
         label: label,
@@ -602,8 +617,8 @@ class _CalendarScreenState extends State<CalendarScreen>
           color: cs.outlineVariant.withValues(alpha: 0.16),
           width: 0.45,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 3),
         onPressed: onPressed,
       ),
     );
@@ -950,67 +965,6 @@ class _CalendarScreenState extends State<CalendarScreen>
       ),
       body: Column(
         children: [
-          _CalendarNavigationHeader(
-            tabIndex: _tabController.index,
-            monthLabel: monthLabel,
-            weekLabel: weekLabel,
-            dayLabel: AppDateFormat.date(context, _selectedDay),
-            threeDayLabel: threeDayLabel,
-            yearLabel: yearLabel,
-            onPreviousMonth:
-                CalendarDateNavigation.tryShiftMonths(_focusedMonth, -1) !=
-                        null &&
-                    CalendarDateNavigation.tryShiftMonths(_selectedDay, -1) !=
-                        null
-                ? _previousMonth
-                : null,
-            onNextMonth:
-                CalendarDateNavigation.tryShiftMonths(_focusedMonth, 1) !=
-                        null &&
-                    CalendarDateNavigation.tryShiftMonths(_selectedDay, 1) !=
-                        null
-                ? _nextMonth
-                : null,
-            onPreviousWeek:
-                CalendarDateNavigation.tryShiftDays(_selectedDay, -7) != null
-                ? _previousWeek
-                : null,
-            onNextWeek:
-                CalendarDateNavigation.tryShiftDays(_selectedDay, 7) != null
-                ? _nextWeek
-                : null,
-            onPreviousDay:
-                CalendarDateNavigation.tryShiftDays(_selectedDay, -1) != null
-                ? _previousDay
-                : null,
-            onNextDay:
-                CalendarDateNavigation.tryShiftDays(_selectedDay, 1) != null
-                ? _nextDay
-                : null,
-            onPreviousThreeDays:
-                CalendarDateNavigation.tryShiftDays(_selectedDay, -3) != null
-                ? _previousThreeDays
-                : null,
-            onNextThreeDays:
-                CalendarDateNavigation.tryShiftDays(_selectedDay, 3) != null
-                ? _nextThreeDays
-                : null,
-            onPreviousYear:
-                CalendarDateNavigation.tryShiftYears(_focusedMonth, -1) !=
-                        null &&
-                    CalendarDateNavigation.tryShiftYears(_selectedDay, -1) !=
-                        null
-                ? _previousYear
-                : null,
-            onNextYear:
-                CalendarDateNavigation.tryShiftYears(_focusedMonth, 1) !=
-                        null &&
-                    CalendarDateNavigation.tryShiftYears(_selectedDay, 1) !=
-                        null
-                ? _nextYear
-                : null,
-            onPickDate: _pickDate,
-          ),
           Material(
             type: appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass
                 ? MaterialType.transparency
@@ -1018,52 +972,158 @@ class _CalendarScreenState extends State<CalendarScreen>
             color: appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass
                 ? null
                 : cs.surface,
-            child: TabBar(
-              controller: _tabController,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-              labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-              tabs: [
-                Tab(height: 34, text: s.calendarTabMonth),
-                Tab(height: 34, text: s.calendarTabWeek),
-                Tab(height: 34, text: s.calendarTabDay),
-                Tab(height: 34, text: CalendarUiCopy.tabThreeDay),
-                Tab(height: 34, text: CalendarUiCopy.tabYear),
-              ],
-              labelStyle: appSecondaryMenuItemTextStyle(context).copyWith(
-                fontSize: compactTabLabel ? 12 : null,
-              ),
-              unselectedLabelStyle: appSecondaryMenuItemTextStyle(context)
-                  .copyWith(
-                    fontSize: compactTabLabel ? 12 : null,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: cs.outlineVariant.withValues(alpha: 0.14),
+                    width: 0.5,
                   ),
-              indicatorSize: TabBarIndicatorSize.tab,
-              dividerColor: Colors.transparent,
-              indicator: BoxDecoration(
-                color: Color.alphaBlend(
-                  cs.primary.withValues(alpha: 0.10),
-                  cs.surface,
-                ),
-                borderRadius: BorderRadius.circular(
-                  appSurfaceStyleOf(context)?.smallTileRadius ??
-                      DesignTokens.radiusControl,
-                ),
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.20),
-                  width: 0.45,
                 ),
               ),
-              labelColor: cs.onSurface,
-              unselectedLabelColor: cs.onSurfaceVariant,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _CalendarNavigationHeader(
+                    tabIndex: _tabController.index,
+                    monthLabel: monthLabel,
+                    weekLabel: weekLabel,
+                    dayLabel: AppDateFormat.date(context, _selectedDay),
+                    threeDayLabel: threeDayLabel,
+                    yearLabel: yearLabel,
+                    onPreviousMonth:
+                        CalendarDateNavigation.tryShiftMonths(
+                                  _focusedMonth,
+                                  -1,
+                                ) !=
+                                null &&
+                            CalendarDateNavigation.tryShiftMonths(
+                                  _selectedDay,
+                                  -1,
+                                ) !=
+                                null
+                        ? _previousMonth
+                        : null,
+                    onNextMonth:
+                        CalendarDateNavigation.tryShiftMonths(
+                                  _focusedMonth,
+                                  1,
+                                ) !=
+                                null &&
+                            CalendarDateNavigation.tryShiftMonths(
+                                  _selectedDay,
+                                  1,
+                                ) !=
+                                null
+                        ? _nextMonth
+                        : null,
+                    onPreviousWeek:
+                        CalendarDateNavigation.tryShiftDays(_selectedDay, -7) !=
+                            null
+                        ? _previousWeek
+                        : null,
+                    onNextWeek:
+                        CalendarDateNavigation.tryShiftDays(_selectedDay, 7) !=
+                            null
+                        ? _nextWeek
+                        : null,
+                    onPreviousDay:
+                        CalendarDateNavigation.tryShiftDays(_selectedDay, -1) !=
+                            null
+                        ? _previousDay
+                        : null,
+                    onNextDay:
+                        CalendarDateNavigation.tryShiftDays(_selectedDay, 1) !=
+                            null
+                        ? _nextDay
+                        : null,
+                    onPreviousThreeDays:
+                        CalendarDateNavigation.tryShiftDays(_selectedDay, -3) !=
+                            null
+                        ? _previousThreeDays
+                        : null,
+                    onNextThreeDays:
+                        CalendarDateNavigation.tryShiftDays(_selectedDay, 3) !=
+                            null
+                        ? _nextThreeDays
+                        : null,
+                    onPreviousYear:
+                        CalendarDateNavigation.tryShiftYears(
+                                  _focusedMonth,
+                                  -1,
+                                ) !=
+                                null &&
+                            CalendarDateNavigation.tryShiftYears(
+                                  _selectedDay,
+                                  -1,
+                                ) !=
+                                null
+                        ? _previousYear
+                        : null,
+                    onNextYear:
+                        CalendarDateNavigation.tryShiftYears(
+                                  _focusedMonth,
+                                  1,
+                                ) !=
+                                null &&
+                            CalendarDateNavigation.tryShiftYears(
+                                  _selectedDay,
+                                  1,
+                                ) !=
+                                null
+                        ? _nextYear
+                        : null,
+                    onPickDate: _pickDate,
+                  ),
+                  TabBar(
+                    controller: _tabController,
+                    isScrollable: true,
+                    tabAlignment: TabAlignment.start,
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
+                    labelPadding: const EdgeInsets.symmetric(horizontal: 14),
+                    tabs: [
+                      Tab(height: 34, text: s.calendarTabMonth),
+                      Tab(height: 34, text: s.calendarTabWeek),
+                      Tab(height: 34, text: s.calendarTabDay),
+                      Tab(height: 34, text: CalendarUiCopy.tabThreeDay),
+                      Tab(height: 34, text: CalendarUiCopy.tabYear),
+                    ],
+                    labelStyle: appSecondaryMenuItemTextStyle(context).copyWith(
+                      fontSize: compactTabLabel ? 12 : null,
+                    ),
+                    unselectedLabelStyle:
+                        appSecondaryMenuItemTextStyle(context).copyWith(
+                          fontSize: compactTabLabel ? 12 : null,
+                        ),
+                    indicatorSize: TabBarIndicatorSize.tab,
+                    dividerColor: Colors.transparent,
+                    indicator: BoxDecoration(
+                      color: Color.alphaBlend(
+                        cs.primary.withValues(alpha: 0.10),
+                        cs.surface,
+                      ),
+                      borderRadius: BorderRadius.circular(
+                        appSurfaceStyleOf(context)?.smallTileRadius ??
+                            DesignTokens.radiusControl,
+                      ),
+                      border: Border.all(
+                        color: cs.primary.withValues(alpha: 0.18),
+                        width: 0.45,
+                      ),
+                    ),
+                    labelColor: cs.onSurface,
+                    unselectedLabelColor: cs.onSurfaceVariant,
+                  ),
+                  _calendarFilterStrip(
+                    workspaceOptions: workspaceOptions,
+                    effectiveWorkspaceId: effectiveWorkspaceId,
+                    projectOptions: projectOptions,
+                    effectiveProjectKey: effectiveProjectKey,
+                    workspaceTodos: workspaceTodos,
+                  ),
+                ],
+              ),
             ),
-          ),
-          _calendarFilterStrip(
-            workspaceOptions: workspaceOptions,
-            effectiveWorkspaceId: effectiveWorkspaceId,
-            projectOptions: projectOptions,
-            effectiveProjectKey: effectiveProjectKey,
-            workspaceTodos: workspaceTodos,
           ),
           Expanded(
             child: TabBarView(
@@ -1120,24 +1180,15 @@ class _CalendarScreenState extends State<CalendarScreen>
                         ),
                       ),
                     );
-                    final metaStrip = _CalendarMetaStrip(
-                      selectedDay: _selectedDay,
-                      onOpenAlmanac: () {
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => BrandRouteSurface(
-                              child: AlmanacScreen(initialDate: _selectedDay),
-                            ),
-                          ),
-                        );
-                      },
-                    );
                     final detailAgendaCard = RepaintBoundary(
                       child: AppSurfaceCard(
                         key: const ValueKey('calendar_month_detail_agenda'),
                         margin: EdgeInsets.zero,
                         padding: EdgeInsets.zero,
                         child: CalendarDayAgenda(
+                          headerKey: const ValueKey(
+                            'calendar_month_meta_strip',
+                          ),
                           date: _selectedDay,
                           calendarProvider: calendarProvider,
                           activeTypes: _activeTypes,
@@ -1147,6 +1198,8 @@ class _CalendarScreenState extends State<CalendarScreen>
                           horizontalPadding: 8,
                           scrollable: false,
                           previewLimit: 8,
+                          compactEmptyDiary: true,
+                          onQuickAdd: () => _showQuickAddMenu(context),
                         ),
                       ),
                     );
@@ -1163,25 +1216,14 @@ class _CalendarScreenState extends State<CalendarScreen>
                           isWideMonth ? 16 : 12,
                           isWideMonth
                               ? 24
-                              : 88 + MediaQuery.paddingOf(context).bottom,
+                              : 108 + MediaQuery.paddingOf(context).bottom,
                         ),
                         children: isWideMonth
                             ? [
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
-                                      flex: 6,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          monthGridCard,
-                                          const SizedBox(height: 8),
-                                          metaStrip,
-                                        ],
-                                      ),
-                                    ),
+                                    Expanded(flex: 6, child: monthGridCard),
                                     const SizedBox(width: 16),
                                     Expanded(flex: 5, child: detailAgendaCard),
                                   ],
@@ -1189,16 +1231,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                               ]
                             : [
                                 monthGridCard,
-                                const SizedBox(height: 8),
-                                metaStrip,
-                                Divider(
-                                  height: 10,
-                                  thickness: 0.5,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .outlineVariant
-                                      .withValues(alpha: 0.18),
-                                ),
+                                const SizedBox(height: 10),
                                 detailAgendaCard,
                               ],
                       ),
@@ -1227,12 +1260,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                       maxWidth: DesktopTokens.reportMaxContentWidth,
                     ),
                     child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        12,
-                        8,
-                        12,
-                        88 + MediaQuery.paddingOf(context).bottom,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
                       child: RepaintBoundary(
                         child: AppSurfaceCard(
                           key: const ValueKey('calendar_day_agenda_skin_card'),
@@ -1245,6 +1273,10 @@ class _CalendarScreenState extends State<CalendarScreen>
                             workspaceId: effectiveWorkspaceId,
                             hasActiveFilters: hasActiveCalendarFilters,
                             horizontalPadding: 8,
+                            compactEmptyDiary: true,
+                            bottomPadding:
+                                108 + MediaQuery.paddingOf(context).bottom,
+                            onQuickAdd: () => _showQuickAddMenu(context),
                           ),
                         ),
                       ),
@@ -1260,6 +1292,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                   activeTypes: _activeTypes,
                   projectKey: effectiveProjectKey,
                   workspaceId: effectiveWorkspaceId,
+                  onQuickAdd: () => _showQuickAddMenu(context),
                 ),
                 // Year
                 _CalendarYearOverview(
@@ -2745,116 +2778,95 @@ class _CalendarNavigationHeader extends StatelessWidget {
     final isLiquidGlass =
         appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass;
     return Material(
-      type: isLiquidGlass ? MaterialType.transparency : MaterialType.canvas,
-      color: isLiquidGlass ? null : cs.surface,
+      type: MaterialType.transparency,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 390;
           return Padding(
-            padding: EdgeInsets.fromLTRB(
-              compact ? 8 : 12,
-              4,
-              compact ? 8 : 12,
-              4,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: compact ? 62 : 68),
               child: DecoratedBox(
                 key: const ValueKey('calendar_navigation_header_bar'),
-                decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.42),
-                  borderRadius: BorderRadius.circular(
-                    appSurfaceStyleOf(context)?.cardRadius ??
-                        DesignTokens.radiusCard,
-                  ),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.10),
-                    width: 0.45,
-                  ),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.all(compact ? 4 : 5),
-                  child: Row(
-                    children: [
-                      _NavIconButton(
-                        icon: Icons.chevron_left,
-                        onPressed: previous,
-                        tooltip: previousTooltip,
-                        dimension: 48,
-                      ),
-                      SizedBox(width: compact ? 3 : 4),
-                      Expanded(
-                        child: FilledButton(
-                          key: const ValueKey(
-                            'calendar_navigation_date_button',
+                decoration: const BoxDecoration(),
+                child: Row(
+                  children: [
+                    _NavIconButton(
+                      icon: Icons.chevron_left,
+                      onPressed: previous,
+                      tooltip: previousTooltip,
+                      dimension: 48,
+                    ),
+                    SizedBox(width: compact ? 3 : 4),
+                    Expanded(
+                      child: FilledButton(
+                        key: const ValueKey(
+                          'calendar_navigation_date_button',
+                        ),
+                        onPressed: onPickDate,
+                        style: FilledButton.styleFrom(
+                          elevation: 0,
+                          foregroundColor: cs.onSurface,
+                          backgroundColor: isLiquidGlass
+                              ? cs.surface.withValues(alpha: 0.36)
+                              : cs.surface,
+                          minimumSize: compact
+                              ? const Size(0, 52)
+                              : const Size(double.infinity, 56),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 8 : 14,
+                            vertical: 4,
                           ),
-                          onPressed: onPickDate,
-                          style: FilledButton.styleFrom(
-                            foregroundColor: cs.onSurface,
-                            backgroundColor: Color.alphaBlend(
-                              cs.primary.withValues(alpha: 0.10),
-                              cs.surface,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(
+                              appSurfaceStyleOf(context)?.smallTileRadius ??
+                                  DesignTokens.radiusControl,
                             ),
-                            minimumSize: compact
-                                ? const Size(0, 52)
-                                : const Size(double.infinity, 56),
-                            padding: EdgeInsets.symmetric(
-                              horizontal: compact ? 8 : 14,
-                              vertical: 4,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                appSurfaceStyleOf(context)?.smallTileRadius ??
-                                    DesignTokens.radiusControl,
-                              ),
-                              side: BorderSide(
-                                color: cs.primary.withValues(alpha: 0.10),
-                                width: 0.45,
-                              ),
-                            ),
-                            textStyle: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(
-                                  fontSize: compact ? 12.5 : 13.5,
-                                  fontWeight: FontWeight.normal,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                  height: 1.15,
-                                ),
+                            side: BorderSide.none,
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              if (!compact) ...[
-                                const Icon(
-                                  Icons.calendar_month_outlined,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 6),
-                              ],
-                              Flexible(
-                                child: Text(label, textAlign: TextAlign.center),
+                          textStyle: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontSize: compact ? 12.5 : 13.5,
+                                fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                                height: 1.15,
                               ),
-                              const SizedBox(width: 4),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (!compact) ...[
                               Icon(
-                                Icons.keyboard_arrow_down_rounded,
+                                Icons.calendar_month_outlined,
                                 size: 16,
                                 color: cs.primary,
                               ),
+                              const SizedBox(width: 6),
                             ],
-                          ),
+                            Flexible(
+                              child: Text(label, textAlign: TextAlign.center),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: cs.primary,
+                            ),
+                          ],
                         ),
                       ),
-                      SizedBox(width: compact ? 3 : 4),
-                      _NavIconButton(
-                        icon: Icons.chevron_right,
-                        onPressed: next,
-                        tooltip: nextTooltip,
-                        dimension: 48,
-                      ),
-                    ],
-                  ),
+                    ),
+                    SizedBox(width: compact ? 3 : 4),
+                    _NavIconButton(
+                      icon: Icons.chevron_right,
+                      onPressed: next,
+                      tooltip: nextTooltip,
+                      dimension: 48,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -2880,6 +2892,7 @@ class _NavIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return SizedBox.square(
       dimension: dimension,
       child: IconButton(
@@ -2888,6 +2901,7 @@ class _NavIconButton extends StatelessWidget {
         iconSize: dimension <= 34 ? 19 : 20,
         visualDensity: VisualDensity.compact,
         style: IconButton.styleFrom(
+          foregroundColor: cs.onSurfaceVariant,
           fixedSize: Size.square(dimension),
           minimumSize: Size.square(dimension),
           tapTargetSize: MaterialTapTargetSize.padded,
@@ -2906,6 +2920,7 @@ class _CalendarThreeDayView extends StatelessWidget {
   final String? projectKey;
   final String? workspaceId;
   final bool hasActiveFilters;
+  final VoidCallback? onQuickAdd;
 
   const _CalendarThreeDayView({
     super.key,
@@ -2915,6 +2930,7 @@ class _CalendarThreeDayView extends StatelessWidget {
     this.projectKey,
     this.workspaceId,
     required this.hasActiveFilters,
+    this.onQuickAdd,
   });
 
   @override
@@ -2935,6 +2951,7 @@ class _CalendarThreeDayView extends StatelessWidget {
                     projectKey: projectKey,
                     workspaceId: workspaceId,
                     hasActiveFilters: hasActiveFilters,
+                    onQuickAdd: onQuickAdd,
                   ),
                 ),
                 if (i != days.length - 1)
@@ -2966,6 +2983,7 @@ class _CalendarThreeDayView extends StatelessWidget {
                     projectKey: projectKey,
                     workspaceId: workspaceId,
                     hasActiveFilters: hasActiveFilters,
+                    onQuickAdd: onQuickAdd,
                   ),
                 ),
             ],
@@ -2983,6 +3001,7 @@ class _ThreeDayLane extends StatelessWidget {
   final String? projectKey;
   final String? workspaceId;
   final bool hasActiveFilters;
+  final VoidCallback? onQuickAdd;
 
   const _ThreeDayLane({
     required this.date,
@@ -2991,6 +3010,7 @@ class _ThreeDayLane extends StatelessWidget {
     this.projectKey,
     this.workspaceId,
     required this.hasActiveFilters,
+    this.onQuickAdd,
   });
 
   @override
@@ -3112,6 +3132,9 @@ class _ThreeDayLane extends StatelessWidget {
                 workspaceId: workspaceId,
                 hasActiveFilters: hasActiveFilters,
                 horizontalPadding: 8,
+                compactEmptyDiary: true,
+                bottomPadding: 108 + MediaQuery.paddingOf(context).bottom,
+                onQuickAdd: onQuickAdd,
               ),
             ),
           ),
@@ -3157,170 +3180,6 @@ Color _calendarToneColor(
       isDark ? const Color(0xFFFFCC80) : DesignTokens.defaultWarning,
     _CalendarSemanticTone.timeEntry => cs.onSurfaceVariant,
   };
-}
-
-class _CalendarMetaStrip extends StatelessWidget {
-  final DateTime selectedDay;
-  final VoidCallback onOpenAlmanac;
-
-  const _CalendarMetaStrip({
-    required this.selectedDay,
-    required this.onOpenAlmanac,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final isoWeek = LunarCalendar.isoWeekNumber(selectedDay);
-    var xingZuo = '';
-    try {
-      xingZuo = AlmanacLocaleFormat.formatXingZuo(
-        LunarCalendar.xingZuo(selectedDay),
-      );
-    } catch (_) {}
-    final isHoliday = HolidayCalendar.isHoliday(selectedDay);
-    final isMakeup = HolidayCalendar.isWorkMakeupDay(selectedDay);
-    final holidayName = isHoliday ? HolidayCalendar.holidayName(selectedDay) : null;
-    final fillColor = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.08 : 0.045),
-      cs.surface,
-    );
-
-    return AppSurfaceCard(
-      key: const ValueKey('calendar_month_meta_strip'),
-      margin: EdgeInsets.zero,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      borderRadius: BorderRadius.circular(
-        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-      ),
-      color: fillColor,
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: 0.16),
-        width: 0.45,
-      ),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _metaPill(
-                context,
-                text: AlmanacUiCopy.isoWeekBadge(isoWeek),
-                color: cs.primary,
-                surfaceBg: fillColor,
-              ),
-              if (xingZuo.isNotEmpty)
-                _metaPill(
-                  context,
-                  text: xingZuo,
-                  color: cs.secondary,
-                  surfaceBg: fillColor,
-                ),
-              if (isHoliday)
-                _metaPill(
-                  context,
-                  text: holidayName != null && holidayName.isNotEmpty
-                      ? '${AlmanacUiCopy.holidayTag} · $holidayName'
-                      : AlmanacUiCopy.holidayBadge,
-                  color: _calendarToneColor(
-                    cs,
-                    isDark,
-                    _CalendarSemanticTone.holiday,
-                  ),
-                  surfaceBg: fillColor,
-                ),
-              if (isMakeup)
-                _metaPill(
-                  context,
-                  text: AlmanacUiCopy.makeupWorkdayBadge,
-                  color: _calendarToneColor(
-                    cs,
-                    isDark,
-                    _CalendarSemanticTone.makeup,
-                  ),
-                  surfaceBg: fillColor,
-                ),
-            ],
-          ),
-          InkWell(
-            key: const ValueKey('calendar_meta_open_almanac_chip'),
-            borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-            onTap: onOpenAlmanac,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.11),
-                borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.24),
-                  width: 0.45,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.auto_stories_outlined,
-                    size: 13,
-                    color: cs.primary,
-                  ),
-                  const SizedBox(width: 4),
-                  Flexible(
-                    child: Text(
-                      AlmanacUiCopy.fullAlmanacAndAuspiciousAction,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: cs.primary,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _metaPill(
-    BuildContext context, {
-    required String text,
-    required Color color,
-    required Color surfaceBg,
-  }) {
-    final cs = Theme.of(context).colorScheme;
-    final pillBg = Color.alphaBlend(color.withValues(alpha: 0.10), surfaceBg);
-    final readableColor = appReadableForeground(
-      pillBg,
-      Color.lerp(color, cs.onSurface, 0.22) ?? color,
-    );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12.5,
-          color: readableColor,
-          fontWeight: FontWeight.normal,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
-      ),
-    );
-  }
 }
 
 class _YearOverviewMonthData {
@@ -3613,7 +3472,12 @@ class _CalendarYearOverview extends StatelessWidget {
         const emptyTypes = <CalendarEventType>[];
 
         return GridView.builder(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+          padding: EdgeInsets.fromLTRB(
+            12,
+            8,
+            12,
+            108 + MediaQuery.paddingOf(context).bottom,
+          ),
           itemCount: yearMonths.length,
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: crossAxisCount,

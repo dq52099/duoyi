@@ -207,13 +207,18 @@ Future<void> _expectTodayCompletionContrast(
   Finder tile,
   String brand,
 ) async {
-  final text = find.descendant(
-    of: tile,
-    matching: find.text(I18n.tr('today.completed')),
+  expect(
+    find.descendant(of: tile, matching: find.text(I18n.tr('today.completed'))),
+    findsNothing,
   );
-  final foreground = tester.widget<Text>(text).style!.color!;
+  final check = find.descendant(
+    of: tile,
+    matching: find.byIcon(Icons.check_rounded),
+  );
+  expect(check, findsOneWidget);
+  final foreground = tester.widget<Icon>(check).color!;
   final box = tester.renderObject<RenderBox>(
-    find.ancestor(of: text, matching: find.byType(DecoratedBox)).first,
+    find.ancestor(of: check, matching: find.byType(Container)).first,
   );
   final boundary = tester.renderObject<RenderRepaintBoundary>(
     find.byKey(const ValueKey('today-completion-evidence')),
@@ -222,6 +227,11 @@ Future<void> _expectTodayCompletionContrast(
     box.getTransformTo(boundary),
     Offset.zero & box.size,
   );
+  final samplePoints = <Offset>[
+    Offset(rect.center.dx, rect.top + 2),
+    Offset(rect.left + 2, rect.center.dy),
+    Offset(rect.center.dx, rect.bottom - 2),
+  ];
   final rows = await tester.runAsync(() async {
     final picture = await boundary.toImage(pixelRatio: 1);
     try {
@@ -229,12 +239,8 @@ Future<void> _expectTodayCompletionContrast(
         format: ui.ImageByteFormat.rawRgba,
       ))!;
       return [
-        for (final fraction in [0.25, 0.5, 0.75])
+        for (final point in samplePoints)
           (() {
-            final point = Offset(
-              rect.left + rect.width * fraction,
-              rect.top + 1,
-            );
             final offset =
                 (point.dy.floor() * picture.width + point.dx.floor()) * 4;
             final background = Color.fromARGB(
@@ -1513,9 +1519,18 @@ void main() {
           ),
         );
         await _pumpTodayLayoutFrame(tester);
-        final almanac = find.textContaining(I18n.tr('today.almanac.title'));
+        final isDesktopLayout = width >= 1100;
+        if (!isDesktopLayout) {
+          expect(
+            find.byKey(const ValueKey('today_almanac_strip_link')),
+            findsOneWidget,
+          );
+        }
         final cardInk = find
-            .ancestor(of: almanac, matching: find.byType(Ink))
+            .descendant(
+              of: find.byKey(const ValueKey('today_summary_bar')),
+              matching: find.byType(Ink),
+            )
             .first;
         expect(
           (tester.widget<Ink>(cardInk).decoration! as BoxDecoration).boxShadow,
@@ -1540,7 +1555,6 @@ void main() {
 
         final list = find.byKey(const ValueKey('today_screen_list'));
         final appBar = find.byType(AppBar);
-        final isDesktopLayout = width >= 1100;
         final scrollable = tester.state<ScrollableState>(
           find.byType(Scrollable).first,
         );
@@ -1585,9 +1599,9 @@ void main() {
       'lib/widgets/surface_components.dart',
     ).readAsStringSync();
 
-    expect(today, contains('constraints.maxWidth < (desktop ? 640 : 520)'));
-    expect(today, contains('? (useTwoColumns ? 2.75 : 2.85)'));
-    expect(today, contains(': (useTwoColumns ? 2.55 : 3.65)'));
+    expect(today, contains('class _TodaySummaryBar extends StatelessWidget'));
+    expect(today, contains("ValueKey('today_summary_bar')"));
+    expect(today, contains('IntrinsicHeight('));
     expect(mine, contains('class _MineStatsGrid extends StatelessWidget'));
     expect(mine, contains("ValueKey('mine_stats_stable_grid')"));
     expect(mine, contains('RepaintBoundary('));

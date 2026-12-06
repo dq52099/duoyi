@@ -5,7 +5,7 @@ import '../core/i18n.dart';
 import '../core/weekly_review_summary.dart';
 import 'surface_components.dart';
 
-/// Compact tinted metric strip for weekly review stats and fallback summaries.
+/// Compact muted metadata line for weekly review stats and fallback summaries.
 class WeeklyReviewStatsStrip extends StatelessWidget {
   final WeeklyReviewStats? stats;
   final String? fallbackSummary;
@@ -20,20 +20,16 @@ class WeeklyReviewStatsStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final cardBg = _effectiveCardBackground(context);
     final isEn = I18n.current == AppLocale.en;
-    final radius =
-        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
 
     if (stats == null) {
       final summary = fallbackSummary?.trim() ?? '';
       if (summary.isEmpty) return const SizedBox.shrink();
       final fg = appReadableForeground(
         cardBg,
-        cs.onSurface.withValues(alpha: 0.80),
+        cs.onSurface.withValues(alpha: 0.76),
       );
       return Semantics(
         container: true,
@@ -56,131 +52,35 @@ class WeeklyReviewStatsStrip extends StatelessWidget {
       WeeklyReviewPeriod.custom => resolvedStats.customPeriodLabel.trim(),
     };
 
-    final items = <({IconData icon, String label, Color accent})>[
-      (
-        icon: Icons.check_circle_outline,
-        label: isEn
-            ? 'Tasks ${resolvedStats.completedTodos}/${resolvedStats.totalTodos}'
-            : '待办 ${resolvedStats.completedTodos}/${resolvedStats.totalTodos}',
-        accent: cs.primary,
-      ),
-      (
-        icon: Icons.timer_outlined,
-        label: isEn
-            ? 'Focus ${resolvedStats.focusMinutes}m'
-            : '专注 ${resolvedStats.focusMinutes}分钟',
-        accent: DesignTokens.defaultError,
-      ),
-      (
-        icon: Icons.repeat,
-        label: isEn
-            ? 'Streak ${resolvedStats.habitStreak}d'
-            : '习惯 ${resolvedStats.habitStreak}天',
-        accent: cs.tertiary,
-      ),
+    final parts = <String>[
+      if (showPeriodBadge && periodLabel.isNotEmpty) periodLabel,
+      isEn
+          ? 'Tasks ${resolvedStats.completedTodos}/${resolvedStats.totalTodos}'
+          : '待办 ${resolvedStats.completedTodos}/${resolvedStats.totalTodos}',
+      isEn
+          ? 'Focus ${resolvedStats.focusMinutes}m'
+          : '专注 ${resolvedStats.focusMinutes}分钟',
+      isEn
+          ? 'Streak ${resolvedStats.habitStreak}d'
+          : '习惯 ${resolvedStats.habitStreak}天',
     ];
-
-    final periodTint = cs.primary.withValues(alpha: isDark ? 0.22 : 0.11);
-    final periodBg = Color.alphaBlend(periodTint, cardBg);
-    final periodFg = appReadableForeground(periodBg, cs.primary);
+    final mutedFg = appReadableForeground(
+      cardBg,
+      cs.onSurface.withValues(alpha: 0.72),
+    );
 
     return Semantics(
       container: true,
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          if (showPeriodBadge && periodLabel.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: periodTint,
-                borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: isDark ? 0.30 : 0.16),
-                  width: 0.45,
-                ),
-              ),
-              child: Text(
-                periodLabel,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.2,
-                  color: periodFg,
-                  fontWeight: FontWeight.normal,
-                ),
-              ),
-            ),
-          for (final item in items)
-            _CompactStatPill(
-              icon: item.icon,
-              label: item.label,
-              accent: item.accent,
-              cardBg: cardBg,
-              radius: radius,
-              isDark: isDark,
-              cs: cs,
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _CompactStatPill extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color accent;
-  final Color cardBg;
-  final double radius;
-  final bool isDark;
-  final ColorScheme cs;
-
-  const _CompactStatPill({
-    required this.icon,
-    required this.label,
-    required this.accent,
-    required this.cardBg,
-    required this.radius,
-    required this.isDark,
-    required this.cs,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final tint = accent.withValues(alpha: isDark ? 0.14 : 0.075);
-    final pillBg = Color.alphaBlend(tint, cardBg);
-    final textFg = appReadableForeground(pillBg, cs.onSurface);
-    final iconFg = appReadableForeground(pillBg, accent);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: tint,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: accent.withValues(alpha: isDark ? 0.24 : 0.14),
-          width: 0.45,
+      child: Text(
+        parts.join(' · '),
+        softWrap: true,
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.4,
+          color: mutedFg,
+          fontWeight: FontWeight.normal,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ExcludeSemantics(child: Icon(icon, size: 13.5, color: iconFg)),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.25,
-                color: textFg,
-                fontWeight: FontWeight.normal,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -219,69 +119,76 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
     final cardBg = _effectiveCardBackground(context);
     final radius =
         appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
+    final bodyFg = appReadableForeground(cardBg, cs.onSurface);
+    final labelFg = appReadableForeground(
+      cardBg,
+      cs.onSurface.withValues(alpha: 0.66),
+    );
+    final dividerColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.28 : 0.22,
+    );
     final sections = <Widget>[];
 
     if (review.overview != null) {
       sections.add(
-        _LabeledInsightBlock(
+        _EditorialInsightBlock(
           label: review.overview!.label,
           body: review.overview!.text,
-          accent: cs.primary,
-          cardBg: cardBg,
-          isDark: isDark,
-          cs: cs,
+          labelColor: labelFg,
+          bodyColor: bodyFg,
         ),
       );
     }
 
-    if (review.metrics.isNotEmpty) {
+    if (review.observation != null || review.metrics.isNotEmpty) {
+      if (sections.isNotEmpty) {
+        sections.add(Divider(height: 1, thickness: 0.45, color: dividerColor));
+      }
       sections.add(
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var i = 0; i < review.metrics.length; i++) ...[
-              if (i > 0) const SizedBox(height: 8),
-              _ParsedMetricChip(
-                metric: review.metrics[i],
-                accent: switch (review.metrics[i].kind) {
-                  _MetricKind.todos => cs.primary,
-                  _MetricKind.focus => DesignTokens.defaultError,
-                  _MetricKind.habits => cs.tertiary,
-                },
-                cardBg: cardBg,
-                radius: radius,
-                isDark: isDark,
-                cs: cs,
+            if (review.observation != null)
+              _EditorialInsightBlock(
+                label: review.observation!.label,
+                body: review.observation!.text,
+                labelColor: labelFg,
+                bodyColor: bodyFg,
               ),
+            if (review.metrics.isNotEmpty) ...[
+              if (review.observation != null) const SizedBox(height: 8),
+              for (var i = 0; i < review.metrics.length; i++) ...[
+                if (i > 0) const SizedBox(height: 6),
+                _MetricTakeawayRow(
+                  metric: review.metrics[i],
+                  isEnglish: review.isEnglish,
+                  labelColor: labelFg,
+                  bodyColor: bodyFg,
+                  iconColor: cs.onSurface.withValues(alpha: 0.56),
+                ),
+              ],
             ],
           ],
         ),
       );
     }
 
-    if (review.observation != null) {
-      sections.add(
-        _LabeledInsightBlock(
-          label: review.observation!.label,
-          body: review.observation!.text,
-          accent: cs.secondary,
-          cardBg: cardBg,
-          isDark: isDark,
-          cs: cs,
-        ),
-      );
-    }
-
     if (review.actions.isNotEmpty) {
-      final actionTint = cs.primary.withValues(alpha: isDark ? 0.13 : 0.06);
+      final actionTint = cs.surfaceContainerHighest.withValues(
+        alpha: isDark ? 0.34 : 0.40,
+      );
       final actionBg = Color.alphaBlend(actionTint, cardBg);
       final badgeBg = Color.alphaBlend(
-        cs.primary.withValues(alpha: isDark ? 0.26 : 0.14),
+        cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
         actionBg,
       );
       final badgeFg = appReadableForeground(badgeBg, cs.primary);
-      final headerFg = appReadableForeground(actionBg, cs.primary);
-      final bodyFg = appReadableForeground(actionBg, cs.onSurface);
+      final headerIconFg = appReadableForeground(actionBg, cs.primary);
+      final headerLabelFg = appReadableForeground(
+        actionBg,
+        cs.onSurface.withValues(alpha: 0.72),
+      );
+      final actionBodyFg = appReadableForeground(actionBg, cs.onSurface);
       final actionsTitle = review.actionsHeading ??
           (review.isEnglish ? 'Next week' : '下周行动');
 
@@ -293,7 +200,7 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
             color: actionTint,
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
-              color: cs.primary.withValues(alpha: isDark ? 0.28 : 0.15),
+              color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.20),
               width: 0.45,
             ),
           ),
@@ -307,7 +214,7 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
                     child: Icon(
                       Icons.flag_outlined,
                       size: 14.5,
-                      color: headerFg,
+                      color: headerIconFg,
                     ),
                   ),
                   const SizedBox(width: 6),
@@ -317,7 +224,7 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.25,
-                        color: headerFg,
+                        color: headerLabelFg,
                         fontWeight: FontWeight.normal,
                       ),
                     ),
@@ -356,7 +263,7 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 14.5,
                           height: 1.5,
-                          color: bodyFg,
+                          color: actionBodyFg,
                           fontWeight: FontWeight.normal,
                         ),
                       ),
@@ -377,7 +284,7 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
           style: TextStyle(
             fontSize: 14.5,
             height: 1.55,
-            color: cs.onSurface,
+            color: bodyFg,
             fontWeight: FontWeight.normal,
           ),
         ),
@@ -399,56 +306,41 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
   }
 }
 
-class _LabeledInsightBlock extends StatelessWidget {
+class _EditorialInsightBlock extends StatelessWidget {
   final String label;
   final String body;
-  final Color accent;
-  final Color cardBg;
-  final bool isDark;
-  final ColorScheme cs;
+  final Color labelColor;
+  final Color bodyColor;
 
-  const _LabeledInsightBlock({
+  const _EditorialInsightBlock({
     required this.label,
     required this.body,
-    required this.accent,
-    required this.cardBg,
-    required this.isDark,
-    required this.cs,
+    required this.labelColor,
+    required this.bodyColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final chipTint = accent.withValues(alpha: isDark ? 0.20 : 0.10);
-    final chipBg = Color.alphaBlend(chipTint, cardBg);
-    final chipFg = appReadableForeground(chipBg, accent);
-    final bodyFg = appReadableForeground(cardBg, cs.onSurface);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          decoration: BoxDecoration(
-            color: chipTint,
-            borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.2,
-              color: chipFg,
-              fontWeight: FontWeight.normal,
-            ),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.2,
+            letterSpacing: 0.25,
+            color: labelColor,
+            fontWeight: FontWeight.normal,
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 4),
         Text(
           body,
           style: TextStyle(
             fontSize: 14.5,
             height: 1.55,
-            color: bodyFg,
+            color: bodyColor,
             fontWeight: FontWeight.normal,
           ),
         ),
@@ -457,80 +349,67 @@ class _LabeledInsightBlock extends StatelessWidget {
   }
 }
 
-class _ParsedMetricChip extends StatelessWidget {
+class _MetricTakeawayRow extends StatelessWidget {
   final _ParsedMetric metric;
-  final Color accent;
-  final Color cardBg;
-  final double radius;
-  final bool isDark;
-  final ColorScheme cs;
+  final bool isEnglish;
+  final Color labelColor;
+  final Color bodyColor;
+  final Color iconColor;
 
-  const _ParsedMetricChip({
+  const _MetricTakeawayRow({
     required this.metric,
-    required this.accent,
-    required this.cardBg,
-    required this.radius,
-    required this.isDark,
-    required this.cs,
+    required this.isEnglish,
+    required this.labelColor,
+    required this.bodyColor,
+    required this.iconColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final tint = accent.withValues(alpha: isDark ? 0.14 : 0.07);
-    final pillBg = Color.alphaBlend(tint, cardBg);
-    final labelFg = appReadableForeground(pillBg, accent);
-    final valueFg = appReadableForeground(pillBg, cs.onSurface);
     final icon = switch (metric.kind) {
       _MetricKind.todos => Icons.check_circle_outline,
       _MetricKind.focus => Icons.timer_outlined,
       _MetricKind.habits => Icons.repeat,
     };
+    final separator = isEnglish ? ': ' : '：';
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: tint,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: accent.withValues(alpha: isDark ? 0.24 : 0.14),
-          width: 0.45,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Icon(icon, size: 14, color: iconColor),
+          ),
         ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ExcludeSemantics(child: Icon(icon, size: 13.5, color: labelFg)),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  metric.label,
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '${metric.label}$separator',
                   style: TextStyle(
-                    fontSize: 12,
-                    height: 1.2,
-                    color: labelFg,
+                    fontSize: 13.5,
+                    height: 1.5,
+                    color: labelColor,
                     fontWeight: FontWeight.normal,
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            metric.value,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.4,
-              color: valueFg,
-              fontWeight: FontWeight.normal,
+                TextSpan(
+                  text: metric.value,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.5,
+                    color: bodyColor,
+                    fontWeight: FontWeight.normal,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -604,7 +483,9 @@ class _MarkdownFallbackBody extends StatelessWidget {
             ),
           );
         case _MdBlockType.quote:
-          final quoteTint = cs.primary.withValues(alpha: isDark ? 0.12 : 0.06);
+          final quoteTint = cs.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.30 : 0.38,
+          );
           final quoteBg = Color.alphaBlend(quoteTint, cardBg);
           final quoteFg = appReadableForeground(quoteBg, cs.onSurface);
           final barFg = appReadableForeground(quoteBg, cs.primary);

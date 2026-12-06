@@ -1,6 +1,7 @@
 import 'dart:io' show Directory, File;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
@@ -227,7 +228,7 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.flag_circle_outlined,
                             label: I18n.tr('goal.title'),
-                            color: DesignTokens.defaultWarning,
+                            color: cs.primary,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -237,9 +238,9 @@ class _MineScreenState extends State<MineScreen> {
                             ),
                           ),
                           _Tile(
-                            icon: Icons.timer,
+                            icon: Icons.timer_outlined,
                             label: I18n.tr('mine.tile.pomodoro'),
-                            color: DesignTokens.defaultPrimary,
+                            color: cs.primary,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -252,7 +253,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.apps_outlined,
                             label: I18n.tr('mine.tile.more_apps'),
-                            color: cs.primary,
                             onTap: () => _openMoreApplications(context),
                           ),
                         ],
@@ -270,7 +270,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.school_outlined,
                             label: I18n.tr('mine.tile.courses'),
-                            color: cs.primary,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -283,7 +282,7 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.calendar_month_outlined,
                             label: I18n.tr('today.almanac.title'),
-                            color: DesignTokens.defaultAccent,
+                            color: cs.primary,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -298,7 +297,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.hourglass_bottom_outlined,
                             label: I18n.tr('countdown.title'),
-                            color: DesignTokens.defaultWarning,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -311,7 +309,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.event_available_outlined,
                             label: I18n.tr('anniversary.title'),
-                            color: DesignTokens.defaultError,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -324,7 +321,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.cake_outlined,
                             label: I18n.tr('anniversary.birthday'),
-                            color: cs.tertiary,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -345,12 +341,15 @@ class _MineScreenState extends State<MineScreen> {
                         icon: Icons.tune_outlined,
                         children: [
                           _Tile(
-                            icon: Icons.palette,
+                            icon: Icons.palette_outlined,
                             label: s.mineThemeLabel,
                             color: cs.primary,
                             trailing: Text(
                               theme.brandName,
-                              style: TextStyle(color: cs.primary, fontSize: 12.5),
+                              style: TextStyle(
+                                color: cs.onSurface.withValues(alpha: 0.66),
+                                fontSize: 12.5,
+                              ),
                             ),
                             onTap: () => Navigator.push(
                               context,
@@ -364,7 +363,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.tune,
                             label: I18n.tr('preferences.title'),
-                            color: DesignTokens.defaultAccent,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -377,7 +375,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.lock_outline,
                             label: I18n.tr('app_lock.title'),
-                            color: cs.error,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -406,7 +403,7 @@ class _MineScreenState extends State<MineScreen> {
                               _Tile(
                                 icon: Icons.groups_2_outlined,
                                 label: I18n.tr('share.title'),
-                                color: DesignTokens.defaultAccent,
+                                color: cs.primary,
                                 onTap: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -419,7 +416,6 @@ class _MineScreenState extends State<MineScreen> {
                               _Tile(
                                 icon: Icons.extension_outlined,
                                 label: I18n.tr('mine.tile.integrations'),
-                                color: cs.primary,
                                 onTap: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -432,7 +428,6 @@ class _MineScreenState extends State<MineScreen> {
                               _Tile(
                                 icon: Icons.sync_problem_outlined,
                                 label: I18n.tr('sync_conflict.title'),
-                                color: DesignTokens.defaultWarning,
                                 onTap: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -445,7 +440,6 @@ class _MineScreenState extends State<MineScreen> {
                               _Tile(
                                 icon: Icons.event_note_outlined,
                                 label: I18n.tr('export.title'),
-                                color: cs.primary,
                                 onTap: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -458,7 +452,6 @@ class _MineScreenState extends State<MineScreen> {
                               _Tile(
                                 icon: Icons.backup_outlined,
                                 label: I18n.tr('mine.tile.backup'),
-                                color: DesignTokens.defaultWarning,
                                 onTap: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -473,7 +466,6 @@ class _MineScreenState extends State<MineScreen> {
                               _Tile(
                                 icon: Icons.restore_outlined,
                                 label: I18n.tr('mine.tile.restore'),
-                                color: cs.tertiary,
                                 onTap: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -1553,6 +1545,22 @@ class _MineHeaderSection extends StatelessWidget {
                 ],
               ),
             );
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
+            final surfaceStyle = appSurfaceStyleOf(context);
+            final headerCardBg = surfaceStyle?.cardFillColor != null
+                ? Color.alphaBlend(
+                    surfaceStyle!.cardFillColor!,
+                    theme.scaffoldBackgroundColor,
+                  )
+                : cs.surface;
+            final logoutFill = cs.surfaceContainerHighest.withValues(
+              alpha: isDark ? 0.36 : 0.60,
+            );
+            final logoutFg = appReadableForeground(
+              Color.alphaBlend(logoutFill, headerCardBg),
+              cs.onSurface.withValues(alpha: 0.72),
+            );
             final username = auth.isLoggedIn
                 ? _firstNonEmpty([auth.username, profile.username])
                 : profile.username;
@@ -1561,21 +1569,28 @@ class _MineHeaderSection extends StatelessWidget {
                     dimension: 44,
                     child: Tooltip(
                       message: I18n.tr('auth.logout'),
-                      child: IconButton.filledTonal(
+                      child: IconButton(
                         key: const ValueKey('mine_top_logout_button'),
                         onPressed: () {
                           if (canAct()) onConfirmLogout(actionContext);
                         },
                         icon: Icon(
-                          Icons.logout,
-                          size: 16,
+                          Icons.logout_outlined,
+                          size: 17,
                           semanticLabel: I18n.tr('auth.logout'),
                         ),
                         style: IconButton.styleFrom(
-                          backgroundColor: cs.errorContainer.withValues(
-                            alpha: 0.58,
+                          minimumSize: const Size(44, 44),
+                          backgroundColor: logoutFill,
+                          foregroundColor: logoutFg,
+                          shape: CircleBorder(
+                            side: BorderSide(
+                              color: cs.outlineVariant.withValues(
+                                alpha: isDark ? 0.22 : 0.16,
+                              ),
+                              width: 0.45,
+                            ),
                           ),
-                          foregroundColor: cs.onErrorContainer,
                           visualDensity: VisualDensity.compact,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: EdgeInsets.zero,
@@ -1613,23 +1628,22 @@ class _MineHeaderSection extends StatelessWidget {
                 ? null
                 : _MineUserLineChip(
                     label: '@$usernameText',
-                    icon: Icons.badge_outlined,
-                    color: cs.primary,
+                    color: cs.onSurfaceVariant,
                   );
             final rewardChips = <Widget>[
               AccountStatusChip(status: displayStatus, wrapLabel: true),
               if (auth.isLoggedIn)
                 _MineUserLineChip(
                   label: '${I18n.tr('profile.coins')} $coins',
-                  icon: Icons.savings_outlined,
-                  color: cs.secondary,
+                  icon: Icons.toll_outlined,
+                  color: cs.onSurfaceVariant,
                   tabularFigures: true,
                 )
               else if (coins > 0)
                 _MineUserLineChip(
                   label: '${I18n.tr('profile.coins')} $coins',
-                  icon: Icons.savings_outlined,
-                  color: cs.secondary,
+                  icon: Icons.toll_outlined,
+                  color: cs.onSurfaceVariant,
                   tabularFigures: true,
                 ),
               if (auth.isLoggedIn && auth.isAdmin)
@@ -1737,6 +1751,8 @@ class _MineStatsSection extends StatelessWidget {
       );
     });
 
+    final neutralStatColor = cs.onSurface.withValues(alpha: 0.72);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       child: _MineStatsGrid(
@@ -1757,7 +1773,7 @@ class _MineStatsSection extends StatelessWidget {
             value: '${profile.currentStreak}',
             unit: I18n.tr('unit.day'),
             icon: Icons.repeat,
-            color: cs.tertiary,
+            color: neutralStatColor,
           ),
           StatsOverviewCard(
             title: I18n.tr('mine.stats.focus'),
@@ -1768,15 +1784,15 @@ class _MineStatsSection extends StatelessWidget {
             unit: (hasSessions || weeklyFocus > 0)
                 ? I18n.tr('unit.minute')
                 : null,
-            icon: Icons.timer,
-            color: DesignTokens.defaultError,
+            icon: Icons.timer_outlined,
+            color: neutralStatColor,
           ),
           StatsOverviewCard(
             title: I18n.tr('mine.stats.productivity'),
             titleMaxLines: null,
             value: '${profile.productivityScore}',
             icon: Icons.auto_awesome,
-            color: DesignTokens.defaultWarning,
+            color: cs.primary,
           ),
         ],
       ),
@@ -1837,7 +1853,9 @@ class _MineAiDisabledCard extends StatelessWidget {
     final isEn = I18n.current == AppLocale.en;
     final iconRadius =
         appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
-    final iconTint = cs.primary.withValues(alpha: isDark ? 0.18 : 0.10);
+    final iconTint = cs.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.36 : 0.55,
+    );
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardBg = surfaceStyle?.cardFillColor != null
         ? Color.alphaBlend(surfaceStyle!.cardFillColor!, theme.scaffoldBackgroundColor)
@@ -1889,9 +1907,16 @@ class _MineAiDisabledCard extends StatelessWidget {
               color: cs.onSurface.withValues(alpha: 0.45),
             ),
           ] else
-            AppStatusBadge(
-              label: isEn ? 'Off' : '未启用',
-              color: cs.onSurfaceVariant,
+            Text(
+              isEn ? 'Off' : '未启用',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: appReadableForeground(
+                  cardBg,
+                  cs.onSurface.withValues(alpha: 0.62),
+                ),
+                fontWeight: FontWeight.normal,
+              ),
             ),
         ],
       ),
@@ -1919,7 +1944,6 @@ class _MineRecordReviewGroup extends StatelessWidget {
         _Tile(
           icon: Icons.access_time,
           label: I18n.tr('time_audit.title'),
-          color: DesignTokens.defaultAccent,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -1942,7 +1966,6 @@ class _MineRecordReviewGroup extends StatelessWidget {
         _Tile(
           icon: Icons.book_outlined,
           label: I18n.tr('diary.title'),
-          color: DesignTokens.defaultAccent,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -1953,7 +1976,6 @@ class _MineRecordReviewGroup extends StatelessWidget {
         _Tile(
           icon: Icons.edit_note,
           label: I18n.tr('note.title'),
-          color: DesignTokens.defaultWarning,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -1964,7 +1986,7 @@ class _MineRecordReviewGroup extends StatelessWidget {
         _Tile(
           icon: Icons.emoji_events_outlined,
           label: I18n.tr('mine.tile.achievements'),
-          color: DesignTokens.defaultWarning,
+          color: cs.primary,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -1977,7 +1999,7 @@ class _MineRecordReviewGroup extends StatelessWidget {
           _Tile(
             icon: Icons.history,
             label: I18n.tr('ai_history.title'),
-            color: cs.tertiary,
+            color: cs.primary,
             trailing: aiReviewHistoryCount == 0
                 ? null
                 : Text(
@@ -2056,7 +2078,6 @@ class _MineNotificationSupportGroup extends StatelessWidget {
           subtitle: notificationHistoryCount == 0
               ? null
               : '$notificationHistoryCount${I18n.tr('mine.tile.notification_history.count_suffix')}',
-          color: cs.onSurfaceVariant,
           trailing: notificationHistoryCount == 0
               ? null
               : hasUnreadNotificationHistory
@@ -2067,14 +2088,13 @@ class _MineNotificationSupportGroup extends StatelessWidget {
         _Tile(
           icon: Icons.notifications_outlined,
           label: I18n.tr('mine.tile.notification_settings'),
-          color: DesignTokens.defaultWarning,
           onTap: () => onOpenNotificationSettings(context),
         ),
         if (isAdmin)
           _Tile(
             icon: Icons.admin_panel_settings_outlined,
             label: I18n.tr('mine.tile.admin'),
-            color: cs.error,
+            color: cs.primary,
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -2085,7 +2105,6 @@ class _MineNotificationSupportGroup extends StatelessWidget {
         _Tile(
           icon: Icons.campaign_outlined,
           label: I18n.tr('announcement.title'),
-          color: cs.primary,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -2097,13 +2116,12 @@ class _MineNotificationSupportGroup extends StatelessWidget {
         _Tile(
           icon: Icons.forum_outlined,
           label: I18n.tr('mine.tile.feedback'),
-          color: cs.tertiary,
           onTap: () => onOpenFeedback(context, 'feature'),
         ),
         _Tile(
           icon: Icons.system_update,
           label: I18n.tr('mine.tile.check_updates'),
-          color: DesignTokens.defaultAccent,
+          color: updateHasUpdate ? cs.primary : null,
           trailing: updateChecking
               ? const SizedBox(
                   width: 14,
@@ -2120,7 +2138,6 @@ class _MineNotificationSupportGroup extends StatelessWidget {
         _Tile(
           icon: Icons.info_outline,
           label: aboutLabel,
-          color: cs.onSurfaceVariant,
           onTap: () => onAbout(context),
         ),
       ],
@@ -2295,6 +2312,16 @@ class _MineUserLineChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isNeutral = color == cs.onSurfaceVariant;
+    final textColor = isNeutral
+        ? cs.onSurface.withValues(alpha: 0.72)
+        : Color.alphaBlend(
+            color.withValues(alpha: 0.48),
+            cs.onSurface,
+          );
+    final iconColor = isNeutral
+        ? cs.onSurface.withValues(alpha: 0.58)
+        : color;
     return Container(
       constraints: const BoxConstraints(minHeight: 20, maxWidth: 160),
       padding: EdgeInsets.zero,
@@ -2306,7 +2333,7 @@ class _MineUserLineChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
+            Icon(icon, size: 12, color: iconColor),
             const SizedBox(width: 4),
           ],
           Flexible(
@@ -2315,10 +2342,7 @@ class _MineUserLineChip extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Color.alphaBlend(
-                  color.withValues(alpha: 0.48),
-                  cs.onSurface,
-                ),
+                color: textColor,
                 fontWeight: FontWeight.normal,
                 height: 1.1,
                 fontFeatures: tabularFigures
@@ -3039,9 +3063,10 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                 fontSize: 13.5,
                 fontWeight: FontWeight.normal,
               );
-              final badgeTextStyle =
-                  theme.textTheme.labelSmall ??
-                  const TextStyle(fontSize: 12, fontWeight: FontWeight.normal);
+              const badgeTextStyle = TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.normal,
+              );
               final showGenerateButton =
                   !hasReview && !_generatedToday && _error == null;
               final generateWidth = showGenerateButton
@@ -3059,7 +3084,7 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                           I18n.tr('mine.ai.generated_today'),
                           badgeTextStyle,
                         ) +
-                        36.0
+                        20.0
                   : 0.0;
               final trailingWidth =
                   (hasHistory ? 44.0 : 0.0) +
@@ -3163,12 +3188,36 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                 );
               }
 
+              final statusBadgeFill = cs.surfaceContainerHighest.withValues(
+                alpha: isDark ? 0.36 : 0.55,
+              );
+              final statusBadgeFg = appReadableForeground(
+                Color.alphaBlend(statusBadgeFill, cardBg),
+                cs.onSurface.withValues(alpha: 0.70),
+              );
               final statusBadge = hasReview
-                  ? AppStatusBadge(
-                      label: I18n.tr('mine.ai.generated_today'),
-                      color: cs.primary,
-                      icon: Icons.check_circle_outline,
-                      maxWidth: double.infinity,
+                  ? Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusBadgeFill,
+                        borderRadius: BorderRadius.circular(
+                          DesignTokens.radiusPill,
+                        ),
+                      ),
+                      child: Text(
+                        I18n.tr('mine.ai.generated_today'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.15,
+                          color: statusBadgeFg,
+                          fontWeight: FontWeight.normal,
+                        ),
+                      ),
                     )
                   : null;
 
@@ -3341,7 +3390,7 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
             )
           else if (_result != null)
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -3359,24 +3408,89 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                       child: _reviewExpanded
                           ? Padding(
                               padding: const EdgeInsets.only(top: 10),
-                              child: WeeklyReviewBody(content: _result!),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Divider(
+                                    height: 1,
+                                    thickness: 0.45,
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: isDark ? 0.28 : 0.22,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  WeeklyReviewBody(content: _result!),
+                                ],
+                              ),
                             )
                           : const SizedBox.shrink(),
                     ),
                   ),
-                  if (!_reviewExpanded) ...[
-                    const SizedBox(height: 6),
+                  if (_reviewExpanded) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: TextButton.icon(
+                        key: const ValueKey('mine_ai_review_copy_button'),
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(44, 44),
+                          visualDensity: VisualDensity.standard,
+                          foregroundColor: appReadableForeground(
+                            cardBg,
+                            cs.onSurface.withValues(alpha: 0.72),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.normal,
+                          ),
+                        ),
+                        onPressed: () async {
+                          final text = _result;
+                          if (text == null || text.isEmpty) return;
+                          final messenger = ScaffoldMessenger.maybeOf(context);
+                          await Clipboard.setData(ClipboardData(text: text));
+                          if (!mounted) return;
+                          messenger?.showSnackBar(
+                            SnackBar(
+                              content: _MineFeedbackText(
+                                () => I18n.tr('ai_history.copy.done'),
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.copy_outlined, size: 15),
+                        label: Text(
+                          I18n.current == AppLocale.en
+                              ? 'Copy review'
+                              : '复制回顾',
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 4),
                     TextButton.icon(
                       style: TextButton.styleFrom(
                         minimumSize: const Size(44, 44),
                         visualDensity: VisualDensity.standard,
+                        foregroundColor: appReadableForeground(
+                          cardBg,
+                          cs.primary,
+                        ),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
+                          horizontal: 6,
                           vertical: 8,
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                       onPressed: () => setState(() => _reviewExpanded = true),
-                      icon: const Icon(Icons.unfold_more, size: 16),
+                      icon: const Icon(Icons.chevron_right, size: 16),
                       label: Text(I18n.tr('mine.ai.expand_full')),
                     ),
                   ],
@@ -3385,7 +3499,7 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
             )
           else
             Padding(
-              padding: const EdgeInsets.only(top: 10),
+              padding: const EdgeInsets.only(top: 8),
               child: WeeklyReviewStatsStrip(stats: _currentStatsFor(now)),
             ),
         ],
@@ -3576,7 +3690,7 @@ class _Tile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? subtitle;
-  final Color color;
+  final Color? color;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -3584,7 +3698,7 @@ class _Tile extends StatelessWidget {
     required this.icon,
     required this.label,
     this.subtitle,
-    required this.color,
+    this.color,
     this.trailing,
     this.onTap,
   });
@@ -3594,10 +3708,19 @@ class _Tile extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final tileTint = color.withValues(alpha: isDark ? 0.18 : 0.12);
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBg = surfaceStyle?.cardFillColor != null
+        ? Color.alphaBlend(
+            surfaceStyle!.cardFillColor!,
+            theme.scaffoldBackgroundColor,
+          )
+        : (surfaceStyle == null ? cs.surfaceContainerLow : cs.surface);
+    final tileTint = cs.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.36 : 0.55,
+    );
     final iconFg = appReadableForeground(
-      Color.alphaBlend(tileTint, cs.surface),
-      color,
+      Color.alphaBlend(tileTint, cardBg),
+      color ?? cs.onSurface.withValues(alpha: 0.78),
     );
     return Material(
       color: Colors.transparent,

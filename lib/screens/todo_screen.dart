@@ -24,6 +24,7 @@ import '../core/todo_board_ui_copy.dart';
 import '../models/goal.dart'
     show ReminderKind, ReminderPlan, ReminderRule, ReminderRuleType;
 import '../models/habit.dart';
+import '../models/recurrence.dart';
 import '../models/todo.dart';
 import '../models/workspace.dart';
 import '../providers/auth_provider.dart';
@@ -31,6 +32,7 @@ import '../providers/app_lock_provider.dart';
 import '../providers/cloud_sync_provider.dart';
 import '../providers/goal_provider.dart';
 import '../providers/habit_provider.dart';
+import '../providers/pomodoro_provider.dart';
 import '../providers/share_provider.dart';
 import '../providers/todo_provider.dart';
 import '../providers/notification_service.dart';
@@ -49,13 +51,34 @@ import '../widgets/app_time_picker.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/eisenhower_matrix.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/recurrence_picker.dart';
 import '../widgets/todo_completion_flow.dart';
 import '../widgets/surface_components.dart';
+import 'pomodoro_screen.dart';
 import 'share_screen.dart';
 import 'todo_detail_screen.dart'
     show TodoDetailScreen, preflightTodoReminderSave, priorityColor;
 
 Future<void>? _kanbanPreferenceWriteTail;
+
+enum _QuickDuePreset { today, tomorrow, thisWeek, none }
+
+void _startQuickFocus(BuildContext context, TodoItem todo) {
+  final pomodoro = context.read<PomodoroProvider?>();
+  if (pomodoro != null) {
+    pomodoro.setTaskName(todo.title);
+    if (todo.tags.isNotEmpty) {
+      pomodoro.setTag(todo.tags.first);
+    }
+    pomodoro.startIfIdle();
+  }
+  Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => const BrandRouteSurface(child: PomodoroScreen()),
+    ),
+  );
+}
 
 class TodoScreen extends StatefulWidget implements LocaleStatePreservingRoute {
   const TodoScreen({super.key});
@@ -79,6 +102,11 @@ class _TodoDerivedData {
   final List<String> availableTags;
   final List<String> availableListGroups;
   final int overdueCount;
+  final int todayFilterCount;
+  final int overdueFilterCount;
+  final int importantFilterCount;
+  final int next7DaysFilterCount;
+  final int completedFilterCount;
 
   const _TodoDerivedData({
     required this.baseTodos,
@@ -90,6 +118,11 @@ class _TodoDerivedData {
     required this.availableTags,
     required this.availableListGroups,
     required this.overdueCount,
+    required this.todayFilterCount,
+    required this.overdueFilterCount,
+    required this.importantFilterCount,
+    required this.next7DaysFilterCount,
+    required this.completedFilterCount,
   });
 }
 
@@ -202,6 +235,31 @@ class _TodoScreenState extends State<TodoScreen> {
       final columnId = _kanbanConfig.normalizeColumnId(todo.kanbanColumnId);
       kanbanGroups.putIfAbsent(columnId, () => <TodoItem>[]).add(todo);
     }
+    final todayDay = DateTime(now.year, now.month, now.day);
+    final next7End = todayDay.add(const Duration(days: 6));
+    var todayFilterCount = 0;
+    var overdueFilterCount = 0;
+    var importantFilterCount = 0;
+    var next7DaysFilterCount = 0;
+    var completedFilterCount = 0;
+    for (final todo in baseTodos) {
+      if (todo.isCompleted) completedFilterCount++;
+      final visibleByCompletion = showCompletedTodos || !todo.isCompleted;
+      if (visibleByCompletion &&
+          (todo.priority == TodoPriority.high ||
+              todo.priority == TodoPriority.urgent)) {
+        importantFilterCount++;
+      }
+      final due = todo.dueDate;
+      if (due == null) continue;
+      if (!todo.isCompleted && due.isBefore(now)) overdueFilterCount++;
+      if (!visibleByCompletion) continue;
+      final dueDay = DateTime(due.year, due.month, due.day);
+      if (dueDay == todayDay) todayFilterCount++;
+      if (!dueDay.isBefore(todayDay) && !dueDay.isAfter(next7End)) {
+        next7DaysFilterCount++;
+      }
+    }
     return _TodoDerivedData(
       baseTodos: baseTodos,
       filteredTodos: sortedTodos,
@@ -215,6 +273,11 @@ class _TodoScreenState extends State<TodoScreen> {
         (todo) => todo.listGroupName,
       ),
       overdueCount: todoProvider.overdueTodos.length,
+      todayFilterCount: todayFilterCount,
+      overdueFilterCount: overdueFilterCount,
+      importantFilterCount: importantFilterCount,
+      next7DaysFilterCount: next7DaysFilterCount,
+      completedFilterCount: completedFilterCount,
     );
   }
 
@@ -747,11 +810,18 @@ class _TodoScreenState extends State<TodoScreen> {
   void _showAddDialog({EisenhowerQuadrant? initialQuadrant}) {
     final ai = context.read<AiService>();
     final titleCtrl = TextEditingController();
+    final notesCtrl = TextEditingController();
+    final tagsCtrl = TextEditingController();
     SmartDateParseResult parsed = SmartDateParseResult.empty;
     // 从象限详情页进入时默认选中该象限；其余入口维持历史默认。
     var quadrant = initialQuadrant ?? EisenhowerQuadrant.notUrgentImportant;
     var priority = TodoPriority.none;
+    _QuickDuePreset? duePreset;
+    DateTime? customDueDate;
+    int? targetMinutes;
+    RecurrenceRule? customRecurrence;
     String groupName = '';
+    bool showAdvanced = false;
     bool aiBusy = false;
     bool submitting = false;
     List<String> aiSubtasks = [];
@@ -762,6 +832,31 @@ class _TodoScreenState extends State<TodoScreen> {
     bool enableReminder = false;
     TimeOfDay? reminderTime;
 
+    DateTime? resolveExplicitDueDate(DateTime now) {
+      if (customDueDate != null) return customDueDate;
+      switch (duePreset) {
+        case null:
+          return null;
+        case _QuickDuePreset.today:
+          return DateTime(now.year, now.month, now.day, 23, 59);
+        case _QuickDuePreset.tomorrow:
+          final next = DateTime(now.year, now.month, now.day + 1);
+          return DateTime(next.year, next.month, next.day, 23, 59);
+        case _QuickDuePreset.thisWeek:
+          final offset = (DateTime.sunday - now.weekday) % 7;
+          final endOfWeek = DateTime(now.year, now.month, now.day + offset);
+          return DateTime(
+            endOfWeek.year,
+            endOfWeek.month,
+            endOfWeek.day,
+            23,
+            59,
+          );
+        case _QuickDuePreset.none:
+          return null;
+      }
+    }
+
     showAppModalSheet(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -769,497 +864,654 @@ class _TodoScreenState extends State<TodoScreen> {
           valueListenable: I18n.localeListenable,
           builder: (ctx, _, _) {
             final s = ctx.read<ThemeProvider>().brand.strings;
+            final isEn = I18n.current == AppLocale.en;
+            final cs = Theme.of(ctx).colorScheme;
+            final hasAdvancedValues =
+                groupName.isNotEmpty ||
+                enableReminder ||
+                notesCtrl.text.trim().isNotEmpty ||
+                tagsCtrl.text.trim().isNotEmpty ||
+                targetMinutes != null ||
+                (customRecurrence?.isActive ?? false);
             return AppModalSheet(
               title: s.todoCreateTitle,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-
-                      TextField(
-                        controller: titleCtrl,
-                        style: appSecondaryRouteTitleTextStyle(ctx).copyWith(
-                          fontSize: 16,
-                          fontWeight: DesignTokens.fontWeightRegular,
-                          height: 1.35,
-                          color: Theme.of(ctx).colorScheme.onSurface,
+                  TextField(
+                    controller: titleCtrl,
+                    style: appSecondaryRouteTitleTextStyle(ctx).copyWith(
+                      fontSize: 16,
+                      fontWeight: DesignTokens.fontWeightRegular,
+                      height: 1.35,
+                      color: cs.onSurface,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: TodoBoardUiCopy.taskHint,
+                    ),
+                    autofocus: true,
+                    onChanged: (v) =>
+                        setSt(() => parsed = SmartDateParser.parse(v)),
+                  ),
+                  if (parsed.isSuccess) ...[
+                    const SizedBox(height: 8),
+                    _SmartDatePreview(parsed: parsed),
+                  ],
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _QuickOptionPill(
+                          icon: Icons.today_outlined,
+                          label: isEn ? 'Today' : '今天',
+                          selected: duePreset == _QuickDuePreset.today,
+                          onTap: () => setSt(() {
+                            customDueDate = null;
+                            duePreset = duePreset == _QuickDuePreset.today
+                                ? null
+                                : _QuickDuePreset.today;
+                          }),
                         ),
-                        decoration: InputDecoration(
-                          hintText: TodoBoardUiCopy.taskHint,
+                        const SizedBox(width: 6),
+                        _QuickOptionPill(
+                          icon: Icons.wb_sunny_outlined,
+                          label: isEn ? 'Tomorrow' : '明天',
+                          selected: duePreset == _QuickDuePreset.tomorrow,
+                          onTap: () => setSt(() {
+                            customDueDate = null;
+                            duePreset = duePreset == _QuickDuePreset.tomorrow
+                                ? null
+                                : _QuickDuePreset.tomorrow;
+                          }),
                         ),
-                        autofocus: true,
-                        onChanged: (v) =>
-                            setSt(() => parsed = SmartDateParser.parse(v)),
-                      ),
-                      if (parsed.isSuccess) ...[
-                        const SizedBox(height: 8),
-                        _SmartDatePreview(parsed: parsed),
-                      ],
-                      const SizedBox(height: 12),
-
-                      // AI Action
-                      if (ai.enabled)
-                        Builder(
-                          builder: (chipCtx) {
-                            final chipCs = Theme.of(chipCtx).colorScheme;
-                            final chipDark =
-                                Theme.of(chipCtx).brightness == Brightness.dark;
-                            return Align(
-                              alignment: Alignment.centerLeft,
-                              child: ActionChip(
-                                avatar: aiBusy
-                                    ? const SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Icon(
-                                        Icons.auto_awesome,
-                                        size: 16,
-                                        color: chipCs.primary,
-                                      ),
-                                label: Text(
-                                  TodoBoardUiCopy.aiBreakdown,
-                                  style: TextStyle(
-                                    color: chipCs.primary,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                                backgroundColor: chipCs.primary.withValues(
-                                  alpha: chipDark ? 0.18 : 0.10,
-                                ),
-                                side: BorderSide.none,
-                                onPressed: aiBusy
-                                    ? null
-                                    : () async {
-                                        if (titleCtrl.text.trim().isEmpty) {
-                                          return;
-                                        }
-                                        setSt(() {
-                                          aiBusy = true;
-                                          aiHasError = false;
-                                        });
-                                        try {
-                                          final list = await ai.breakDownTask(
-                                            titleCtrl.text.trim(),
-                                          );
-                                          setSt(() => aiSubtasks = list);
-                                        } catch (e) {
-                                          setSt(() => aiHasError = true);
-                                        } finally {
-                                          setSt(() => aiBusy = false);
-                                        }
-                                      },
-                              ),
+                        const SizedBox(width: 6),
+                        _QuickOptionPill(
+                          icon: Icons.date_range_outlined,
+                          label: isEn ? 'This week' : '本周',
+                          selected: duePreset == _QuickDuePreset.thisWeek,
+                          onTap: () => setSt(() {
+                            customDueDate = null;
+                            duePreset = duePreset == _QuickDuePreset.thisWeek
+                                ? null
+                                : _QuickDuePreset.thisWeek;
+                          }),
+                        ),
+                        const SizedBox(width: 6),
+                        _QuickOptionPill(
+                          icon: Icons.event_busy_outlined,
+                          label: isEn ? 'No date' : '无日期',
+                          selected:
+                              duePreset == _QuickDuePreset.none &&
+                              customDueDate == null,
+                          onTap: () => setSt(() {
+                            customDueDate = null;
+                            duePreset = duePreset == _QuickDuePreset.none
+                                ? null
+                                : _QuickDuePreset.none;
+                          }),
+                        ),
+                        const SizedBox(width: 6),
+                        _QuickOptionPill(
+                          icon: Icons.calendar_month_outlined,
+                          label: customDueDate != null
+                              ? I18nDateFormat.monthDay(customDueDate!)
+                              : (isEn ? 'Pick' : '选日期'),
+                          selected: customDueDate != null,
+                          onTap: () async {
+                            final now = DateTime.now();
+                            final picked = await AppDatePicker.pickSolar(
+                              ctx,
+                              initialDate: customDueDate ?? now,
+                              firstDate: DateTime(2000),
+                              lastDate: DateTime(2099, 12, 31),
                             );
+                            if (!ctx.mounted || picked == null) return;
+                            setSt(() {
+                              duePreset = null;
+                              customDueDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                                23,
+                                59,
+                              );
+                            });
                           },
                         ),
-
-                      if (aiHasError)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 8, left: 4),
-                          child: Text(
-                            TodoBoardUiCopy.aiBreakdownFailed,
-                            style: TextStyle(
-                              color: Theme.of(ctx).colorScheme.error,
-                              fontSize: 13,
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final p in TodoPriority.values)
+                        ChoiceChip(
+                          showCheckmark: false,
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          avatar: p == TodoPriority.none
+                              ? null
+                              : Container(
+                                  width: 7,
+                                  height: 7,
+                                  decoration: BoxDecoration(
+                                    color: priorityColor(p),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                          label: Text(p.label),
+                          selected: priority == p,
+                          onSelected: (_) => setSt(() => priority = p),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  AppDropdownField<EisenhowerQuadrant>(
+                    initialValue: quadrant,
+                    onTap: () => FocusScope.of(ctx).unfocus(),
+                    items: [
+                      for (final q in EisenhowerQuadrant.values)
+                        DropdownMenuItem(
+                          value: q,
+                          child: ValueListenableBuilder<AppLocale>(
+                            valueListenable: I18n.localeListenable,
+                            builder: (context, _, _) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: _quadrantColor(q),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    '${TodoBoardUiCopy.quadrantLabel(q)} (${switch (q) {
+                                      EisenhowerQuadrant.urgentImportant => 'Q1',
+                                      EisenhowerQuadrant.notUrgentImportant => 'Q2',
+                                      EisenhowerQuadrant.urgentNotImportant => 'Q3',
+                                      EisenhowerQuadrant.notUrgentNotImportant => 'Q4',
+                                    }})',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-
-                      if (aiSubtasks.isNotEmpty)
-                        Container(
-                          margin: const EdgeInsets.only(top: 12),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: Theme.of(
-                              ctx,
-                            ).colorScheme.surface.withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            children: aiSubtasks
-                                .map(
-                                  (t) => Padding(
-                                    padding: const EdgeInsets.only(bottom: 4),
-                                    child: Row(
-                                      children: [
-                                        Icon(
-                                          Icons.subdirectory_arrow_right,
-                                          size: 14,
-                                          color: Theme.of(
-                                            ctx,
-                                          ).colorScheme.onSurfaceVariant,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            t,
-                                            style: const TextStyle(
-                                              fontSize: 14.5,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                          ),
+                    ],
+                    onChanged: (v) => setSt(() => quadrant = v!),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _QuickOptionPill(
+                        icon: showAdvanced
+                            ? Icons.expand_less
+                            : Icons.tune_outlined,
+                        label: isEn ? 'More options' : '更多选项',
+                        selected: showAdvanced || hasAdvancedValues,
+                        onTap: () => setSt(() => showAdvanced = !showAdvanced),
+                      ),
+                      if (ai.enabled) ...[
+                        const SizedBox(width: 8),
+                        _QuickOptionPill(
+                          icon: aiBusy ? Icons.hourglass_top : Icons.auto_awesome,
+                          label: TodoBoardUiCopy.aiBreakdown,
+                          selected: aiSubtasks.isNotEmpty,
+                          onTap: aiBusy
+                              ? () {}
+                              : () async {
+                                  if (titleCtrl.text.trim().isEmpty) return;
+                                  setSt(() {
+                                    aiBusy = true;
+                                    aiHasError = false;
+                                  });
+                                  try {
+                                    final list = await ai.breakDownTask(
+                                      titleCtrl.text.trim(),
+                                    );
+                                    if (!ctx.mounted) return;
+                                    setSt(() => aiSubtasks = list);
+                                  } catch (e) {
+                                    if (!ctx.mounted) return;
+                                    setSt(() => aiHasError = true);
+                                  } finally {
+                                    if (ctx.mounted) {
+                                      setSt(() => aiBusy = false);
+                                    }
+                                  }
+                                },
                         ),
-
-                      const SizedBox(height: 20),
-                      Text(
-                        TodoBoardUiCopy.listType,
-                        style: appSecondaryControlLabelStyle(ctx),
+                      ],
+                    ],
+                  ),
+                  if (aiHasError)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8, left: 4),
+                      child: Text(
+                        TodoBoardUiCopy.aiBreakdownFailed,
+                        style: TextStyle(color: cs.error, fontSize: 13),
                       ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        height: 40,
-                        child: ListView(
-                          scrollDirection: Axis.horizontal,
-                          children: TodoListTemplates.all
-                              .map(
-                                (t) => Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                    avatar: Icon(
-                                      t.icon,
-                                      size: 16,
-                                      color: t.color,
-                                    ),
-                                    label: Text(_templateDisplayName(t.name)),
-                                    selected: groupName == t.name,
-                                    selectedColor: t.color.withValues(
-                                      alpha: 0.12,
-                                    ),
-                                    checkmarkColor: t.color,
-                                    labelStyle: TextStyle(
-                                      color: groupName == t.name
-                                          ? t.color
-                                          : null,
-                                    ),
-                                    onSelected: (sel) => setSt(
-                                      () => groupName = sel ? t.name : '',
-                                    ),
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
+                    ),
+                  if (aiSubtasks.isNotEmpty)
+                    Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: cs.surface.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-
-                      const SizedBox(height: 20),
-                      Text(
-                        TodoBoardUiCopy.filterQuadrant,
-                        style: appSecondaryControlLabelStyle(ctx),
-                      ),
-                      const SizedBox(height: 8),
-                      AppDropdownField<EisenhowerQuadrant>(
-                        initialValue: quadrant,
-                        onTap: () => FocusScope.of(ctx).unfocus(),
-                        items: [
-                          for (final q in EisenhowerQuadrant.values)
-                            DropdownMenuItem(
-                              value: q,
-                              child: ValueListenableBuilder<AppLocale>(
-                                valueListenable: I18n.localeListenable,
-                                builder: (context, _, _) => Row(
-                                  mainAxisSize: MainAxisSize.min,
+                      child: Column(
+                        children: aiSubtasks
+                            .map(
+                              (t) => Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Row(
                                   children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: _quadrantColor(q),
-                                      ),
+                                    Icon(
+                                      Icons.subdirectory_arrow_right,
+                                      size: 14,
+                                      color: cs.onSurfaceVariant,
                                     ),
                                     const SizedBox(width: 8),
-                                    Flexible(
+                                    Expanded(
                                       child: Text(
-                                        '${TodoBoardUiCopy.quadrantLabel(q)} (${switch (q) {
-                                          EisenhowerQuadrant.urgentImportant => 'Q1',
-                                          EisenhowerQuadrant.notUrgentImportant => 'Q2',
-                                          EisenhowerQuadrant.urgentNotImportant => 'Q3',
-                                          EisenhowerQuadrant.notUrgentNotImportant => 'Q4',
-                                        }})',
-                                        overflow: TextOverflow.ellipsis,
+                                        t,
+                                        style: const TextStyle(fontSize: 14),
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                            ),
-                        ],
-                        onChanged: (v) => setSt(() => quadrant = v!),
+                            )
+                            .toList(),
                       ),
-                      const SizedBox(height: 16),
-                      Text(
-                        TodoBoardUiCopy.priorityFlag,
-                        style: appSecondaryControlLabelStyle(ctx),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        children: [
-                          for (final p in TodoPriority.values)
-                            ChoiceChip(
-                              label: Text(p.label),
-                              selected: priority == p,
-                              onSelected: (_) => setSt(() => priority = p),
-                            ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 16),
-                      Text(
-                        TodoBoardUiCopy.reminder,
-                        style: appSecondaryControlLabelStyle(ctx),
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Switch(
-                            value: enableReminder,
-                            onChanged: (v) => setSt(() {
-                              enableReminder = v;
-                              if (v && reminderTime == null) {
-                                reminderTime = TimeOfDay.now();
-                              }
-                            }),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              enableReminder
-                                  ? (I18n.current == AppLocale.en
-                                        ? 'Remind at'
-                                        : '到点提醒')
-                                  : TodoBoardUiCopy.noReminder,
-                              style: TextStyle(
-                                color: enableReminder
-                                    ? Theme.of(ctx).colorScheme.primary
-                                    : null,
-                              ),
-                            ),
-                          ),
-                          if (enableReminder)
-                            OutlinedButton.icon(
-                              icon: const Icon(Icons.access_time, size: 16),
-                              label: Text(
-                                reminderTime != null
-                                    ? AppTimePicker.format(reminderTime!)
-                                    : TodoBoardUiCopy.selectTime,
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                minimumSize: const Size(44, 36),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                    ),
+                  if (showAdvanced) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      TodoBoardUiCopy.listType,
+                      style: appSecondaryControlLabelStyle(ctx),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      height: 42,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        children: TodoListTemplates.all
+                            .map(
+                              (t) => Padding(
+                                padding: const EdgeInsets.only(right: 8),
+                                child: ChoiceChip(
+                                  avatar: Icon(
+                                    t.icon,
+                                    size: 16,
+                                    color: t.color,
+                                  ),
+                                  label: Text(_templateDisplayName(t.name)),
+                                  selected: groupName == t.name,
+                                  selectedColor: t.color.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  checkmarkColor: t.color,
+                                  labelStyle: TextStyle(
+                                    color: groupName == t.name ? t.color : null,
+                                  ),
+                                  onSelected: (sel) => setSt(
+                                    () => groupName = sel ? t.name : '',
+                                  ),
                                 ),
                               ),
-                              onPressed: () async {
-                                final picked = await AppTimePicker.show(
-                                  ctx,
-                                  initialTime:
-                                      reminderTime ?? TimeOfDay.now(),
-                                  title: TodoBoardUiCopy.selectReminderTime,
-                                );
-                                if (!ctx.mounted) return;
-                                if (picked != null) {
-                                  setSt(() => reminderTime = picked);
-                                }
-                              },
-                            ),
-                        ],
+                            )
+                            .toList(),
                       ),
-
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 46,
-                        child: ElevatedButton(
-                          onPressed: submitting
-                              ? null
-                              : () async {
-                                  if (titleCtrl.text.trim().isEmpty) return;
-                                  setSt(() => submitting = true);
-                                  try {
-                                    final notificationService = context
-                                        .read<NotificationService?>();
-                                    final todoProvider = context
-                                        .read<TodoProvider>();
-                                    final shareProvider = context
-                                        .read<ShareProvider>();
-                                    final authState = context
-                                        .read<AuthProvider>()
-                                        .state;
-                                    final messenger = ScaffoldMessenger.of(
-                                      context,
+                    ),
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: notesCtrl,
+                      maxLines: 2,
+                      minLines: 1,
+                      style: appSecondaryControlTextStyle(ctx),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: isEn ? 'Notes' : '备注',
+                        hintText: isEn ? 'Add details...' : '补充说明...',
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: tagsCtrl,
+                      style: appSecondaryControlTextStyle(ctx),
+                      decoration: InputDecoration(
+                        isDense: true,
+                        labelText: TodoBoardUiCopy.filterTag,
+                        hintText: isEn
+                            ? 'Separate with space or comma'
+                            : '多个标签用空格或逗号分隔',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Text(
+                          isEn ? 'Duration' : '专注时长',
+                          style: appSecondaryControlLabelStyle(ctx),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final m in const [15, 25, 45, 60]) ...[
+                                  _QuickOptionPill(
+                                    icon: Icons.timer_outlined,
+                                    label: '${m}m',
+                                    selected: targetMinutes == m,
+                                    onTap: () => setSt(
+                                      () => targetMinutes =
+                                          targetMinutes == m ? null : m,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                _QuickOptionPill(
+                                  icon: Icons.repeat,
+                                  label: (customRecurrence?.isActive ?? false)
+                                      ? customRecurrence!.displayLabel(
+                                          datePattern: AppDateFormat.patternOf(
+                                            ctx,
+                                          ),
+                                        )
+                                      : (isEn ? 'Repeat' : '重复'),
+                                  selected:
+                                      customRecurrence?.isActive ?? false,
+                                  onTap: () async {
+                                    final nextRule = await RecurrencePicker.show(
+                                      ctx,
+                                      initial:
+                                          customRecurrence ??
+                                          const RecurrenceRule(),
                                     );
-                                    final sub = aiSubtasks
-                                        .map((t) => Subtask(title: t))
-                                        .toList();
-                                    final draft =
-                                        SmartTodoDraftBuilder.fromText(
-                                          titleCtrl.text.trim(),
-                                          defaultReminderKind:
-                                              ReminderKind.push,
-                                        );
-                                    final workspaceId = groupName.isEmpty
-                                        ? 'private'
-                                        : todoProvider.workspaceForListGroup(
-                                                groupName,
-                                              ) ??
-                                              'private';
-                                    if (!shareProvider.canEdit(workspaceId)) {
+                                    if (!ctx.mounted || nextRule == null) return;
+                                    setSt(() => customRecurrence = nextRule);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Switch(
+                          value: enableReminder,
+                          onChanged: (v) => setSt(() {
+                            enableReminder = v;
+                            if (v && reminderTime == null) {
+                              reminderTime = TimeOfDay.now();
+                            }
+                          }),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            enableReminder
+                                ? (isEn ? 'Remind at' : '到点提醒')
+                                : TodoBoardUiCopy.noReminder,
+                            style: TextStyle(
+                              color: enableReminder ? cs.primary : null,
+                            ),
+                          ),
+                        ),
+                        if (enableReminder)
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.access_time, size: 16),
+                            label: Text(
+                              reminderTime != null
+                                  ? AppTimePicker.format(reminderTime!)
+                                  : TodoBoardUiCopy.selectTime,
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              minimumSize: const Size(44, 36),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                            onPressed: () async {
+                              final picked = await AppTimePicker.show(
+                                ctx,
+                                initialTime: reminderTime ?? TimeOfDay.now(),
+                                title: TodoBoardUiCopy.selectReminderTime,
+                              );
+                              if (!ctx.mounted) return;
+                              if (picked != null) {
+                                setSt(() => reminderTime = picked);
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: ElevatedButton(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              if (titleCtrl.text.trim().isEmpty) return;
+                              setSt(() => submitting = true);
+                              try {
+                                final notificationService = context
+                                    .read<NotificationService?>();
+                                final todoProvider = context
+                                    .read<TodoProvider>();
+                                final shareProvider = context
+                                    .read<ShareProvider>();
+                                final authState = context
+                                    .read<AuthProvider>()
+                                    .state;
+                                final messenger = ScaffoldMessenger.of(context);
+                                final sub = aiSubtasks
+                                    .map((t) => Subtask(title: t))
+                                    .toList();
+                                final draft = SmartTodoDraftBuilder.fromText(
+                                  titleCtrl.text.trim(),
+                                  defaultReminderKind: ReminderKind.push,
+                                );
+                                final workspaceId = groupName.isEmpty
+                                    ? 'private'
+                                    : todoProvider.workspaceForListGroup(
+                                            groupName,
+                                          ) ??
+                                          'private';
+                                if (!shareProvider.canEdit(workspaceId)) {
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content:
+                                          ValueListenableBuilder<AppLocale>(
+                                            valueListenable:
+                                                I18n.localeListenable,
+                                            builder: (context, _, _) => Text(
+                                              TodoBoardUiCopy
+                                                  .sharedSpaceReadOnly,
+                                            ),
+                                          ),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                var todo = draft.toTodo(
+                                  quadrant: quadrant,
+                                  priority: priority,
+                                  listGroupName: groupName.isEmpty
+                                      ? null
+                                      : groupName,
+                                  workspaceId: workspaceId,
+                                  createdBy: authState.userId,
+                                  updatedBy: authState.userId,
+                                  subtasks: sub,
+                                );
+                                final now = DateTime.now();
+                                final explicitDue = resolveExplicitDueDate(now);
+                                final parsedTags = tagsCtrl.text
+                                    .split(RegExp(r'[,，\s]+'))
+                                    .map((t) => t.trim())
+                                    .where((t) => t.isNotEmpty)
+                                    .toList();
+                                final notesText = notesCtrl.text.trim();
+                                final hasExplicitDueClear =
+                                    duePreset == _QuickDuePreset.none &&
+                                    customDueDate == null;
+                                if (hasExplicitDueClear ||
+                                    explicitDue != null ||
+                                    notesText.isNotEmpty ||
+                                    parsedTags.isNotEmpty ||
+                                    targetMinutes != null ||
+                                    customRecurrence != null) {
+                                  todo = todo.copyWith(
+                                    dueDate: hasExplicitDueClear
+                                        ? null
+                                        : (explicitDue ?? todo.dueDate),
+                                    notes: notesText.isEmpty
+                                        ? todo.notes
+                                        : notesText,
+                                    tags: parsedTags.isEmpty
+                                        ? todo.tags
+                                        : parsedTags,
+                                    timeTargetSeconds: targetMinutes != null
+                                        ? targetMinutes! * 60
+                                        : todo.timeTargetSeconds,
+                                    recurrence:
+                                        customRecurrence ?? todo.recurrence,
+                                  );
+                                }
+                                // 手动选择的提醒时间优先于标题 NLP 解析，
+                                // 确保用户即使不在标题里写时间也能设置提醒。
+                                if (enableReminder && reminderTime != null) {
+                                  final plan = ReminderPlan(
+                                    enabled: true,
+                                    rules: [
+                                      ReminderRule(
+                                        type: ReminderRuleType.absolute,
+                                        kind: ReminderKind.push,
+                                        hour: reminderTime!.hour,
+                                        minute: reminderTime!.minute,
+                                      ),
+                                    ],
+                                  );
+                                  final legacy = plan.toLegacyReminderConfig(
+                                    fallback: todo.reminder,
+                                  );
+                                  final base = todo.date;
+                                  var mirroredAt = DateTime(
+                                    base.year,
+                                    base.month,
+                                    base.day,
+                                    reminderTime!.hour,
+                                    reminderTime!.minute,
+                                  );
+                                  if (!mirroredAt.isAfter(now)) {
+                                    mirroredAt = mirroredAt.add(
+                                      const Duration(days: 1),
+                                    );
+                                  }
+                                  // ignore: deprecated_member_use_from_same_package
+                                  todo = todo.copyWith(
+                                    reminder: legacy,
+                                    reminderPlan: plan,
+                                    hasReminder: true,
+                                    reminderAt: mirroredAt,
+                                  );
+                                }
+                                final hasReminder =
+                                    draft.hasReminder ||
+                                    (enableReminder && reminderTime != null);
+                                if (hasReminder) {
+                                  bool ready;
+                                  try {
+                                    ready = await preflightTodoReminderSave(
+                                      ctx,
+                                      todo: todo,
+                                      notificationService: notificationService,
+                                      issueTitleBuilder: () =>
+                                          TodoBoardUiCopy
+                                              .reminderRegisterFailed,
+                                      issueTitleCode: NotificationIssueTitle
+                                          .taskRegistrationFailed,
+                                    );
+                                  } catch (error, stackTrace) {
+                                    debugPrint(
+                                      '[QuickTodoAction] reminder preflight failed: $error\n$stackTrace',
+                                    );
+                                    if (ctx.mounted) {
                                       messenger.showSnackBar(
                                         SnackBar(
                                           content:
                                               ValueListenableBuilder<AppLocale>(
                                                 valueListenable:
                                                     I18n.localeListenable,
-                                                builder: (context, _, _) =>
-                                                    Text(
-                                                      TodoBoardUiCopy
-                                                          .sharedSpaceReadOnly,
-                                                    ),
+                                                builder: (context, _, _) => Text(
+                                                  '${I18n.tr('todo.quick_add.reminder_preflight_failed_prefix')}${userVisibleApiError(error, fallbackMessage: MainUiCopy.todoNotificationNotReady)}',
+                                                ),
                                               ),
+                                          behavior: SnackBarBehavior.floating,
                                         ),
                                       );
-                                      return;
                                     }
-                                    var todo = draft.toTodo(
-                                      quadrant: quadrant,
-                                      priority: priority,
-                                      listGroupName: groupName.isEmpty
-                                          ? null
-                                          : groupName,
-                                      workspaceId: workspaceId,
-                                      createdBy: authState.userId,
-                                      updatedBy: authState.userId,
-                                      subtasks: sub,
-                                    );
-                                    // 手动选择的提醒时间优先于标题 NLP 解析，
-                                    // 确保用户即使不在标题里写时间也能设置提醒。
-                                    if (enableReminder &&
-                                        reminderTime != null) {
-                                      final plan = ReminderPlan(
-                                        enabled: true,
-                                        rules: [
-                                          ReminderRule(
-                                            type: ReminderRuleType.absolute,
-                                            kind: ReminderKind.push,
-                                            hour: reminderTime!.hour,
-                                            minute: reminderTime!.minute,
-                                          ),
-                                        ],
+                                    return;
+                                  }
+                                  if (!ctx.mounted) return;
+                                  if (!ready) {
+                                    setSt(() => submitting = false);
+                                    return;
+                                  }
+                                }
+                                try {
+                                  final waitForReminderSync = hasReminder;
+                                  final reminderSyncResult = await todoProvider
+                                      .addTodoWithResult(
+                                        todo,
+                                        waitForReminderSync:
+                                            waitForReminderSync,
+                                        reportReminderScheduleFailure:
+                                            hasReminder,
                                       );
-                                      final legacy = plan
-                                          .toLegacyReminderConfig(
-                                            fallback: todo.reminder,
-                                          );
-                                      final now = DateTime.now();
-                                      final base = todo.date;
-                                      var mirroredAt = DateTime(
-                                        base.year,
-                                        base.month,
-                                        base.day,
-                                        reminderTime!.hour,
-                                        reminderTime!.minute,
-                                      );
-                                      if (!mirroredAt.isAfter(now)) {
-                                        mirroredAt = mirroredAt.add(
-                                          const Duration(days: 1),
-                                        );
-                                      }
-                                      // ignore: deprecated_member_use_from_same_package
-                                      todo = todo.copyWith(
-                                        reminder: legacy,
-                                        reminderPlan: plan,
-                                        hasReminder: true,
-                                        reminderAt: mirroredAt,
-                                      );
-                                    }
-                                    final hasReminder =
-                                        draft.hasReminder ||
-                                        (enableReminder &&
-                                            reminderTime != null);
-                                    if (hasReminder) {
-                                      bool ready;
-                                      try {
-                                        ready = await preflightTodoReminderSave(
-                                          ctx,
-                                          todo: todo,
-                                          notificationService:
-                                              notificationService,
-                                          issueTitleBuilder: () =>
-                                              TodoBoardUiCopy
-                                                  .reminderRegisterFailed,
-                                          issueTitleCode: NotificationIssueTitle
-                                              .taskRegistrationFailed,
-                                        );
-                                      } catch (error, stackTrace) {
-                                        debugPrint(
-                                          '[QuickTodoAction] reminder preflight failed: $error\n$stackTrace',
-                                        );
-                                        if (ctx.mounted) {
-                                          messenger.showSnackBar(
-                                            SnackBar(
-                                              content:
-                                                  ValueListenableBuilder<
-                                                    AppLocale
-                                                  >(
-                                                    valueListenable:
-                                                        I18n.localeListenable,
-                                                    builder: (context, _, _) =>
-                                                        Text(
-                                                          '${I18n.tr('todo.quick_add.reminder_preflight_failed_prefix')}${userVisibleApiError(error, fallbackMessage: MainUiCopy.todoNotificationNotReady)}',
-                                                        ),
-                                                  ),
-                                              behavior:
-                                                  SnackBarBehavior.floating,
-                                            ),
-                                          );
-                                        }
-                                        return;
-                                      }
-                                      if (!ctx.mounted) return;
-                                      if (!ready) {
-                                        setSt(() => submitting = false);
-                                        return;
-                                      }
-                                    }
-                                    try {
-                                      final waitForReminderSync = hasReminder;
-                                      final reminderSyncResult =
-                                          await todoProvider.addTodoWithResult(
-                                            todo,
-                                            waitForReminderSync:
-                                                waitForReminderSync,
-                                            reportReminderScheduleFailure:
-                                                hasReminder,
-                                          );
-                                      final scheduleIssue = todoProvider
-                                          .lastReminderScheduleIssue;
-                                      final reminderSyncIssue =
-                                          waitForReminderSync
-                                          ? (reminderSyncResult?.issue ??
-                                                scheduleIssue)
-                                          : null;
-                                      if (!mounted || !ctx.mounted) return;
-                                      Navigator.pop(ctx);
-                                      if (reminderSyncIssue != null) {
-                                        messenger.showSnackBar(
-                                          SnackBar(
-                                            content: ValueListenableBuilder<AppLocale>(
+                                  final scheduleIssue =
+                                      todoProvider.lastReminderScheduleIssue;
+                                  final reminderSyncIssue = waitForReminderSync
+                                      ? (reminderSyncResult?.issue ??
+                                            scheduleIssue)
+                                      : null;
+                                  if (!mounted || !ctx.mounted) return;
+                                  Navigator.pop(ctx);
+                                  if (reminderSyncIssue != null) {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content:
+                                            ValueListenableBuilder<AppLocale>(
                                               valueListenable:
                                                   I18n.localeListenable,
                                               builder: (context, _, _) => Text(
@@ -1268,108 +1520,101 @@ class _TodoScreenState extends State<TodoScreen> {
                                                 ),
                                               ),
                                             ),
-                                            behavior: SnackBarBehavior.floating,
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                  } else {
+                                    messenger.showSnackBar(
+                                      SnackBar(
+                                        content: ValueListenableBuilder<AppLocale>(
+                                          valueListenable:
+                                              I18n.localeListenable,
+                                          builder: (context, _, _) => Text(
+                                            _localSaveSyncMessage(
+                                              context,
+                                              localSavedText: TodoBoardUiCopy
+                                                  .localSavedText,
+                                            ),
                                           ),
-                                        );
-                                      } else {
-                                        messenger.showSnackBar(
-                                          SnackBar(
-                                            content:
-                                                ValueListenableBuilder<
-                                                  AppLocale
-                                                >(
-                                                  valueListenable:
-                                                      I18n.localeListenable,
-                                                  builder: (context, _, _) =>
-                                                      Text(
-                                                        _localSaveSyncMessage(
-                                                          context,
-                                                          localSavedText:
-                                                              TodoBoardUiCopy
-                                                                  .localSavedText,
-                                                        ),
-                                                      ),
-                                                ),
-                                            behavior: SnackBarBehavior.floating,
-                                          ),
-                                        );
-                                      }
-                                    } on StateError catch (e) {
-                                      if (!ctx.mounted) return;
-                                      final rawMessage = e.message;
-                                      messenger.showSnackBar(
-                                        SnackBar(
-                                          content:
-                                              ValueListenableBuilder<AppLocale>(
-                                                valueListenable:
-                                                    I18n.localeListenable,
-                                                builder: (context, _, _) =>
-                                                    Text(
-                                                      rawMessage.isEmpty
-                                                          ? TodoBoardUiCopy
-                                                                .createFailed
-                                                          : rawMessage,
-                                                    ),
-                                              ),
-                                          behavior: SnackBarBehavior.floating,
                                         ),
-                                      );
-                                    } catch (e) {
-                                      if (!ctx.mounted) return;
-                                      messenger.showSnackBar(
-                                        SnackBar(
-                                          content:
-                                              ValueListenableBuilder<AppLocale>(
-                                                valueListenable:
-                                                    I18n.localeListenable,
-                                                builder: (context, _, _) =>
-                                                    Text(
-                                                      userVisibleApiError(
-                                                        e,
-                                                        fallbackMessage:
-                                                            TodoBoardUiCopy
-                                                                .createFailed,
-                                                      ),
-                                                    ),
-                                              ),
-                                          behavior: SnackBarBehavior.floating,
-                                        ),
-                                      );
-                                    }
-                                  } finally {
-                                    if (ctx.mounted) {
-                                      setSt(() => submitting = false);
-                                    }
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
                                   }
-                                },
-                          style: appSecondaryFilledButtonStyle(ctx).copyWith(
-                            minimumSize: const WidgetStatePropertyAll(
-                              Size(double.infinity, 46),
-                            ),
-                            shape: WidgetStatePropertyAll(
-                              RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
+                                } on StateError catch (e) {
+                                  if (!ctx.mounted) return;
+                                  final rawMessage = e.message;
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content:
+                                          ValueListenableBuilder<AppLocale>(
+                                            valueListenable:
+                                                I18n.localeListenable,
+                                            builder: (context, _, _) => Text(
+                                              rawMessage.isEmpty
+                                                  ? TodoBoardUiCopy.createFailed
+                                                  : rawMessage,
+                                            ),
+                                          ),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                } catch (e) {
+                                  if (!ctx.mounted) return;
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content:
+                                          ValueListenableBuilder<AppLocale>(
+                                            valueListenable:
+                                                I18n.localeListenable,
+                                            builder: (context, _, _) => Text(
+                                              userVisibleApiError(
+                                                e,
+                                                fallbackMessage: TodoBoardUiCopy
+                                                    .createFailed,
+                                              ),
+                                            ),
+                                          ),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              } finally {
+                                if (ctx.mounted) {
+                                  setSt(() => submitting = false);
+                                }
+                              }
+                            },
+                      style: appSecondaryFilledButtonStyle(ctx).copyWith(
+                        minimumSize: const WidgetStatePropertyAll(
+                          Size(double.infinity, 46),
+                        ),
+                        shape: WidgetStatePropertyAll(
+                          RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                          child: submitting
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(TodoBoardUiCopy.addTask),
                         ),
                       ),
-                    ],
+                      child: submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(TodoBoardUiCopy.addTask),
+                    ),
                   ),
+                ],
+              ),
             );
           },
         ),
       ),
-    );
+    ).whenComplete(() {
+      titleCtrl.dispose();
+      notesCtrl.dispose();
+      tagsCtrl.dispose();
+    });
   }
 
   @override
@@ -1429,10 +1674,23 @@ class _TodoScreenState extends State<TodoScreen> {
           )
         : switch (_viewMode) {
             _TodoViewMode.matrix => SingleChildScrollView(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                8,
+                12,
+                _batchMode ? 16.0 : 108.0 + MediaQuery.paddingOf(context).bottom,
+              ),
               child: EisenhowerMatrix(
                 quadrantGroups: quadrantGroups,
                 fourColumn: isWidestTier,
+                onToggleTodo: (todo) {
+                  if (!context.read<ShareProvider>().canEdit(
+                    todo.workspaceId,
+                  )) {
+                    return;
+                  }
+                  _toggleTodoCompletionFromSwipe(context, todo);
+                },
                 onQuadrantTap: (q) {
                   Navigator.push(
                     context,
@@ -1508,7 +1766,7 @@ class _TodoScreenState extends State<TodoScreen> {
                   final bottomListPadding = EdgeInsets.only(
                     bottom: _batchMode
                         ? 0.0
-                        : 88.0 + MediaQuery.paddingOf(context).bottom,
+                        : 108.0 + MediaQuery.paddingOf(context).bottom,
                   );
 
                   if (!canReorderList) {
@@ -1605,6 +1863,11 @@ class _TodoScreenState extends State<TodoScreen> {
                           filter: _filter,
                           totalCount: baseTodos.length,
                           filteredCount: filteredTodos.length,
+                          todayCount: derived.todayFilterCount,
+                          overdueCount: derived.overdueFilterCount,
+                          importantCount: derived.importantFilterCount,
+                          next7DaysCount: derived.next7DaysFilterCount,
+                          completedCount: derived.completedFilterCount,
                           availableTags: availableTags,
                           availableListGroups: availableListGroups,
                           onChanged: _setFilter,
@@ -1858,6 +2121,11 @@ class _TodoScreenState extends State<TodoScreen> {
                               filter: _filter,
                               totalCount: baseTodos.length,
                               filteredCount: filteredTodos.length,
+                              todayCount: derived.todayFilterCount,
+                              overdueCount: derived.overdueFilterCount,
+                              importantCount: derived.importantFilterCount,
+                              next7DaysCount: derived.next7DaysFilterCount,
+                              completedCount: derived.completedFilterCount,
                               availableTags: availableTags,
                               availableListGroups: availableListGroups,
                               onChanged: _setFilter,
@@ -1982,16 +2250,161 @@ class _SmartDatePreview extends StatelessWidget {
   }
 }
 
+class _QuickOptionPill extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _QuickOptionPill({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final borderRadius = BorderRadius.circular(999);
+    final fg = selected ? cs.primary : cs.onSurfaceVariant;
+    return Material(
+      color: selected
+          ? cs.primary.withValues(alpha: 0.11)
+          : cs.surfaceContainerHighest.withValues(alpha: 0.42),
+      borderRadius: borderRadius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: borderRadius,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(
+              color: selected
+                  ? cs.primary.withValues(alpha: 0.42)
+                  : cs.outlineVariant.withValues(alpha: 0.45),
+              width: 0.5,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: fg),
+              const SizedBox(width: 5),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12.5, color: fg),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _TodoQuickFocusButton extends StatelessWidget {
+  final TodoItem todo;
+  final bool compact;
+
+  const _TodoQuickFocusButton({required this.todo, this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tooltip = I18n.current == AppLocale.en ? 'Start focus' : '开始专注';
+    final size = compact ? 26.0 : 32.0;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: Material(
+          color: cs.primary.withValues(alpha: 0.08),
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: () => _startQuickFocus(context, todo),
+            child: SizedBox.square(
+              dimension: size,
+              child: Icon(
+                Icons.play_arrow_rounded,
+                size: compact ? 16 : 18,
+                color: cs.primary,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TodoViewSwitcher extends StatelessWidget {
   final _TodoViewMode selected;
   final ValueChanged<_TodoViewMode> onChanged;
 
   const _TodoViewSwitcher({required this.selected, required this.onChanged});
 
+  static Color _resolveSelectedForeground(
+    Color background,
+    Color preferred,
+    Color fallbackInk,
+  ) {
+    final safeInk = appReadableForeground(background, fallbackInk);
+    for (var step = 0; step <= 10; step++) {
+      final candidate = Color.lerp(preferred, safeInk, step / 10.0) ?? safeInk;
+      final composited = Color.alphaBlend(candidate, background);
+      if (appContrastRatio(background, composited) >= 5.5) {
+        return appReadableForeground(background, candidate);
+      }
+    }
+    return safeInk;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final opaqueBackdrop = Color.alphaBlend(
+      theme.scaffoldBackgroundColor,
+      isDark ? const Color(0xFF121212) : Colors.white,
+    );
+    // Composite segment fills onto an opaque surface base so translucent
+    // brand backdrops (e.g. liquidGlass ambient glows) cannot lower contrast.
+    final containerSurface = surfaceStyle?.cardFillColor != null
+        ? Color.alphaBlend(surfaceStyle!.cardFillColor!, opaqueBackdrop)
+        : Color.alphaBlend(cs.surface, opaqueBackdrop);
+    final selectedBackground = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+      containerSurface,
+    );
+    final unselectedBackground = containerSurface;
+    final selectedForeground = _resolveSelectedForeground(
+      selectedBackground,
+      cs.primary,
+      cs.onSurface,
+    );
+    final unselectedForeground = appReadableForeground(
+      unselectedBackground,
+      cs.onSurface,
+    );
+    final segmentForeground = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.disabled)) {
+        return unselectedForeground.withValues(alpha: 0.45);
+      }
+      return states.contains(WidgetState.selected)
+          ? selectedForeground
+          : unselectedForeground;
+    });
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final labels = [
@@ -2000,7 +2413,7 @@ class _TodoViewSwitcher extends StatelessWidget {
             TodoBoardUiCopy.viewKanban,
           ];
           final textStyle =
-              Theme.of(context).textTheme.labelLarge ??
+              theme.textTheme.labelLarge ??
               const TextStyle(fontSize: 14);
           var labelWidth = 0.0;
           for (final label in labels) {
@@ -2027,30 +2440,49 @@ class _TodoViewSwitcher extends StatelessWidget {
               expandedInsets: EdgeInsets.zero,
               style: ButtonStyle(
                 textStyle: WidgetStatePropertyAll(textStyle),
-                minimumSize: const WidgetStatePropertyAll(Size(0, 44)),
+                minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
                 padding: WidgetStatePropertyAll(
                   EdgeInsets.symmetric(horizontal: horizontalPadding),
                 ),
+                elevation: const WidgetStatePropertyAll<double?>(0.0),
+                surfaceTintColor: const WidgetStatePropertyAll<Color?>(
+                  Colors.transparent,
+                ),
+                side: WidgetStatePropertyAll(
+                  BorderSide(
+                    color: cs.outlineVariant.withValues(
+                      alpha: isDark ? 0.36 : 0.45,
+                    ),
+                    width: 0.5,
+                  ),
+                ),
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? selectedBackground
+                      : unselectedBackground,
+                ),
+                foregroundColor: segmentForeground,
+                iconColor: segmentForeground,
               ),
               segments: [
                 ButtonSegment(
                   value: _TodoViewMode.matrix,
                   icon: showIcons
-                      ? const Icon(Icons.grid_view, size: 18)
+                      ? const Icon(Icons.grid_view, size: 17)
                       : null,
                   label: label(labels[0]),
                 ),
                 ButtonSegment(
                   value: _TodoViewMode.list,
                   icon: showIcons
-                      ? const Icon(Icons.view_list_outlined, size: 18)
+                      ? const Icon(Icons.view_list_outlined, size: 17)
                       : null,
                   label: label(labels[1]),
                 ),
                 ButtonSegment(
                   value: _TodoViewMode.kanban,
                   icon: showIcons
-                      ? const Icon(Icons.view_kanban_outlined, size: 18)
+                      ? const Icon(Icons.view_kanban_outlined, size: 17)
                       : null,
                   label: label(labels[2]),
                 ),
@@ -2149,54 +2581,45 @@ class _TodoTodaySummaryCard extends StatelessWidget {
 
     return AppSurfaceCard(
       key: const ValueKey('todo_today_summary_card'),
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      borderRadius: BorderRadius.circular(16),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      borderRadius: BorderRadius.circular(12),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact = constraints.maxWidth < 420;
-          final header = Row(
+          final compact =
+              constraints.maxWidth < 360 ||
+              MediaQuery.textScalerOf(context).scale(1) > 1.15 ||
+              TodoBoardUiCopy.isEn;
+          final header = Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+              Text(
+                TodoBoardUiCopy.todayRemainingTasks(remaining),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: cs.onSurface,
+                  fontWeight: FontWeight.normal,
                 ),
-                child: Icon(Icons.today_outlined, color: cs.primary, size: 22),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      TodoBoardUiCopy.todayRemainingTasks(remaining),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        color: cs.onSurface,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      TodoBoardUiCopy.todaySummaryBreakdown(
-                        dailyRemaining,
-                        todoCount,
-                        activeGoalCount,
-                      ),
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
+              const SizedBox(height: 1),
+              Text(
+                TodoBoardUiCopy.todaySummaryBreakdown(
+                  dailyRemaining,
+                  todoCount,
+                  activeGoalCount,
+                ),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: appSecondaryDescriptionColor(context),
+                  fontWeight: FontWeight.normal,
                 ),
               ),
             ],
           );
           final chipRow = Wrap(
-            spacing: 8,
-            runSpacing: 8,
+            spacing: 4,
+            runSpacing: 4,
             children: chips
                 .map((chip) => _TodoSummaryChip(data: chip))
                 .toList(),
@@ -2204,15 +2627,17 @@ class _TodoTodaySummaryCard extends StatelessWidget {
           if (compact) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [header, const SizedBox(height: 12), chipRow],
+              children: [header, const SizedBox(height: 6), chipRow],
             );
           }
           return Row(
             children: [
               Expanded(child: header),
-              const SizedBox(width: 12),
+              const SizedBox(width: 6),
               ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
+                constraints: BoxConstraints(
+                  maxWidth: math.min(220.0, constraints.maxWidth * 0.62),
+                ),
                 child: chipRow,
               ),
             ],
@@ -2333,42 +2758,46 @@ class _TodoSummaryChip extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final isInteractive = data.onTap != null;
-    final borderRadius = BorderRadius.circular(12);
-    final chipBg = Color.alphaBlend(
-      data.color.withValues(alpha: isDark ? 0.16 : 0.10),
-      cs.surface,
+    final borderRadius = BorderRadius.circular(8);
+    final chipBg = isDark
+        ? cs.surfaceContainerHighest.withValues(alpha: 0.45)
+        : cs.surfaceContainerLowest;
+    final chipBorderColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.30 : 0.44,
     );
     final chipIconColor = appReadableForeground(chipBg, data.color);
 
     final chipContent = ConstrainedBox(
       constraints: BoxConstraints(
-        minWidth: 86,
+        minWidth: 52,
         maxWidth:
             TodoBoardUiCopy.isEn ||
                 MediaQuery.textScalerOf(context).scale(1) > 1.2
-            ? 168
-            : 118,
+            ? 156
+            : 96,
       ),
       child: Container(
-        constraints: BoxConstraints(minHeight: isInteractive ? 44.0 : 0.0),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        constraints: BoxConstraints(minHeight: isInteractive ? 28.0 : 26.0),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         alignment: Alignment.center,
         child: Wrap(
           alignment: WrapAlignment.center,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          runSpacing: 4,
+          spacing: 3,
+          runSpacing: 2,
           children: [
-            Icon(data.icon, size: 15, color: chipIconColor),
+            Icon(data.icon, size: 13, color: chipIconColor),
             Text(
               data.label,
               style: theme.textTheme.labelSmall?.copyWith(
-                color: cs.onSurface.withValues(alpha: 0.68),
+                fontSize: 11.5,
+                color: cs.onSurfaceVariant,
               ),
             ),
             Text(
               data.value,
               style: theme.textTheme.labelMedium?.copyWith(
+                fontSize: 12,
                 color: cs.onSurface,
                 fontWeight: FontWeight.normal,
                 fontFeatures: const [FontFeature.tabularFigures()],
@@ -2382,12 +2811,9 @@ class _TodoSummaryChip extends StatelessWidget {
     if (!isInteractive) {
       return DecoratedBox(
         decoration: BoxDecoration(
-          color: data.color.withValues(alpha: 0.1),
+          color: chipBg,
           borderRadius: borderRadius,
-          border: Border.all(
-            color: data.color.withValues(alpha: 0.16),
-            width: 0.5,
-          ),
+          border: Border.all(color: chipBorderColor, width: 0.5),
         ),
         child: chipContent,
       );
@@ -2397,12 +2823,9 @@ class _TodoSummaryChip extends StatelessWidget {
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          color: data.color.withValues(alpha: 0.1),
+          color: chipBg,
           borderRadius: borderRadius,
-          border: Border.all(
-            color: data.color.withValues(alpha: 0.16),
-            width: 0.5,
-          ),
+          border: Border.all(color: chipBorderColor, width: 0.5),
         ),
         child: InkWell(
           onTap: data.onTap,
@@ -2427,6 +2850,11 @@ class _TodoFilterBar extends StatelessWidget {
   final TodoFilterState<EisenhowerQuadrant, TodoPriority> filter;
   final int totalCount;
   final int filteredCount;
+  final int todayCount;
+  final int overdueCount;
+  final int importantCount;
+  final int next7DaysCount;
+  final int completedCount;
   final List<String> availableTags;
   final List<String> availableListGroups;
   final ValueChanged<TodoFilterState<EisenhowerQuadrant, TodoPriority>>
@@ -2437,6 +2865,11 @@ class _TodoFilterBar extends StatelessWidget {
     required this.filter,
     required this.totalCount,
     required this.filteredCount,
+    this.todayCount = 0,
+    this.overdueCount = 0,
+    this.importantCount = 0,
+    this.next7DaysCount = 0,
+    this.completedCount = 0,
     required this.availableTags,
     required this.availableListGroups,
     required this.onChanged,
@@ -2446,277 +2879,306 @@ class _TodoFilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isEn = I18n.current == AppLocale.en;
     final active = filter.hasActiveFilters;
     final titleColor = active ? cs.onSurface : cs.onSurfaceVariant;
 
     return AppSecondaryControlTheme(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final titleRow = ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.filter_alt_outlined,
-                      size: 18,
-                      color: titleColor,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        TodoBoardUiCopy.customViewTitle(
-                          filteredCount,
-                          totalCount,
-                        ),
-                        style: TextStyle(
-                          fontSize: 13,
+            if (active) ...[
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final titleRow = ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.filter_alt_outlined,
+                          size: 16,
                           color: titleColor,
                         ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-
-              return SizedBox(
-                width: constraints.maxWidth,
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  runSpacing: 4,
-                  children: [
-                    titleRow,
-                    if (active)
-                      TextButton.icon(
-                        onPressed: onClear,
-                        style: TextButton.styleFrom(
-                          foregroundColor: cs.onSurface,
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            TodoBoardUiCopy.customViewTitle(
+                              filteredCount,
+                              totalCount,
+                            ),
+                            style: TextStyle(fontSize: 13, color: titleColor),
+                          ),
                         ),
-                        icon: const Icon(Icons.close, size: 16),
-                        label: Text(TodoBoardUiCopy.clear),
-                      ),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-          _TodoSearchAndSortStrip(
-            query: filter.query,
-            sortOrder: filter.sortOrder,
-            onQueryChanged: (q) => onChanged(filter.copyWith(query: q)),
-            onSortChanged: (s) => onChanged(filter.copyWith(sortOrder: s)),
-          ),
-          const SizedBox(height: 8),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                if (filter.todayOverview) ...[
-                  FilterChip(
-                    selected: true,
-                    showCheckmark: false,
-                    avatar: const Icon(Icons.today_outlined, size: 16),
-                    label: Text(TodoBoardUiCopy.filterTodayOverview),
-                    onSelected: (_) =>
-                        onChanged(filter.copyWith(todayOverview: false)),
-                    onDeleted: () =>
-                        onChanged(filter.copyWith(todayOverview: false)),
-                    deleteIcon: const Icon(Icons.close, size: 14),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                _TodoQuickFilterChip(
-                  label: TodoBoardUiCopy.filterToday,
-                  icon: Icons.today_outlined,
-                  selected: filter.due == TodoDueFilter.dueToday,
-                  onPressed: () => onChanged(
-                    filter.copyWith(
-                      todayOverview: false,
-                      due: filter.due == TodoDueFilter.dueToday
-                          ? TodoDueFilter.all
-                          : TodoDueFilter.dueToday,
+                      ],
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _TodoQuickFilterChip(
-                  label: TodoBoardUiCopy.filterOverdue,
-                  icon: Icons.warning_amber_outlined,
-                  selected: filter.due == TodoDueFilter.overdue,
-                  onPressed: () => onChanged(
-                    filter.copyWith(
-                      todayOverview: false,
-                      due: filter.due == TodoDueFilter.overdue
-                          ? TodoDueFilter.all
-                          : TodoDueFilter.overdue,
+                  );
+
+                  return SizedBox(
+                    width: constraints.maxWidth,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 4,
+                      children: [
+                        titleRow,
+                        TextButton.icon(
+                          onPressed: onClear,
+                          style: TextButton.styleFrom(
+                            foregroundColor: cs.onSurface,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          icon: const Icon(Icons.close, size: 15),
+                          label: Text(TodoBoardUiCopy.clear),
+                        ),
+                      ],
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _TodoQuickFilterChip(
-                  label: TodoBoardUiCopy.filterNext7Days,
-                  icon: Icons.date_range_outlined,
-                  selected: filter.due == TodoDueFilter.next7Days,
-                  onPressed: () => onChanged(
-                    filter.copyWith(
-                      todayOverview: false,
-                      due: filter.due == TodoDueFilter.next7Days
-                          ? TodoDueFilter.all
-                          : TodoDueFilter.next7Days,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _TodoQuickFilterChip(
-                  label: TodoBoardUiCopy.filterCompleted,
-                  icon: Icons.check_circle_outline,
-                  selected: filter.completion == TodoCompletionFilter.completed,
-                  onPressed: () => onChanged(
-                    filter.copyWith(
-                      completion:
-                          filter.completion == TodoCompletionFilter.completed
-                          ? TodoCompletionFilter.all
-                          : TodoCompletionFilter.completed,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _TodoQuickFilterChip(
-                  label: TodoBoardUiCopy.filterIncludeArchived,
-                  icon: Icons.inventory_2_outlined,
-                  selected: filter.includeArchived,
-                  onPressed: () => onChanged(
-                    filter.copyWith(includeArchived: !filter.includeArchived),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                _TodoFilterMenu<EisenhowerQuadrant>(
-                  icon: Icons.grid_view_outlined,
-                  label: filter.quadrant == null
-                      ? TodoBoardUiCopy.filterQuadrant
-                      : _quadrantLabel(filter.quadrant!),
-                  selected: filter.quadrant != null,
-                  selectedValue: filter.quadrant,
-                  options: [
-                    _TodoFilterOption(
-                      labelBuilder: () => TodoBoardUiCopy.filterAllQuadrants,
-                    ),
-                    for (final quadrant in EisenhowerQuadrant.values)
-                      _TodoFilterOption(
-                        labelBuilder: () => _quadrantLabel(quadrant),
-                        value: quadrant,
-                      ),
-                  ],
-                  onSelected: (value) =>
-                      onChanged(filter.copyWith(quadrant: value)),
-                ),
-                const SizedBox(width: 8),
-                _TodoFilterMenu<TodoPriority>(
-                  icon: Icons.flag_outlined,
-                  label: filter.priority == null
-                      ? TodoBoardUiCopy.filterPriority
-                      : filter.priority!.label,
-                  selected: filter.priority != null,
-                  selectedValue: filter.priority,
-                  options: [
-                    _TodoFilterOption(
-                      labelBuilder: () => TodoBoardUiCopy.filterAllPriorities,
-                    ),
-                    for (final priority in TodoPriority.values)
-                      _TodoFilterOption(
-                        labelBuilder: () => priority.label,
-                        value: priority,
-                      ),
-                  ],
-                  onSelected: (value) =>
-                      onChanged(filter.copyWith(priority: value)),
-                ),
-                const SizedBox(width: 8),
-                _TodoFilterMenu<TodoDueFilter>(
-                  icon: Icons.event_outlined,
-                  label: filter.due == TodoDueFilter.all
-                      ? TodoBoardUiCopy.filterDate
-                      : _dueFilterLabel(filter.due),
-                  selected: filter.due != TodoDueFilter.all,
-                  selectedValue: filter.due,
-                  options: [
-                    for (final due in TodoDueFilter.values)
-                      _TodoFilterOption(
-                        labelBuilder: () => _dueFilterLabel(due),
-                        value: due,
-                      ),
-                  ],
-                  onSelected: (value) => onChanged(
-                    filter.copyWith(todayOverview: false, due: value),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _TodoFilterMenu<TodoCompletionFilter>(
-                  icon: Icons.check_circle_outline,
-                  label: filter.completion == TodoCompletionFilter.all
-                      ? TodoBoardUiCopy.filterCompletionStatus
-                      : _completionFilterLabel(filter.completion),
-                  selected: filter.completion != TodoCompletionFilter.all,
-                  selectedValue: filter.completion,
-                  options: [
-                    for (final completion in TodoCompletionFilter.values)
-                      _TodoFilterOption(
-                        labelBuilder: () => _completionFilterLabel(completion),
-                        value: completion,
-                      ),
-                  ],
-                  onSelected: (value) =>
-                      onChanged(filter.copyWith(completion: value)),
-                ),
-                if (availableTags.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  _TodoFilterMenu<String>(
-                    icon: Icons.sell_outlined,
-                    label: filter.tag == null
-                        ? TodoBoardUiCopy.filterTag
-                        : '#${filter.tag}',
-                    selected: filter.tag != null,
-                    selectedValue: filter.tag,
-                    options: [
-                      _TodoFilterOption(
-                        labelBuilder: () => TodoBoardUiCopy.filterAllTags,
-                      ),
-                      for (final tag in availableTags)
-                        _TodoFilterOption(label: '#$tag', value: tag),
-                    ],
-                    onSelected: (value) =>
-                        onChanged(filter.copyWith(tag: value)),
-                  ),
-                ],
-                if (availableListGroups.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  _TodoFilterMenu<String>(
-                    icon: Icons.folder_outlined,
-                    label: filter.listGroupName ?? TodoBoardUiCopy.filterList,
-                    selected: filter.listGroupName != null,
-                    selectedValue: filter.listGroupName,
-                    options: [
-                      _TodoFilterOption(
-                        labelBuilder: () => TodoBoardUiCopy.filterAllLists,
-                      ),
-                      for (final group in availableListGroups)
-                        _TodoFilterOption(label: group, value: group),
-                    ],
-                    onSelected: (value) =>
-                        onChanged(filter.copyWith(listGroupName: value)),
-                  ),
-                ],
-              ],
+                  );
+                },
+              ),
+              const SizedBox(height: 6),
+            ],
+            _TodoSearchAndSortStrip(
+              query: filter.query,
+              sortOrder: filter.sortOrder,
+              onQueryChanged: (q) => onChanged(filter.copyWith(query: q)),
+              onSortChanged: (s) => onChanged(filter.copyWith(sortOrder: s)),
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  if (filter.todayOverview) ...[
+                    FilterChip(
+                      selected: true,
+                      showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      avatar: const Icon(Icons.today_outlined, size: 15),
+                      label: Text(TodoBoardUiCopy.filterTodayOverview),
+                      onSelected: (_) =>
+                          onChanged(filter.copyWith(todayOverview: false)),
+                      onDeleted: () =>
+                          onChanged(filter.copyWith(todayOverview: false)),
+                      deleteIcon: const Icon(Icons.close, size: 14),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  _TodoQuickFilterChip(
+                    label: isEn ? 'All' : '全部',
+                    icon: Icons.layers_outlined,
+                    selected: !active,
+                    onPressed: onClear,
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoQuickFilterChip(
+                    label: TodoBoardUiCopy.filterToday,
+                    count: todayCount,
+                    icon: Icons.today_outlined,
+                    selected: filter.due == TodoDueFilter.dueToday,
+                    onPressed: () => onChanged(
+                      filter.copyWith(
+                        todayOverview: false,
+                        due: filter.due == TodoDueFilter.dueToday
+                            ? TodoDueFilter.all
+                            : TodoDueFilter.dueToday,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoQuickFilterChip(
+                    label: TodoBoardUiCopy.filterOverdue,
+                    count: overdueCount,
+                    icon: Icons.warning_amber_outlined,
+                    selected: filter.due == TodoDueFilter.overdue,
+                    onPressed: () => onChanged(
+                      filter.copyWith(
+                        todayOverview: false,
+                        due: filter.due == TodoDueFilter.overdue
+                            ? TodoDueFilter.all
+                            : TodoDueFilter.overdue,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoQuickFilterChip(
+                    label: isEn ? 'Important' : '重要',
+                    count: importantCount,
+                    icon: Icons.star_outline_rounded,
+                    selected: filter.priority == TodoPriority.high,
+                    onPressed: () => onChanged(
+                      filter.copyWith(
+                        priority: filter.priority == TodoPriority.high
+                            ? null
+                            : TodoPriority.high,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoQuickFilterChip(
+                    label: TodoBoardUiCopy.filterNext7Days,
+                    count: next7DaysCount,
+                    icon: Icons.date_range_outlined,
+                    selected: filter.due == TodoDueFilter.next7Days,
+                    onPressed: () => onChanged(
+                      filter.copyWith(
+                        todayOverview: false,
+                        due: filter.due == TodoDueFilter.next7Days
+                            ? TodoDueFilter.all
+                            : TodoDueFilter.next7Days,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoQuickFilterChip(
+                    label: TodoBoardUiCopy.filterCompleted,
+                    count: completedCount,
+                    icon: Icons.check_circle_outline,
+                    selected:
+                        filter.completion == TodoCompletionFilter.completed,
+                    onPressed: () => onChanged(
+                      filter.copyWith(
+                        completion:
+                            filter.completion == TodoCompletionFilter.completed
+                            ? TodoCompletionFilter.all
+                            : TodoCompletionFilter.completed,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoQuickFilterChip(
+                    label: TodoBoardUiCopy.filterIncludeArchived,
+                    icon: Icons.inventory_2_outlined,
+                    selected: filter.includeArchived,
+                    onPressed: () => onChanged(
+                      filter.copyWith(includeArchived: !filter.includeArchived),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _TodoFilterMenu<EisenhowerQuadrant>(
+                    icon: Icons.grid_view_outlined,
+                    label: filter.quadrant == null
+                        ? TodoBoardUiCopy.filterQuadrant
+                        : _quadrantLabel(filter.quadrant!),
+                    selected: filter.quadrant != null,
+                    selectedValue: filter.quadrant,
+                    options: [
+                      _TodoFilterOption(
+                        labelBuilder: () => TodoBoardUiCopy.filterAllQuadrants,
+                      ),
+                      for (final quadrant in EisenhowerQuadrant.values)
+                        _TodoFilterOption(
+                          labelBuilder: () => _quadrantLabel(quadrant),
+                          value: quadrant,
+                        ),
+                    ],
+                    onSelected: (value) =>
+                        onChanged(filter.copyWith(quadrant: value)),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoFilterMenu<TodoPriority>(
+                    icon: Icons.flag_outlined,
+                    label: filter.priority == null
+                        ? TodoBoardUiCopy.filterPriority
+                        : filter.priority!.label,
+                    selected: filter.priority != null,
+                    selectedValue: filter.priority,
+                    options: [
+                      _TodoFilterOption(
+                        labelBuilder: () => TodoBoardUiCopy.filterAllPriorities,
+                      ),
+                      for (final priority in TodoPriority.values)
+                        _TodoFilterOption(
+                          labelBuilder: () => priority.label,
+                          value: priority,
+                        ),
+                    ],
+                    onSelected: (value) =>
+                        onChanged(filter.copyWith(priority: value)),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoFilterMenu<TodoDueFilter>(
+                    icon: Icons.event_outlined,
+                    label: filter.due == TodoDueFilter.all
+                        ? TodoBoardUiCopy.filterDate
+                        : _dueFilterLabel(filter.due),
+                    selected: filter.due != TodoDueFilter.all,
+                    selectedValue: filter.due,
+                    options: [
+                      for (final due in TodoDueFilter.values)
+                        _TodoFilterOption(
+                          labelBuilder: () => _dueFilterLabel(due),
+                          value: due,
+                        ),
+                    ],
+                    onSelected: (value) => onChanged(
+                      filter.copyWith(todayOverview: false, due: value),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoFilterMenu<TodoCompletionFilter>(
+                    icon: Icons.check_circle_outline,
+                    label: filter.completion == TodoCompletionFilter.all
+                        ? TodoBoardUiCopy.filterCompletionStatus
+                        : _completionFilterLabel(filter.completion),
+                    selected: filter.completion != TodoCompletionFilter.all,
+                    selectedValue: filter.completion,
+                    options: [
+                      for (final completion in TodoCompletionFilter.values)
+                        _TodoFilterOption(
+                          labelBuilder: () =>
+                              _completionFilterLabel(completion),
+                          value: completion,
+                        ),
+                    ],
+                    onSelected: (value) =>
+                        onChanged(filter.copyWith(completion: value)),
+                  ),
+                  if (availableTags.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    _TodoFilterMenu<String>(
+                      icon: Icons.sell_outlined,
+                      label: filter.tag == null
+                          ? TodoBoardUiCopy.filterTag
+                          : '#${filter.tag}',
+                      selected: filter.tag != null,
+                      selectedValue: filter.tag,
+                      options: [
+                        _TodoFilterOption(
+                          labelBuilder: () => TodoBoardUiCopy.filterAllTags,
+                        ),
+                        for (final tag in availableTags)
+                          _TodoFilterOption(label: '#$tag', value: tag),
+                      ],
+                      onSelected: (value) =>
+                          onChanged(filter.copyWith(tag: value)),
+                    ),
+                  ],
+                  if (availableListGroups.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    _TodoFilterMenu<String>(
+                      icon: Icons.folder_outlined,
+                      label: filter.listGroupName ?? TodoBoardUiCopy.filterList,
+                      selected: filter.listGroupName != null,
+                      selectedValue: filter.listGroupName,
+                      options: [
+                        _TodoFilterOption(
+                          labelBuilder: () => TodoBoardUiCopy.filterAllLists,
+                        ),
+                        for (final group in availableListGroups)
+                          _TodoFilterOption(label: group, value: group),
+                      ],
+                      onSelected: (value) =>
+                          onChanged(filter.copyWith(listGroupName: value)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -2725,12 +3187,14 @@ class _TodoFilterBar extends StatelessWidget {
 
 class _TodoQuickFilterChip extends StatelessWidget {
   final String label;
+  final int? count;
   final IconData icon;
   final bool selected;
   final VoidCallback onPressed;
 
   const _TodoQuickFilterChip({
     required this.label,
+    this.count,
     required this.icon,
     required this.selected,
     required this.onPressed,
@@ -2738,11 +3202,46 @@ class _TodoQuickFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final fg = selected ? cs.primary : cs.onSurfaceVariant;
+    final showCount = count != null && count! > 0;
     return FilterChip(
       selected: selected,
       showCheckmark: false,
-      avatar: Icon(icon, size: 16),
-      label: Text(label),
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+      backgroundColor: cs.surface.withValues(alpha: 0.78),
+      selectedColor: cs.primary.withValues(alpha: 0.11),
+      side: BorderSide(
+        color: selected
+            ? cs.primary.withValues(alpha: 0.42)
+            : cs.outlineVariant.withValues(alpha: 0.44),
+        width: 0.5,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      avatar: Icon(icon, size: 14, color: fg),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: 12.5, color: selected ? cs.primary : cs.onSurface),
+          ),
+          if (showCount) ...[
+            const SizedBox(width: 4),
+            Text(
+              '$count',
+              style: TextStyle(
+                fontSize: 11.5,
+                color: selected ? cs.primary : cs.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ],
+      ),
       onSelected: (_) => onPressed(),
     );
   }
@@ -2820,12 +3319,12 @@ class _TodoFilterMenu<T> extends StatelessWidget {
           widthFactor: 1.0,
           heightFactor: 1.0,
           child: Container(
-            height: 36,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: BoxDecoration(
               color: selected
                   ? cs.primary.withValues(alpha: 0.1)
-                  : cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                  : cs.surface.withValues(alpha: 0.78),
               borderRadius: BorderRadius.circular(999),
               border: Border.all(
                 color: selected
@@ -2837,19 +3336,19 @@ class _TodoFilterMenu<T> extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: color),
-                const SizedBox(width: 6),
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 4),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 132),
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 14, color: color),
+                    style: TextStyle(fontSize: 12.5, color: color),
                   ),
                 ),
                 const SizedBox(width: 2),
-                Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
+                Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: color),
               ],
             ),
           ),
@@ -3312,10 +3811,37 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
             style: appSecondaryControlTextStyle(context),
             decoration: InputDecoration(
               isDense: true,
-              prefixIcon: const Icon(Icons.search, size: 18),
+              filled: true,
+              fillColor: cs.surface.withValues(alpha: 0.85),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 8,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: 0.45),
+                  width: 0.5,
+                ),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(
+                  color: cs.outlineVariant.withValues(alpha: 0.45),
+                  width: 0.5,
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(
+                  color: cs.primary.withValues(alpha: 0.65),
+                  width: 0.6,
+                ),
+              ),
+              prefixIcon: const Icon(Icons.search, size: 17),
               prefixIconConstraints: const BoxConstraints(
-                minWidth: 34,
-                minHeight: 34,
+                minWidth: 32,
+                minHeight: 32,
               ),
               suffixIcon: widget.query.isNotEmpty
                   ? IconButton(
@@ -3327,6 +3853,10 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                       },
                     )
                   : null,
+              suffixIconConstraints: const BoxConstraints(
+                minWidth: 32,
+                minHeight: 32,
+              ),
               hintText: isEn ? 'Search tasks, notes, tags...' : '搜索待办、备注或标签...',
             ),
           ),
@@ -4053,6 +4583,9 @@ class _KanbanColumn extends StatelessWidget {
                             return false;
                           },
                           child: ListView.builder(
+                            padding: EdgeInsets.only(
+                              bottom: batchMode ? 8.0 : 108.0,
+                            ),
                             // ignore: deprecated_member_use
                             cacheExtent: 560,
                             itemCount: listEntries.length,
@@ -4312,8 +4845,17 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
     final card = Material(
       color: widget.selected
           ? widget.color.withValues(alpha: 0.14)
-          : statusBackground,
-      borderRadius: BorderRadius.circular(12),
+          : isCompleted || isOverdue || isDueSoon
+          ? statusBackground
+          : cs.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: (widget.selected ? widget.color : cs.outlineVariant)
+              .withValues(alpha: widget.selected ? 0.45 : 0.42),
+          width: 0.5,
+        ),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: widget.batchMode
@@ -4339,6 +4881,33 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                       onChanged: canEdit
                           ? (_) => widget.onToggleSelection(todo.id)
                           : null,
+                    ),
+                    const SizedBox(width: 4),
+                  ] else if (canEdit) ...[
+                    Semantics(
+                      button: true,
+                      label: I18n.current == AppLocale.en
+                          ? (isCompleted ? 'Reopen task' : 'Complete task')
+                          : (isCompleted ? '重开待办' : '完成待办'),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _toggleCompletion(context),
+                        child: SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: Center(
+                            child: Icon(
+                              isCompleted
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              size: 18,
+                              color: isCompleted
+                                  ? stateColor
+                                  : widget.color.withValues(alpha: 0.85),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 4),
                   ],
@@ -4421,70 +4990,81 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                 ],
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  if (todo.priority != TodoPriority.none)
-                    AppStatusBadge(
-                      label: todo.priority.label,
-                      color: priorityColor(todo.priority),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
+                  Expanded(
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        if (todo.priority != TodoPriority.none)
+                          AppStatusBadge(
+                            label: todo.priority.label,
+                            color: priorityColor(todo.priority),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                          ),
+                        if (todo.dueDate != null)
+                          AppStatusBadge(
+                            label: I18nDateFormat.compactDateTime(
+                              todo.dueDate!,
+                              omitTimeWhenMidnight: true,
+                            ),
+                            color: statusColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                          ),
+                        if (isCompleted)
+                          AppStatusBadge(
+                            label: TodoBoardUiCopy.cardCompletedBadge,
+                            color: statusColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                          ),
+                        if (isOverdue)
+                          AppStatusBadge(
+                            label: TodoBoardUiCopy.cardOverdueBadge,
+                            color: statusColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                          ),
+                        if (isDueSoon)
+                          AppStatusBadge(
+                            label: TodoBoardUiCopy.cardDueSoonBadge,
+                            color: statusColor,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                          ),
+                        if (todo.subtasks.isNotEmpty)
+                          AppStatusBadge(
+                            label: TodoBoardUiCopy.cardSubtasksBadge(
+                              todo.subtasks.where((s) => s.isCompleted).length,
+                              todo.subtasks.length,
+                            ),
+                            color: cs.secondary,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                          ),
+                      ],
                     ),
-                  if (todo.dueDate != null)
-                    AppStatusBadge(
-                      label: I18nDateFormat.compactDateTime(
-                        todo.dueDate!,
-                        omitTimeWhenMidnight: true,
-                      ),
-                      color: statusColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                    ),
-                  if (isCompleted)
-                    AppStatusBadge(
-                      label: TodoBoardUiCopy.cardCompletedBadge,
-                      color: statusColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                    ),
-                  if (isOverdue)
-                    AppStatusBadge(
-                      label: TodoBoardUiCopy.cardOverdueBadge,
-                      color: statusColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                    ),
-                  if (isDueSoon)
-                    AppStatusBadge(
-                      label: TodoBoardUiCopy.cardDueSoonBadge,
-                      color: statusColor,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                    ),
-                  if (todo.subtasks.isNotEmpty)
-                    AppStatusBadge(
-                      label: TodoBoardUiCopy.cardSubtasksBadge(
-                        todo.subtasks.where((s) => s.isCompleted).length,
-                        todo.subtasks.length,
-                      ),
-                      color: cs.secondary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
-                    ),
+                  ),
+                  if (!widget.batchMode && !todo.isCompleted) ...[
+                    const SizedBox(width: 6),
+                    _TodoQuickFocusButton(todo: todo, compact: true),
+                  ],
                 ],
               ),
             ],
@@ -5806,9 +6386,12 @@ class _TodoTileState extends State<_TodoTile> {
       TodoVisualState.overdue ||
       TodoVisualState.dueSoon => Border.all(
         color: stateColor.withValues(alpha: 0.24),
-        width: 0.7,
+        width: 0.5,
       ),
-      _ => null,
+      _ => Border.all(
+        color: cs.outlineVariant.withValues(alpha: 0.36),
+        width: 0.5,
+      ),
     };
     final content = Container(
       margin: const EdgeInsets.symmetric(
@@ -5821,7 +6404,7 @@ class _TodoTileState extends State<_TodoTile> {
             : statusBackground,
         borderRadius: DesignTokens.borderRadiusMd,
         border: widget.selected
-            ? Border.all(color: cs.primary.withValues(alpha: 0.28))
+            ? Border.all(color: cs.primary.withValues(alpha: 0.28), width: 0.5)
             : statusBorder,
         boxShadow: DesignTokens.shadowXs,
       ),
@@ -5833,7 +6416,7 @@ class _TodoTileState extends State<_TodoTile> {
               left: 0,
               top: 0,
               bottom: 0,
-              width: 4,
+              width: 2.5,
               child: DecoratedBox(
                 decoration: BoxDecoration(color: visualAccentColor),
               ),
@@ -5879,7 +6462,7 @@ class _TodoTileState extends State<_TodoTile> {
                                     if (widget.batchMode) {
                                       widget.onToggleSelection(todo.id);
                                     } else {
-                                      completeTodoWithOptionalTimeRecord(
+                                      _toggleTodoCompletionFromSwipe(
                                         context,
                                         todo,
                                       );
@@ -5904,6 +6487,10 @@ class _TodoTileState extends State<_TodoTile> {
                           ],
                         ),
                       ),
+                      if (!widget.batchMode && !todo.isCompleted) ...[
+                        const SizedBox(width: 4),
+                        _TodoQuickFocusButton(todo: todo),
+                      ],
                       if (widget.trailing != null) widget.trailing!,
                     ],
                   ),
@@ -6945,7 +7532,7 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
               child: ListView.builder(
                 padding: !_batchMode && widget.onCreateTodo != null
                     ? EdgeInsets.only(
-                        bottom: 88.0 + MediaQuery.paddingOf(context).bottom,
+                        bottom: 108.0 + MediaQuery.paddingOf(context).bottom,
                       )
                     : null,
                 // ignore: deprecated_member_use

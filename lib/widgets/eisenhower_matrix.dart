@@ -27,6 +27,9 @@ class EisenhowerMatrix extends StatelessWidget {
   /// 紧迫/重要两轴语义不变。
   final bool fourColumn;
 
+  /// 象限卡片内单条待办勾选回调；为 null 时仅展示状态点。
+  final ValueChanged<TodoItem>? onToggleTodo;
+
   const EisenhowerMatrix({
     super.key,
     required this.quadrantGroups,
@@ -34,12 +37,14 @@ class EisenhowerMatrix extends StatelessWidget {
     this.onTodoQuadrantChanged,
     this.canEditTodo,
     this.fourColumn = false,
+    this.onToggleTodo,
   });
 
   @override
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final onTodoChanged = onTodoQuadrantChanged;
+    final onToggle = onToggleTodo;
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
       builder: (context, _, _) {
@@ -58,6 +63,7 @@ class EisenhowerMatrix extends StatelessWidget {
                 ? null
                 : (todo) => onTodoChanged(todo, quadrant),
             canEditTodo: canEditTodo,
+            onToggleTodo: onToggle,
             onTap: () => onQuadrantTap(quadrant),
           );
         }
@@ -122,7 +128,7 @@ class EisenhowerMatrix extends StatelessWidget {
                   textDirection: Directionality.of(context),
                   textScaler: scaler,
                 )..layout();
-                final needsOneColumn = painter.minIntrinsicWidth > width - 28;
+                final needsOneColumn = painter.minIntrinsicWidth > width - 40;
                 painter.dispose();
                 if (needsOneColumn) {
                   columns = 1;
@@ -152,7 +158,7 @@ class EisenhowerMatrix extends StatelessWidget {
                 painter.dispose();
               }
               final titleExtra =
-                  textHeight(card.label, titleStyle, width - 28) -
+                  textHeight(card.label, titleStyle, width - 40) -
                   textHeight(card.label, titleStyle, double.infinity);
               final subExtra =
                   textHeight(card.subLabel, subStyle, width - 28 - badgeWidth) -
@@ -255,6 +261,7 @@ class _QuadrantCard extends StatelessWidget {
   final VoidCallback onTap;
   final ValueChanged<TodoItem>? onTodoDropped;
   final bool Function(TodoItem)? canEditTodo;
+  final ValueChanged<TodoItem>? onToggleTodo;
 
   const _QuadrantCard({
     required this.quadrant,
@@ -264,6 +271,7 @@ class _QuadrantCard extends StatelessWidget {
     required this.onTap,
     this.onTodoDropped,
     this.canEditTodo,
+    this.onToggleTodo,
   });
 
   Color _bgColor(bool isDark) {
@@ -296,325 +304,372 @@ class _QuadrantCard extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
+          color: cs.surface,
           borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
+          border: Border.all(
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.45),
+            width: 0.5,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.018),
-              blurRadius: 7,
-              offset: const Offset(0, 2),
+              color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.02),
+              blurRadius: 6,
+              offset: const Offset(0, 1.5),
             ),
           ],
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(height: 4, width: double.infinity, color: bg),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: bg,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
                         label,
                         style: TextStyle(
                           fontWeight: FontWeight.normal,
-                          color: bg,
+                          color: cs.onSurface,
                           fontSize: 14,
                         ),
                       ),
-                      const SizedBox(height: 2),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              subLabel,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                          if (items.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: bg.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                '${items.length}',
-                                style: TextStyle(
-                                  color: bg,
-                                  fontWeight: FontWeight.normal,
-                                  fontSize: 12,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        subLabel,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
-                      const SizedBox(height: 12),
-                      if (items.isEmpty)
-                        Expanded(
-                          child: Center(
-                            child: Text(
-                              TodoUiCopy.eisenhowerEmpty,
-                              style: TextStyle(
-                                color: cs.onSurfaceVariant.withValues(
-                                  alpha: 0.72,
-                                ),
-                                fontSize: 12,
-                              ),
-                            ),
+                    ),
+                    if (items.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: bg.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${items.length}',
+                          style: TextStyle(
+                            color: bg,
+                            fontWeight: FontWeight.normal,
+                            fontSize: 12,
+                            fontFeatures: const [
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
-                        )
-                      else
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, constraints) {
-                              final textScaler = MediaQuery.textScalerOf(
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 8),
+                if (items.isEmpty)
+                  Expanded(
+                    child: Center(
+                      child: Text(
+                        TodoUiCopy.eisenhowerEmpty,
+                        style: TextStyle(
+                          color: cs.onSurfaceVariant.withValues(
+                            alpha: 0.72,
+                          ),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final textScaler = MediaQuery.textScalerOf(
+                          context,
+                        );
+                        final textDirection = Directionality.of(context);
+                        final locale = Localizations.maybeLocaleOf(context);
+                        Size measuredSize(
+                          String text,
+                          TextStyle style, {
+                          int? maxLines,
+                          double maxWidth = double.infinity,
+                        }) {
+                          final painter = TextPainter(
+                            text: TextSpan(
+                              text: text,
+                              style: _matrixEffectiveTextStyle(
                                 context,
+                                style,
+                              ),
+                              locale: locale,
+                            ),
+                            textScaler: textScaler,
+                            textDirection: textDirection,
+                            locale: locale,
+                            maxLines: maxLines,
+                          )..layout(
+                              maxWidth: maxWidth.isFinite
+                                  ? math.max(1.0, maxWidth)
+                                  : double.infinity,
+                            );
+                          final size = painter.size;
+                          painter.dispose();
+                          return size;
+                        }
+
+                        const dotAndGap = 14.0; // 6px dot + 8px gap
+                        final candidateRows =
+                            <
+                              ({
+                                TodoItem item,
+                                double height,
+                                bool stackStatus,
+                                bool indentStatus,
+                                bool isCompleted,
+                                bool isOverdue,
+                                bool interactiveCheck,
+                                double leadingWidth,
+                                Color itemColor,
+                                TextStyle titleStyle,
+                                TextStyle statusStyle,
+                                String statusText,
+                              })
+                            >[];
+
+                        for (final t in items.take(3)) {
+                          final interactiveCheck =
+                              onToggleTodo != null &&
+                              (canEditTodo?.call(t) ?? true);
+                          final rowLeadingWidth =
+                              interactiveCheck ? 22.0 : dotAndGap;
+                          final visual =
+                              CompletionVisibilityPolicy.visualState(t);
+                          final stateColor =
+                              CompletionVisibilityPolicy.colorFor(
+                                visual,
+                                isDark: isDark,
                               );
-                              final textDirection = Directionality.of(context);
-                              final locale = Localizations.maybeLocaleOf(context);
-                              Size measuredSize(
-                                String text,
-                                TextStyle style, {
-                                int? maxLines,
-                                double maxWidth = double.infinity,
-                              }) {
-                                final painter = TextPainter(
-                                  text: TextSpan(
-                                    text: text,
-                                    style: _matrixEffectiveTextStyle(
-                                      context,
-                                      style,
-                                    ),
-                                    locale: locale,
-                                  ),
-                                  textScaler: textScaler,
-                                  textDirection: textDirection,
-                                  locale: locale,
-                                  maxLines: maxLines,
-                                )..layout(
-                                    maxWidth: maxWidth.isFinite
-                                        ? math.max(1.0, maxWidth)
-                                        : double.infinity,
-                                  );
-                                final size = painter.size;
-                                painter.dispose();
-                                return size;
-                              }
+                          final isCompleted =
+                              visual == TodoVisualState.completed;
+                          final isOverdue =
+                              visual == TodoVisualState.overdue;
+                          final isDueSoon =
+                              visual == TodoVisualState.dueSoon;
+                          final itemColor =
+                              isCompleted || isOverdue || isDueSoon
+                              ? stateColor
+                              : bg.withValues(alpha: 0.8);
+                          final titleStyle = TextStyle(
+                            fontSize: 12,
+                            color: isCompleted
+                                ? cs.onSurfaceVariant
+                                : isOverdue
+                                ? stateColor
+                                : null,
+                            decoration: isCompleted
+                                ? TextDecoration.lineThrough
+                                : null,
+                          );
+                          final hasStatus = isOverdue || isCompleted;
+                          final statusText = isCompleted
+                              ? TodoUiCopy.completed
+                              : TodoUiCopy.overdue;
+                          final statusStyle = TextStyle(
+                            fontSize: 10,
+                            color: itemColor,
+                          );
 
-                              const dotAndGap = 14.0; // 6px dot + 8px gap
-                              final candidateRows =
-                                  <
-                                    ({
-                                      TodoItem item,
-                                      double height,
-                                      bool stackStatus,
-                                      bool indentStatus,
-                                      bool isCompleted,
-                                      bool isOverdue,
-                                      Color itemColor,
-                                      TextStyle titleStyle,
-                                      TextStyle statusStyle,
-                                      String statusText,
-                                    })
-                                  >[];
+                          final statusRawWidth = hasStatus
+                              ? measuredSize(
+                                      statusText,
+                                      statusStyle,
+                                      maxLines: 1,
+                                    ).width +
+                                    1.0
+                              : 0.0;
+                          final statusInlineWidth = hasStatus
+                              ? 6.0 + statusRawWidth
+                              : 0.0;
+                          final titleWidth = measuredSize(
+                            t.title,
+                            titleStyle,
+                            maxLines: 1,
+                          ).width;
+                          final minTitleReserve = math.min(
+                            titleWidth,
+                            measuredSize(
+                              '字',
+                              titleStyle,
+                              maxLines: 1,
+                            ).width,
+                          );
+                          final stackStatus =
+                              hasStatus &&
+                              constraints.maxWidth.isFinite &&
+                              (constraints.maxWidth -
+                                      rowLeadingWidth -
+                                      statusInlineWidth) <
+                                  minTitleReserve;
+                          final indentStatus =
+                              !constraints.maxWidth.isFinite ||
+                              (constraints.maxWidth - rowLeadingWidth) >=
+                                  statusRawWidth;
 
-                              for (final t in items.take(3)) {
-                                final visual =
-                                    CompletionVisibilityPolicy.visualState(t);
-                                final stateColor =
-                                    CompletionVisibilityPolicy.colorFor(
-                                      visual,
-                                      isDark: isDark,
-                                    );
-                                final isCompleted =
-                                    visual == TodoVisualState.completed;
-                                final isOverdue =
-                                    visual == TodoVisualState.overdue;
-                                final isDueSoon =
-                                    visual == TodoVisualState.dueSoon;
-                                final itemColor =
-                                    isCompleted || isOverdue || isDueSoon
-                                    ? stateColor
-                                    : bg.withValues(alpha: 0.8);
-                                final titleStyle = TextStyle(
-                                  fontSize: 12,
-                                  color: isCompleted
-                                      ? cs.onSurfaceVariant
-                                      : isOverdue
-                                      ? stateColor
-                                      : null,
-                                  decoration: isCompleted
-                                      ? TextDecoration.lineThrough
-                                      : null,
-                                );
-                                final hasStatus = isOverdue || isCompleted;
-                                final statusText = isCompleted
-                                    ? TodoUiCopy.completed
-                                    : TodoUiCopy.overdue;
-                                final statusStyle = TextStyle(
-                                  fontSize: 10,
-                                  color: itemColor,
-                                );
-
-                                final statusRawWidth = hasStatus
-                                    ? measuredSize(
-                                            statusText,
-                                            statusStyle,
-                                            maxLines: 1,
-                                          ).width +
-                                          1.0
-                                    : 0.0;
-                                final statusInlineWidth = hasStatus
-                                    ? 6.0 + statusRawWidth
-                                    : 0.0;
-                                final titleWidth = measuredSize(
-                                  t.title,
-                                  titleStyle,
-                                  maxLines: 1,
-                                ).width;
-                                final minTitleReserve = math.min(
-                                  titleWidth,
-                                  measuredSize(
-                                    '字',
-                                    titleStyle,
-                                    maxLines: 1,
-                                  ).width,
-                                );
-                                final stackStatus =
-                                    hasStatus &&
-                                    constraints.maxWidth.isFinite &&
-                                    (constraints.maxWidth -
-                                            dotAndGap -
-                                            statusInlineWidth) <
-                                        minTitleReserve;
-                                final indentStatus =
-                                    !constraints.maxWidth.isFinite ||
-                                    (constraints.maxWidth - dotAndGap) >=
-                                        statusRawWidth;
-
-                                final double contentHeight;
-                                if (stackStatus) {
-                                  final titleAvail = math.max(
-                                    1.0,
-                                    constraints.maxWidth - dotAndGap,
-                                  );
-                                  final statusAvail = math.max(
+                          final double contentHeight;
+                          if (stackStatus) {
+                            final titleAvail = math.max(
+                              1.0,
+                              constraints.maxWidth - rowLeadingWidth,
+                            );
+                            final statusAvail = math.max(
+                              1.0,
+                              constraints.maxWidth -
+                                  (indentStatus ? rowLeadingWidth : 0.0),
+                            );
+                            final titleH = measuredSize(
+                              t.title,
+                              titleStyle,
+                              maxLines: 1,
+                              maxWidth: titleAvail,
+                            ).height;
+                            final statusH = measuredSize(
+                              statusText,
+                              statusStyle,
+                              maxWidth: statusAvail,
+                            ).height;
+                            contentHeight = math.max(
+                              24.0 * fontScale,
+                              math.max(6.0, titleH) + 2.0 + statusH,
+                            );
+                          } else {
+                            final titleAvail = constraints.maxWidth
+                                .isFinite
+                                ? math.max(
                                     1.0,
                                     constraints.maxWidth -
-                                        (indentStatus ? dotAndGap : 0.0),
-                                  );
-                                  final titleH = measuredSize(
-                                    t.title,
-                                    titleStyle,
-                                    maxLines: 1,
-                                    maxWidth: titleAvail,
-                                  ).height;
-                                  final statusH = measuredSize(
+                                        rowLeadingWidth -
+                                        statusInlineWidth,
+                                  )
+                                : double.infinity;
+                            final titleH = measuredSize(
+                              t.title,
+                              titleStyle,
+                              maxLines: 1,
+                              maxWidth: titleAvail,
+                            ).height;
+                            final statusH = hasStatus
+                                ? measuredSize(
                                     statusText,
                                     statusStyle,
-                                    maxWidth: statusAvail,
-                                  ).height;
-                                  contentHeight = math.max(
-                                    24.0 * fontScale,
-                                    math.max(6.0, titleH) + 2.0 + statusH,
-                                  );
-                                } else {
-                                  final titleAvail = constraints.maxWidth
-                                      .isFinite
-                                      ? math.max(
-                                          1.0,
-                                          constraints.maxWidth -
-                                              dotAndGap -
-                                              statusInlineWidth,
-                                        )
-                                      : double.infinity;
-                                  final titleH = measuredSize(
-                                    t.title,
-                                    titleStyle,
                                     maxLines: 1,
-                                    maxWidth: titleAvail,
-                                  ).height;
-                                  final statusH = hasStatus
-                                      ? measuredSize(
-                                          statusText,
-                                          statusStyle,
-                                          maxLines: 1,
-                                        ).height
-                                      : 0.0;
-                                  contentHeight = math.max(
-                                    24.0 * fontScale,
-                                    math.max(titleH, statusH),
-                                  );
-                                }
+                                  ).height
+                                : 0.0;
+                            contentHeight = math.max(
+                              24.0 * fontScale,
+                              math.max(titleH, statusH),
+                            );
+                          }
 
-                                candidateRows.add((
-                                  item: t,
-                                  height: contentHeight + 6.0,
-                                  stackStatus: stackStatus,
-                                  indentStatus: indentStatus,
-                                  isCompleted: isCompleted,
-                                  isOverdue: isOverdue,
-                                  itemColor: itemColor,
-                                  titleStyle: titleStyle,
-                                  statusStyle: statusStyle,
-                                  statusText: statusText,
-                                ));
-                              }
+                          candidateRows.add((
+                            item: t,
+                            height: contentHeight + 6.0,
+                            stackStatus: stackStatus,
+                            indentStatus: indentStatus,
+                            isCompleted: isCompleted,
+                            isOverdue: isOverdue,
+                            interactiveCheck: interactiveCheck,
+                            leadingWidth: rowLeadingWidth,
+                            itemColor: itemColor,
+                            titleStyle: titleStyle,
+                            statusStyle: statusStyle,
+                            statusText: statusText,
+                          ));
+                        }
 
-                              final moreLabelHeight =
-                                  measuredSize(
-                                    TodoUiCopy.eisenhowerMore(items.length),
-                                    const TextStyle(fontSize: 11),
-                                    maxWidth: constraints.maxWidth,
-                                  ).height +
-                                  2;
-                              var visibleCount = 0;
-                              var usedHeight = 0.0;
-                              for (var i = 0; i < candidateRows.length; i++) {
-                                final nextUsed =
-                                    usedHeight + candidateRows[i].height;
-                                final needsMore = (i + 1) < items.length;
-                                final totalRequired =
-                                    nextUsed +
-                                    (needsMore ? moreLabelHeight : 0.0);
-                                if (totalRequired <=
-                                    constraints.maxHeight + 0.01) {
-                                  visibleCount = i + 1;
-                                  usedHeight = nextUsed;
-                                } else {
-                                  break;
-                                }
-                              }
+                        final moreLabelHeight =
+                            measuredSize(
+                              TodoUiCopy.eisenhowerMore(items.length),
+                              const TextStyle(fontSize: 11),
+                              maxWidth: constraints.maxWidth,
+                            ).height +
+                            2;
+                        var visibleCount = 0;
+                        var usedHeight = 0.0;
+                        for (var i = 0; i < candidateRows.length; i++) {
+                          final nextUsed =
+                              usedHeight + candidateRows[i].height;
+                          final needsMore = (i + 1) < items.length;
+                          final totalRequired =
+                              nextUsed +
+                              (needsMore ? moreLabelHeight : 0.0);
+                          if (totalRequired <=
+                              constraints.maxHeight + 0.01) {
+                            visibleCount = i + 1;
+                            usedHeight = nextUsed;
+                          } else {
+                            break;
+                          }
+                        }
 
-                              final visibleRows = candidateRows
-                                  .take(visibleCount)
-                                  .toList(growable: false);
-                              final hiddenCount =
-                                  items.length - visibleRows.length;
+                        final visibleRows = candidateRows
+                            .take(visibleCount)
+                            .toList(growable: false);
+                        final hiddenCount =
+                            items.length - visibleRows.length;
 
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ...visibleRows.map((entry) {
-                                    final t = entry.item;
-                                    final dot = Container(
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ...visibleRows.map((entry) {
+                              final t = entry.item;
+                              final leadingControl = entry.interactiveCheck
+                                  ? GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => onToggleTodo!(t),
+                                      child: Semantics(
+                                        button: true,
+                                        checked: entry.isCompleted,
+                                        label: t.title,
+                                        child: SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: Center(
+                                            child: Icon(
+                                              entry.isCompleted
+                                                  ? Icons.check_circle
+                                                  : Icons.radio_button_unchecked,
+                                              size: 15,
+                                              color: entry.itemColor,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  : Container(
                                       width: 6,
                                       height: 6,
                                       decoration: BoxDecoration(
@@ -622,119 +677,119 @@ class _QuadrantCard extends StatelessWidget {
                                         shape: BoxShape.circle,
                                       ),
                                     );
-                                    final titleWidget = Expanded(
-                                      child: Text(
-                                        t.title,
-                                        style: entry.titleStyle,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    );
-                                    final hasStatus =
-                                        entry.isOverdue || entry.isCompleted;
-                                    final statusLabel = Text(
-                                      entry.statusText,
-                                      style: entry.statusStyle,
-                                    );
+                              final leadingGap = SizedBox(
+                                width: entry.interactiveCheck ? 4 : 8,
+                              );
+                              final titleWidget = Expanded(
+                                child: Text(
+                                  t.title,
+                                  style: entry.titleStyle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                              final hasStatus =
+                                  entry.isOverdue || entry.isCompleted;
+                              final statusLabel = Text(
+                                entry.statusText,
+                                style: entry.statusStyle,
+                              );
 
-                                    final row = Padding(
-                                      padding: const EdgeInsets.only(bottom: 6),
-                                      child: entry.stackStatus
-                                          ? Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Row(
-                                                  children: [
-                                                    dot,
-                                                    const SizedBox(width: 8),
-                                                    titleWidget,
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Padding(
-                                                  padding: EdgeInsets.only(
-                                                    left: entry.indentStatus
-                                                        ? dotAndGap
-                                                        : 0,
-                                                  ),
-                                                  child: statusLabel,
-                                                ),
-                                              ],
-                                            )
-                                          : Row(
-                                              children: [
-                                                dot,
-                                                const SizedBox(width: 8),
-                                                titleWidget,
-                                                if (hasStatus)
-                                                  Padding(
-                                                    padding:
-                                                        const EdgeInsets.only(
-                                                          left: 6,
-                                                        ),
-                                                    child: statusLabel,
-                                                  ),
-                                              ],
+                              final row = Padding(
+                                padding: const EdgeInsets.only(bottom: 6),
+                                child: entry.stackStatus
+                                    ? Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              leadingControl,
+                                              leadingGap,
+                                              titleWidget,
+                                            ],
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Padding(
+                                            padding: EdgeInsets.only(
+                                              left: entry.indentStatus
+                                                  ? entry.leadingWidth
+                                                  : 0,
                                             ),
-                                    );
-                                    // 只读成员（canEditTodo 返回 false）的行
-                                    // 不进入拖拽，杜绝绕过权限换象限。
-                                    final canDrag =
-                                        onTodoDropped != null &&
-                                        (canEditTodo?.call(t) ?? true);
-                                    if (!canDrag) return row;
-                                    return LongPressDraggable<TodoItem>(
-                                      data: t,
-                                      feedback: Material(
-                                        elevation: 4,
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 6,
+                                            child: statusLabel,
                                           ),
-                                          child: Text(
-                                            t.title,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.onSurface,
+                                        ],
+                                      )
+                                    : Row(
+                                        children: [
+                                          leadingControl,
+                                          leadingGap,
+                                          titleWidget,
+                                          if (hasStatus)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(
+                                                    left: 6,
+                                                  ),
+                                              child: statusLabel,
                                             ),
-                                          ),
-                                        ),
+                                        ],
                                       ),
-                                      childWhenDragging: Opacity(
-                                        opacity: 0.4,
-                                        child: row,
-                                      ),
-                                      child: row,
-                                    );
-                                  }),
-                                  if (hiddenCount > 0)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: Text(
-                                        TodoUiCopy.eisenhowerMore(hiddenCount),
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: cs.onSurfaceVariant.withValues(
-                                            alpha: 0.72,
-                                          ),
-                                        ),
+                              );
+                              // 只读成员（canEditTodo 返回 false）的行
+                              // 不进入拖拽，杜绝绕过权限换象限。
+                              final canDrag =
+                                  onTodoDropped != null &&
+                                  (canEditTodo?.call(t) ?? true);
+                              if (!canDrag) return row;
+                              return LongPressDraggable<TodoItem>(
+                                data: t,
+                                feedback: Material(
+                                  elevation: 4,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    child: Text(
+                                      t.title,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurface,
                                       ),
                                     ),
-                                ],
+                                  ),
+                                ),
+                                childWhenDragging: Opacity(
+                                  opacity: 0.4,
+                                  child: row,
+                                ),
+                                child: row,
                               );
-                            },
-                          ),
-                        ),
-                    ],
+                            }),
+                            if (hiddenCount > 0)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  TodoUiCopy.eisenhowerMore(hiddenCount),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: cs.onSurfaceVariant.withValues(
+                                      alpha: 0.72,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -12,9 +12,9 @@ void main() {
         'lib/widgets/surface_components.dart',
       ).readAsStringSync();
 
-      expect(today, contains('constraints.maxWidth < (desktop ? 640 : 520)'));
-      expect(today, contains('? (useTwoColumns ? 2.75 : 2.85)'));
-      expect(today, contains(': (useTwoColumns ? 2.55 : 3.65)'));
+      expect(today, contains('class _TodaySummaryBar extends StatelessWidget'));
+      expect(today, contains("ValueKey('today_summary_bar')"));
+      expect(today, contains('IntrinsicHeight('));
       expect(mine, contains('class _MineStatsGrid extends StatelessWidget'));
       expect(mine, contains("ValueKey('mine_stats_stable_grid')"));
       expect(mine, contains('RepaintBoundary('));
@@ -28,7 +28,7 @@ void main() {
       expect(surface, contains('fontSize: 12.5'));
       expect(surface, contains('Text.rich'));
 
-      expect(today, contains("unit: I18n.tr('today.unit.item')"));
+      expect(today, contains("I18n.tr('today.unit.item')"));
       expect(today, contains('icon: Icons.check_circle_outline'));
       expect(todo, contains('icon: Icons.check_circle_outline'));
       expect(mine, contains("unit: I18n.tr('unit.day')"));
@@ -74,7 +74,8 @@ void main() {
       expect(today, contains('scheduleTodoForToday('));
       expect(today, isNot(contains('waitForReminderSync: false')));
       expect(today, contains('_TodayProductivityCard'));
-      expect(today, contains('_TodayProductivityPill'));
+      expect(today, contains('_TodaySummaryBar'));
+      expect(today, contains("I18n.tr('today.productivity.flat')"));
       expect(today, contains("I18n.tr('today.add_to_today')"));
       expect(today, contains("I18n.tr('today.suggestions')"));
       expect(today, contains("I18n.tr('today.productivity.weekly')"));

@@ -168,6 +168,12 @@ void main() {
       );
       expect(
         main,
+        contains(': const Duration(milliseconds: 2500);'),
+        reason: '主动登录或切号后应尽快在 ~2.5s 内同步云端数据，避免等待 28 秒。',
+      );
+      expect(main, isNot(contains('const Duration(seconds: 28)')));
+      expect(
+        main,
         isNot(contains('delay: const Duration(seconds: 6)')),
         reason: '登录后 6 秒启动云同步会和页面恢复、滚动抢资源。',
       );

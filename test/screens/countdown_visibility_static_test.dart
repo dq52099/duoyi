@@ -231,10 +231,10 @@ void main() {
     final leadingStart = editSheet.indexOf(
       'leadingActions: widget.editing == null',
     );
-    final leadingDelete = editSheet.substring(
-      leadingStart,
-      editSheet.indexOf('          actions: [', leadingStart),
-    );
+    expect(leadingStart, greaterThanOrEqualTo(0));
+    final actionsStart = editSheet.indexOf('        actions: [', leadingStart);
+    expect(actionsStart, greaterThan(leadingStart));
+    final leadingDelete = editSheet.substring(leadingStart, actionsStart);
 
     expect(editSheet, contains('Future<void> _delete() async'));
     expect(

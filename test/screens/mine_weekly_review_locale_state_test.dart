@@ -305,8 +305,8 @@ void main() {
         allowed = true;
         harness.ai.updateFromServerConfig({'ai_enabled': true});
         await tester.pumpAndSettle();
-        expect(find.text('待办 3/5'), findsNothing);
-        expect(find.text('Tasks 3/5'), findsNothing);
+        expect(find.textContaining('待办 3/5'), findsNothing);
+        expect(find.textContaining('Tasks 3/5'), findsNothing);
         expect(find.byKey(_reviewToggleKey), findsNothing);
         await tester.tap(find.text(I18n.tr('mine.ai.generate')));
         await tester.pumpAndSettle();
@@ -335,8 +335,8 @@ void main() {
       harness.replaceAuth();
       await tester.pumpAndSettle();
       expect(find.byKey(_reviewToggleKey), findsNothing);
-      expect(find.text('待办 3/5'), findsNothing);
-      expect(find.text('Tasks 3/5'), findsNothing);
+      expect(find.textContaining('待办 3/5'), findsNothing);
+      expect(find.textContaining('Tasks 3/5'), findsNothing);
       expect(tester.takeException(), isNull);
     } finally {
       await _unmountHarness(tester, harness);
@@ -842,15 +842,13 @@ void _expectStatsSummary(
 }) {
   final isEn = I18n.current == AppLocale.en;
   final isLastWeek = completed == 0 && now.weekday == DateTime.monday;
-  final expectedChips = [
-    isLastWeek ? (isEn ? 'Last week' : '上周') : (isEn ? 'This week' : '本周'),
-    isEn ? 'Tasks $completed/$total' : '待办 $completed/$total',
-    isEn ? 'Focus ${focus}m' : '专注 $focus分钟',
-    isEn ? 'Streak ${streak}d' : '习惯 $streak天',
-  ];
-  for (final chip in expectedChips) {
-    expect(find.text(chip), findsOneWidget);
-  }
+  final period = isLastWeek
+      ? (isEn ? 'Last week' : '上周')
+      : (isEn ? 'This week' : '本周');
+  final expectedSummary = isEn
+      ? '$period · Tasks $completed/$total · Focus ${focus}m · Streak ${streak}d'
+      : '$period · 待办 $completed/$total · 专注 $focus分钟 · 习惯 $streak天';
+  expect(find.text(expectedSummary), findsOneWidget);
 }
 
 void _expectGenerationDisabled(WidgetTester tester) {

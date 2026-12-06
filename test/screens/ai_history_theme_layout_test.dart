@@ -202,5 +202,5 @@ void main() {
 }
 
 List<String> _summaryChips(AppLocale locale) => locale == AppLocale.en
-    ? const ['Weekly review', 'This week', 'Tasks 2/3', 'Focus 45m', 'Streak 4d']
-    : const ['周回顾', '本周', '待办 2/3', '专注 45分钟', '习惯 4天'];
+    ? const ['Weekly review', 'This week · Tasks 2/3 · Focus 45m · Streak 4d']
+    : const ['周回顾', '本周 · 待办 2/3 · 专注 45分钟 · 习惯 4天'];

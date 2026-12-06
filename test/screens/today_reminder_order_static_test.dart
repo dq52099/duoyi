@@ -57,10 +57,7 @@ void main() {
     expect(today, contains('ExpansionTile('));
     final suggestionStart = today.indexOf('class _SuggestionSectionState');
     expect(suggestionStart, isNonNegative);
-    final suggestionEnd = today.indexOf(
-      'class _QuoteCardState',
-      suggestionStart,
-    );
+    final suggestionEnd = today.length;
     expect(suggestionEnd, greaterThan(suggestionStart));
     final suggestion = today.substring(suggestionStart, suggestionEnd);
     expect(suggestion, contains('bool _expanded = false;'));
@@ -100,7 +97,7 @@ void main() {
     final desktopReminderIndex = today.indexOf('reminderSection: reminder,');
     final mobileReminderIndex = today.indexOf('?reminder,');
     final todoIndex = today.indexOf('Widget todosSection({int maxItems = 6})');
-    final goalIndex = today.indexOf('Widget goalsSection()');
+    final goalIndex = today.indexOf('Widget? goalsSection()');
     final desktopTodoIndex = today.indexOf(
       'todosSection: todosSection(maxItems: 8),',
     );

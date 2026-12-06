@@ -75,7 +75,11 @@ void main() {
           controller.addListener(() => providerNotifications++);
           final boundary = GlobalKey();
           final cardKey = GlobalKey();
-          final card = SyncStatusCard(key: cardKey);
+          final card = SyncStatusCard(
+            key: cardKey,
+            isLoggedInOverride: true,
+            onManualSync: () async {},
+          );
           addTearDown(() async {
             await tester.pumpWidget(const SizedBox.shrink());
             await tester.pumpAndSettle();
@@ -142,20 +146,30 @@ void main() {
           final scrollState = tester.state<ScrollableState>(scrollable);
           final probe = RouteRenderProbe(tester, boundary, name);
           Future<void> inspect(String stage) async {
-            final stateKey = controller.scene == 'pending'
-                ? 'synced'
-                : controller.scene;
+            final isEn = I18n.current == AppLocale.en;
+            final title = I18n.tr('sync.status.title');
+            final formattedSync = I18nDateFormat.shortDateTime(
+              controller.lastSync.toLocal(),
+            );
+            final String primaryLabel;
+            if (controller.scene == 'failed') {
+              primaryLabel = '$title · ${isEn ? 'Sync issue' : '同步异常'}';
+            } else if (controller.scene == 'syncing') {
+              primaryLabel = '$title · ${I18n.tr('sync.state.syncing')}';
+            } else if (controller.scene == 'pending') {
+              primaryLabel = '$title · $formattedSync';
+            } else if (controller.scene == 'never') {
+              primaryLabel = '$title · ${I18n.tr('sync.state.never')}';
+            } else {
+              primaryLabel =
+                  '$title · ${I18n.tr('sync.state.synced')} · $formattedSync';
+            }
             final labels = <(String, double)>[
-              (I18n.tr('sync.status.title'), 13),
-              (I18n.tr('sync.state.$stateKey'), 12),
-              if (controller.hasEverSynced)
-                (
-                  '${I18n.tr('sync.last_sync_prefix')}${I18nDateFormat.shortDateTime(controller.lastSync)}',
-                  11,
-                ),
+              (primaryLabel, 13),
               if (controller.scene == 'pending')
                 (I18n.tr('sync.pending_badge'), 11),
               if (controller.scene == 'failed') (controller.lastError!, 11),
+              if (!controller.isSyncing) (isEn ? 'Sync now' : '立即同步', 12),
             ];
             final cardFinder = find.byType(SyncStatusCard);
             expect(
@@ -225,13 +239,19 @@ void main() {
               find.byKey(const ValueKey('sync_status_card_pending_badge')),
               controller.scene == 'pending' ? findsOneWidget : findsNothing,
             );
-            expect(
-              find.descendant(
-                of: cardFinder,
-                matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
-              ),
-              findsNothing,
+            final syncButtonFinder = find.descendant(
+              of: cardFinder,
+              matching: find.byKey(const ValueKey('sync_status_card_sync_button')),
             );
+            expect(
+              syncButtonFinder,
+              controller.isSyncing ? findsNothing : findsOneWidget,
+            );
+            if (!controller.isSyncing) {
+              final buttonSize = tester.getSize(syncButtonFinder);
+              expect(buttonSize.width, greaterThanOrEqualTo(44));
+              expect(buttonSize.height, greaterThanOrEqualTo(44));
+            }
             await Scrollable.ensureVisible(
               tester.element(cardFinder),
               alignment: 0,

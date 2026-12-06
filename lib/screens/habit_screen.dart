@@ -246,16 +246,21 @@ class _HabitScreenState extends State<HabitScreen>
                   ? _habitTemplateFrequencyLabel(t)
                   : t.localizedFrequencyLabel;
               return ActionChip(
-                avatar: Icon(t.icon, size: 16, color: Color(t.colorValue)),
+                avatar: Icon(t.icon, size: 15, color: Color(t.colorValue)),
                 label: Text(
                   '${t.localizedName} · $frequencyLabel',
-                  style: const TextStyle(fontSize: 14),
+                  style: const TextStyle(fontSize: 13.5),
                 ),
-                backgroundColor: Color(t.colorValue).withValues(alpha: 0.05),
+                backgroundColor: Color(
+                  t.colorValue,
+                ).withValues(alpha: isDark ? 0.12 : 0.05),
                 side: BorderSide(
-                  color: Color(t.colorValue).withValues(alpha: 0.14),
+                  color: Color(
+                    t.colorValue,
+                  ).withValues(alpha: isDark ? 0.24 : 0.16),
                   width: 0.45,
                 ),
+                shape: const StadiumBorder(),
                 onPressed: () => changeDraft(() {
                   selectedKind = HabitKind.positive;
                   selectedIcon = habitIconTokenForIcon(t.icon);
@@ -287,42 +292,66 @@ class _HabitScreenState extends State<HabitScreen>
                       controller: nameCtrl,
                       decoration: InputDecoration(
                         labelText: isEn ? 'Habit name' : '习惯名称',
-                        prefixIcon: const Icon(Icons.edit, size: 20),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        prefixIcon: Icon(
+                          Icons.edit,
+                          size: 18,
+                          color: Color(selectedColor),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       enabled: !saving,
                       controller: categoryCtrl,
                       decoration: isEn
                           ? const InputDecoration(
                               labelText: 'Group',
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
                               prefixIcon: Icon(
                                 Icons.folder_outlined,
-                                size: 20,
+                                size: 18,
                               ),
                             )
                           : const InputDecoration(
                               labelText: '分组',
+                              isDense: true,
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
                               prefixIcon: Icon(
                                 Icons.folder_outlined,
-                                size: 20,
+                                size: 18,
                               ),
                             ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     TextField(
                       enabled: !saving,
                       controller: tagsCtrl,
                       decoration: InputDecoration(
                         labelText: isEn ? 'Tags' : '标签',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         prefixIcon: const Icon(
                           Icons.sell_outlined,
-                          size: 20,
+                          size: 18,
                         ),
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
                       child: LayoutBuilder(
@@ -410,56 +439,50 @@ class _HabitScreenState extends State<HabitScreen>
                                   ? 104.0
                                   : candidateUnitWidth;
 
-                          const colorPickerWidth = 158.0;
+                          const colorPickerWidth = 128.0;
 
-                          final colorPicker = AppSurfaceCard(
-                            padding: const EdgeInsets.all(6),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: colors
-                                  .take(4)
-                                  .map(
-                                    (c) => GestureDetector(
-                                      onTap: () =>
-                                          setSt(() => selectedColor = c),
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
+                          final colorPicker = Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: colors
+                                .take(4)
+                                .map(
+                                  (c) => GestureDetector(
+                                    onTap: () =>
+                                        setSt(() => selectedColor = c),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 4,
+                                      ),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 180,
                                         ),
-                                        child: AnimatedContainer(
-                                          duration: const Duration(
-                                            milliseconds: 200,
-                                          ),
-                                          width: 28,
-                                          height: 28,
-                                          decoration: BoxDecoration(
-                                            color: Color(c),
-                                            shape: BoxShape.circle,
-                                            border: selectedColor == c
-                                                ? Border.all(
-                                                    color: Colors.white,
-                                                    width: 0.6,
-                                                  )
-                                                : null,
-                                            boxShadow: selectedColor == c
-                                                ? [
-                                                    BoxShadow(
-                                                      color: Color(c)
-                                                          .withValues(
-                                                            alpha: 0.4,
-                                                          ),
-                                                      blurRadius: 4,
-                                                    ),
-                                                  ]
-                                                : null,
-                                          ),
+                                        width: 24,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          color: Color(c),
+                                          shape: BoxShape.circle,
+                                          border: selectedColor == c
+                                              ? Border.all(
+                                                  color: cs.onSurface
+                                                      .withValues(alpha: 0.32),
+                                                  width: 0.6,
+                                                )
+                                              : null,
                                         ),
+                                        child: selectedColor == c
+                                            ? const Icon(
+                                                Icons.check_rounded,
+                                                size: 14,
+                                                color: Colors.white,
+                                              )
+                                            : null,
                                       ),
                                     ),
-                                  )
-                                  .toList(),
-                            ),
+                                  ),
+                                )
+                                .toList(),
                           );
 
                           final unitFieldWidget = SizedBox(
@@ -608,7 +631,7 @@ class _HabitScreenState extends State<HabitScreen>
                           ),
                           AppStatusBadge(
                             label: isEn ? 'In-app popup' : '默认弹出',
-                            color: Theme.of(ctx).colorScheme.primary,
+                            color: cs.onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -684,10 +707,26 @@ class _HabitScreenState extends State<HabitScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    AppSurfaceCard(
-                      padding: const EdgeInsets.all(12),
-                      borderRadius: BorderRadius.circular(16),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHighest.withValues(
+                          alpha: isDark ? 0.20 : 0.28,
+                        ),
+                        borderRadius: BorderRadius.circular(
+                          DesignTokens.radiusCard,
+                        ),
+                        border: Border.all(
+                          color: cs.outlineVariant.withValues(
+                            alpha: isDark ? 0.22 : 0.28,
+                          ),
+                          width: 0.5,
+                        ),
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1108,10 +1147,8 @@ class _HabitScreenState extends State<HabitScreen>
                                     }
                                   },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: Color(selectedColor),
-                              foregroundColor: _habitButtonForeground(
-                                Color(selectedColor),
-                              ),
+                              backgroundColor: cs.primary,
+                              foregroundColor: cs.onPrimary,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -1205,6 +1242,7 @@ class _HabitScreenState extends State<HabitScreen>
     if (isWidescreen) {
       _heatmapTabBuilt = true;
     }
+    final isDark = theme.brightness == Brightness.dark;
     final todayScrollView = CustomScrollView(
       key: const ValueKey('habit_today_scroll_view'),
       slivers: [
@@ -1218,23 +1256,25 @@ class _HabitScreenState extends State<HabitScreen>
           SliverToBoxAdapter(
             key: const ValueKey('habit_today_tag_filter_sliver'),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 10, 2),
+              padding: const EdgeInsets.fromLTRB(10, 2, 10, 4),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    FilterChip(
-                      label: Text(
-                        I18n.current == AppLocale.en ? 'All tags' : '全部标签',
-                      ),
+                    _HabitTagFilterChip(
+                      label: I18n.current == AppLocale.en ? 'All tags' : '全部标签',
                       selected: selectedTag == null,
+                      cs: cs,
+                      isDark: isDark,
                       onSelected: (_) => setState(() => _selectedTag = null),
                     ),
                     for (final tag in allTags) ...[
                       const SizedBox(width: 6),
-                      FilterChip(
-                        label: Text('#$tag'),
+                      _HabitTagFilterChip(
+                        label: '#$tag',
                         selected: selectedTag == tag,
+                        cs: cs,
+                        isDark: isDark,
                         onSelected: (_) => setState(
                           () => _selectedTag = _selectedTag == tag ? null : tag,
                         ),
@@ -1276,7 +1316,7 @@ class _HabitScreenState extends State<HabitScreen>
           ),
         ],
         SliverToBoxAdapter(
-          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 88),
+          child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 108),
         ),
       ],
     );
@@ -1361,6 +1401,99 @@ class _HabitScreenState extends State<HabitScreen>
         onPressed: _showAddDialog,
         child: const Icon(Icons.add),
       ),
+    );
+  }
+}
+
+class _HabitArchiveFilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final ColorScheme cs;
+  final bool isDark;
+  final ValueChanged<bool> onSelected;
+
+  const _HabitArchiveFilterChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.cs,
+    required this.isDark,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: DesignTokens.fontWeightRegular,
+          color: selected ? cs.primary : cs.onSurfaceVariant,
+        ),
+      ),
+      selected: selected,
+      showCheckmark: false,
+      visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      backgroundColor: cs.surface.withValues(alpha: isDark ? 0.45 : 0.88),
+      selectedColor: cs.primary.withValues(alpha: isDark ? 0.20 : 0.10),
+      side: BorderSide(
+        color: selected
+            ? cs.primary.withValues(alpha: 0.28)
+            : cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+        width: 0.5,
+      ),
+      shape: const StadiumBorder(),
+      onSelected: onSelected,
+    );
+  }
+}
+
+class _HabitTagFilterChip extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final ColorScheme cs;
+  final bool isDark;
+  final ValueChanged<bool> onSelected;
+
+  const _HabitTagFilterChip({
+    required this.label,
+    required this.selected,
+    required this.cs,
+    required this.isDark,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FilterChip(
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: DesignTokens.fontWeightRegular,
+          color: selected ? cs.primary : cs.onSurfaceVariant,
+        ),
+      ),
+      selected: selected,
+      showCheckmark: false,
+      visualDensity: const VisualDensity(horizontal: -2, vertical: -3),
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      backgroundColor: cs.surface.withValues(alpha: isDark ? 0.45 : 0.88),
+      selectedColor: cs.primary.withValues(alpha: isDark ? 0.20 : 0.10),
+      side: BorderSide(
+        color: selected
+            ? cs.primary.withValues(alpha: 0.28)
+            : cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+        width: 0.5,
+      ),
+      shape: const StadiumBorder(),
+      onSelected: onSelected,
     );
   }
 }
@@ -1571,47 +1704,61 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                                 ),
                                 child: groupHeaderText,
                               ),
-                            ChoiceChip(
+                            _HabitArchiveFilterChip(
                               key: const ValueKey('habit_mobile_filter_all'),
-                              label: Text(isEn ? 'All' : '全部'),
+                              label: isEn ? 'All' : '全部',
                               selected:
                                   widget.archiveFilter ==
                                   _HabitArchiveFilter.all,
+                              cs: cs,
+                              isDark:
+                                  Theme.of(context).brightness ==
+                                  Brightness.dark,
                               onSelected: (_) => widget.onSelectArchiveFilter(
                                 _HabitArchiveFilter.all,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            ChoiceChip(
+                            _HabitArchiveFilterChip(
                               key: const ValueKey('habit_mobile_filter_active'),
-                              label: Text(isEn ? 'Active' : '进行中'),
+                              label: isEn ? 'Active' : '进行中',
                               selected:
                                   widget.archiveFilter ==
                                   _HabitArchiveFilter.active,
+                              cs: cs,
+                              isDark:
+                                  Theme.of(context).brightness ==
+                                  Brightness.dark,
                               onSelected: (_) => widget.onSelectArchiveFilter(
                                 _HabitArchiveFilter.active,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            ChoiceChip(
+                            _HabitArchiveFilterChip(
                               key: archivedKey,
-                              label: Text(
-                                isEn
-                                    ? 'Archived ($endedCount)'
-                                    : '已结束 ($endedCount)',
-                              ),
+                              label: isEn
+                                  ? 'Archived ($endedCount)'
+                                  : '已结束 ($endedCount)',
                               selected:
                                   widget.archiveFilter ==
                                   _HabitArchiveFilter.archived,
+                              cs: cs,
+                              isDark:
+                                  Theme.of(context).brightness ==
+                                  Brightness.dark,
                               onSelected: (_) => widget.onSelectArchiveFilter(
                                 _HabitArchiveFilter.archived,
                               ),
                             ),
                             for (final tag in allTags) ...[
                               const SizedBox(width: 6),
-                              FilterChip(
-                                label: Text('#$tag'),
+                              _HabitTagFilterChip(
+                                label: '#$tag',
                                 selected: widget.selectedTag == tag,
+                                cs: cs,
+                                isDark:
+                                    Theme.of(context).brightness ==
+                                    Brightness.dark,
                                 onSelected: (_) => widget.onSelectTag(
                                   widget.selectedTag == tag ? null : tag,
                                 ),
@@ -1744,13 +1891,11 @@ class _HabitTodaySummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final summaryBg = Color.alphaBlend(
-      Color.alphaBlend(
-        cs.primary.withValues(alpha: isDark ? 0.13 : 0.065),
-        cs.surface,
-      ),
-      theme.scaffoldBackgroundColor,
-    );
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardFill = surfaceStyle?.cardFillColor;
+    final summaryBg = cardFill != null
+        ? Color.alphaBlend(cardFill, theme.scaffoldBackgroundColor)
+        : cs.surface;
     final preferredPercentColor = progress >= 1
         ? (isDark ? const Color(0xFF81C784) : const Color(0xFF1B5E20))
         : cs.primary;
@@ -1764,28 +1909,11 @@ class _HabitTodaySummaryCard extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 10, 7),
+      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
       child: AppSurfaceCard(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(
-              cs.primary.withValues(alpha: isDark ? 0.13 : 0.065),
-              cs.surface,
-            ),
-            Color.alphaBlend(
-              cs.secondary.withValues(alpha: isDark ? 0.09 : 0.04),
-              cs.surface,
-            ),
-          ],
-        ),
-        border: Border.all(
-          color: cs.primary.withValues(alpha: isDark ? 0.18 : 0.13),
-          width: 0.6,
-        ),
+        border: _habitConsistentCardBorder(context),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final textDirection =
@@ -1902,7 +2030,7 @@ class _HabitTodaySummaryCard extends StatelessWidget {
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 3),
                       Text(
                         '$streakLabel $longestStreak ${I18n.tr('unit.day')}',
                         style: TextStyle(
@@ -1914,16 +2042,6 @@ class _HabitTodaySummaryCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
-                Icon(
-                  Icons.task_alt_rounded,
-                  size: 18,
-                  color: progress >= 1
-                      ? appReadableForeground(
-                          cs.surface,
-                          DesignTokens.defaultSuccess,
-                        )
-                      : cs.primary.withValues(alpha: 0.62),
                 ),
               ],
             );
@@ -2007,77 +2125,116 @@ class _HabitGroupSection extends StatelessWidget {
   }
 }
 
-class _HabitInsightCard extends StatelessWidget {
+class _HabitInsightCard extends StatefulWidget {
   final List<HabitInsight> insights;
 
   const _HabitInsightCard({required this.insights});
 
   @override
+  State<_HabitInsightCard> createState() => _HabitInsightCardState();
+}
+
+class _HabitInsightCardState extends State<_HabitInsightCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final insights = widget.insights;
     return AppSurfaceCard(
       key: const ValueKey('habit_insight_card'),
-      margin: const EdgeInsets.fromLTRB(10, 0, 10, 3),
-      padding: const EdgeInsets.fromLTRB(9, 7, 9, 5),
-      borderRadius: BorderRadius.circular(10),
+      margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
+      border: _habitConsistentCardBorder(context),
+      onTap: () => setState(() => _expanded = !_expanded),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.insights_outlined, color: cs.primary, size: 16),
+              Icon(Icons.insights_outlined, color: cs.primary, size: 15),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   I18n.current == AppLocale.en
                       ? 'Smart Habit Insights'
                       : '智能习惯洞察',
-                  style: appSecondaryRouteTitleTextStyle(context).copyWith(
-                    fontSize: 14.5,
+                  style: appSecondaryControlLabelStyle(context).copyWith(
+                    fontSize: 12.5,
+                    color: cs.onSurface.withValues(alpha: 0.78),
                     fontWeight: DesignTokens.fontWeightRegular,
                   ),
                 ),
               ),
+              const SizedBox(width: 6),
+              Icon(
+                _expanded
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                size: 17,
+                color: cs.onSurfaceVariant,
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          for (final insight in insights)
+          if (!_expanded && insights.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 5),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    _insightIcon(insight.kind),
-                    size: 14,
-                    color: _insightColor(cs, insight.kind),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          insight.title,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: DesignTokens.fontWeightRegular,
-                          ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          insight.message,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: cs.onSurface.withValues(alpha: 0.62),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              padding: const EdgeInsets.only(left: 21, top: 2),
+              child: Text(
+                insights.first.message,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: cs.onSurfaceVariant.withValues(alpha: 0.80),
+                ),
               ),
             ),
+          if (_expanded) ...[
+            Divider(
+              height: 12,
+              thickness: 0.5,
+              color: cs.outlineVariant.withValues(alpha: 0.25),
+            ),
+            for (final insight in insights)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 5),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      _insightIcon(insight.kind),
+                      size: 14,
+                      color: _insightColor(cs, insight.kind),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            insight.title,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: cs.onSurface,
+                              fontWeight: DesignTokens.fontWeightRegular,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            insight.message,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -2093,10 +2250,10 @@ class _HabitInsightCard extends StatelessWidget {
 
   Color _insightColor(ColorScheme cs, HabitInsightKind kind) => switch (kind) {
     HabitInsightKind.overview => cs.primary,
-    HabitInsightKind.rising => const Color(0xFF2E7D32),
-    HabitInsightKind.slipping => const Color(0xFFC62828),
-    HabitInsightKind.streak => const Color(0xFFF57C00),
-    HabitInsightKind.attention => cs.tertiary,
+    HabitInsightKind.rising => DesignTokens.defaultSuccess,
+    HabitInsightKind.slipping => cs.error,
+    HabitInsightKind.streak => cs.onSurfaceVariant,
+    HabitInsightKind.attention => cs.onSurfaceVariant,
   };
 }
 
@@ -2223,8 +2380,8 @@ const double _habitSwipeActionWidth =
     _habitSwipeButtonSize * 3 +
     _habitSwipeButtonGap * 2;
 const double _habitSwipeOpenThreshold = 36;
-const double _habitCardHorizontalChrome = 8.0 + 8.0 + 1.1;
-const double _habitCardIconAndGap = 20.0 + 9.0;
+const double _habitCardHorizontalChrome = 10.0 + 10.0 + 1.1;
+const double _habitCardIconAndGap = 24.0 + 9.0;
 const double _habitCardActionGap = 6.0;
 const double _habitPaddedTargetDim = 48.0;
 const double _habitFeedbackBadgeChromeW = 12.0 + 0.9 + 10.0 + 3.0;
@@ -2324,13 +2481,13 @@ class _HabitCheckinPresentation {
     Color? feedbackColor;
     if (isDone && !isNegative) {
       feedbackKey = const ValueKey('habit-completed-feedback');
-      feedbackIcon = Icons.check_circle;
+      feedbackIcon = Icons.check_circle_outline_rounded;
       feedbackLabel = habit.hasFlexRule
           ? (isEn
                 ? '${flexProgress?.labelPrefix ?? 'Period'} reached'
                 : '${flexProgress?.labelPrefix ?? '周期'}达标')
           : (isEn ? 'Completed' : '已达标');
-      feedbackColor = const Color(0xFF4CAF50);
+      feedbackColor = DesignTokens.defaultSuccess;
     } else if (hasNegativeOccurrence) {
       feedbackKey = const ValueKey('habit-warning-feedback');
       feedbackIcon = Icons.info_outline;
@@ -2396,7 +2553,7 @@ _HabitCheckinCardLayout _resolveHabitCheckinCardLayout({
   );
   final checkInSingleVisualW = math.max(
     _habitMinTouchTarget,
-    singleLabelSize.width + 20.0,
+    singleLabelSize.width + 24.0,
   );
   final checkInSingleOuterW = math.max(
     _habitPaddedTargetDim,
@@ -2406,17 +2563,36 @@ _HabitCheckinCardLayout _resolveHabitCheckinCardLayout({
   final inlineActionW = hasUndo
       ? _habitPaddedTargetDim + _habitActionButtonGap + checkInSingleOuterW
       : checkInSingleOuterW;
-  final minInlineInfoW = math.max(90.0, textScaler.scale(15) * 6.9);
-  final stackActions =
-      (remainingInlineWidth - _habitCardActionGap - inlineActionW) <
-      minInlineInfoW;
+  final minInlineInfoW = math.max(90.0, textScaler.scale(15.5) * 6.9);
+  final inlineInfoWidth =
+      remainingInlineWidth - _habitCardActionGap - inlineActionW;
+  var stackActions = inlineInfoWidth < minInlineInfoW;
+  if (!stackActions && inlineInfoWidth < 180.0) {
+    final inlineTitleSize = _measureHabitText(
+      habit.name,
+      titleStyle,
+      textScaler: textScaler,
+      textDirection: textDirection,
+      maxWidth: inlineInfoWidth,
+    );
+    final inlineMetaSize = _measureHabitText(
+      presentation.metaText,
+      metaStyle,
+      textScaler: textScaler,
+      textDirection: textDirection,
+      maxWidth: inlineInfoWidth,
+    );
+    // Reflow actions below narrow tall cards so text gets the full row width
+    // and actions sit under the card body instead of floating mid-column.
+    if (inlineTitleSize.height + inlineMetaSize.height >
+        _habitPaddedTargetDim * 2.5) {
+      stackActions = true;
+    }
+  }
 
   final infoWidth = stackActions
       ? remainingInlineWidth
-      : math.max(
-          0.0,
-          remainingInlineWidth - _habitCardActionGap - inlineActionW,
-        );
+      : math.max(0.0, inlineInfoWidth);
 
   // Inline title/meta rows place the badge as a non-flex child, so measure its
   // natural unwrapped width to match actual Row layout constraints.
@@ -2472,13 +2648,20 @@ Widget _buildTodayCheckinSliver(
   required List<Habit> activeHabits,
   required bool isWidescreen,
 }) {
+  Widget buildSingleColumnSliver() => SliverList.builder(
+    key: const ValueKey('habit_today_checkin_sliver'),
+    itemCount: activeHabits.length,
+    itemBuilder: (context, index) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: _HabitCheckinCard(
+        habit: activeHabits[index],
+        margin: const EdgeInsets.symmetric(horizontal: 10),
+      ),
+    ),
+  );
+
   if (!isWidescreen) {
-    return SliverList.builder(
-      key: const ValueKey('habit_today_checkin_sliver'),
-      itemCount: activeHabits.length,
-      itemBuilder: (context, index) =>
-          _HabitCheckinCard(habit: activeHabits[index]),
-    );
+    return buildSingleColumnSliver();
   }
 
   return SliverLayoutBuilder(
@@ -2516,9 +2699,9 @@ Widget _buildTodayCheckinSliver(
       );
       final typicalCheckInWidth = math.max(
         _habitPaddedTargetDim,
-        math.max(_habitMinTouchTarget, typicalLabelSize.width + 20.0),
+        math.max(_habitMinTouchTarget, typicalLabelSize.width + 24.0),
       );
-      final minStackedInfoWidth = math.max(90.0, textScaler.scale(15) * 5.0);
+      final minStackedInfoWidth = math.max(90.0, textScaler.scale(15.5) * 5.0);
       final canUseTwoColumns =
           twoColTileWidth > 0 &&
           twoColCardInnerWidth >=
@@ -2526,12 +2709,7 @@ Widget _buildTodayCheckinSliver(
           twoColStackedInfoWidth >= minStackedInfoWidth;
 
       if (!canUseTwoColumns) {
-        return SliverList.builder(
-          key: const ValueKey('habit_today_checkin_sliver'),
-          itemCount: activeHabits.length,
-          itemBuilder: (context, index) =>
-              _HabitCheckinCard(habit: activeHabits[index]),
-        );
+        return buildSingleColumnSliver();
       }
 
       // Lazy variable-height paired rows avoid O(N) upfront habit scanning and
@@ -2601,7 +2779,7 @@ class _HabitCheckinCard extends StatelessWidget {
 
   const _HabitCheckinCard({
     required this.habit,
-    this.margin = const EdgeInsets.fromLTRB(10, 0, 10, 1),
+    this.margin = const EdgeInsets.fromLTRB(10, 0, 10, 6),
   });
 
   @override
@@ -2617,9 +2795,20 @@ class _HabitCheckinCard extends StatelessWidget {
     final isDone = presentation.isDone;
     final canCheckIn = presentation.canCheckIn;
     final hasNegativeOccurrence = presentation.hasNegativeOccurrence;
-    final habitColor = hasNegativeOccurrence
+    final accentColor = hasNegativeOccurrence
         ? cs.error
         : Color(habit.colorValue);
+    final habitColor = hasNegativeOccurrence
+        ? cs.error
+        : (isNegative ? cs.onSurfaceVariant : cs.primary);
+    final showProgressBar =
+        !isNegative &&
+        (habit.targetCount > 1 ||
+            (habit.hasFlexRule && habit.effectiveFlexTarget > 1));
+    final displayProgress =
+        habit.hasFlexRule && habit.targetCount <= 1
+            ? (presentation.flexProgress?.ratio ?? progress)
+            : progress;
 
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardBaseBg = surfaceStyle?.cardFillColor != null
@@ -2628,18 +2817,13 @@ class _HabitCheckinCard extends StatelessWidget {
             theme.scaffoldBackgroundColor,
           )
         : cs.surface;
-    final cardEffectiveBg = isDone || hasNegativeOccurrence
-        ? Color.alphaBlend(
-            habitColor.withValues(alpha: isDark ? 0.16 : 0.08),
-            cardBaseBg,
-          )
-        : cardBaseBg;
+    final cardEffectiveBg = cardBaseBg;
 
     final baseBodyStyle =
         theme.textTheme.bodyMedium ?? DefaultTextStyle.of(context).style;
     final doneTitleColor = _habitReadableTintForeground(
       cardEffectiveBg,
-      cs.onSurface.withValues(alpha: isDark ? 0.68 : 0.64),
+      cs.onSurface.withValues(alpha: isDark ? 0.62 : 0.56),
       isDark: isDark,
     );
     final titleColor = hasNegativeOccurrence
@@ -2647,9 +2831,8 @@ class _HabitCheckinCard extends StatelessWidget {
         : (isDone && !isNegative ? doneTitleColor : cs.onSurface);
     final titleStyle = baseBodyStyle.copyWith(
       fontWeight: DesignTokens.fontWeightRegular,
-      fontSize: 15,
-      height: 1.18,
-      decoration: isDone && !isNegative ? TextDecoration.lineThrough : null,
+      fontSize: 15.5,
+      height: 1.20,
       color: titleColor,
     );
     final metaColor = _habitReadableTintForeground(
@@ -2675,12 +2858,17 @@ class _HabitCheckinCard extends StatelessWidget {
           height: 1.15,
         );
     final disabledButtonBg = Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.78),
+      (isDone && !isNegative
+              ? DesignTokens.defaultSuccess
+              : cs.surfaceContainerHighest)
+          .withValues(alpha: isDark ? 0.16 : 0.09),
       cardBaseBg,
     );
     final disabledButtonFg = _habitReadableTintForeground(
       disabledButtonBg,
-      cs.onSurface.withValues(alpha: 0.68),
+      isDone && !isNegative
+          ? DesignTokens.defaultSuccess
+          : cs.onSurface.withValues(alpha: 0.68),
       isDark: isDark,
     );
 
@@ -2691,7 +2879,7 @@ class _HabitCheckinCard extends StatelessWidget {
       child: AppSurfaceCard(
         key: ValueKey('habit_checkin_card_${habit.id}'),
         margin: margin,
-        padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
         borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
         onTap: () => Navigator.push(
           context,
@@ -2699,21 +2887,15 @@ class _HabitCheckinCard extends StatelessWidget {
             builder: (_) => HabitDetailScreen(habitId: habit.id),
           ),
         ),
-        gradient: isDone || hasNegativeOccurrence
-            ? LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [
-                  habitColor.withValues(alpha: isDark ? 0.16 : 0.08),
-                  cs.surface.withValues(alpha: 0.98),
-                ],
-              )
-            : null,
         border: Border.all(
-          color: isDone || hasNegativeOccurrence
-              ? habitColor.withValues(alpha: isDark ? 0.24 : 0.16)
-              : cs.outlineVariant.withValues(alpha: isDark ? 0.10 : 0.14),
-          width: 0.55,
+          color: hasNegativeOccurrence
+              ? cs.error.withValues(alpha: isDark ? 0.30 : 0.24)
+              : isDone
+              ? DesignTokens.defaultSuccess.withValues(
+                  alpha: isDark ? 0.30 : 0.24,
+                )
+              : cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
+          width: 0.5,
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -2736,22 +2918,18 @@ class _HabitCheckinCard extends StatelessWidget {
             );
 
             final leadingIcon = Container(
-              width: 20,
-              height: 20,
+              width: 24,
+              height: 24,
               decoration: BoxDecoration(
-                color: habitColor.withValues(
-                  alpha: isDone && !hasNegativeOccurrence ? 0.22 : 0.13,
+                color: accentColor.withValues(
+                  alpha: isDark ? 0.18 : 0.09,
                 ),
-                borderRadius: BorderRadius.circular(7),
-                border: Border.all(
-                  color: habitColor.withValues(alpha: 0.16),
-                  width: 0.5,
-                ),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
                 _habitDisplayIcon(habit),
-                color: habitColor,
-                size: 12,
+                color: accentColor,
+                size: 14,
               ),
             );
 
@@ -2833,63 +3011,54 @@ class _HabitCheckinCard extends StatelessWidget {
                 titleBlock,
                 const SizedBox(height: 2),
                 metaBlock,
-                const SizedBox(height: 3),
-                LayoutBuilder(
-                  builder: (context, barConstraints) {
-                    return Stack(
-                      children: [
-                        Container(
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: cs.surfaceContainerHighest.withValues(
-                              alpha: isDark ? 0.20 : 0.44,
-                            ),
-                            borderRadius: BorderRadius.circular(
-                              DesignTokens.radiusPill,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          height: 4,
-                          width: barConstraints.maxWidth * progress,
-                          decoration: BoxDecoration(
-                            color: isDone && !hasNegativeOccurrence
-                                ? DesignTokens.defaultSuccess
-                                : habitColor,
-                            borderRadius: BorderRadius.circular(
-                              DesignTokens.radiusPill,
+                if (showProgressBar) ...[
+                  const SizedBox(height: 5),
+                  LayoutBuilder(
+                    builder: (context, barConstraints) {
+                      return Stack(
+                        children: [
+                          Container(
+                            height: 2.5,
+                            decoration: BoxDecoration(
+                              color: cs.surfaceContainerHighest.withValues(
+                                alpha: isDark ? 0.24 : 0.50,
+                              ),
+                              borderRadius: BorderRadius.circular(
+                                DesignTokens.radiusPill,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
+                          Container(
+                            height: 2.5,
+                            width: barConstraints.maxWidth * displayProgress,
+                            decoration: BoxDecoration(
+                              color: isDone && !hasNegativeOccurrence
+                                  ? DesignTokens.defaultSuccess
+                                  : cs.primary,
+                              borderRadius: BorderRadius.circular(
+                                DesignTokens.radiusPill,
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
                 if (habit.tags.isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  Wrap(
-                    spacing: 4,
-                    runSpacing: 2,
-                    children: [
-                      for (final tag in habit.tags.take(3))
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: habitColor.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '#$tag',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: habitColor,
-                            ),
-                          ),
-                        ),
-                    ],
+                  Text(
+                    habit.tags.take(3).map((tag) => '#$tag').join(' · '),
+                    softWrap: true,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: _habitReadableTintForeground(
+                        cardEffectiveBg,
+                        accentColor,
+                        isDark: isDark,
+                      ).withValues(alpha: 0.82),
+                      fontWeight: DesignTokens.fontWeightRegular,
+                    ),
                   ),
                 ],
               ],
@@ -2927,12 +3096,13 @@ class _HabitCheckinCard extends StatelessWidget {
                 disabledBackgroundColor: disabledButtonBg,
                 disabledForegroundColor: disabledButtonFg,
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
+                  horizontal: 12,
                   vertical: 6,
                 ),
                 minimumSize: const Size(_habitMinTouchTarget, 34),
                 tapTargetSize: MaterialTapTargetSize.padded,
                 visualDensity: VisualDensity.standard,
+                shape: const StadiumBorder(),
                 textStyle: buttonTextStyle,
               ),
               child: Text(
@@ -3443,18 +3613,14 @@ class _HabitStreakBadge extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final accent = Color.lerp(
-      const Color(0xFFF57C00),
-      cs.primary,
-      isDark ? 0.18 : 0.06,
-    )!;
+    const warmAmber = Color(0xFFD97706);
     final badgeBg = Color.alphaBlend(
-      accent.withValues(alpha: isDark ? 0.16 : 0.12),
+      warmAmber.withValues(alpha: isDark ? 0.16 : 0.09),
       surfaceBase ?? cs.surface,
     );
     final readableFg = _habitReadableTintForeground(
       badgeBg,
-      accent,
+      warmAmber,
       isDark: isDark,
     );
     final resolvedStyle =
@@ -3473,14 +3639,18 @@ class _HabitStreakBadge extends StatelessWidget {
         color: badgeBg,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: accent.withValues(alpha: isDark ? 0.24 : 0.18),
+          color: warmAmber.withValues(alpha: isDark ? 0.26 : 0.18),
           width: 0.45,
         ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.local_fire_department, size: 11, color: readableFg),
+          Icon(
+            Icons.local_fire_department_rounded,
+            size: 11,
+            color: readableFg,
+          ),
           const SizedBox(width: 3),
           Flexible(
             child: Text(
@@ -3514,7 +3684,7 @@ class _HabitUndoButton extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final isEn = I18n.current == AppLocale.en;
     final undoBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.14 : 0.10),
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.20 : 0.30),
       surfaceBase ?? cs.surface,
     );
     final undoFg = _habitReadableTintForeground(undoBg, color, isDark: isDark);
@@ -3530,8 +3700,7 @@ class _HabitUndoButton extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.padded,
         visualDensity: VisualDensity.standard,
         padding: EdgeInsets.zero,
-        side: BorderSide(color: undoFg.withValues(alpha: 0.22), width: 0.45),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        shape: const CircleBorder(),
       ),
     );
   }
@@ -3559,7 +3728,7 @@ class _HabitFeedbackBadge extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final badgeBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.16 : 0.12),
+      color.withValues(alpha: isDark ? 0.14 : 0.08),
       surfaceBase ?? cs.surface,
     );
     final readableFg = _habitReadableTintForeground(
@@ -3582,7 +3751,7 @@ class _HabitFeedbackBadge extends StatelessWidget {
         color: badgeBg,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: color.withValues(alpha: isDark ? 0.24 : 0.18),
+          color: color.withValues(alpha: isDark ? 0.22 : 0.16),
           width: 0.45,
         ),
       ),
@@ -3732,11 +3901,11 @@ Color _habitReadableTintForeground(
   required bool isDark,
 }) {
   final effective = Color.alphaBlend(accent, background);
-  if (_habitContrastRatio(background, effective) >= 4.5) return effective;
+  if (_habitContrastRatio(background, effective) >= 4.8) return effective;
   final target = isDark ? Colors.white : const Color(0xFF111827);
   for (final t in const [0.15, 0.30, 0.45, 0.60, 0.75, 0.90]) {
     final candidate = Color.lerp(effective, target, t)!;
-    if (_habitContrastRatio(background, candidate) >= 4.5) {
+    if (_habitContrastRatio(background, candidate) >= 4.8) {
       return candidate;
     }
   }

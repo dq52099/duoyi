@@ -1108,6 +1108,8 @@ void main() {
     expect(mainSource, contains('Duration cloudSyncDelayAfterAuth({'));
     expect(mainSource, contains('if (cloudSyncProvider.hasPendingChanges)'));
     expect(mainSource, contains('return const Duration(milliseconds: 900);'));
+    expect(mainSource, contains(': const Duration(milliseconds: 2500);'));
+    expect(mainSource, isNot(contains('const Duration(seconds: 28)')));
     expect(
       mainSource,
       contains('delay: cloudSyncDelayAfterAuth(initialStartup: false)'),
@@ -1650,7 +1652,7 @@ void main() {
     expect(backendSource, contains('_timestamp_gt(client_ts, server_ts)'));
   });
 
-  test('屏幕和组件层不暴露手动云同步入口', () {
+  test('手动云同步仅由 SyncStatusCard 统一触发，其它屏幕和组件不暴露 syncNow', () {
     final uiFiles = <File>[
       ...Directory('lib/screens')
           .listSync(recursive: true)
@@ -1664,6 +1666,10 @@ void main() {
 
     final offenders = <String>[];
     for (final file in uiFiles) {
+      final normalizedPath = file.path.replaceAll(r'\', '/');
+      if (normalizedPath == 'lib/widgets/sync_status_card.dart') {
+        continue;
+      }
       final text = file.readAsStringSync();
       if (text.contains('syncNow()') || text.contains('.syncNow(')) {
         offenders.add(file.path);
@@ -1673,8 +1679,13 @@ void main() {
     expect(
       offenders,
       isEmpty,
-      reason: '云同步应由 main.dart/provider 后台排队触发，UI 层不能重新出现立即同步按钮。',
+      reason: '云同步仍由 main.dart/provider 后台触发，UI 层仅 SyncStatusCard 允许提供 1 键手动同步入口。',
     );
+    final syncCard = File(
+      'lib/widgets/sync_status_card.dart',
+    ).readAsStringSync();
+    expect(syncCard, contains('.syncNow()'));
+    expect(syncCard, contains("ValueKey('sync_status_card_sync_button')"));
   });
 
   test('共享空间合并保留可解释的冲突决策记录', () {

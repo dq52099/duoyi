@@ -72,6 +72,8 @@ void main() {
         reason: '登录后完整提醒重放要分段让出帧，避免 Mine 首屏滚动被调度循环卡住。',
       );
       expect(main, contains('? const Duration(seconds: 120)'));
+      expect(main, contains(': const Duration(milliseconds: 2500);'));
+      expect(main, isNot(contains('const Duration(seconds: 28)')));
       expect(main, contains('Duration cloudSyncDelayAfterAuth({'));
       expect(main, contains('if (cloudSyncProvider.hasPendingChanges)'));
       expect(main, contains('return const Duration(milliseconds: 900);'));
