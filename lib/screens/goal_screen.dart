@@ -1464,16 +1464,21 @@ class _GoalCard extends StatelessWidget {
     final warmAmber = isDark
         ? DesignTokens.todoDueSoonDark
         : DesignTokens.defaultWarning;
-    final deadlineAccent = !hasDeadline
+    final isTerminalStatus =
+        goal.status == GoalStatus.achieved ||
+        goal.status == GoalStatus.abandoned;
+    final isOverdue = hasDeadline && days < 0 && !isTerminalStatus;
+    final hideDeadlineBadge = hasDeadline && days < 0 && isTerminalStatus;
+    final deadlineAccent = !hasDeadline || goal.status == GoalStatus.abandoned
         ? cs.onSurfaceVariant
-        : (days < 0
+        : (isOverdue
               ? cs.error
               : (goal.status == GoalStatus.achieved
                     ? (isDark
                           ? DesignTokens.todoCompletedDark
                           : DesignTokens.defaultSuccess)
                     : warmAmber));
-    final showDeadlinePill = hasDeadline && goal.status != GoalStatus.abandoned;
+    final showDeadlinePill = hasDeadline && !isTerminalStatus;
 
     final effectiveProgressColor = _goalReadableProgressColor(color, context);
     final secondaryTextColor = _goalReadableSecondaryText(context);
@@ -1861,7 +1866,7 @@ class _GoalCard extends StatelessWidget {
                         '${goal.milestones.length}',
                     color: secondaryTextColor,
                   ),
-                  buildDeadlineWidget(),
+                  if (!hideDeadlineBadge) buildDeadlineWidget(),
                   if (targetDateText != null)
                     _GoalMetaChip(
                       icon: Icons.event_outlined,

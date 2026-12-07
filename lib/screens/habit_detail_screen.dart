@@ -36,6 +36,113 @@ import '../widgets/reminder_health_hint.dart';
 import '../widgets/reminder_plan_editor.dart';
 import '../widgets/surface_components.dart';
 
+Color _habitDetailOpaqueBackdrop(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  return Color.alphaBlend(
+    cs.surface.withValues(alpha: 0.96),
+    theme.scaffoldBackgroundColor,
+  );
+}
+
+Color _habitDetailCardBackground(BuildContext context) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final cs = Theme.of(context).colorScheme;
+  final tint = isDark
+      ? cs.surfaceContainerHigh.withValues(alpha: 0.72)
+      : cs.surface.withValues(alpha: 0.90);
+  return Color.alphaBlend(tint, _habitDetailOpaqueBackdrop(context));
+}
+
+Border _habitDetailCardBorder(BuildContext context, {Color? accent}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final cs = Theme.of(context).colorScheme;
+  final color = accent != null
+      ? accent.withValues(alpha: isDark ? 0.28 : 0.22)
+      : (isDark
+            ? Colors.white.withValues(alpha: 0.14)
+            : cs.outlineVariant.withValues(alpha: 0.26));
+  return Border.all(color: color, width: 0.5);
+}
+
+Color _habitDetailEnsureContrast(Color background, Color preferred) {
+  return appReadableForeground(background, preferred);
+}
+
+Widget _habitDetailHairlineDivider(BuildContext context, {double indent = 0}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final cs = Theme.of(context).colorScheme;
+  return Divider(
+    height: 1,
+    thickness: 0.5,
+    indent: indent,
+    endIndent: 0,
+    color: isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : cs.outlineVariant.withValues(alpha: 0.24),
+  );
+}
+
+Widget _habitDetailIconSquircle(
+  BuildContext context,
+  IconData icon, {
+  Color? tint,
+  bool active = false,
+  double size = 28,
+  double iconSize = 16,
+  double radius = 8,
+}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final cs = Theme.of(context).colorScheme;
+  final cardBg = _habitDetailCardBackground(context);
+  final bg = (active && tint != null)
+      ? Color.alphaBlend(
+          tint.withValues(alpha: isDark ? 0.18 : 0.11),
+          cardBg,
+        )
+      : Color.alphaBlend(
+          isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : cs.onSurface.withValues(alpha: 0.05),
+          cardBg,
+        );
+  final fg = (active && tint != null)
+      ? _habitDetailEnsureContrast(bg, tint)
+      : _habitDetailEnsureContrast(bg, cs.onSurfaceVariant);
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      color: bg,
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(
+        color: (active && tint != null)
+            ? tint.withValues(alpha: isDark ? 0.28 : 0.22)
+            : cs.outlineVariant.withValues(alpha: isDark ? 0.18 : 0.16),
+        width: 0.5,
+      ),
+    ),
+    child: Icon(icon, size: iconSize, color: fg),
+  );
+}
+
+Color _habitDetailButtonForeground(Color background) {
+  return appReadableForeground(background, Colors.white);
+}
+
+String _habitDetailActiveWeekdaysSummary(Habit habit, AppLocale locale) {
+  final weekdays = habit.activeWeekdays.toSet().toList()..sort();
+  if (weekdays.length >= 7) {
+    return I18n.trForLocale('habit.daily_prefix', locale);
+  }
+  return weekdays
+      .where((d) => d >= 0 && d < habitWeekdayLabelKeys.length)
+      .map((d) => I18n.trForLocale(habitWeekdayLabelKeys[d], locale))
+      .join(' · ');
+}
+
+const _habitDetailTodayFreezeBtnKey = ValueKey('habit_detail_today_freeze_btn');
+
 const List<int> _habitEditColors = <int>[
   0xFF4CAF50,
   0xFF2196F3,
@@ -963,7 +1070,12 @@ Future<void> showHabitEditor(
                               color: Color(c),
                               shape: BoxShape.circle,
                               border: selectedColor == c
-                                  ? Border.all(color: Colors.white, width: 1.2)
+                                  ? Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      width: 0.6,
+                                    )
                                   : null,
                               boxShadow: selectedColor == c
                                   ? [
@@ -974,6 +1086,19 @@ Future<void> showHabitEditor(
                                     ]
                                   : null,
                             ),
+                            child: selectedColor == c
+                                ? Icon(
+                                    Icons.check,
+                                    size: 16,
+                                    color:
+                                        ThemeData.estimateBrightnessForColor(
+                                              Color(c),
+                                            ) ==
+                                            Brightness.dark
+                                        ? Colors.white
+                                        : const Color(0xFF111827),
+                                  )
+                                : null,
                           ),
                         ),
                     ],
@@ -1292,32 +1417,45 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
           final scaffold = Scaffold(
             backgroundColor: isLiquidGlass ? Colors.transparent : null,
             appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
               title: Text(I18n.tr('habit.detail.title')),
               titleTextStyle: appSecondaryRouteTitleTextStyle(context),
             ),
-            body: Center(
-              child: Padding(
+            body: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
                 padding: const EdgeInsets.all(DesignTokens.space3xl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.inbox_outlined,
-                      size: 56,
-                      color: Theme.of(context).colorScheme.primary,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: math.max(
+                      0,
+                      constraints.maxHeight - DesignTokens.space3xl * 2,
                     ),
-                    const SizedBox(height: DesignTokens.spaceMd),
-                    Text(
-                      I18n.tr('habit.detail.not_found'),
-                      style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.inbox_outlined,
+                          size: 56,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        const SizedBox(height: DesignTokens.spaceMd),
+                        Text(
+                          I18n.tr('habit.detail.not_found'),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: DesignTokens.spaceLg),
+                        FilledButton.tonalIcon(
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back),
+                          label: Text(I18n.tr('action.back')),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: DesignTokens.spaceLg),
-                    FilledButton.tonalIcon(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(Icons.arrow_back),
-                      label: Text(I18n.tr('action.back')),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -1343,9 +1481,85 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                   '${habit.todayCount()}/${habit.targetCount}')
             : '${habit.todayCount()}/${habit.targetCount}';
 
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final cardBg = _habitDetailCardBackground(context);
+        final cardBorder = _habitDetailCardBorder(context);
+        final accentFg = _habitDetailEnsureContrast(cardBg, color);
+        final successFg = _habitDetailEnsureContrast(
+          cardBg,
+          DesignTokens.defaultSuccess,
+        );
+        final todayCount = habit.todayCount();
+        final todayProgress = habit.todayProgress();
+        final activeToday = habit.isActiveToday();
+        final completedToday = habit.isCompletedToday();
+        final totalCount = habit.completions.values.fold<int>(
+          0,
+          (sum, v) => sum + v,
+        );
+        final totalUnit = habitUnit(habit, locale, totalCount);
+        final trend30 = buildHabitTrendSummary(
+          habit,
+          window: HabitTrendWindow.days30,
+        );
+        final periodRangeText =
+            (habit.startDate != null || habit.endDate != null)
+            ? habitDateRangeLabel(
+                habit.startDate,
+                habit.endDate,
+                pattern: AppDateFormat.patternOf(context),
+              )
+            : I18n.trForLocale('habit.date_range.long_term', locale);
+        final flexText = habit.hasFlexRule
+            ? localizedFlexPeriodGoalLabel(habit, locale)
+            : null;
+        final heroSubtitleParts = <String>[
+          if (flexText != null && flexText.isNotEmpty) flexText,
+          if (habit.hasFlexRule)
+            '${I18n.trForLocale('habit.daily_prefix', locale)} ${habit.targetCount} ${habitUnit(habit, locale, habit.targetCount)}',
+          if (habit.startDate != null || habit.endDate != null)
+            habitDateRangeLabel(
+              habit.startDate,
+              habit.endDate,
+              pattern: AppDateFormat.patternOf(context),
+            ),
+        ];
+        final checkInEnabled =
+            activeToday &&
+            !habit.isEnded &&
+            (habit.kind == HabitKind.negative || !completedToday);
+        final checkInButtonLabel = !activeToday
+            ? I18n.trForLocale('habit.records.inactive', locale)
+            : habit.kind == HabitKind.negative
+            ? I18n.trForLocale('habit.records.record_once', locale)
+            : completedToday
+            ? I18n.trForLocale('action.complete', locale)
+            : habit.targetCount == 1
+            ? I18n.trForLocale('action.complete', locale)
+            : I18n.trForLocale('habit.records.record_once', locale);
+        final checkInBg = completedToday && habit.kind == HabitKind.positive
+            ? Color.alphaBlend(
+                DesignTokens.defaultSuccess.withValues(
+                  alpha: isDark ? 0.22 : 0.14,
+                ),
+                cardBg,
+              )
+            : color;
+        final checkInFg = completedToday && habit.kind == HabitKind.positive
+            ? _habitDetailEnsureContrast(checkInBg, DesignTokens.defaultSuccess)
+            : _habitDetailButtonForeground(checkInBg);
+        final groupName =
+            habitCategoryOrNull(habit.category) ??
+            I18n.trForLocale('habit.group.ungrouped', locale);
+        final reminderSummary = reminderPlanSummary(_habitReminderPlan(habit));
+        final weekdaysSummary = _habitDetailActiveWeekdaysSummary(habit, locale);
+        final compactHeight = MediaQuery.sizeOf(context).height < 480;
+
         final scaffold = Scaffold(
           backgroundColor: isLiquidGlass ? Colors.transparent : null,
           appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
             title: Text(habit.name),
             titleTextStyle: appSecondaryRouteTitleTextStyle(context),
             actions: [
@@ -1415,277 +1629,475 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
             ],
           ),
           body: ListView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom + 28,
+            ),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: AppSurfaceCard(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(
-                          habitDisplayIconFor(habit),
-                          color: color,
-                          size: 32,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        habit.name,
-                        style: appSecondaryRouteTitleTextStyle(context),
-                      ),
-                      if (habit.hasFlexRule) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          '${localizedFlexPeriodGoalLabel(habit, locale)} · ${I18n.tr('habit.daily_prefix')} ${habit.targetCount} ${habitUnit(habit, locale, habit.targetCount)}',
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: cs.onSurface.withValues(alpha: 0.62),
-                          ),
-                        ),
-                      ],
-                      if (habit.startDate != null || habit.endDate != null) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          habitDateRangeLabel(
-                            habit.startDate,
-                            habit.endDate,
-                            pattern: AppDateFormat.patternOf(context),
-                          ),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: cs.onSurface.withValues(alpha: 0.62),
-                          ),
-                        ),
-                      ],
-                      if (habit.tags.isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final tag in habit.tags)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(999),
-                                ),
-                                child: Text(
-                                  '#$tag',
-                                  style: TextStyle(fontSize: 12.5, color: color),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 6,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      compactHeight ? 8 : 12,
+                      16,
+                      compactHeight ? 6 : 10,
+                    ),
+                    child: AppSurfaceCard(
+                      elevation: 0,
+                      boxShadow: const [],
+                      border: cardBorder,
+                      padding: EdgeInsets.all(compactHeight ? 12 : 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: cs.surfaceContainerHighest.withValues(
-                                alpha: 0.55,
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              _habitDetailIconSquircle(
+                                context,
+                                habitDisplayIconFor(habit),
+                                tint: color,
+                                active: true,
+                                size: 44,
+                                iconSize: 22,
+                                radius: 12,
                               ),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.ac_unit_outlined,
-                                  size: 14,
-                                  color: cs.primary,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      habit.name,
+                                      style: appSecondaryRouteTitleTextStyle(
+                                        context,
+                                      ),
+                                    ),
+                                    if (heroSubtitleParts.isNotEmpty) ...[
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        heroSubtitleParts.join(' · '),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  locale == AppLocale.en
-                                      ? 'Rest passes: ${habit.freezeTokens}'
-                                      : '休息卡: ${habit.freezeTokens} 张',
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: cs.onSurface,
+                              ),
+                            ],
+                          ),
+                          if (habit.tags.isNotEmpty ||
+                              habit.freezeTokens > 0 ||
+                              (habit.isActiveToday() &&
+                                  !habit.isCompletedToday() &&
+                                  origin != null)) ...[
+                            SizedBox(height: compactHeight ? 6 : 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                for (final tag in habit.tags)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Color.alphaBlend(
+                                        color.withValues(
+                                          alpha: isDark ? 0.14 : 0.08,
+                                        ),
+                                        cardBg,
+                                      ),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: color.withValues(
+                                          alpha: isDark ? 0.28 : 0.20,
+                                        ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '#$tag',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: _habitDetailEnsureContrast(
+                                          Color.alphaBlend(
+                                            color.withValues(
+                                              alpha: isDark ? 0.14 : 0.08,
+                                            ),
+                                            cardBg,
+                                          ),
+                                          color,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.06)
+                                        : cs.surfaceContainerHighest.withValues(
+                                            alpha: 0.45,
+                                          ),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: cs.outlineVariant.withValues(
+                                        alpha: isDark ? 0.20 : 0.18,
+                                      ),
+                                      width: 0.5,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.ac_unit_outlined,
+                                        size: 13,
+                                        color: _habitDetailEnsureContrast(
+                                          cardBg,
+                                          cs.primary,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Flexible(
+                                        child: Text(
+                                          locale == AppLocale.en
+                                              ? 'Rest passes: ${habit.freezeTokens}'
+                                              : '休息卡: ${habit.freezeTokens} 张',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: cs.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-                          if (habit.isActiveToday() &&
-                              !habit.isCompletedToday() &&
-                              origin != null)
-                            ActionChip(
-                              key: const ValueKey('habit_detail_today_freeze_btn'),
-                              avatar: Icon(
-                                Icons.ac_unit_outlined,
-                                size: 15,
-                                color: habit.isFrozenForDate(DateTime.now())
-                                    ? cs.primary
-                                    : cs.onSurfaceVariant,
-                              ),
-                              label: Text(
-                                habit.isFrozenForDate(DateTime.now())
-                                    ? (locale == AppLocale.en
-                                          ? 'Rest pass active today'
-                                          : '今日已用休息卡')
-                                    : (locale == AppLocale.en
-                                          ? 'Use rest pass today'
-                                          : '今日用休息卡保连胜'),
-                                style: const TextStyle(fontSize: 12.5),
-                              ),
-                              onPressed: () => _handleToggleFreeze(
-                                context,
-                                habit,
-                                DateTime.now(),
-                                origin,
-                                locale,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [
-                          _StatChip(
-                            label: I18n.tr('habit.stat.current_streak'),
-                            value: _habitCountWithUnit(
-                              habit.currentStreak,
-                              streakUnit,
-                              locale,
-                            ),
-                          ),
-                          _StatChip(
-                            label: I18n.tr('habit.stat.best_streak'),
-                            value: _habitCountWithUnit(
-                              habit.bestStreak,
-                              streakUnit,
-                              locale,
-                            ),
-                          ),
-                          _StatChip(
-                            label: I18n.tr('habit.stat.today'),
-                            value: todayLabel,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          if (habit.isEnded)
-                            OutlinedButton.icon(
-                              key: const ValueKey('habit_detail_reopen_btn'),
-                              style: _habitDetailActionButtonStyle(context),
-                              onPressed:
-                                  (origin == null ||
-                                      !origin.isValid(
-                                        context,
-                                        checkCurrentRoute: true,
-                                      ))
-                                  ? null
-                                  : () => origin.habitProvider.reopenHabit(
-                                      habit.id,
+                                if (habit.isActiveToday() &&
+                                    !habit.isCompletedToday() &&
+                                    origin != null)
+                                  ActionChip(
+                                    key: _habitDetailTodayFreezeBtnKey,
+                                    avatar: Icon(
+                                      Icons.ac_unit_outlined,
+                                      size: 15,
+                                      color:
+                                          habit.isFrozenForDate(DateTime.now())
+                                          ? _habitDetailEnsureContrast(
+                                              cardBg,
+                                              cs.primary,
+                                            )
+                                          : cs.onSurfaceVariant,
                                     ),
-                              icon: const Icon(
-                                Icons.replay_outlined,
-                                size: 16,
-                              ),
-                              label: Text(
-                                locale == AppLocale.en
-                                    ? 'Reactivate'
-                                    : '重新启用',
-                              ),
-                            )
-                          else
-                            OutlinedButton.icon(
-                              style: _habitDetailActionButtonStyle(context),
-                              onPressed:
-                                  (origin == null ||
-                                      !origin.isValid(
-                                        context,
-                                        checkCurrentRoute: true,
-                                      ))
-                                  ? null
-                                  : () => _executeEndHabit(
+                                    label: Text(
+                                      habit.isFrozenForDate(DateTime.now())
+                                          ? (locale == AppLocale.en
+                                                ? 'Rest pass active today'
+                                                : '今日已用休息卡')
+                                          : (locale == AppLocale.en
+                                                ? 'Use rest pass today'
+                                                : '今日用休息卡保连胜'),
+                                      style: const TextStyle(fontSize: 12.5),
+                                    ),
+                                    onPressed: () => _handleToggleFreeze(
                                       context,
                                       habit,
+                                      DateTime.now(),
                                       origin,
+                                      locale,
                                     ),
-                              icon: const Icon(
-                                Icons.event_busy_outlined,
-                                size: 16,
-                              ),
-                              label: Text(HabitUiCopy.endHabitAction(locale)),
-                            ),
-                          OutlinedButton.icon(
-                            style: _habitDangerOutlinedButtonStyle(context),
-                            onPressed:
-                                (origin == null ||
-                                    !origin.isValid(
-                                      context,
-                                      checkCurrentRoute: true,
-                                    ))
-                                ? null
-                                : () => _executeDeleteHabit(
-                                    context,
-                                    habit,
-                                    origin,
                                   ),
-                            icon: const Icon(Icons.delete_outline, size: 16),
-                            label: Text(HabitUiCopy.actionDelete(locale)),
+                              ],
+                            ),
+                          ],
+                          SizedBox(height: compactHeight ? 8 : 12),
+                          _habitDetailHairlineDivider(context),
+                          SizedBox(height: compactHeight ? 8 : 12),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final progressSection = Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 2,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        I18n.tr('habit.stat.today'),
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      Text(
+                                        todayLabel,
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color:
+                                              completedToday &&
+                                                  habit.kind ==
+                                                      HabitKind.positive
+                                              ? successFg
+                                              : cs.onSurface,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 7),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(999),
+                                    child: LinearProgressIndicator(
+                                      minHeight: 5,
+                                      value: todayProgress,
+                                      backgroundColor: color.withValues(
+                                        alpha: isDark ? 0.16 : 0.10,
+                                      ),
+                                      color: activeToday
+                                          ? (completedToday
+                                                ? DesignTokens.defaultSuccess
+                                                : color)
+                                          : cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              );
+                              final undoButton = (todayCount > 0 && activeToday)
+                                  ? Padding(
+                                      padding: const EdgeInsets.only(right: 4),
+                                      child: Tooltip(
+                                        message: I18n.tr(
+                                          'habit.records.undo_once',
+                                        ),
+                                        child: IconButton(
+                                          visualDensity: VisualDensity.compact,
+                                          iconSize: 18,
+                                          constraints: const BoxConstraints(
+                                            minWidth: 36,
+                                            minHeight: 36,
+                                          ),
+                                          padding: const EdgeInsets.all(6),
+                                          onPressed:
+                                              (origin == null ||
+                                                  !origin.isValid(
+                                                    context,
+                                                    checkCurrentRoute: true,
+                                                  ))
+                                              ? null
+                                              : () => _handleDateUndo(
+                                                  context,
+                                                  habit,
+                                                  DateTime.now(),
+                                                  origin,
+                                                ),
+                                          icon: const Icon(Icons.undo),
+                                        ),
+                                      ),
+                                    )
+                                  : null;
+                              final actionButton = FilledButton.icon(
+                                onPressed:
+                                    (checkInEnabled &&
+                                        origin != null &&
+                                        origin.isValid(
+                                          context,
+                                          checkCurrentRoute: true,
+                                        ))
+                                    ? () => _handleDateRecord(
+                                        context,
+                                        habit,
+                                        DateTime.now(),
+                                        origin,
+                                      )
+                                    : null,
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: checkInBg,
+                                  foregroundColor: checkInFg,
+                                  disabledBackgroundColor:
+                                      completedToday &&
+                                          habit.kind == HabitKind.positive
+                                      ? checkInBg
+                                      : (isDark
+                                            ? Colors.white.withValues(
+                                                alpha: 0.08,
+                                              )
+                                            : cs.surfaceContainerHighest
+                                                  .withValues(alpha: 0.55)),
+                                  disabledForegroundColor:
+                                      completedToday &&
+                                          habit.kind == HabitKind.positive
+                                      ? checkInFg
+                                      : cs.onSurfaceVariant,
+                                  elevation: 0,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
+                                  minimumSize: const Size(44, 34),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
+                                  shape: const StadiumBorder(),
+                                  textStyle: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.normal,
+                                  ),
+                                ),
+                                icon: Icon(
+                                  completedToday &&
+                                          habit.kind == HabitKind.positive
+                                      ? Icons.check
+                                      : Icons.add,
+                                  size: 16,
+                                ),
+                                label: Text(checkInButtonLabel),
+                              );
+
+                              final todayKeyWidth =
+                                  _HabitStatSummaryStrip.singleLineWidth(
+                                    context,
+                                    I18n.tr('habit.stat.today'),
+                                    const TextStyle(fontSize: 12.5),
+                                  );
+                              final todayValWidth =
+                                  _HabitStatSummaryStrip.singleLineWidth(
+                                    context,
+                                    todayLabel,
+                                    const TextStyle(fontSize: 14),
+                                  );
+                              final buttonTextWidth =
+                                  _HabitStatSummaryStrip.singleLineWidth(
+                                    context,
+                                    checkInButtonLabel,
+                                    const TextStyle(fontSize: 13),
+                                  );
+                              final neededLeft =
+                                  todayKeyWidth +
+                                  todayValWidth.clamp(24.0, 140.0) +
+                                  12;
+                              final neededControls =
+                                  (undoButton != null ? 40.0 : 0.0) +
+                                  (buttonTextWidth + 54);
+                              final sideBySide =
+                                  neededLeft + neededControls + 12 <=
+                                  constraints.maxWidth;
+
+                              if (sideBySide) {
+                                return Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(child: progressSection),
+                                    const SizedBox(width: 10),
+                                    ?undoButton,
+                                    actionButton,
+                                  ],
+                                );
+                              }
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  progressSection,
+                                  SizedBox(height: compactHeight ? 6 : 10),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Wrap(
+                                      spacing: 4,
+                                      runSpacing: 6,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      alignment: WrapAlignment.end,
+                                      children: [?undoButton, actionButton],
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ),
-                ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      0,
+                      16,
+                      compactHeight ? 8 : 10,
+                    ),
+                    child: _HabitStatSummaryStrip(
+                      border: cardBorder,
+                      items: [
+                        _HabitStatItem(
+                          label: I18n.tr('habit.stat.current_streak'),
+                          value: _habitCountWithUnit(
+                            habit.currentStreak,
+                            streakUnit,
+                            locale,
+                          ),
+                          accentColor: habit.currentStreak > 0
+                              ? accentFg
+                              : null,
+                        ),
+                        _HabitStatItem(
+                          label: I18n.tr('habit.stat.best_streak'),
+                          value: _habitCountWithUnit(
+                            habit.bestStreak,
+                            streakUnit,
+                            locale,
+                          ),
+                        ),
+                        _HabitStatItem(
+                          label: I18n.tr('diary.summary.total'),
+                          value: _habitCountWithUnit(
+                            totalCount,
+                            totalUnit,
+                            locale,
+                          ),
+                        ),
+                        _HabitStatItem(
+                          label: I18n.tr('today.productivity.completion_rate'),
+                          value: '${(trend30.completionRate * 100).round()}%',
+                          accentColor: trend30.completionRate >= 0.8
+                              ? successFg
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: AppSurfaceCard(
-                  key: const ValueKey('habit_detail_heatmap_card'),
+                      key: const ValueKey('habit_detail_heatmap_card'),
+                  elevation: 0,
+                  boxShadow: const [],
                   padding: const EdgeInsets.all(14),
-                  border: Border.all(
-                    color: color.withValues(
-                      alpha: Theme.of(context).brightness == Brightness.dark
-                          ? 0.24
-                          : 0.18,
-                    ),
-                    width: 0.5,
-                  ),
+                  border: _habitDetailCardBorder(context, accent: color),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(
+                          _habitDetailIconSquircle(
+                            context,
                             Icons.calendar_month_outlined,
-                            size: 18,
-                            color: color,
+                            tint: color,
+                            active: true,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               I18n.tr('habit.heatmap.title'),
@@ -1698,7 +2110,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       HabitHeatmap(
                         heatmapData: heatmapData,
                         weeks: 20,
@@ -1710,15 +2122,87 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: _HabitTrendCard(habit: habit),
               ),
-              Divider(
-                height: 20,
-                thickness: 0.5,
-                indent: 16,
-                endIndent: 16,
-                color: cs.outlineVariant.withValues(alpha: 0.24),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: AppSurfaceCard(
+                  elevation: 0,
+                  boxShadow: const [],
+                  border: cardBorder,
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _HabitRuleRow(
+                        icon: Icons.notifications_outlined,
+                        tint: _habitHasReminder(habit) ? color : null,
+                        active: _habitHasReminder(habit),
+                        label: I18n.trForLocale('habit.reminder', locale),
+                        value: reminderSummary,
+                        onTap: (origin == null || !origin.isValid(context))
+                            ? null
+                            : () => showHabitEditor(
+                                context,
+                                habit,
+                                actionOrigin: origin,
+                              ),
+                      ),
+                      _habitDetailHairlineDivider(context, indent: 50),
+                      _HabitRuleRow(
+                        icon: Icons.date_range_outlined,
+                        tint: color,
+                        active: habit.activeWeekdays.length < 7,
+                        label: I18n.trForLocale(
+                          'habit.active_weekdays',
+                          locale,
+                        ),
+                        value: weekdaysSummary,
+                        onTap: (origin == null || !origin.isValid(context))
+                            ? null
+                            : () => showHabitEditor(
+                                context,
+                                habit,
+                                actionOrigin: origin,
+                              ),
+                      ),
+                      _habitDetailHairlineDivider(context, indent: 50),
+                      _HabitRuleRow(
+                        icon: Icons.tune_outlined,
+                        tint: color,
+                        active: habit.hasFlexRule,
+                        label: habit.hasFlexRule
+                            ? I18n.trForLocale('habit.flex.rule', locale)
+                            : I18n.trForLocale('habit.date_range.title', locale),
+                        value: flexText != null && flexText.isNotEmpty
+                            ? '$periodRangeText · $flexText'
+                            : periodRangeText,
+                        onTap: (origin == null || !origin.isValid(context))
+                            ? null
+                            : () => showHabitEditor(
+                                context,
+                                habit,
+                                actionOrigin: origin,
+                              ),
+                      ),
+                      _habitDetailHairlineDivider(context, indent: 50),
+                      _HabitRuleRow(
+                        icon: Icons.folder_outlined,
+                        tint: color,
+                        active: habitCategoryOrNull(habit.category) != null,
+                        label: I18n.trForLocale('habit.field.group', locale),
+                        value: groupName,
+                        onTap: (origin == null || !origin.isValid(context))
+                            ? null
+                            : () => showHabitEditor(
+                                context,
+                                habit,
+                                actionOrigin: origin,
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -1734,33 +2218,37 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                         ),
                       ),
                     ),
-                    OutlinedButton.icon(
-                      key: const ValueKey('habit_detail_pick_date_backfill'),
-                      onPressed: () async {
-                        final now = DateTime.now();
-                        final today = DateTime(now.year, now.month, now.day);
-                        final picked = await AppDatePicker.pickSolar(
-                          context,
-                          initialDate: _pickedBackfillDate ?? today,
-                          firstDate: DateTime(2000),
-                          lastDate: today,
-                        );
-                        if (picked != null && mounted) {
-                          setState(
-                            () => _pickedBackfillDate = DateTime(
-                              picked.year,
-                              picked.month,
-                              picked.day,
-                            ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: OutlinedButton.icon(
+                        key: const ValueKey('habit_detail_pick_date_backfill'),
+                        style: _habitDetailActionButtonStyle(context),
+                        onPressed: () async {
+                          final now = DateTime.now();
+                          final today = DateTime(now.year, now.month, now.day);
+                          final picked = await AppDatePicker.pickSolar(
+                            context,
+                            initialDate: _pickedBackfillDate ?? today,
+                            firstDate: DateTime(2000),
+                            lastDate: today,
                           );
-                        }
-                      },
-                      icon: const Icon(
-                        Icons.calendar_month_outlined,
-                        size: 16,
-                      ),
-                      label: Text(
-                        locale == AppLocale.en ? 'Pick date (>30d)' : '选日期补卡',
+                          if (picked != null && mounted) {
+                            setState(
+                              () => _pickedBackfillDate = DateTime(
+                                picked.year,
+                                picked.month,
+                                picked.day,
+                              ),
+                            );
+                          }
+                        },
+                        icon: const Icon(
+                          Icons.calendar_month_outlined,
+                          size: 16,
+                        ),
+                        label: Text(
+                          locale == AppLocale.en ? 'Pick date (>30d)' : '选日期补卡',
+                        ),
                       ),
                     ),
                   ],
@@ -1768,9 +2256,12 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
               ),
               if (_pickedBackfillDate != null)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
                   child: AppSurfaceCard(
                     key: const ValueKey('habit_detail_picked_backfill_row'),
+                    elevation: 0,
+                    boxShadow: const [],
+                    border: cardBorder,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 8,
@@ -1788,79 +2279,105 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                     ),
                   ),
                 ),
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: 30,
-                itemBuilder: (_, i) {
-                  final d = DateTime.now().subtract(Duration(days: i));
-                  final activeForDay = habit.activeForDate(d);
-                  final count = habit.countForDate(d);
-                  final progress = habit.progressForDate(d);
-                  final completed = habit.isCompletedForDate(d);
-                  final frozen = habit.isFrozenForDate(d);
-                  final note = habit.noteForDate(d);
-                  final unit = habitUnit(habit, locale, count);
-                  final countLabel = !activeForDay
-                      ? I18n.tr('habit.records.inactive')
-                      : habit.kind == HabitKind.negative
-                      ? _habitCountLabel(count, unit, locale)
-                      : habit.hasFlexRule
-                      ? localizedHabitCountForDate(habit, d, locale)
-                      : '$count/${habit.targetCount}';
-                  return ListTile(
-                    dense: true,
-                    leading: Text(
-                      '${d.month}/${d.day}',
-                      style: const TextStyle(fontSize: 13),
-                    ),
-                    title: LinearProgressIndicator(
-                      value: progress,
-                      color: activeForDay
-                          ? (completed ? DesignTokens.defaultSuccess : cs.error)
-                          : cs.onSurfaceVariant,
-                    ),
-                    subtitle: (note != null || frozen)
-                        ? Text(
-                            [
-                              if (frozen)
-                                (locale == AppLocale.en
-                                    ? 'Rest pass'
-                                    : '休息卡'),
-                              ?note,
-                            ].join(' · '),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          )
-                        : null,
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          countLabel,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                            color: !activeForDay
-                                ? cs.onSurfaceVariant
-                                : completed
-                                ? appReadableForeground(
-                                    cs.surface,
-                                    DesignTokens.defaultSuccess,
-                                  )
-                                : cs.onSurfaceVariant,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: AppSurfaceCard(
+                  elevation: 0,
+                  boxShadow: const [],
+                  border: cardBorder,
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < 30; i++) ...[
+                        if (i > 0)
+                          _habitDetailHairlineDivider(context, indent: 12),
+                        Builder(
+                          builder: (_) {
+                            final d = DateTime.now().subtract(
+                              Duration(days: i),
+                            );
+                      final activeForDay = habit.activeForDate(d);
+                      final count = habit.countForDate(d);
+                      final progress = habit.progressForDate(d);
+                      final completed = habit.isCompletedForDate(d);
+                      final frozen = habit.isFrozenForDate(d);
+                      final note = habit.noteForDate(d);
+                      final unit = habitUnit(habit, locale, count);
+                      final countLabel = !activeForDay
+                          ? I18n.tr('habit.records.inactive')
+                          : habit.kind == HabitKind.negative
+                          ? _habitCountLabel(count, unit, locale)
+                          : habit.hasFlexRule
+                          ? localizedHabitCountForDate(habit, d, locale)
+                          : '$count/${habit.targetCount}';
+                      final dateLabel = '${d.month}/${d.day}';
+                      const dateStyle = TextStyle(
+                        fontSize: 13,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      );
+                      final countStyle = TextStyle(
+                        fontSize: 13,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: !activeForDay
+                            ? cs.onSurfaceVariant
+                            : completed
+                            ? _habitDetailEnsureContrast(
+                                cardBg,
+                                DesignTokens.defaultSuccess,
+                              )
+                            : cs.onSurfaceVariant,
+                      );
+                      final dateText = Text(dateLabel, style: dateStyle);
+                      final progressBar = ClipRRect(
+                        borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(
+                          minHeight: 4,
+                          value: progress,
+                          backgroundColor: color.withValues(
+                            alpha: isDark ? 0.14 : 0.08,
                           ),
+                          color: activeForDay
+                              ? (completed
+                                    ? DesignTokens.defaultSuccess
+                                    : cs.error)
+                              : cs.onSurfaceVariant,
                         ),
+                      );
+                      final subtitleWidget = (note != null || frozen)
+                          ? Text(
+                              [
+                                if (frozen)
+                                  (locale == AppLocale.en
+                                      ? 'Rest pass'
+                                      : '休息卡'),
+                                ?note,
+                              ].join(' · '),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            )
+                          : null;
+                      final countText = Text(countLabel, style: countStyle);
+                      final compactIconButtonStyle = IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      );
+                      final actionButtons = <Widget>[
                         if (count > 0 && activeForDay)
                           Tooltip(
                             message: I18n.tr('habit.records.undo_once'),
                             child: IconButton(
+                              style: compactIconButtonStyle,
                               visualDensity: VisualDensity.compact,
                               iconSize: 18,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 38,
+                              ),
+                              padding: const EdgeInsets.all(6),
                               onPressed:
                                   (origin == null ||
                                       !origin.isValid(
@@ -1884,8 +2401,14 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                               ? I18n.tr('habit.records.record_once')
                               : I18n.tr('habit.records.make_up_once'),
                           child: IconButton(
+                            style: compactIconButtonStyle,
                             visualDensity: VisualDensity.compact,
                             iconSize: 18,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 38,
+                            ),
+                            padding: const EdgeInsets.all(6),
                             onPressed:
                                 (activeForDay &&
                                     origin != null &&
@@ -1908,8 +2431,14 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                               ? 'Reflection note'
                               : '打卡心得',
                           child: IconButton(
+                            style: compactIconButtonStyle,
                             visualDensity: VisualDensity.compact,
                             iconSize: 17,
+                            constraints: const BoxConstraints(
+                              minWidth: 34,
+                              minHeight: 38,
+                            ),
+                            padding: const EdgeInsets.all(6),
                             onPressed:
                                 (origin == null ||
                                     !origin.isValid(
@@ -1928,7 +2457,12 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                               note != null
                                   ? Icons.sticky_note_2
                                   : Icons.edit_note_outlined,
-                              color: note != null ? cs.primary : null,
+                              color: note != null
+                                  ? _habitDetailEnsureContrast(
+                                      cardBg,
+                                      cs.primary,
+                                    )
+                                  : null,
                             ),
                           ),
                         ),
@@ -1942,8 +2476,14 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                       ? 'Use rest pass'
                                       : '使用休息卡'),
                             child: IconButton(
+                              style: compactIconButtonStyle,
                               visualDensity: VisualDensity.compact,
                               iconSize: 17,
+                              constraints: const BoxConstraints(
+                                minWidth: 34,
+                                minHeight: 38,
+                              ),
+                              padding: const EdgeInsets.all(6),
                               onPressed:
                                   (origin == null ||
                                       !origin.isValid(
@@ -1960,41 +2500,134 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                     ),
                               icon: Icon(
                                 Icons.ac_unit_outlined,
-                                color: frozen ? cs.primary : null,
+                                color: frozen
+                                    ? _habitDetailEnsureContrast(
+                                        cardBg,
+                                        cs.primary,
+                                      )
+                                    : null,
                               ),
                             ),
                           ),
+                      ];
+                      return ListTile(
+                        dense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        title: LayoutBuilder(
+                          builder: (context, rowConstraints) {
+                            final dateWidth =
+                                _HabitStatSummaryStrip.singleLineWidth(
+                                  context,
+                                  dateLabel,
+                                  dateStyle,
+                                );
+                            final countWidth =
+                                _HabitStatSummaryStrip.singleLineWidth(
+                                  context,
+                                  countLabel,
+                                  countStyle,
+                                );
+                            final buttonsWidth = actionButtons.length * 38.0;
+                            final fitsSingleRow =
+                                dateWidth + countWidth + buttonsWidth + 68.0 <=
+                                rowConstraints.maxWidth;
+                            if (fitsSingleRow) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    children: [
+                                      dateText,
+                                      const SizedBox(width: 8),
+                                      Expanded(child: progressBar),
+                                      const SizedBox(width: 8),
+                                      Flexible(flex: 0, child: countText),
+                                      ...actionButtons,
+                                    ],
+                                  ),
+                                  if (subtitleWidget != null) ...[
+                                    const SizedBox(height: 2),
+                                    subtitleWidget,
+                                  ],
+                                ],
+                              );
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Wrap(
+                                  alignment: WrapAlignment.spaceBetween,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 2,
+                                  children: [dateText, countText],
+                                ),
+                                const SizedBox(height: 6),
+                                progressBar,
+                                if (subtitleWidget != null) ...[
+                                  const SizedBox(height: 4),
+                                  subtitleWidget,
+                                ],
+                                const SizedBox(height: 2),
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: Wrap(
+                                    alignment: WrapAlignment.end,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    spacing: 2,
+                                    runSpacing: 2,
+                                    children: actionButtons,
+                                  ),
+                                ),
+                                ],
+                              );
+                            },
+                          ),
+                        );
+                          },
+                        ),
                       ],
-                    ),
-                  );
-                },
+                    ],
+                  ),
+                ),
               ),
-              if (habit.sortedCheckinNotes.isNotEmpty) ...[
-                const Divider(),
+              if (habit.sortedCheckinNotes.isNotEmpty)
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   child: AppSurfaceCard(
+                    elevation: 0,
+                    boxShadow: const [],
+                    border: cardBorder,
                     padding: const EdgeInsets.all(14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
                           children: [
-                            Icon(
+                            _habitDetailIconSquircle(
+                              context,
                               Icons.edit_note_outlined,
-                              size: 18,
-                              color: color,
+                              tint: color,
+                              active: true,
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              locale == AppLocale.en
-                                  ? 'Reflection notes'
-                                  : '打卡心得记录',
-                              style: const TextStyle(fontSize: 14),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                locale == AppLocale.en
+                                    ? 'Reflection notes'
+                                    : '打卡心得记录',
+                                style: const TextStyle(fontSize: 14),
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                         for (final entry in habit.sortedCheckinNotes.take(10))
                           Padding(
                             padding: const EdgeInsets.only(bottom: 6),
@@ -2006,6 +2639,9 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                   style: TextStyle(
                                     fontSize: 13,
                                     color: cs.onSurfaceVariant,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
                                   ),
                                 ),
                                 const SizedBox(width: 10),
@@ -2022,7 +2658,65 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                     ),
                   ),
                 ),
-              ],
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  4,
+                  16,
+                  compactHeight ? 96 : 140,
+                ),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    if (habit.isEnded)
+                      OutlinedButton.icon(
+                        key: const ValueKey('habit_detail_reopen_btn'),
+                        style: _habitDetailActionButtonStyle(context),
+                        onPressed:
+                            (origin == null ||
+                                !origin.isValid(
+                                  context,
+                                  checkCurrentRoute: true,
+                                ))
+                            ? null
+                            : () => origin.habitProvider.reopenHabit(habit.id),
+                        icon: const Icon(Icons.replay_outlined, size: 16),
+                        label: Text(
+                          locale == AppLocale.en ? 'Reactivate' : '重新启用',
+                        ),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        style: _habitDetailActionButtonStyle(context),
+                        onPressed:
+                            (origin == null ||
+                                !origin.isValid(
+                                  context,
+                                  checkCurrentRoute: true,
+                                ))
+                            ? null
+                            : () => _executeEndHabit(context, habit, origin),
+                        icon: const Icon(Icons.event_busy_outlined, size: 16),
+                        label: Text(HabitUiCopy.endHabitAction(locale)),
+                      ),
+                    OutlinedButton.icon(
+                      style: _habitDangerOutlinedButtonStyle(context),
+                      onPressed:
+                          (origin == null ||
+                              !origin.isValid(
+                                context,
+                                checkCurrentRoute: true,
+                              ))
+                          ? null
+                          : () => _executeDeleteHabit(context, habit, origin),
+                      icon: const Icon(Icons.delete_outline, size: 16),
+                      label: Text(HabitUiCopy.actionDelete(locale)),
+                    ),
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -2093,11 +2787,15 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
           ],
         ),
         const SizedBox(height: 6),
-        LinearProgressIndicator(
-          value: progress,
-          color: activeForDay
-              ? (completed ? DesignTokens.defaultSuccess : cs.error)
-              : cs.onSurfaceVariant,
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            minHeight: 4,
+            value: progress,
+            color: activeForDay
+                ? (completed ? DesignTokens.defaultSuccess : cs.error)
+                : cs.onSurfaceVariant,
+          ),
         ),
         if (note != null || frozen) ...[
           const SizedBox(height: 4),
@@ -2278,19 +2976,28 @@ class _HabitTrendCardState extends State<_HabitTrendCard> {
     final summary = buildHabitTrendSummary(widget.habit, window: _window);
     final cs = Theme.of(context).colorScheme;
     final color = Color(widget.habit.colorValue);
+    final cardBg = _habitDetailCardBackground(context);
     final unit = habitUnit(widget.habit, I18n.current, summary.averageCount);
     final trendColor = _directionColor(summary.direction, cs);
     final delta = (summary.completionRateDelta * 100).round();
 
     return AppSurfaceCard(
+      elevation: 0,
+      boxShadow: const [],
+      border: _habitDetailCardBorder(context),
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.trending_up, size: 18, color: color),
-              const SizedBox(width: 8),
+              _habitDetailIconSquircle(
+                context,
+                Icons.trending_up,
+                tint: color,
+                active: true,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   I18n.tr('habit.trend.title'),
@@ -2304,8 +3011,9 @@ class _HabitTrendCardState extends State<_HabitTrendCard> {
                 '${(summary.completionRate * 100).round()}%',
                 style: TextStyle(
                   fontSize: 14.5,
-                  color: color,
+                  color: _habitDetailEnsureContrast(cardBg, color),
                   fontWeight: FontWeight.normal,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
@@ -2427,13 +3135,26 @@ class _HabitTrendMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final effectiveColor = color ?? cs.onSurface;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tileBg = Color.alphaBlend(
+      isDark
+          ? Colors.white.withValues(alpha: 0.04)
+          : cs.surfaceContainerHighest.withValues(alpha: 0.36),
+      _habitDetailCardBackground(context),
+    );
+    final effectiveColor = color != null
+        ? _habitDetailEnsureContrast(tileBg, color!)
+        : cs.onSurface;
     return Container(
       constraints: const BoxConstraints(minWidth: 88),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.48),
+        color: tileBg,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.16),
+          width: 0.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2836,37 +3557,255 @@ String _habitReminderSyncIssueText(String issue, [AppLocale? locale]) {
   return issue;
 }
 
-class _StatChip extends StatelessWidget {
+class _HabitStatItem {
   final String label;
   final String value;
+  final Color? accentColor;
 
-  const _StatChip({required this.label, required this.value});
+  const _HabitStatItem({
+    required this.label,
+    required this.value,
+    this.accentColor,
+  });
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 78),
+class _HabitStatSummaryStrip extends StatelessWidget {
+  final Border border;
+  final List<_HabitStatItem> items;
+
+  const _HabitStatSummaryStrip({required this.border, required this.items});
+
+  static double singleLineWidth(
+    BuildContext context,
+    String text,
+    TextStyle style,
+  ) {
+    final p = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    )..layout();
+    final w = p.width;
+    p.dispose();
+    return w;
+  }
+
+  static bool _textFitsCell(
+    BuildContext context,
+    String text,
+    TextStyle style,
+    double maxWidth, {
+    int maxLines = 2,
+  }) {
+    if (maxWidth <= 0) return false;
+    if (singleLineWidth(context, text, style) <= maxWidth - 2) return true;
+    final words = text.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    if (words.length <= 1) return false;
+    for (final w in words) {
+      if (singleLineWidth(context, w, style) > maxWidth - 2) return false;
+    }
+    final wrapped = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+      maxLines: maxLines,
+    )..layout(maxWidth: maxWidth - 2);
+    final ok = !wrapped.didExceedMaxLines;
+    wrapped.dispose();
+    return ok;
+  }
+
+  int _resolveColumnCount(BuildContext context, double totalWidth) {
+    const valueStyle = TextStyle(
+      fontWeight: FontWeight.normal,
+      fontSize: 16,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    const labelStyle = TextStyle(fontSize: 12);
+
+    bool fitsColumns(int cols) {
+      final innerWidth = (totalWidth - (cols - 1) * 0.5) / cols - 16;
+      for (final item in items) {
+        if (!_textFitsCell(
+          context,
+          item.value,
+          valueStyle,
+          innerWidth,
+          maxLines: 2,
+        )) {
+          return false;
+        }
+        if (!_textFitsCell(
+          context,
+          item.label,
+          labelStyle,
+          innerWidth,
+          maxLines: 2,
+        )) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    if (items.length >= 4 && fitsColumns(4)) return 4;
+    if (items.length >= 2 && fitsColumns(2)) return 2;
+    return 1;
+  }
+
+  Widget _buildCell(BuildContext context, _HabitStatItem item) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            value,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontWeight: FontWeight.normal,
-              fontSize: 16,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-          Text(
-            label,
+            item.value,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontSize: 13,
+              fontWeight: FontWeight.normal,
+              fontSize: 16,
+              color: item.accentColor ?? cs.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
+          const SizedBox(height: 3),
+          Text(
+            item.label,
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRow(
+    BuildContext context,
+    List<_HabitStatItem> rowItems,
+    Color hairlineColor,
+  ) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < rowItems.length; i++) ...[
+            if (i > 0)
+              VerticalDivider(width: 0.5, thickness: 0.5, color: hairlineColor),
+            Expanded(child: Center(child: _buildCell(context, rowItems[i]))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
+    final hairlineColor = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : cs.outlineVariant.withValues(alpha: 0.24);
+    return AppSurfaceCard(
+      elevation: 0,
+      boxShadow: const [],
+      border: border,
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cols = _resolveColumnCount(context, constraints.maxWidth);
+          if (cols == 4 || cols == items.length) {
+            return _buildRow(context, items, hairlineColor);
+          }
+          if (cols == 2) {
+            final rows = <Widget>[];
+            for (var start = 0; start < items.length; start += 2) {
+              if (rows.isNotEmpty) {
+                rows.add(_habitDetailHairlineDivider(context));
+              }
+              final slice = items.skip(start).take(2).toList();
+              rows.add(_buildRow(context, slice, hairlineColor));
+            }
+            return Column(mainAxisSize: MainAxisSize.min, children: rows);
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0) _habitDetailHairlineDivider(context),
+                _buildCell(context, items[i]),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _HabitRuleRow extends StatelessWidget {
+  final IconData icon;
+  final Color? tint;
+  final bool active;
+  final String label;
+  final String value;
+  final VoidCallback? onTap;
+
+  const _HabitRuleRow({
+    required this.icon,
+    required this.tint,
+    required this.active,
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        child: Row(
+          children: [
+            _habitDetailIconSquircle(
+              context,
+              icon,
+              tint: tint,
+              active: active,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(fontSize: 13.5, color: cs.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            if (onTap != null)
+              Icon(Icons.chevron_right, size: 18, color: cs.onSurfaceVariant),
+          ],
+        ),
       ),
     );
   }

@@ -1,7 +1,8 @@
 import 'dart:math' as math;
 import '../core/date_item_ui_copy.dart';
 import '../core/reminder_editor_ui_copy.dart';
-import '../core/design_tokens.dart' show AppSurfaceStyle;
+import '../core/design_tokens.dart' show AppSurfaceStyle, DesignTokens;
+import '../core/desktop_tokens.dart';
 import '../services/date_item_action_origin.dart';
 import '../widgets/date_item_feedback.dart';
 import '../widgets/app_date_format.dart';
@@ -17,13 +18,98 @@ import '../providers/countdown_provider.dart';
 import '../providers/notification_service.dart';
 import '../models/countdown.dart';
 import '../models/goal.dart' show ReminderKind;
-import '../models/goal.dart' show normalizeUserSelectableReminderKind;
 import '../services/alarm_service.dart';
 import '../services/local_notifications.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/app_time_picker.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/surface_components.dart';
+
+Color _countdownCardSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  if (isDark) {
+    return Color.alphaBlend(
+      Colors.white.withValues(alpha: 0.055),
+      cs.surface,
+    );
+  }
+  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    return Color.alphaBlend(
+      Colors.white.withValues(alpha: 0.80),
+      cs.surface,
+    );
+  }
+  return cs.surface;
+}
+
+Color _countdownGroupSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  return Color.alphaBlend(
+    cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.24 : 0.34),
+    _countdownCardSurface(context),
+  );
+}
+
+Color _countdownReadableOn(
+  Color background,
+  Color preferred, {
+  double minContrast = 4.85,
+}) {
+  final opaqueBg = background.a < 1.0
+      ? Color.alphaBlend(
+          background,
+          preferred.computeLuminance() > 0.5
+              ? const Color(0xFF111827)
+              : Colors.white,
+        )
+      : background;
+  final initial = appReadableForeground(opaqueBg, preferred);
+  if (appContrastRatio(opaqueBg, Color.alphaBlend(initial, opaqueBg)) >=
+      minContrast) {
+    return initial;
+  }
+  final bgLum = opaqueBg.computeLuminance();
+  var hsl = HSLColor.fromColor(preferred);
+  for (var i = 0; i < 36; i++) {
+    final nextL = bgLum < 0.5
+        ? (hsl.lightness + 0.025).clamp(0.0, 1.0)
+        : (hsl.lightness - 0.025).clamp(0.0, 1.0);
+    if ((nextL - hsl.lightness).abs() < 0.001) break;
+    hsl = hsl.withLightness(nextL);
+    final candidate = hsl.toColor();
+    if (appContrastRatio(opaqueBg, candidate) >= minContrast) {
+      return appReadableForeground(opaqueBg, candidate);
+    }
+  }
+  final extreme = bgLum < 0.5
+      ? const Color(0xFFF8FAFC)
+      : const Color(0xFF111827);
+  return appReadableForeground(opaqueBg, extreme);
+}
+
+Color _countdownMutedInk(BuildContext context, Color background) {
+  final cs = Theme.of(context).colorScheme;
+  final preferred = Color.alphaBlend(
+    cs.onSurface.withValues(alpha: 0.70),
+    background,
+  );
+  return _countdownReadableOn(background, preferred);
+}
+
+Color _countdownHairlineColor(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final cs = theme.colorScheme;
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.26)
+      : const Color(0xFFD6DDE8);
+  return accent == null ? base : Color.lerp(base, accent, 0.22)!;
+}
 
 Future<void> showCountdownEditor(
   BuildContext context, {
@@ -37,11 +123,13 @@ Future<void> showCountdownEditor(
 }
 
 ButtonStyle _countdownDangerTextButtonStyle(BuildContext context) {
-  final cs = Theme.of(context).colorScheme;
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final dialogBg = theme.dialogTheme.backgroundColor ?? cs.surface;
   return TextButton.styleFrom(
-    foregroundColor: cs.error,
+    foregroundColor: _countdownReadableOn(dialogBg, cs.error),
     textStyle: appSecondaryControlTextStyle(context),
-    minimumSize: const Size(44, 44),
+    minimumSize: const Size(48, 44),
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
     visualDensity: VisualDensity.standard,
     tapTargetSize: MaterialTapTargetSize.padded,
@@ -69,6 +157,7 @@ class CountdownScreen extends StatefulWidget
 
 class _CountdownScreenState extends State<CountdownScreen> {
   bool _openedInitialCountdown = false;
+  String? _selectedCategory;
 
   @override
   void initState() {
@@ -138,16 +227,71 @@ class _CountdownScreenState extends State<CountdownScreen> {
         return a.daysRemaining.compareTo(b.daysRemaining);
       });
     _openInitialCountdownIfNeeded(items);
-    final cs = Theme.of(context).colorScheme;
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final compactHeight = MediaQuery.sizeOf(context).height < 500;
+    final isLargeText = MediaQuery.textScalerOf(context).scale(13) >= 18;
+    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final cardSurface = _countdownCardSurface(context);
     final upcoming = items.where((item) => item.daysRemaining >= 0).toList()
       ..sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
     final nearest = upcoming.isNotEmpty ? upcoming.first : null;
     final soonCount = upcoming.where((item) => item.daysRemaining <= 7).length;
+    final categoryCounts = <String, int>{};
+    for (final item in items) {
+      final label = DateItemUiCopy.countdownCategory(item);
+      categoryCounts[label] = (categoryCounts[label] ?? 0) + 1;
+    }
+    final effectiveCategory =
+        _selectedCategory != null &&
+            categoryCounts.containsKey(_selectedCategory)
+        ? _selectedCategory
+        : null;
+    final visibleItems = effectiveCategory == null
+        ? items
+        : items
+              .where(
+                (item) =>
+                    DateItemUiCopy.countdownCategory(item) == effectiveCategory,
+              )
+              .toList();
+    final fabFg = appReadableForeground(
+      cs.primary,
+      isDark ? const Color(0xFF111827) : Colors.white,
+    );
+    final spotlightBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+      cardSurface,
+    );
+    final spotlightIconFg = _countdownReadableOn(spotlightBg, cs.primary);
+    final soonAccent = isDark
+        ? DesignTokens.todoDueSoonDark
+        : DesignTokens.defaultWarning;
+    final soonSquircleBg = Color.alphaBlend(
+      soonAccent.withValues(alpha: isDark ? 0.16 : 0.10),
+      cardSurface,
+    );
+    final unselectedChipBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.34 : 0.48),
+      cardSurface,
+    );
+    final selectedChipBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+      cardSurface,
+    );
+    final unselectedChipFg = _countdownReadableOn(
+      unselectedChipBg,
+      cs.onSurfaceVariant,
+    );
+    final selectedChipFg = _countdownReadableOn(selectedChipBg, cs.primary);
+    final filterEntries = <(String?, String, int)>[
+      (null, I18n.tr('anniversary.tab.all'), items.length),
+      for (final entry in categoryCounts.entries)
+        (entry.key, entry.key, entry.value),
+    ];
 
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
@@ -162,109 +306,313 @@ class _CountdownScreenState extends State<CountdownScreen> {
         heroTag: 'countdown_add_fab',
         tooltip: I18n.tr('countdown.title'),
         onPressed: add,
+        elevation: 0,
+        highlightElevation: 0,
         icon: const Icon(Icons.add),
         label: Text(I18n.tr('action.add')),
         backgroundColor: cs.primary,
+        foregroundColor: fabFg,
       ),
       body: AppSecondaryControlTheme(
         child: items.isEmpty
-            ? EmptyState(
-                icon: Icons.event,
-                message: I18n.tr('countdown.empty'),
-                actionLabel: I18n.tr('action.add'),
-                onAction: add,
-              )
-            : ListView(
-                padding: EdgeInsets.fromLTRB(
-                  12,
-                  12,
-                  12,
-                  88 + MediaQuery.paddingOf(context).bottom,
+            ? Padding(
+                padding: EdgeInsets.only(bottom: compactHeight ? 24 : 56),
+                child: EmptyState(
+                  icon: Icons.event_outlined,
+                  message: I18n.tr('countdown.empty'),
+                  subtitle: I18n.tr('countdown.list.subtitle'),
+                  actionLabel: I18n.tr('action.add'),
+                  onAction: add,
                 ),
-                children: [
-                  AppSurfaceCard(
-                    padding: const EdgeInsets.all(16),
-                    border: _countdownCardBorder(context),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: cs.primary.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Icon(Icons.event, color: cs.primary, size: 26),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                I18n.tr('countdown.title'),
-                                style: routeTitleStyle,
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                nearest == null
-                                    ? I18n.tr('countdown.nearest.empty')
-                                    : '${I18n.tr('countdown.nearest.prefix')}${nearest.title} · '
-                                          '${I18n.tr('countdown.nearest.days_prefix')}${nearest.daysRemaining} '
-                                          '${I18n.tr('unit.day')}',
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: cs.onSurface.withValues(
-                                        alpha: 0.68,
-                                      ),
-                                    ),
-                              ),
-                              const SizedBox(height: 10),
-                              _CountdownSummaryStats(
-                                total: _SummaryStat(
-                                  key: const ValueKey(
-                                    'countdown_summary_total',
-                                  ),
-                                  label: I18n.tr('countdown.summary.total'),
-                                  value: '${items.length}',
-                                  color: cs.primary,
-                                ),
-                                soon: _SummaryStat(
-                                  key: const ValueKey(
-                                    'countdown_summary_within_7_days',
-                                  ),
-                                  label: I18n.tr(
-                                    'countdown.summary.within_7_days',
-                                  ),
-                                  value: '$soonCount',
-                                  color: cs.tertiary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+              )
+            : Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    maxWidth: DesktopTokens.secondaryMaxContentWidth,
+                  ),
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      compactHeight ? 8 : 12,
+                      12,
+                      108 + MediaQuery.paddingOf(context).bottom,
                     ),
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AppSurfaceCard(
+                            color: cardSurface,
+                            elevation: 0,
+                            boxShadow: const [],
+                            padding: EdgeInsets.symmetric(
+                              horizontal: compactHeight || isLargeText
+                                  ? 12
+                                  : 14,
+                              vertical: compactHeight || isLargeText ? 10 : 12,
+                            ),
+                            border: _countdownCardBorder(context),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                LayoutBuilder(
+                                  builder: (context, constraints) {
+                                    final stackHeaderDesc =
+                                        isLargeText ||
+                                        constraints.maxWidth < 290;
+                                    final iconSize =
+                                        compactHeight || isLargeText
+                                        ? 34.0
+                                        : 40.0;
+                                    final iconBadge = Container(
+                                      width: iconSize,
+                                      height: iconSize,
+                                      decoration: BoxDecoration(
+                                        color: spotlightBg,
+                                        borderRadius: BorderRadius.circular(11),
+                                        border: Border.all(
+                                          color: cs.primary.withValues(
+                                            alpha: 0.20,
+                                          ),
+                                          width: 0.5,
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        Icons.event_outlined,
+                                        color: spotlightIconFg,
+                                        size: compactHeight || isLargeText
+                                            ? 18
+                                            : 21,
+                                      ),
+                                    );
+                                    final nearestText = Text(
+                                      nearest == null
+                                          ? I18n.tr('countdown.nearest.empty')
+                                          : '${I18n.tr('countdown.nearest.prefix')}${nearest.title} · '
+                                                '${I18n.tr('countdown.nearest.days_prefix')}${nearest.daysRemaining} '
+                                                '${I18n.tr('unit.day')}',
+                                      softWrap: true,
+                                      style:
+                                          appSecondaryControlLabelStyle(
+                                            context,
+                                          ).copyWith(
+                                            fontSize: isLargeText ? 12 : 12.5,
+                                            height: 1.32,
+                                            color: _countdownMutedInk(
+                                              context,
+                                              cardSurface,
+                                            ),
+                                          ),
+                                    );
+                                    if (stackHeaderDesc) {
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.stretch,
+                                        children: [
+                                          Row(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.center,
+                                            children: [
+                                              iconBadge,
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  I18n.tr('countdown.title'),
+                                                  style: routeTitleStyle,
+                                                  softWrap: true,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 6),
+                                          nearestText,
+                                        ],
+                                      );
+                                    }
+                                    return Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        iconBadge,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                I18n.tr('countdown.title'),
+                                                style: routeTitleStyle,
+                                                softWrap: true,
+                                              ),
+                                              const SizedBox(height: 3),
+                                              nearestText,
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    vertical: compactHeight || isLargeText
+                                        ? 7
+                                        : 9,
+                                  ),
+                                  child: Container(
+                                    height: 0.5,
+                                    color: _countdownHairlineColor(context),
+                                  ),
+                                ),
+                                _CountdownSummaryStats(
+                                  dividerColor: _countdownHairlineColor(
+                                    context,
+                                  ),
+                                  total: _SummaryStat(
+                                    key: const ValueKey(
+                                      'countdown_summary_total',
+                                    ),
+                                    label: I18n.tr('countdown.summary.total'),
+                                    value: '${items.length}',
+                                    icon: Icons.layers_outlined,
+                                    squircleBg: spotlightBg,
+                                    color: spotlightIconFg,
+                                    cardSurface: cardSurface,
+                                  ),
+                                  soon: _SummaryStat(
+                                    key: const ValueKey(
+                                      'countdown_summary_within_7_days',
+                                    ),
+                                    label: I18n.tr(
+                                      'countdown.summary.within_7_days',
+                                    ),
+                                    value: '$soonCount',
+                                    icon: Icons.schedule_rounded,
+                                    squircleBg: soonSquircleBg,
+                                    color: _countdownReadableOn(
+                                      soonSquircleBg,
+                                      soonAccent,
+                                    ),
+                                    cardSurface: cardSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              vertical: compactHeight || isLargeText ? 6 : 8,
+                            ),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  for (
+                                    var i = 0;
+                                    i < filterEntries.length;
+                                    i++
+                                  ) ...[
+                                    if (i > 0) const SizedBox(width: 6),
+                                    ChoiceChip(
+                                      key: ValueKey(
+                                        filterEntries[i].$1 == null
+                                            ? 'countdown_filter_all'
+                                            : 'countdown_filter_${filterEntries[i].$1}',
+                                      ),
+                                      label: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 200,
+                                        ),
+                                        child: Text(
+                                          '${filterEntries[i].$2} · ${filterEntries[i].$3}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color:
+                                                effectiveCategory ==
+                                                    filterEntries[i].$1
+                                                ? selectedChipFg
+                                                : unselectedChipFg,
+                                            fontWeight: FontWeight.normal,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      selected:
+                                          effectiveCategory ==
+                                          filterEntries[i].$1,
+                                      showCheckmark: false,
+                                      onSelected: (_) => setState(() {
+                                        final next = filterEntries[i].$1;
+                                        _selectedCategory =
+                                            effectiveCategory == next
+                                            ? null
+                                            : next;
+                                      }),
+                                      backgroundColor: unselectedChipBg,
+                                      selectedColor: selectedChipBg,
+                                      side: BorderSide(
+                                        color:
+                                            effectiveCategory ==
+                                                filterEntries[i].$1
+                                            ? cs.primary.withValues(
+                                                alpha: isDark ? 0.44 : 0.32,
+                                              )
+                                            : _countdownHairlineColor(context),
+                                        width: 0.5,
+                                      ),
+                                      shape: const StadiumBorder(),
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: compactHeight || isLargeText
+                                            ? 2
+                                            : 3,
+                                      ),
+                                      labelPadding: const EdgeInsets.symmetric(
+                                        horizontal: 2,
+                                      ),
+                                      visualDensity: const VisualDensity(
+                                        horizontal: -2,
+                                        vertical: -2,
+                                      ),
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                          AppSectionHeader(
+                            title: I18n.tr('countdown.list.title'),
+                            subtitle: I18n.tr('countdown.list.subtitle'),
+                            padding: EdgeInsets.fromLTRB(
+                              4,
+                              0,
+                              4,
+                              compactHeight || isLargeText ? 4 : 6,
+                            ),
+                          ),
+                          for (final item in visibleItems)
+                            _CountdownCard(
+                              key: ValueKey((actionOrigin.identity, item.id)),
+                              item: item,
+                              origin: actionOrigin,
+                              onTap: () {
+                                if (actionOrigin.isCurrent()) {
+                                  _showEditor(context, item: item);
+                                }
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  AppSectionHeader(
-                    title: I18n.tr('countdown.list.title'),
-                    padding: EdgeInsets.fromLTRB(4, 0, 4, 8),
-                  ),
-                  ...items.map((item) {
-                    final origin = DateItemActionOrigin.countdown(context);
-                    return _CountdownCard(
-                      key: ValueKey((origin.identity, item.id)),
-                      item: item,
-                      origin: origin,
-                      onTap: () {
-                        if (origin.isCurrent()) {
-                          _showEditor(context, item: item);
-                        }
-                      },
-                    );
-                  }),
-                ],
+                ),
               ),
       ),
     );
@@ -327,7 +675,13 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
     _remind = item.remind;
     _remindDaysBefore = item.remindDaysBefore;
     _remindTime = TimeOfDay(hour: item.remindHour, minute: item.remindMinute);
-    _reminderKind = normalizeUserSelectableReminderKind(item.reminderKind);
+    _reminderKind = switch (item.reminderKind) {
+      ReminderKind.push ||
+      ReminderKind.popup ||
+      ReminderKind.alarm ||
+      ReminderKind.off => item.reminderKind,
+      ReminderKind.email => ReminderKind.push,
+    };
     if (_reminderKind == ReminderKind.off) {
       _remind = false;
     }
@@ -590,6 +944,21 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
       hour: _remindTime.hour,
       minute: _remindTime.minute,
     );
+    final compactHeight = MediaQuery.sizeOf(context).height < 500;
+    final groupBg = _countdownGroupSurface(context);
+    final hairline = _countdownHairlineColor(context);
+    Widget groupedBox(Widget child) => compactHeight
+        ? child
+        : Material(
+            color: groupBg,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(color: hairline, width: 0.5),
+            ),
+            child: Padding(padding: const EdgeInsets.all(12), child: child),
+          );
+
     return AppModalSheet(
       maxWidth: 620,
       leadingActions: widget.showDelete
@@ -607,11 +976,20 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
           onPressed: () {
             if (_origin?.isCurrent() == true) Navigator.pop(context);
           },
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            visualDensity: VisualDensity.standard,
+            tapTargetSize: MaterialTapTargetSize.padded,
+          ),
           child: Text(I18n.tr('action.cancel')),
         ),
         FilledButton(
           key: const ValueKey('countdown_editor_save_button'),
           onPressed: _saving ? null : _save,
+          style: appSecondaryFilledButtonStyle(context).copyWith(
+            minimumSize: const WidgetStatePropertyAll(Size(56, 44)),
+          ),
           child: dateItemWriting
               ? const SizedBox.square(
                   dimension: 16,
@@ -634,211 +1012,231 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
               wrapText: true,
             ),
             const SizedBox(height: 12),
-            TextField(
-              enabled: !_saving,
-              controller: _titleCtrl,
-              decoration: InputDecoration(
-                labelText: I18n.tr('countdown.field.title'),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              enabled: !_saving,
-              controller: _categoryCtrl,
-              decoration: InputDecoration(
-                labelText: I18n.tr('countdown.field.category'),
-                floatingLabelBehavior: FloatingLabelBehavior.always,
-                hintText: I18n.tr('countdown.category.default'),
-                suffixIcon: ValueListenableBuilder<TextEditingValue>(
-                  valueListenable: _categoryCtrl,
-                  builder: (context, value, _) => value.text.isEmpty
-                      ? const SizedBox.shrink()
-                      : IconButton(
-                          key: const ValueKey('countdown_category_reset'),
-                          tooltip: DateItemUiCopy.resetCategory,
-                          onPressed: _saving ? null : _categoryCtrl.clear,
-                          icon: const Icon(Icons.clear, size: 18),
-                        ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.event_outlined),
-              title: Text(I18n.tr('countdown.field.target_date')),
-              subtitle: Text(targetText),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                final picked = await AppDatePicker.pickSolar(
-                  context,
-                  initialDate: _targetDate,
-                  firstDate: DateTime(2000),
-                  lastDate: DateTime(2100),
-                  titleKey: 'countdown.field.target_date',
-                );
-                if (!mounted) return;
-                if (picked != null) {
-                  setState(() => _targetDate = picked);
-                }
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _remind,
-              title: Text(I18n.tr('countdown.field.due_reminder')),
-              subtitle: Text(
-                _remind
-                    ? '${_formatCountdownReminderAdvance(_remindDaysBefore)} · $timeText'
-                    : I18n.tr('countdown.reminder.closed'),
-              ),
-              onChanged: (v) => setState(() => _remind = v),
-            ),
-            if (_remind) ...[
-              KeyedSubtree(
-                key: const ValueKey('countdown_reminder_kind_scroll'),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final textScaler = MediaQuery.textScalerOf(context);
-                    final style = appSecondaryControlTextStyle(context);
-                    final labels = [
-                      I18n.tr('reminder.kind.push'),
-                      I18n.tr('reminder.kind.popup'),
-                      I18n.tr('reminder.kind.alarm'),
-                      I18n.tr('reminder.kind.off'),
-                    ];
-                    var widest = 0.0;
-                    for (final label in labels) {
-                      final painter = TextPainter(
-                        text: TextSpan(text: label, style: style),
-                        textDirection: Directionality.of(context),
-                        textScaler: textScaler,
-                      )..layout();
-                      if (painter.width > widest) widest = painter.width;
-                      painter.dispose();
-                    }
-                    final segmentMinWidth = widest + 64.0;
-                    final requiredWidth = segmentMinWidth * labels.length;
-                    final availableWidth = constraints.maxWidth.isFinite
-                        ? constraints.maxWidth
-                        : MediaQuery.sizeOf(context).width - 32.0;
-                    final isVertical = availableWidth < requiredWidth;
-
-                    final selector = AppSecondaryControlTheme(
-                      child: SegmentedButton<ReminderKind>(
-                        direction: isVertical ? Axis.vertical : Axis.horizontal,
-                        showSelectedIcon: false,
-                        style: const ButtonStyle(
-                          visualDensity: VisualDensity.standard,
-                          tapTargetSize: MaterialTapTargetSize.padded,
-                          padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-                            EdgeInsets.zero,
-                          ),
-                        ),
-                        segments: [
-                          ButtonSegment<ReminderKind>(
-                            value: ReminderKind.push,
-                            tooltip: labels[0],
-                            label: _buildSegmentContent(
-                              kind: ReminderKind.push,
-                              label: labels[0],
-                              defaultIcon: Icons.notifications_outlined,
-                              isVertical: isVertical,
-                              availableWidth: availableWidth,
-                            ),
-                          ),
-                          ButtonSegment<ReminderKind>(
-                            value: ReminderKind.popup,
-                            tooltip: labels[1],
-                            label: _buildSegmentContent(
-                              kind: ReminderKind.popup,
-                              label: labels[1],
-                              defaultIcon: Icons.open_in_new_outlined,
-                              isVertical: isVertical,
-                              availableWidth: availableWidth,
-                            ),
-                          ),
-                          ButtonSegment<ReminderKind>(
-                            value: ReminderKind.alarm,
-                            tooltip: labels[2],
-                            label: _buildSegmentContent(
-                              kind: ReminderKind.alarm,
-                              label: labels[2],
-                              defaultIcon: Icons.alarm_outlined,
-                              isVertical: isVertical,
-                              availableWidth: availableWidth,
-                            ),
-                          ),
-                          ButtonSegment<ReminderKind>(
-                            value: ReminderKind.off,
-                            tooltip: labels[3],
-                            label: _buildSegmentContent(
-                              kind: ReminderKind.off,
-                              label: labels[3],
-                              defaultIcon: Icons.notifications_off_outlined,
-                              isVertical: isVertical,
-                              availableWidth: availableWidth,
-                            ),
-                          ),
-                        ],
-                        selected: {_reminderKind},
-                        onSelectionChanged: (selected) => setState(() {
-                          _reminderKind = selected.first;
-                          if (_reminderKind == ReminderKind.off) {
-                            _remind = false;
-                          }
-                        }),
-                      ),
-                    );
-
-                    if (!isVertical) {
-                      return SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: selector,
-                      );
-                    }
-                    return selector;
-                  },
-                ),
-              ),
-              const SizedBox(height: 8),
-              Row(
+            groupedBox(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(width: 4),
-                  Text(I18n.tr('countdown.field.remind_days')),
-                  Expanded(
-                    child: Slider(
-                      value: _remindDaysBefore.toDouble(),
-                      min: 0,
-                      max: 30,
-                      divisions: 30,
-                      label: '$_remindDaysBefore',
-                      onChanged: (v) =>
-                          setState(() => _remindDaysBefore = v.toInt()),
+                  TextField(
+                    enabled: !_saving,
+                    controller: _titleCtrl,
+                    decoration: InputDecoration(
+                      labelText: I18n.tr('countdown.field.title'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    enabled: !_saving,
+                    controller: _categoryCtrl,
+                    decoration: InputDecoration(
+                      labelText: I18n.tr('countdown.field.category'),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                      hintText: I18n.tr('countdown.category.default'),
+                      suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _categoryCtrl,
+                        builder: (context, value, _) => value.text.isEmpty
+                            ? const SizedBox.shrink()
+                            : IconButton(
+                                key: const ValueKey('countdown_category_reset'),
+                                tooltip: DateItemUiCopy.resetCategory,
+                                onPressed: _saving ? null : _categoryCtrl.clear,
+                                icon: const Icon(Icons.clear, size: 18),
+                              ),
+                      ),
                     ),
                   ),
                 ],
               ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.schedule),
-                title: Text(I18n.tr('countdown.field.remind_time')),
-                subtitle: Text(timeText),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  final picked = await AppTimePicker.show(
-                    context,
-                    initialTime: _remindTime,
-                    title: I18n.tr('countdown.field.remind_time'),
-                    minuteStep: 5,
-                  );
-                  if (!mounted) return;
-                  if (picked != null) {
-                    setState(() => _remindTime = picked);
-                  }
-                },
+            ),
+            const SizedBox(height: 10),
+            groupedBox(
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.event_outlined),
+                    title: Text(I18n.tr('countdown.field.target_date')),
+                    subtitle: Text(targetText),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () async {
+                      final picked = await AppDatePicker.pickSolar(
+                        context,
+                        initialDate: _targetDate,
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime(2100),
+                        titleKey: 'countdown.field.target_date',
+                      );
+                      if (!mounted) return;
+                      if (picked != null) {
+                        setState(() => _targetDate = picked);
+                      }
+                    },
+                  ),
+                  Divider(height: 0.5, thickness: 0.5, color: hairline),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: _remind,
+                    title: Text(I18n.tr('countdown.field.due_reminder')),
+                    subtitle: Text(
+                      _remind
+                          ? '${_formatCountdownReminderAdvance(_remindDaysBefore)} · $timeText'
+                          : I18n.tr('countdown.reminder.closed'),
+                    ),
+                    onChanged: (v) => setState(() => _remind = v),
+                  ),
+                  if (_remind) ...[
+                    const SizedBox(height: 4),
+                    KeyedSubtree(
+                      key: const ValueKey('countdown_reminder_kind_scroll'),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final textScaler = MediaQuery.textScalerOf(context);
+                          final style = appSecondaryControlTextStyle(context);
+                          final labels = [
+                            I18n.tr('reminder.kind.push'),
+                            I18n.tr('reminder.kind.popup'),
+                            I18n.tr('reminder.kind.alarm'),
+                            I18n.tr('reminder.kind.off'),
+                          ];
+                          var widest = 0.0;
+                          for (final label in labels) {
+                            final painter = TextPainter(
+                              text: TextSpan(text: label, style: style),
+                              textDirection: Directionality.of(context),
+                              textScaler: textScaler,
+                            )..layout();
+                            if (painter.width > widest) widest = painter.width;
+                            painter.dispose();
+                          }
+                          final segmentMinWidth = widest + 56.0;
+                          final requiredWidth = segmentMinWidth * labels.length;
+                          final availableWidth = constraints.maxWidth.isFinite
+                              ? constraints.maxWidth
+                              : MediaQuery.sizeOf(context).width - 32.0;
+                          final isVertical = availableWidth < requiredWidth;
+
+                          final selector = AppSecondaryControlTheme(
+                            child: SegmentedButton<ReminderKind>(
+                              direction: isVertical
+                                  ? Axis.vertical
+                                  : Axis.horizontal,
+                              showSelectedIcon: false,
+                              style: const ButtonStyle(
+                                visualDensity: VisualDensity.standard,
+                                tapTargetSize: MaterialTapTargetSize.padded,
+                                padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                                  EdgeInsets.zero,
+                                ),
+                              ),
+                              segments: [
+                                ButtonSegment<ReminderKind>(
+                                  value: ReminderKind.push,
+                                  tooltip: labels[0],
+                                  label: _buildSegmentContent(
+                                    kind: ReminderKind.push,
+                                    label: labels[0],
+                                    defaultIcon: Icons.notifications_outlined,
+                                    isVertical: isVertical,
+                                    availableWidth: availableWidth,
+                                  ),
+                                ),
+                                ButtonSegment<ReminderKind>(
+                                  value: ReminderKind.popup,
+                                  tooltip: labels[1],
+                                  label: _buildSegmentContent(
+                                    kind: ReminderKind.popup,
+                                    label: labels[1],
+                                    defaultIcon: Icons.open_in_new_outlined,
+                                    isVertical: isVertical,
+                                    availableWidth: availableWidth,
+                                  ),
+                                ),
+                                ButtonSegment<ReminderKind>(
+                                  value: ReminderKind.alarm,
+                                  tooltip: labels[2],
+                                  label: _buildSegmentContent(
+                                    kind: ReminderKind.alarm,
+                                    label: labels[2],
+                                    defaultIcon: Icons.alarm_outlined,
+                                    isVertical: isVertical,
+                                    availableWidth: availableWidth,
+                                  ),
+                                ),
+                                ButtonSegment<ReminderKind>(
+                                  value: ReminderKind.off,
+                                  tooltip: labels[3],
+                                  label: _buildSegmentContent(
+                                    kind: ReminderKind.off,
+                                    label: labels[3],
+                                    defaultIcon:
+                                        Icons.notifications_off_outlined,
+                                    isVertical: isVertical,
+                                    availableWidth: availableWidth,
+                                  ),
+                                ),
+                              ],
+                              selected: {_reminderKind},
+                              onSelectionChanged: (selected) => setState(() {
+                                _reminderKind = selected.first;
+                                if (_reminderKind == ReminderKind.off) {
+                                  _remind = false;
+                                }
+                              }),
+                            ),
+                          );
+
+                          if (!isVertical) {
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: selector,
+                            );
+                          }
+                          return selector;
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        const SizedBox(width: 4),
+                        Text(I18n.tr('countdown.field.remind_days')),
+                        Expanded(
+                          child: Slider(
+                            value: _remindDaysBefore.toDouble(),
+                            min: 0,
+                            max: 30,
+                            divisions: 30,
+                            label: '$_remindDaysBefore',
+                            onChanged: (v) =>
+                                setState(() => _remindDaysBefore = v.toInt()),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Divider(height: 0.5, thickness: 0.5, color: hairline),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.schedule),
+                      title: Text(I18n.tr('countdown.field.remind_time')),
+                      subtitle: Text(timeText),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        final picked = await AppTimePicker.show(
+                          context,
+                          initialTime: _remindTime,
+                          title: I18n.tr('countdown.field.remind_time'),
+                          minuteStep: 5,
+                        );
+                        if (!mounted) return;
+                        if (picked != null) {
+                          setState(() => _remindTime = picked);
+                        }
+                      },
+                    ),
+                  ],
+                ],
               ),
-            ],
+            ),
           ],
         ),
         showProgress: false,
@@ -866,8 +1264,13 @@ class _ReminderPreflightResult {
 class _CountdownSummaryStats extends StatelessWidget {
   final _SummaryStat total;
   final _SummaryStat soon;
+  final Color dividerColor;
 
-  const _CountdownSummaryStats({required this.total, required this.soon});
+  const _CountdownSummaryStats({
+    required this.total,
+    required this.soon,
+    required this.dividerColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -876,13 +1279,32 @@ class _CountdownSummaryStats extends StatelessWidget {
         final width = constraints.maxWidth.isFinite
             ? constraints.maxWidth
             : 220.0;
-        final statWidth = width >= 176 ? ((width - 14) / 2) : width;
-        return Wrap(
-          spacing: 14,
-          runSpacing: 10,
+        final twoCols =
+            width >= 200 && MediaQuery.textScalerOf(context).scale(13) < 23;
+        if (twoCols) {
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: total),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Container(width: 0.5, color: dividerColor),
+                ),
+                Expanded(child: soon),
+              ],
+            ),
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: statWidth, child: total),
-            SizedBox(width: statWidth, child: soon),
+            total,
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Container(height: 0.5, color: dividerColor),
+            ),
+            soon,
           ],
         );
       },
@@ -893,51 +1315,67 @@ class _CountdownSummaryStats extends StatelessWidget {
 class _SummaryStat extends StatelessWidget {
   final String label;
   final String value;
+  final IconData icon;
+  final Color squircleBg;
   final Color color;
+  final Color cardSurface;
 
   const _SummaryStat({
     super.key,
     required this.label,
     required this.value,
+    required this.icon,
+    required this.squircleBg,
     required this.color,
+    required this.cardSurface,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final labelInk = _countdownMutedInk(context, cardSurface);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: Icon(Icons.numbers, size: 15, color: color),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: squircleBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: color.withValues(alpha: 0.16),
+                  width: 0.5,
+                ),
+              ),
+              child: Icon(icon, size: 14, color: color),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                value,
+                softWrap: true,
+                style: appSecondaryRouteTitleTextStyle(context).copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.normal,
+                  color: cs.onSurface,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: appSecondaryRouteTitleTextStyle(context).copyWith(
-            fontWeight: FontWeight.normal,
-            color: cs.onSurface,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 5),
         Text(
           label,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: cs.onSurface.withValues(alpha: 0.62),
-            fontWeight: FontWeight.normal,
-          ),
+          softWrap: true,
+          style: appSecondaryControlLabelStyle(
+            context,
+          ).copyWith(color: labelInk, fontWeight: FontWeight.normal),
         ),
       ],
     );
@@ -1015,9 +1453,13 @@ class _CountdownCardState extends State<_CountdownCard>
     final cs = theme.colorScheme;
     final isPast = item.daysRemaining < 0;
     final absDays = item.daysRemaining.abs();
+    final isDark = theme.brightness == Brightness.dark;
     final color = isPast
         ? cs.onSurfaceVariant
         : (item.daysRemaining <= 3 ? cs.error : cs.primary);
+    final categoryAccent = isDark
+        ? const Color(0xFF9CA8BC)
+        : const Color(0xFF475569);
     final status = item.isPinned
         ? I18n.tr('countdown.status.pinned')
         : isPast
@@ -1025,22 +1467,31 @@ class _CountdownCardState extends State<_CountdownCard>
         : item.daysRemaining <= 3
         ? I18n.tr('countdown.status.soon')
         : I18n.tr('countdown.status.running');
+    final cardSurface = _countdownCardSurface(context);
     final titleStyle = appSecondaryRouteTitleTextStyle(context);
     final metaStyle = appSecondaryControlLabelStyle(
       context,
-    ).copyWith(color: cs.onSurface.withValues(alpha: 0.62));
+    ).copyWith(color: _countdownMutedInk(context, cardSurface));
 
-    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
+    final hairlineBase = isDark
+        ? cs.outlineVariant.withValues(alpha: 0.26)
+        : const Color(0xFFD6DDE8);
+    final hairlineBorder = Border.all(
+      color: Color.lerp(hairlineBase, color, isPast ? 0.10 : 0.22)!,
+      width: 0.45,
+    );
     final cardBorder = surfaceStyle == AppSurfaceStyle.liquidGlass
-        ? surfaceStyle?.cardBorder
-        : (!isDark && surfaceStyle != null
-              ? (surfaceStyle.cardBorder ??
-                    Border.all(
-                      color: color.withValues(alpha: 0.12),
-                      width: 0.45,
-                    ))
-              : Border.all(color: color.withValues(alpha: 0.12), width: 0.45));
+        ? (surfaceStyle?.cardBorder ??
+              Border.all(color: color.withValues(alpha: 0.12), width: 0.45))
+        : hairlineBorder;
+    final badgeBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.14 : 0.08),
+      cardSurface,
+    );
+    final badgeInk = _countdownReadableOn(badgeBg, color);
+    final badgeMetaInk = _countdownMutedInk(context, badgeBg);
+    final pinInk = _countdownReadableOn(cardSurface, color);
 
     final content = InkWell(
       onTap: _swipeOpen
@@ -1053,6 +1504,9 @@ class _CountdownCardState extends State<_CountdownCard>
       child: AppSurfaceCard(
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.zero,
+        color: cardSurface,
+        elevation: 0,
+        boxShadow: const [],
         borderRadius: BorderRadius.circular(14),
         border: cardBorder,
         child: Stack(
@@ -1062,7 +1516,7 @@ class _CountdownCardState extends State<_CountdownCard>
               child: Container(
                 width: 5,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: isPast ? 0.42 : 0.72),
+                  color: color.withValues(alpha: isPast ? 0.42 : 0.78),
                   borderRadius: const BorderRadius.horizontal(
                     left: Radius.circular(14),
                   ),
@@ -1081,15 +1535,13 @@ class _CountdownCardState extends State<_CountdownCard>
                   final defaultStyle = DefaultTextStyle.of(context).style;
 
                   final resolvedDaysLabelStyle = defaultStyle.merge(
-                    metaStyle.copyWith(
-                      color: cs.onSurface.withValues(alpha: 0.54),
-                    ),
+                    metaStyle.copyWith(color: badgeMetaInk),
                   );
                   final resolvedNumberStyle = defaultStyle.merge(
                     TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.normal,
-                      color: color,
+                      color: badgeInk,
                       height: 1.0,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -1097,14 +1549,17 @@ class _CountdownCardState extends State<_CountdownCard>
                   final resolvedUnitStyle = defaultStyle.merge(
                     TextStyle(
                       fontSize: 11,
-                      color: color,
+                      color: badgeMetaInk,
                       fontWeight: FontWeight.normal,
                     ),
                   );
 
                   double daysLabelWidth = 0.0;
                   final daysLabelPainter = TextPainter(
-                    text: TextSpan(text: daysLabel, style: resolvedDaysLabelStyle),
+                    text: TextSpan(
+                      text: daysLabel,
+                      style: resolvedDaysLabelStyle,
+                    ),
                     textDirection: textDirection,
                     textScaler: textScaler,
                   );
@@ -1117,7 +1572,10 @@ class _CountdownCardState extends State<_CountdownCard>
 
                   double numberWidth = 0.0;
                   final numberPainter = TextPainter(
-                    text: TextSpan(text: '$absDays', style: resolvedNumberStyle),
+                    text: TextSpan(
+                      text: '$absDays',
+                      style: resolvedNumberStyle,
+                    ),
                     textDirection: textDirection,
                     textScaler: textScaler,
                   );
@@ -1130,7 +1588,10 @@ class _CountdownCardState extends State<_CountdownCard>
 
                   double unitWidth = 0.0;
                   final unitPainter = TextPainter(
-                    text: TextSpan(text: I18n.tr('unit.day'), style: resolvedUnitStyle),
+                    text: TextSpan(
+                      text: I18n.tr('unit.day'),
+                      style: resolvedUnitStyle,
+                    ),
                     textDirection: textDirection,
                     textScaler: textScaler,
                   );
@@ -1141,12 +1602,13 @@ class _CountdownCardState extends State<_CountdownCard>
                     unitPainter.dispose();
                   }
 
-                  const double numberUnitSpacing = 3.0;
-                  final numberRowWidth = numberWidth + numberUnitSpacing + unitWidth;
+                  const double numberUnitSpacing = 4.0;
+                  final numberRowWidth =
+                      numberWidth + numberUnitSpacing + unitWidth;
 
                   final measuredRightWidth = math.max(
                     54.0,
-                    math.max(daysLabelWidth, numberRowWidth),
+                    math.max(daysLabelWidth, numberRowWidth) + 22.0,
                   );
                   final availableLeftWidth =
                       constraints.maxWidth - measuredRightWidth - 12;
@@ -1164,13 +1626,14 @@ class _CountdownCardState extends State<_CountdownCard>
                           child: Icon(
                             Icons.push_pin,
                             size: 14,
-                            color: color,
+                            color: pinInk,
                           ),
                         ),
                       Expanded(
                         child: Text(
                           item.title,
                           style: titleStyle,
+                          softWrap: true,
                         ),
                       ),
                     ],
@@ -1184,7 +1647,8 @@ class _CountdownCardState extends State<_CountdownCard>
                       _StatusPill(label: status, color: color),
                       _StatusPill(
                         label: DateItemUiCopy.countdownCategory(item),
-                        color: cs.tertiary,
+                        color: categoryAccent,
+                        cardSurface: cardSurface,
                       ),
                       if (item.remind)
                         _StatusPill(
@@ -1192,6 +1656,7 @@ class _CountdownCardState extends State<_CountdownCard>
                               '${_formatCountdownReminderAdvance(item.remindDaysBefore)} '
                               '${I18nDateFormat.timeOfDay(hour: item.remindHour, minute: item.remindMinute)}',
                           color: cs.primary,
+                          cardSurface: cardSurface,
                           icon: Icons.notifications_active_outlined,
                         ),
                     ],
@@ -1200,7 +1665,99 @@ class _CountdownCardState extends State<_CountdownCard>
                   final targetDate = Text(
                     '${I18n.tr('countdown.target.prefix')}'
                     '${AppDateFormat.date(context, item.targetDate)}',
+                    softWrap: true,
                     style: metaStyle,
+                  );
+
+                  final badgeChild = Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(11),
+                      border: Border.all(
+                        color: color.withValues(alpha: 0.16),
+                        width: 0.45,
+                      ),
+                    ),
+                    child: isNarrowOrSqueezed
+                        ? Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                daysLabel,
+                                style: metaStyle.copyWith(color: badgeMetaInk),
+                              ),
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.end,
+                                spacing: 4,
+                                children: [
+                                  Text(
+                                    '$absDays',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.normal,
+                                      color: badgeInk,
+                                      height: 1.0,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    I18n.tr('unit.day'),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: badgeMetaInk,
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          )
+                        : Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                daysLabel,
+                                style: metaStyle.copyWith(color: badgeMetaInk),
+                              ),
+                              const SizedBox(height: 3),
+                              Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.end,
+                                alignment: WrapAlignment.end,
+                                spacing: 4,
+                                children: [
+                                  Text(
+                                    '$absDays',
+                                    style: TextStyle(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.normal,
+                                      color: badgeInk,
+                                      height: 1.0,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  Text(
+                                    I18n.tr('unit.day'),
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: badgeMetaInk,
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                   );
 
                   if (isNarrowOrSqueezed) {
@@ -1213,45 +1770,7 @@ class _CountdownCardState extends State<_CountdownCard>
                         const SizedBox(height: 6),
                         targetDate,
                         const SizedBox(height: 8),
-                        Wrap(
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            Text(
-                              daysLabel,
-                              style: metaStyle.copyWith(
-                                color: cs.onSurface.withValues(alpha: 0.54),
-                              ),
-                            ),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.end,
-                              spacing: 3,
-                              children: [
-                                Text(
-                                  '$absDays',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.normal,
-                                    color: color,
-                                    height: 1.0,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  I18n.tr('unit.day'),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: color,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                        badgeChild,
                       ],
                     );
                   }
@@ -1275,48 +1794,9 @@ class _CountdownCardState extends State<_CountdownCard>
                       ConstrainedBox(
                         constraints: BoxConstraints(
                           minWidth: 54,
-                          maxWidth: math.max(108.0, measuredRightWidth),
+                          maxWidth: math.max(116.0, measuredRightWidth),
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              daysLabel,
-                              style: metaStyle.copyWith(
-                                color: cs.onSurface.withValues(alpha: 0.54),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.end,
-                              alignment: WrapAlignment.end,
-                              spacing: 3,
-                              children: [
-                                Text(
-                                  '$absDays',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.normal,
-                                    color: color,
-                                    height: 1.0,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  I18n.tr('unit.day'),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: color,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                        child: badgeChild,
                       ),
                     ],
                   );
@@ -1484,39 +1964,55 @@ Border _countdownCardBorder(BuildContext context, {Color? accent}) {
 class _StatusPill extends StatelessWidget {
   final String label;
   final Color color;
+  final Color? cardSurface;
   final IconData? icon;
 
-  const _StatusPill({required this.label, required this.color, this.icon});
+  const _StatusPill({
+    required this.label,
+    required this.color,
+    this.cardSurface,
+    this.icon,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final maxWidth = (MediaQuery.sizeOf(context).width - 120)
-        .clamp(96.0, 180.0)
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final resolvedSurface = cardSurface ?? _countdownCardSurface(context);
+    final pillBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.16 : 0.10),
+      resolvedSurface,
+    );
+    final pillFg = _countdownReadableOn(pillBg, color);
+    final maxWidth = (MediaQuery.sizeOf(context).width - 88)
+        .clamp(112.0, 210.0)
         .toDouble();
+    final iconWidget = icon == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(right: 4),
+            child: Icon(icon, size: 12, color: pillFg),
+          );
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.10),
+          color: pillBg,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: color.withValues(alpha: 0.10), width: 0.45),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (icon != null) ...[
-              Icon(icon, size: 12, color: color),
-              const SizedBox(width: 4),
-            ],
+            ?iconWidget,
             Flexible(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 10,
-                  color: color,
+                  fontSize: 10.5,
+                  color: pillFg,
                   fontWeight: FontWeight.normal,
                 ),
               ),

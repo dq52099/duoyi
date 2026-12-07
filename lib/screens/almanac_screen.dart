@@ -19,64 +19,70 @@ import '../services/almanac_tools_service.dart';
 import '../services/holiday_calendar.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/surface_components.dart';
-import '../widgets/brand_background.dart' show LocaleStatePreservingRoute;
+import '../widgets/brand_background.dart'
+    show BrandRouteSurface, LocaleStatePreservingRoute;
 import '../widgets/controller_dialog.dart' show showControllerDialog;
 import 'almanac_tools_screen.dart';
 
 enum AlmanacEntryMode { calendar, almanac }
 
-/// 统一万年历与万年历工具共用的明/暗色语义调色板。
+/// 统一万年历与万年历工具共用的明/暗色语义调色板（传统朱砂/竹青/鎏金）。
 abstract final class AlmanacPalette {
-  static const Color paperGold = Color(0xFFB39162);
+  static const Color paperGold = Color(0xFFB08D57);
   static const Color lightScaffoldBackground = Color(0xFFFFFEFC);
 
   static Color goldInk({required bool isDark}) =>
-      isDark ? const Color(0xFFDEBE8F) : const Color(0xFF745A34);
+      isDark ? const Color(0xFFDFBE8B) : const Color(0xFF755729);
 
   static Color huangDaoInk({required bool isDark}) =>
-      isDark ? const Color(0xFFDEBE8F) : const Color(0xFF8B6520);
+      isDark ? const Color(0xFFDFBE8B) : const Color(0xFF845F20);
 
+  /// 沉稳竹青 / 苍翠（宜、吉时）。
   static Color auspiciousGreen({required bool isDark}) =>
-      isDark ? const Color(0xFF81C784) : const Color(0xFF1B5E20);
+      isDark ? const Color(0xFF6BC49A) : const Color(0xFF1F6B4E);
 
+  /// 温润朱砂 / 赭红（忌、节气、休假日）。
   static Color inauspiciousRed({required bool isDark}) =>
-      isDark ? const Color(0xFFE57373) : const Color(0xFFB71C1C);
+      isDark ? const Color(0xFFEC8478) : const Color(0xFFB33A2E);
+
+  static Color cinnabar({required bool isDark}) =>
+      isDark ? const Color(0xFFEA8B7E) : const Color(0xFFB84336);
 
   static Color termGreen({required bool isDark}) =>
-      isDark ? const Color(0xFF81C784) : const Color(0xFF2E7D32);
+      isDark ? const Color(0xFF74C69D) : const Color(0xFF2B6E52);
 
   static Color highlightTermGreen({required bool isDark}) =>
-      isDark ? const Color(0xFF81C784) : const Color(0xFF43A047);
+      isDark ? const Color(0xFF74C69D) : const Color(0xFF2B6E52);
 
   static Color solarFestivalAmber({required bool isDark}) =>
-      isDark ? const Color(0xFFFFB74D) : const Color(0xFFEF6C00);
+      isDark ? const Color(0xFFFFB74D) : const Color(0xFFC25E00);
 
   static Color lunarFestivalRose({required bool isDark}) =>
-      isDark ? const Color(0xFFF48FB1) : const Color(0xFFC2185B);
+      isDark ? const Color(0xFFF48FB1) : const Color(0xFFB8285B);
 
   static Color holidayTeal({required bool isDark}) =>
-      isDark ? const Color(0xFF4DB6AC) : const Color(0xFF00897B);
+      isDark ? const Color(0xFF4DB6AC) : const Color(0xFF00796B);
 
   static Color makeupIndigo({required bool isDark}) =>
-      isDark ? const Color(0xFFB39DDB) : const Color(0xFF5E35B1);
+      isDark ? const Color(0xFFB39DDB) : const Color(0xFF512DA8);
 
   static Color huangDaoAmber({required bool isDark}) =>
-      isDark ? const Color(0xFFFFCC80) : const Color(0xFF9E6B24);
+      isDark ? const Color(0xFFFFCC80) : const Color(0xFF8C5D1B);
 
   static Color workdayBlue({required bool isDark}) =>
       isDark ? const Color(0xFF90CAF9) : const Color(0xFF1565C0);
 
   static Color sanFuOrange({required bool isDark}) =>
-      isDark ? const Color(0xFFFFAB91) : const Color(0xFFD84315);
+      isDark ? const Color(0xFFFFAB91) : const Color(0xFFC4421A);
 
   static Color restRed({required bool isDark}) =>
-      isDark ? const Color(0xFFEF9A9A) : const Color(0xFFC62828);
+      isDark ? const Color(0xFFEC8478) : const Color(0xFFB33A2E);
 
   static Color birthdayPink({required bool isDark}) =>
-      isDark ? const Color(0xFFF48FB1) : const Color(0xFFD81B60);
+      isDark ? const Color(0xFFF48FB1) : const Color(0xFFC2185B);
 
   static Color memorialRed({required bool isDark}) =>
-      isDark ? const Color(0xFFE57373) : const Color(0xFFE53935);
+      isDark ? const Color(0xFFEC8478) : const Color(0xFFB83B33);
 
   static Color customIndigo({required bool isDark}) =>
       isDark ? const Color(0xFF9FA8DA) : const Color(0xFF3949AB);
@@ -84,20 +90,57 @@ abstract final class AlmanacPalette {
   static Color adapt(Color base, {required bool isDark}) {
     if (!isDark) return base;
     return switch (base.toARGB32()) {
-      0xFF2E7D32 || 0xFF1B5E20 || 0xFF43A047 => const Color(0xFF81C784),
-      0xFFEF6C00 => const Color(0xFFFFB74D),
-      0xFFC2185B || 0xFFE91E63 || 0xFFD81B60 => const Color(0xFFF48FB1),
-      0xFF00897B => const Color(0xFF4DB6AC),
-      0xFF5E35B1 => const Color(0xFFB39DDB),
-      0xFF9E6B24 => const Color(0xFFFFCC80),
+      0xFF2E7D32 || 0xFF1B5E20 || 0xFF43A047 || 0xFF1F6B4E || 0xFF2B6E52 =>
+        const Color(0xFF6BC49A),
+      0xFFEF6C00 || 0xFFC25E00 => const Color(0xFFFFB74D),
+      0xFFC2185B || 0xFFE91E63 || 0xFFD81B60 || 0xFFB8285B =>
+        const Color(0xFFF48FB1),
+      0xFF00897B || 0xFF00796B => const Color(0xFF4DB6AC),
+      0xFF5E35B1 || 0xFF512DA8 => const Color(0xFFB39DDB),
+      0xFF9E6B24 || 0xFF8C5D1B => const Color(0xFFFFCC80),
       0xFF1565C0 => const Color(0xFF90CAF9),
-      0xFFD84315 || 0xFFBF360C => const Color(0xFFFFAB91),
-      0xFFC62828 => const Color(0xFFEF9A9A),
-      0xFFE53935 => const Color(0xFFE57373),
+      0xFFD84315 || 0xFFBF360C || 0xFFC4421A => const Color(0xFFFFAB91),
+      0xFFC62828 || 0xFFB33A2E || 0xFFB84336 => const Color(0xFFEC8478),
+      0xFFE53935 || 0xFFB83B33 => const Color(0xFFEC8478),
       0xFF3949AB => const Color(0xFF9FA8DA),
       _ => base,
     };
   }
+}
+
+Color almanacReadableInk(
+  Color background,
+  Color preferred, {
+  double minRatio = 4.8,
+}) {
+  final blended = Color.alphaBlend(preferred, background);
+  if (appContrastRatio(background, blended) >= minRatio) {
+    return blended;
+  }
+  final isLightBg = background.computeLuminance() > 0.35;
+  final target = isLightBg ? const Color(0xFF111827) : Colors.white;
+  for (final t in const <double>[0.18, 0.32, 0.46, 0.60, 0.74, 0.88]) {
+    final candidate = Color.lerp(blended, target, t) ?? target;
+    if (appContrastRatio(background, candidate) >= minRatio) {
+      return candidate;
+    }
+  }
+  return appReadableForeground(background, preferred);
+}
+
+Color almanacCardSurface(BuildContext context, {Color? tint}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final backdrop = isDark
+      ? cs.surface
+      : (surfaceStyle == AppSurfaceStyle.liquidGlass
+            ? const Color(0xFFE5EEF8)
+            : cs.surfaceContainerLowest);
+  final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
+  final resolved = Color.alphaBlend(cardFill, backdrop);
+  return tint == null ? resolved : Color.alphaBlend(tint, resolved);
 }
 
 /// 万年历页面。保留 `almanac` 枚举用于兼容旧深链/测试，入口统一展示万年历。
@@ -263,10 +306,12 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
   void _openToolsTab(int tabIndex, {String? activity}) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => AlmanacToolsScreen(
-          initialTab: tabIndex,
-          initialDate: _date,
-          initialActivity: activity,
+        builder: (_) => BrandRouteSurface(
+          child: AlmanacToolsScreen(
+            initialTab: tabIndex,
+            initialDate: _date,
+            initialActivity: activity,
+          ),
         ),
       ),
     );
@@ -318,7 +363,7 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
   }) {
     return <(String, Color)>[
       if (term != null)
-        (AlmanacUiCopy.termBadge(term), AlmanacPalette.termGreen(isDark: isDark)),
+        (AlmanacUiCopy.termBadge(term), AlmanacPalette.cinnabar(isDark: isDark)),
       if (solarFestival != null)
         (
           AlmanacUiCopy.solarFestivalBadge(solarFestival),
@@ -373,6 +418,7 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
     final routeBackground = theme.brightness == Brightness.dark
         ? cs.surface
         : cs.surfaceContainerLowest;
+    final actionInk = almanacReadableInk(routeBackground, cs.onSurface);
 
     return Scaffold(
       backgroundColor: routeBackground,
@@ -392,7 +438,11 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
           IconButton(
             tooltip: AlmanacUiCopy.previousDayTooltip,
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 44),
+            color: actionInk,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             onPressed: _date == _firstSupportedDate
                 ? null
                 : () => _shiftDay(-1),
@@ -401,14 +451,22 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
           IconButton(
             tooltip: AlmanacUiCopy.nextDayTooltip,
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 44),
+            color: actionInk,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             onPressed: _date == _lastSupportedDate ? null : () => _shiftDay(1),
             icon: const Icon(Icons.chevron_right),
           ),
           IconButton(
             tooltip: AlmanacUiCopy.todayTooltip,
             padding: const EdgeInsets.symmetric(horizontal: 6),
-            constraints: const BoxConstraints(minWidth: 38, minHeight: 38),
+            constraints: const BoxConstraints(minWidth: 38, minHeight: 44),
+            color: actionInk,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             onPressed: _goToday,
             icon: const Icon(Icons.today_outlined),
           ),
@@ -446,7 +504,7 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
                   wide ? 24 : 14,
-                  6,
+                  8,
                   wide ? 24 : 14,
                   22 + MediaQuery.paddingOf(context).bottom,
                 ),
@@ -461,8 +519,9 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
                         summary,
                         SizedBox(height: wide ? 12 : 10),
                         quickToolsBar,
-                        SizedBox(height: wide ? 18 : 14),
+                        SizedBox(height: wide ? 16 : 12),
                         highlights,
+                        const SizedBox(height: 16),
                       ],
                     ),
                   ),
@@ -624,7 +683,7 @@ List<_MonthHighlight> _buildFixedMonthHighlights({
         day,
         AlmanacUiCopy.termHighlight(term),
         Icons.eco_outlined,
-        AlmanacPalette.highlightTermGreen(isDark: false),
+        AlmanacPalette.cinnabar(isDark: false),
       );
     }
     if (solarFestival != null) {
@@ -819,7 +878,16 @@ class _AlmanacQuickToolsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = almanacCardSurface(context);
+    final chipBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.10 : 0.045),
+      cardBg,
+    );
+    final iconInk = almanacReadableInk(chipBg, cs.primary);
+    final textInk = almanacReadableInk(chipBg, cs.onSurface);
     final items = <(int tab, IconData icon, String label)>[
       (0, Icons.auto_awesome_outlined, AlmanacUiCopy.tabAuspiciousPicker),
       (1, Icons.beach_access_outlined, AlmanacUiCopy.tabHolidaySchedule),
@@ -835,21 +903,20 @@ class _AlmanacQuickToolsBar extends StatelessWidget {
             if (i > 0) const SizedBox(width: 8),
             ActionChip(
               key: ValueKey('almanac_quick_tool_chip_${items[i].$1}'),
-              avatar: Icon(items[i].$2, size: 15, color: cs.primary),
+              shape: const StadiumBorder(),
+              materialTapTargetSize: MaterialTapTargetSize.padded,
+              avatar: Icon(items[i].$2, size: 15, color: iconInk),
               label: Text(
                 items[i].$3,
                 style: appSecondaryControlLabelStyle(context).copyWith(
-                  color: cs.onSurface,
+                  color: textInk,
                   fontWeight: FontWeight.normal,
                 ),
               ),
-              backgroundColor: Color.alphaBlend(
-                cs.primary.withValues(alpha: 0.05),
-                cs.surface,
-              ),
+              backgroundColor: chipBg,
               side: BorderSide(
-                color: cs.primary.withValues(alpha: 0.18),
-                width: 0.45,
+                color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.30),
+                width: 0.5,
               ),
               onPressed: () => onSelectTab(items[i].$1),
             ),
@@ -887,173 +954,149 @@ class _MonthHighlightsCardState extends State<_MonthHighlightsCard> {
     final selectedDate = widget.selectedDate;
     final visibleHighlights =
         _expanded ? highlights : highlights.take(12).toList(growable: false);
-
     final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
+    final headerInk = almanacReadableInk(cardBg, cs.onSurface);
+    final badgeBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.14 : 0.07),
+      cardBg,
+    );
+    final badgeInk = almanacReadableInk(badgeBg, cs.primary);
+    final actionInk = almanacReadableInk(cardBg, cs.primary);
+    final mutedInk = almanacReadableInk(
+      cardBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.72 : 0.62),
+    );
+
     return AppSurfaceCard(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
       borderRadius: BorderRadius.circular(
         surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color.alphaBlend(
-            cs.primary.withValues(alpha: isDark ? 0.050 : 0.026),
-            cs.surface,
-          ),
-          cs.surface,
-        ],
-      ),
       border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.18),
-        width: 0.55,
+        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+        width: 0.5,
       ),
-      elevation: 1,
+      elevation: 0,
+      boxShadow: const [],
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 8,
-            runSpacing: 4,
+            runSpacing: 6,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 3,
-                    height: 14,
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.42),
-                      borderRadius: BorderRadius.circular(
-                        DesignTokens.radiusPill,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Flexible(
-                    child: Text(
-                      AlmanacUiCopy.monthHighlightsTitle,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.normal,
-                        color: cs.onSurface.withValues(
-                          alpha: isDark ? 0.88 : 0.80,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
               Text(
-                AlmanacUiCopy.monthBadge(selectedDate.month),
-                style: appSecondaryControlLabelStyle(context).copyWith(
-                  color: cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.80),
+                AlmanacUiCopy.monthHighlightsTitle,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.normal,
+                  color: headerInk,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                decoration: ShapeDecoration(
+                  color: badgeBg,
+                  shape: StadiumBorder(
+                    side: BorderSide(
+                      color: cs.primary.withValues(alpha: 0.22),
+                      width: 0.5,
+                    ),
+                  ),
+                ),
+                child: Text(
+                  AlmanacUiCopy.monthBadge(selectedDate.month),
+                  style: appSecondaryControlLabelStyle(context).copyWith(
+                    color: badgeInk,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          Divider(height: 1, thickness: 0.5, color: hairline),
           if (highlights.isEmpty)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: 0.16),
-                    width: 0.45,
-                  ),
-                ),
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
                 AlmanacUiCopy.monthHighlightsEmpty,
                 style: appSecondaryControlTextStyle(
                   context,
-                ).copyWith(color: cs.onSurface.withValues(alpha: 0.62)),
+                ).copyWith(color: mutedInk),
               ),
             )
           else
-            Container(
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: 0.14),
-                    width: 0.45,
-                  ),
-                ),
-              ),
-              child: Column(
-                children: visibleHighlights
-                    .map(
-                      (highlight) => InkWell(
-                        key: ValueKey(
-                          'month_highlight_row_${highlight.date.year}_${highlight.date.month}_${highlight.date.day}',
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                        onTap: widget.onSelectDate == null
-                            ? null
-                            : () => widget.onSelectDate!(highlight.date),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            vertical: 7,
-                            horizontal: 2,
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              SizedBox(
-                                width:
-                                    (MediaQuery.textScalerOf(
-                                              context,
-                                            ).scale(13.0) *
-                                            2.4) >
-                                        34.0
-                                    ? (MediaQuery.textScalerOf(
-                                            context,
-                                          ).scale(13.0) *
-                                          2.4)
-                                    : 34.0,
-                                child: Text(
-                                  '${highlight.date.day}',
-                                  style: appSecondaryControlTextStyle(context)
-                                      .copyWith(
-                                        fontSize: 13,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                        color:
-                                            highlight.date.day ==
-                                                selectedDate.day
-                                            ? cs.primary
-                                            : cs.onSurface.withValues(
-                                                alpha: isDark ? 0.88 : 0.78,
-                                              ),
-                                      ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: highlight.labels
-                                      .take(3)
-                                      .map(
-                                        (label) =>
-                                            _SoftAlmanacTag(label: label),
-                                      )
-                                      .toList(),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+            Column(
+              children: [
+                for (var i = 0; i < visibleHighlights.length; i++) ...[
+                  if (i > 0) Divider(height: 1, thickness: 0.5, color: hairline),
+                  InkWell(
+                    key: ValueKey(
+                      'month_highlight_row_${visibleHighlights[i].date.year}_${visibleHighlights[i].date.month}_${visibleHighlights[i].date.day}',
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: widget.onSelectDate == null
+                        ? null
+                        : () => widget.onSelectDate!(visibleHighlights[i].date),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 4,
                       ),
-                    )
-                    .toList(),
-              ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SizedBox(
+                            width:
+                                (MediaQuery.textScalerOf(
+                                          context,
+                                        ).scale(13.0) *
+                                        2.4) >
+                                    34.0
+                                ? (MediaQuery.textScalerOf(
+                                        context,
+                                      ).scale(13.0) *
+                                      2.4)
+                                : 34.0,
+                            child: Text(
+                              '${visibleHighlights[i].date.day}',
+                              style: appSecondaryControlTextStyle(context)
+                                  .copyWith(
+                                    fontSize: 13,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                    color:
+                                        visibleHighlights[i].date.day ==
+                                            selectedDate.day
+                                        ? actionInk
+                                        : headerInk,
+                                  ),
+                            ),
+                          ),
+                          Expanded(
+                            child: Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: visibleHighlights[i].labels
+                                  .take(3)
+                                  .map(
+                                    (label) => _SoftAlmanacTag(label: label),
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           if (highlights.length > 12)
             Padding(
@@ -1067,7 +1110,7 @@ class _MonthHighlightsCardState extends State<_MonthHighlightsCard> {
                       AlmanacUiCopy.moreHighlights(highlights.length - 12),
                       style: appSecondaryControlLabelStyle(
                         context,
-                      ).copyWith(color: cs.onSurface.withValues(alpha: 0.52)),
+                      ).copyWith(color: mutedInk),
                     ),
                   InkWell(
                     key: const ValueKey('month_highlights_expand_toggle'),
@@ -1075,8 +1118,8 @@ class _MonthHighlightsCardState extends State<_MonthHighlightsCard> {
                     onTap: () => setState(() => _expanded = !_expanded),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+                        horizontal: 8,
+                        vertical: 4,
                       ),
                       child: Text(
                         _expanded
@@ -1084,7 +1127,7 @@ class _MonthHighlightsCardState extends State<_MonthHighlightsCard> {
                             : AlmanacUiCopy.expandAllTerms,
                         style: appSecondaryControlLabelStyle(
                           context,
-                        ).copyWith(color: cs.primary),
+                        ).copyWith(color: actionInk),
                       ),
                     ),
                   ),
@@ -1107,11 +1150,13 @@ class _SoftAlmanacTag extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final adapted = AlmanacPalette.adapt(label.color, isDark: isDark);
-    final color = Color.lerp(adapted, cs.onSurface, 0.28) ?? adapted;
-    final pillBg = Color.alphaBlend(color.withValues(alpha: 0.08), cs.surface);
-    final iconColor = appReadableForeground(
+    final color = Color.lerp(adapted, cs.onSurface, 0.20) ?? adapted;
+    final cardBg = almanacCardSurface(context);
+    final pillBg = Color.alphaBlend(color.withValues(alpha: 0.08), cardBg);
+    final iconColor = almanacReadableInk(pillBg, color);
+    final textColor = almanacReadableInk(
       pillBg,
-      color.withValues(alpha: isDark ? 0.92 : 0.82),
+      cs.onSurface.withValues(alpha: isDark ? 0.90 : 0.82),
     );
     final screenWidth = MediaQuery.sizeOf(context).width;
     final maxTagWidth = (screenWidth - 86.0) > 160.0
@@ -1120,25 +1165,26 @@ class _SoftAlmanacTag extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxTagWidth),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+        decoration: ShapeDecoration(
           color: color.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: color.withValues(alpha: 0.12), width: 0.45),
+          shape: StadiumBorder(
+            side: BorderSide(color: color.withValues(alpha: 0.16), width: 0.5),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Icon(label.icon, size: 12, color: iconColor),
-            const SizedBox(width: 4),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
                 label.label,
                 softWrap: true,
-                style: appSecondaryControlLabelStyle(context).copyWith(
-                  color: cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.78),
-                ),
+                style: appSecondaryControlLabelStyle(
+                  context,
+                ).copyWith(color: textColor),
               ),
             ),
           ],
@@ -1166,8 +1212,13 @@ class _SelectedDateSummaryCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.08 : 0.045),
-      cs.surface,
+      cs.primary.withValues(alpha: isDark ? 0.07 : 0.035),
+      almanacCardSurface(context),
+    );
+    final titleInk = almanacReadableInk(bg, cs.onSurface);
+    final subtitleInk = almanacReadableInk(
+      bg,
+      cs.onSurface.withValues(alpha: isDark ? 0.84 : 0.72),
     );
     final lunar = detail?.lunarDate ?? LunarCalendar.tryFromSolar(selectedDate);
     final lunarTitle = lunar != null
@@ -1194,156 +1245,133 @@ class _SelectedDateSummaryCard extends StatelessWidget {
         : AlmanacUiCopy.unavailable;
 
     final surfaceStyle = appSurfaceStyleOf(context);
-    return Material(
+    return AppSurfaceCard(
       key: const ValueKey('selected_date_almanac_summary_card'),
       color: bg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-          surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-        ),
-        side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.18),
-          width: 0.55,
-        ),
+      padding: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(
+        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      elevation: isDark ? 0 : 1,
-      shadowColor: Colors.black.withValues(alpha: 0.08),
-      clipBehavior: Clip.antiAlias,
+      border: Border.all(
+        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+        width: 0.5,
+      ),
+      elevation: 0,
+      boxShadow: const [],
+      onTap: onOpenAlmanac,
       child: Semantics(
         button: true,
         label: AlmanacUiCopy.viewAlmanacDetail,
         child: Tooltip(
           message: AlmanacUiCopy.viewAlmanacDetail,
-          child: InkWell(
-            onTap: onOpenAlmanac,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 11, 12, 11),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              lunarTitle,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.normal,
-                                    color: cs.onSurface,
-                                  ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              ganzhiSubtitle,
-                              style: appSecondaryControlTextStyle(context)
-                                  .copyWith(
-                                    color: cs.onSurface.withValues(
-                                      alpha: isDark ? 0.88 : 0.76,
-                                    ),
-                                    height: 1.25,
-                                  ),
-                            ),
-                          ],
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            lunarTitle,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.normal,
+                                  color: titleInk,
+                                ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            ganzhiSubtitle,
+                            style: appSecondaryControlTextStyle(context)
+                                .copyWith(
+                                  color: subtitleInk,
+                                  height: 1.3,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: cs.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.18),
+                          width: 0.5,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      Icon(
+                      child: Icon(
                         Icons.chevron_right_rounded,
-                        size: 20,
-                        color: cs.onSurface.withValues(alpha: 0.42),
+                        size: 18,
+                        color: almanacReadableInk(bg, cs.primary),
                       ),
-                    ],
-                  ),
-                  if (detail != null || badges.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        if (detail != null) ...[
-                          _AlmanacBadge(
-                            text: AlmanacUiCopy.isoWeekBadge(
-                              detail!.isoWeekNumber,
-                            ),
-                            color: cs.primary,
-                            surfaceColor: bg,
-                          ),
-                          if (detail!.xingZuo.isNotEmpty)
-                            _AlmanacBadge(
-                              text: AlmanacLocaleFormat.formatXingZuo(
-                                detail!.xingZuo,
-                              ),
-                              color: cs.secondary,
-                              surfaceColor: bg,
-                            ),
-                          if (detail!.tianShen.isNotEmpty)
-                            _AlmanacBadge(
-                              text:
-                                  '${AlmanacLocaleFormat.formatTianShen(detail!.tianShen)} · ${detail!.isHuangDao ? AlmanacUiCopy.huangDaoLabel : AlmanacUiCopy.heiDaoLabel}',
-                              color: detail!.isHuangDao
-                                  ? AlmanacPalette.huangDaoAmber(isDark: isDark)
-                                  : cs.onSurfaceVariant,
-                              surfaceColor: bg,
-                            ),
-                        ],
-                        for (final badge in badges)
-                          _AlmanacBadge(
-                            text: badge.$1,
-                            color: badge.$2,
-                            surfaceColor: bg,
-                          ),
-                      ],
                     ),
                   ],
+                ),
+                if (detail != null || badges.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cs.surface.withValues(
-                        alpha: Theme.of(context).brightness == Brightness.dark
-                            ? 0.32
-                            : 0.62,
-                      ),
-                      borderRadius: BorderRadius.circular(
-                        surfaceStyle?.smallTileRadius ??
-                            DesignTokens.radiusControl,
-                      ),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.14),
-                        width: 0.45,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        _SummaryYijiLine(
-                          label: AlmanacUiCopy.auspiciousLabel,
-                          text: suitableText,
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5),
-                          child: Divider(
-                            height: 1,
-                            thickness: 0.45,
-                            color: cs.outlineVariant.withValues(alpha: 0.20),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      if (detail != null) ...[
+                        _AlmanacBadge(
+                          text: AlmanacUiCopy.isoWeekBadge(
+                            detail!.isoWeekNumber,
                           ),
+                          color: cs.primary,
+                          surfaceColor: bg,
                         ),
-                        _SummaryYijiLine(
-                          label: AlmanacUiCopy.inauspiciousLabel,
-                          text: avoidText,
-                        ),
+                        if (detail!.xingZuo.isNotEmpty)
+                          _AlmanacBadge(
+                            text: AlmanacLocaleFormat.formatXingZuo(
+                              detail!.xingZuo,
+                            ),
+                            color: cs.secondary,
+                            surfaceColor: bg,
+                          ),
+                        if (detail!.tianShen.isNotEmpty)
+                          _AlmanacBadge(
+                            text:
+                                '${AlmanacLocaleFormat.formatTianShen(detail!.tianShen)} · ${detail!.isHuangDao ? AlmanacUiCopy.huangDaoLabel : AlmanacUiCopy.heiDaoLabel}',
+                            color: detail!.isHuangDao
+                                ? AlmanacPalette.huangDaoAmber(isDark: isDark)
+                                : cs.onSurfaceVariant,
+                            surfaceColor: bg,
+                          ),
                       ],
-                    ),
+                      for (final badge in badges)
+                        _AlmanacBadge(
+                          text: badge.$1,
+                          color: badge.$2,
+                          surfaceColor: bg,
+                        ),
+                    ],
                   ),
                 ],
-              ),
+                const SizedBox(height: 10),
+                _SummaryYijiLine(
+                  label: AlmanacUiCopy.auspiciousLabel,
+                  text: suitableText,
+                  cardBg: bg,
+                ),
+                const SizedBox(height: 6),
+                _SummaryYijiLine(
+                  label: AlmanacUiCopy.inauspiciousLabel,
+                  text: avoidText,
+                  cardBg: bg,
+                ),
+              ],
             ),
           ),
         ),
@@ -1355,48 +1383,84 @@ class _SelectedDateSummaryCard extends StatelessWidget {
 class _SummaryYijiLine extends StatelessWidget {
   final String label;
   final String text;
+  final Color cardBg;
 
-  const _SummaryYijiLine({required this.label, required this.text});
+  const _SummaryYijiLine({
+    required this.label,
+    required this.text,
+    required this.cardBg,
+  });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isAuspicious = label == '宜' || label == 'Fit';
-    final badgeColor = isAuspicious
+    final accent = isAuspicious
         ? AlmanacPalette.auspiciousGreen(isDark: isDark)
         : AlmanacPalette.inauspiciousRed(isDark: isDark);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          constraints: const BoxConstraints(minWidth: 26, minHeight: 20),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: badgeColor.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: badgeColor,
-              fontSize: 12,
-              fontWeight: FontWeight.normal,
+    final panelBg = Color.alphaBlend(
+      accent.withValues(alpha: isDark ? 0.11 : 0.055),
+      cardBg,
+    );
+    final pillBg = Color.alphaBlend(
+      accent.withValues(alpha: isDark ? 0.22 : 0.13),
+      panelBg,
+    );
+    final badgeInk = almanacReadableInk(pillBg, accent);
+    final bodyInk = almanacReadableInk(
+      panelBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.90 : 0.84),
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: panelBg,
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
+        ),
+        border: Border.all(
+          color: accent.withValues(alpha: isDark ? 0.26 : 0.18),
+          width: 0.5,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 22),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+              color: pillBg,
+              shape: StadiumBorder(
+                side: BorderSide(
+                  color: accent.withValues(alpha: isDark ? 0.28 : 0.20),
+                  width: 0.5,
+                ),
+              ),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                color: badgeInk,
+                fontSize: 12,
+                fontWeight: FontWeight.normal,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: appSecondaryControlTextStyle(context).copyWith(
-              color: cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.80),
-              height: 1.35,
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: appSecondaryControlTextStyle(
+                context,
+              ).copyWith(color: bodyInk, height: 1.38),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -1603,7 +1667,8 @@ class _AlmanacDetailPageState extends State<_AlmanacDetailPage> {
             top: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final horizontal = constraints.maxWidth <= 420 ? 20.0 : 24.0;
+                final horizontal = constraints.maxWidth <= 420 ? 16.0 : 24.0;
+                final bottomPad = 36.0 + MediaQuery.paddingOf(context).bottom;
                 return PageView.builder(
                   controller: _pageController,
                   itemCount: _pageCount,
@@ -1624,7 +1689,7 @@ class _AlmanacDetailPageState extends State<_AlmanacDetailPage> {
                             horizontal,
                             12,
                             horizontal,
-                            28,
+                            bottomPad,
                           ),
                           child: Center(
                             child: ConstrainedBox(
@@ -1646,7 +1711,7 @@ class _AlmanacDetailPageState extends State<_AlmanacDetailPage> {
                           horizontal,
                           12,
                           horizontal,
-                          28,
+                          bottomPad,
                         ),
                         child: Center(
                           child: ConstrainedBox(
@@ -1726,10 +1791,14 @@ class _AlmanacDetailNavBar extends StatelessWidget {
               padding: const EdgeInsets.only(left: 4),
               child: IconButton(
                 tooltip: AlmanacUiCopy.backTooltip,
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 onPressed: onBack,
                 icon: const Icon(Icons.arrow_back_ios_new),
                 iconSize: 20,
-                color: cs.onSurface.withValues(alpha: 0.86),
+                color: almanacReadableInk(
+                  backgroundColor,
+                  cs.onSurface.withValues(alpha: 0.86),
+                ),
               ),
             ),
             Expanded(
@@ -1756,8 +1825,8 @@ class _AlmanacDetailNavBar extends StatelessWidget {
                               onTap: onTitleTap,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 3,
+                                  horizontal: 6,
+                                  vertical: 4,
                                 ),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
@@ -1768,7 +1837,10 @@ class _AlmanacDetailNavBar extends StatelessWidget {
                                       Icon(
                                         Icons.keyboard_arrow_down_rounded,
                                         size: 16,
-                                        color: cs.primary,
+                                        color: almanacReadableInk(
+                                          backgroundColor,
+                                          cs.primary,
+                                        ),
                                       ),
                                     ],
                                   ],
@@ -1805,12 +1877,12 @@ class _SkippedCivilDayCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     const gold = AlmanacPalette.paperGold;
-    final lineColor = gold.withValues(alpha: isDark ? 0.62 : 0.55);
+    final lineColor = gold.withValues(alpha: isDark ? 0.50 : 0.42);
     final cardColor = isDark
         ? Color.alphaBlend(gold.withValues(alpha: 0.04), cs.surface)
         : Colors.white;
     final paperTint = Color.alphaBlend(
-      gold.withValues(alpha: isDark ? 0.030 : 0.018),
+      gold.withValues(alpha: isDark ? 0.025 : 0.015),
       cardColor,
     );
 
@@ -1819,22 +1891,11 @@ class _SkippedCivilDayCard extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 380),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [paperTint, cardColor],
-        ),
+        color: paperTint,
         borderRadius: BorderRadius.circular(
           appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
         ),
-        border: Border.all(color: lineColor, width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.075),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
+        border: Border.all(color: lineColor, width: 0.55),
       ),
       child: Center(
         child: Column(
@@ -1849,8 +1910,8 @@ class _SkippedCivilDayCard extends StatelessWidget {
                 AppDateFormat.patternOf(context),
               ),
               style: TextStyle(
-                fontSize: 20,
-                color: cs.onSurface,
+                fontSize: 18,
+                color: almanacReadableInk(paperTint, cs.onSurface),
                 fontWeight: FontWeight.normal,
               ),
               textAlign: TextAlign.center,
@@ -1858,15 +1919,18 @@ class _SkippedCivilDayCard extends StatelessWidget {
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: cs.onSurface.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(DesignTokens.radiusXs),
+                shape: const StadiumBorder(),
               ),
               child: Text(
                 AlmanacUiCopy.skippedCivilDayNotice(),
                 style: TextStyle(
                   fontSize: 13,
-                  color: cs.onSurface.withValues(alpha: 0.68),
+                  color: almanacReadableInk(
+                    paperTint,
+                    cs.onSurface.withValues(alpha: 0.72),
+                  ),
                   fontWeight: FontWeight.normal,
                 ),
               ),
@@ -1880,7 +1944,10 @@ class _SkippedCivilDayCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.5,
-                  color: cs.onSurface.withValues(alpha: 0.54),
+                  color: almanacReadableInk(
+                    paperTint,
+                    cs.onSurface.withValues(alpha: 0.62),
+                  ),
                 ),
               ),
             ),
@@ -2216,17 +2283,8 @@ class _ClassicalAlmanacCard extends StatelessWidget {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     const gold = AlmanacPalette.paperGold;
-    final lineColor = gold.withValues(alpha: isDark ? 0.62 : 0.55);
-    final cardColor = isDark
-        ? Color.alphaBlend(
-            gold.withValues(alpha: 0.04),
-            theme.colorScheme.surface,
-          )
-        : Colors.white;
-    final paperTint = Color.alphaBlend(
-      gold.withValues(alpha: isDark ? 0.030 : 0.018),
-      cardColor,
-    );
+    final lineColor = gold.withValues(alpha: isDark ? 0.48 : 0.40);
+    final paperTint = _classicalPaperSurface(context);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2549,7 +2607,7 @@ class _ClassicalAlmanacCard extends StatelessWidget {
           detail: detail,
           date: _effectiveDate,
           lineColor: lineColor,
-          gold: gold,
+          cardBg: paperTint,
           reflow: reflowTopVisual,
           heroHeight: heroHeight,
           yijiHeight: yijiHeight,
@@ -2563,22 +2621,11 @@ class _ClassicalAlmanacCard extends StatelessWidget {
         return Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [paperTint, cardColor],
-            ),
+            color: paperTint,
             borderRadius: BorderRadius.circular(
               appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
             ),
-            border: Border.all(color: lineColor, width: 1),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.075),
-                blurRadius: 18,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            border: Border.all(color: lineColor, width: 0.55),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(
@@ -2604,7 +2651,7 @@ class _ClassicalAlmanacCard extends StatelessWidget {
                         detail?.hourFortuneItems ??
                         const <AlmanacHourFortune>[],
                     lineColor: lineColor,
-                    gold: gold,
+                    cardBg: paperTint,
                     originAccountGeneration: originAccountGeneration,
                   ),
                 ),
@@ -2621,7 +2668,7 @@ class _AlmanacTopVisual extends StatelessWidget {
   final LunarAlmanacDetail? detail;
   final DateTime date;
   final Color lineColor;
-  final Color gold;
+  final Color cardBg;
   final bool reflow;
   final double? heroHeight;
   final double? yijiHeight;
@@ -2630,7 +2677,7 @@ class _AlmanacTopVisual extends StatelessWidget {
     this.detail,
     required this.date,
     required this.lineColor,
-    required this.gold,
+    required this.cardBg,
     this.reflow = false,
     this.heroHeight,
     this.yijiHeight,
@@ -2643,15 +2690,19 @@ class _AlmanacTopVisual extends StatelessWidget {
         suitable: detail?.suitable,
         avoid: detail?.avoid,
         date: date,
-        gold: gold,
         lineColor: lineColor,
+        cardBg: cardBg,
       );
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           ConstrainedBox(
             constraints: BoxConstraints(minHeight: heroHeight ?? 0),
-            child: _DateHeroPanel(detail: detail, date: date, gold: gold),
+            child: _DateHeroPanel(
+              detail: detail,
+              date: date,
+              cardBg: cardBg,
+            ),
           ),
           _ClassicalDivider(color: lineColor),
           if (yijiHeight != null)
@@ -2670,14 +2721,18 @@ class _AlmanacTopVisual extends StatelessWidget {
             suitable: detail?.suitable,
             avoid: detail?.avoid,
             date: date,
-            gold: gold,
             lineColor: lineColor,
+            cardBg: cardBg,
           ),
         ),
         _ClassicalVerticalDivider(color: lineColor),
         Expanded(
           flex: 68,
-          child: _DateHeroPanel(detail: detail, date: date, gold: gold),
+          child: _DateHeroPanel(
+            detail: detail,
+            date: date,
+            cardBg: cardBg,
+          ),
         ),
       ],
     );
@@ -2690,24 +2745,33 @@ class _VerticalYijiPanel extends StatelessWidget {
   final String? suitable;
   final String? avoid;
   final DateTime date;
-  final Color gold;
   final Color lineColor;
+  final Color cardBg;
 
   const _VerticalYijiPanel({
     this.suitable,
     this.avoid,
     required this.date,
-    required this.gold,
     required this.lineColor,
+    required this.cardBg,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final goldText = AlmanacPalette.goldInk(isDark: isDark);
-    final darkText = cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.86);
+    final sage = AlmanacPalette.auspiciousGreen(isDark: isDark);
+    final cinnabar = AlmanacPalette.inauspiciousRed(isDark: isDark);
+    final suitableBg = Color.alphaBlend(
+      sage.withValues(alpha: isDark ? 0.10 : 0.045),
+      cardBg,
+    );
+    final avoidBg = Color.alphaBlend(
+      cinnabar.withValues(alpha: isDark ? 0.10 : 0.045),
+      cardBg,
+    );
+    final suitableInk = almanacReadableInk(suitableBg, sage);
+    final avoidInk = almanacReadableInk(avoidBg, cinnabar);
     final suitableTerms = suitable != null
         ? _splitAlmanacTerms(
             suitable!,
@@ -2729,31 +2793,39 @@ class _VerticalYijiPanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 13, 8, 10),
-                child: _VerticalYijiColumn(
-                  key: const ValueKey('almanac_vertical_suitable_column'),
-                  keyName: 'suitable',
-                  title: '宜',
-                  terms: suitableTerms,
-                  date: date,
-                  color: goldText,
-                  fontSize: textSize,
+              child: ColoredBox(
+                color: suitableBg,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 13, 8, 10),
+                  child: _VerticalYijiColumn(
+                    key: const ValueKey('almanac_vertical_suitable_column'),
+                    keyName: 'suitable',
+                    title: '宜',
+                    terms: suitableTerms,
+                    date: date,
+                    color: suitableInk,
+                    backgroundColor: suitableBg,
+                    fontSize: textSize,
+                  ),
                 ),
               ),
             ),
             _ClassicalVerticalDivider(color: lineColor),
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 13, 10, 10),
-                child: _VerticalYijiColumn(
-                  key: const ValueKey('almanac_vertical_avoid_column'),
-                  keyName: 'avoid',
-                  title: '忌',
-                  terms: avoidTerms,
-                  date: date,
-                  color: darkText,
-                  fontSize: textSize,
+              child: ColoredBox(
+                color: avoidBg,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 13, 10, 10),
+                  child: _VerticalYijiColumn(
+                    key: const ValueKey('almanac_vertical_avoid_column'),
+                    keyName: 'avoid',
+                    title: '忌',
+                    terms: avoidTerms,
+                    date: date,
+                    color: avoidInk,
+                    backgroundColor: avoidBg,
+                    fontSize: textSize,
+                  ),
                 ),
               ),
             ),
@@ -2770,6 +2842,7 @@ class _VerticalYijiColumn extends StatelessWidget {
   final List<String> terms;
   final DateTime date;
   final Color color;
+  final Color backgroundColor;
   final double fontSize;
 
   const _VerticalYijiColumn({
@@ -2779,12 +2852,14 @@ class _VerticalYijiColumn extends StatelessWidget {
     required this.terms,
     required this.date,
     required this.color,
+    required this.backgroundColor,
     required this.fontSize,
   });
 
   @override
   Widget build(BuildContext context) {
     final isEn = AlmanacLocaleFormat.isEn;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final displayTitle = !isEn
         ? title
         : (title == '宜'
@@ -2795,6 +2870,11 @@ class _VerticalYijiColumn extends StatelessWidget {
     final circleSize = (scaledTitleSize + 10.0) > 24.0
         ? (scaledTitleSize + 10.0)
         : 24.0;
+    final badgeBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.18 : 0.10),
+      backgroundColor,
+    );
+    final badgeInk = almanacReadableInk(badgeBg, color);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -2808,6 +2888,7 @@ class _VerticalYijiColumn extends StatelessWidget {
               : const EdgeInsets.all(2),
           alignment: Alignment.center,
           decoration: BoxDecoration(
+            color: badgeBg,
             shape: displayTitle.length > 1
                 ? BoxShape.rectangle
                 : BoxShape.circle,
@@ -2815,14 +2896,14 @@ class _VerticalYijiColumn extends StatelessWidget {
                 ? BorderRadius.circular(999)
                 : null,
             border: Border.all(
-              color: color.withValues(alpha: 0.62),
-              width: 0.7,
+              color: color.withValues(alpha: 0.45),
+              width: 0.5,
             ),
           ),
           child: Text(
             displayTitle,
             style: TextStyle(
-              color: color,
+              color: badgeInk,
               fontSize: 13,
               fontWeight: FontWeight.normal,
               height: 1.0,
@@ -2845,6 +2926,7 @@ class _VerticalYijiColumn extends StatelessWidget {
                       term: term,
                       date: date,
                       color: color,
+                      backgroundColor: backgroundColor,
                       fontSize: fontSize,
                     ),
                   ),
@@ -2861,12 +2943,14 @@ class _VerticalTerm extends StatelessWidget {
   final String term;
   final DateTime date;
   final Color color;
+  final Color backgroundColor;
   final double fontSize;
 
   const _VerticalTerm({
     required this.term,
     required this.date,
     required this.color,
+    required this.backgroundColor,
     required this.fontSize,
   });
 
@@ -2878,12 +2962,13 @@ class _VerticalTerm extends StatelessWidget {
     final displayText = isEn
         ? AlmanacLocaleFormat.formatActivityTerm(term)
         : _verticalAlmanacTerm(term);
+    final ink = almanacReadableInk(backgroundColor, color);
     final label = Text(
       displayText,
       textAlign: TextAlign.center,
       softWrap: true,
       style: TextStyle(
-        color: color.withValues(alpha: 0.94),
+        color: ink,
         fontSize: fontSize,
         height: isEn ? 1.25 : 1.18,
       ),
@@ -2908,9 +2993,13 @@ class _VerticalTerm extends StatelessWidget {
 class _DateHeroPanel extends StatelessWidget {
   final LunarAlmanacDetail? detail;
   final DateTime date;
-  final Color gold;
+  final Color cardBg;
 
-  const _DateHeroPanel({this.detail, required this.date, required this.gold});
+  const _DateHeroPanel({
+    this.detail,
+    required this.date,
+    required this.cardBg,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2938,6 +3027,11 @@ class _DateHeroPanel extends StatelessWidget {
         final lunarSize = _clampDouble(constraints.maxWidth * 0.13, 26, 36);
         final ganzhiSize = _clampDouble(constraints.maxWidth * 0.052, 13.5, 16);
         final isDark = Theme.of(context).brightness == Brightness.dark;
+        final mainInk = almanacReadableInk(cardBg, cs.onSurface);
+        final subInk = almanacReadableInk(
+          cardBg,
+          cs.onSurface.withValues(alpha: isDark ? 0.86 : 0.74),
+        );
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           child: Column(
@@ -2950,7 +3044,7 @@ class _DateHeroPanel extends StatelessWidget {
                 style: TextStyle(
                   fontSize: daySize,
                   height: 0.92,
-                  color: cs.onSurface,
+                  color: mainInk,
                   letterSpacing: 0,
                   fontWeight: FontWeight.w400,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -2964,7 +3058,7 @@ class _DateHeroPanel extends StatelessWidget {
                 style: TextStyle(
                   fontSize: lunarSize,
                   height: 1.1,
-                  color: cs.onSurface,
+                  color: mainInk,
                   letterSpacing: 0,
                   fontWeight: FontWeight.w400,
                 ),
@@ -2977,7 +3071,7 @@ class _DateHeroPanel extends StatelessWidget {
                 style: TextStyle(
                   fontSize: ganzhiSize,
                   height: 1.35,
-                  color: cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.78),
+                  color: subInk,
                   letterSpacing: 0,
                 ),
               ),
@@ -3062,11 +3156,30 @@ class _ClassicalInfoTable extends StatelessWidget {
   }
 }
 
+Color _classicalPaperSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  const gold = AlmanacPalette.paperGold;
+  final cardColor = isDark
+      ? Color.alphaBlend(
+          gold.withValues(alpha: 0.04),
+          theme.colorScheme.surface,
+        )
+      : Colors.white;
+  return Color.alphaBlend(
+    gold.withValues(alpha: isDark ? 0.024 : 0.014),
+    cardColor,
+  );
+}
+
 class _ClassicalInfoCell extends StatelessWidget {
   final String title;
   final String value;
 
-  const _ClassicalInfoCell({required this.title, required this.value});
+  const _ClassicalInfoCell({
+    required this.title,
+    required this.value,
+  });
 
   static String _formatClassicalClashEn(String clash) {
     final match = RegExp(r'^(.)日冲(.)（(.{2})）煞(.)$').firstMatch(clash.trim());
@@ -3146,6 +3259,17 @@ class _ClassicalInfoCell extends StatelessWidget {
     const valueSize = 12.4;
     final valueHeight = isPengZu ? 1.48 : 1.36;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final paperBg = _classicalPaperSurface(context);
+    final titleInk = almanacReadableInk(
+      paperBg,
+      isClash
+          ? AlmanacPalette.inauspiciousRed(isDark: isDark)
+          : AlmanacPalette.goldInk(isDark: isDark),
+    );
+    final bodyInk = almanacReadableInk(
+      paperBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.78),
+    );
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: 8,
@@ -3163,7 +3287,7 @@ class _ClassicalInfoCell extends StatelessWidget {
               fontSize: titleSize,
               height: 1.1,
               fontWeight: FontWeight.normal,
-              color: cs.onSurface,
+              color: titleInk,
             ),
           ),
           SizedBox(height: isPengZu ? 8 : 6),
@@ -3182,9 +3306,7 @@ class _ClassicalInfoCell extends StatelessWidget {
                       fontSize: valueSize,
                       height: valueHeight,
                       fontWeight: FontWeight.normal,
-                      color: cs.onSurface.withValues(
-                        alpha: isDark ? 0.88 : 0.78,
-                      ),
+                      color: bodyInk,
                     ),
                   ),
             ],
@@ -3198,27 +3320,26 @@ class _ClassicalInfoCell extends StatelessWidget {
 class _ClassicalHourRow extends StatelessWidget {
   final List<AlmanacHourFortune> fortunes;
   final Color lineColor;
-  final Color gold;
+  final Color cardBg;
   final int? originAccountGeneration;
 
   const _ClassicalHourRow({
     required this.fortunes,
     required this.lineColor,
-    required this.gold,
+    required this.cardBg,
     this.originAccountGeneration,
   });
 
   @override
   Widget build(BuildContext context) {
     if (fortunes.isEmpty) {
+      final cs = Theme.of(context).colorScheme;
       return Center(
         child: Text(
           AlmanacUiCopy.hourFortuneUnavailable,
           style: appSecondaryControlTextStyle(context).copyWith(
             fontSize: 12,
-            color: Theme.of(
-              context,
-            ).colorScheme.onSurface.withValues(alpha: 0.52),
+            color: almanacReadableInk(cardBg, cs.onSurfaceVariant),
           ),
         ),
       );
@@ -3243,7 +3364,7 @@ class _ClassicalHourRow extends StatelessWidget {
                       child: _ClassicalHourCell(
                         fortune: entry.value,
                         lineColor: lineColor,
-                        gold: gold,
+                        cardBg: cardBg,
                         showRightBorder: entry.key != 5,
                         originAccountGeneration: originAccountGeneration,
                       ),
@@ -3259,7 +3380,7 @@ class _ClassicalHourRow extends StatelessWidget {
                       child: _ClassicalHourCell(
                         fortune: entry.value,
                         lineColor: lineColor,
-                        gold: gold,
+                        cardBg: cardBg,
                         showRightBorder: entry.key != 5,
                         originAccountGeneration: originAccountGeneration,
                       ),
@@ -3279,7 +3400,7 @@ class _ClassicalHourRow extends StatelessWidget {
               child: _ClassicalHourCell(
                 fortune: fortune,
                 lineColor: lineColor,
-                gold: gold,
+                cardBg: cardBg,
                 showRightBorder: index != fortunes.length - 1,
                 originAccountGeneration: originAccountGeneration,
               ),
@@ -3294,14 +3415,14 @@ class _ClassicalHourRow extends StatelessWidget {
 class _ClassicalHourCell extends StatelessWidget {
   final AlmanacHourFortune fortune;
   final Color lineColor;
-  final Color gold;
+  final Color cardBg;
   final bool showRightBorder;
   final int? originAccountGeneration;
 
   const _ClassicalHourCell({
     required this.fortune,
     required this.lineColor,
-    required this.gold,
+    required this.cardBg,
     required this.showRightBorder,
     this.originAccountGeneration,
   });
@@ -3311,13 +3432,21 @@ class _ClassicalHourCell extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final goldText = AlmanacPalette.goldInk(isDark: isDark);
-    final luckColor = fortune.isAuspicious
-        ? goldText
-        : cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.78);
+    final sage = AlmanacPalette.auspiciousGreen(isDark: isDark);
+    final cinnabar = AlmanacPalette.inauspiciousRed(isDark: isDark);
     final cellFill = fortune.isAuspicious
-        ? gold.withValues(alpha: isDark ? 0.055 : 0.040)
+        ? sage.withValues(alpha: isDark ? 0.12 : 0.06)
         : Colors.transparent;
+    final effectiveBg = fortune.isAuspicious
+        ? Color.alphaBlend(cellFill, cardBg)
+        : cardBg;
+    final branchInk = almanacReadableInk(effectiveBg, cs.onSurface);
+    final luckInk = almanacReadableInk(
+      effectiveBg,
+      fortune.isAuspicious
+          ? sage
+          : Color.lerp(cinnabar, cs.onSurfaceVariant, 0.30)!,
+    );
     return InkWell(
       onTap: () => _showHourFortuneDialog(
         context,
@@ -3330,7 +3459,7 @@ class _ClassicalHourCell extends StatelessWidget {
           color: cellFill,
           border: Border(
             right: showRightBorder
-                ? BorderSide(color: lineColor, width: 0.55)
+                ? BorderSide(color: lineColor, width: 0.5)
                 : BorderSide.none,
           ),
         ),
@@ -3345,7 +3474,7 @@ class _ClassicalHourCell extends StatelessWidget {
                   fortune.branch,
                   maxLines: 1,
                   style: TextStyle(
-                    color: cs.onSurface.withValues(alpha: isDark ? 0.88 : 0.86),
+                    color: branchInk,
                     fontSize: branchSize,
                     height: 1.05,
                   ),
@@ -3355,7 +3484,7 @@ class _ClassicalHourCell extends StatelessWidget {
                   fortune.isAuspicious ? '吉' : '凶',
                   maxLines: 1,
                   style: TextStyle(
-                    color: luckColor,
+                    color: luckInk,
                     fontSize: luckSize,
                     height: 1.05,
                     fontWeight: FontWeight.normal,
@@ -3377,7 +3506,7 @@ class _ClassicalDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(height: 0.7, color: color);
+    return Container(height: 0.5, color: color);
   }
 }
 
@@ -3388,7 +3517,7 @@ class _ClassicalVerticalDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 0.7, color: color);
+    return Container(width: 0.5, color: color);
   }
 }
 
@@ -3409,10 +3538,65 @@ void _showHourFortuneDialog(
           final theme = Theme.of(context);
           final cs = theme.colorScheme;
           final isDark = theme.brightness == Brightness.dark;
-          const gold = AlmanacPalette.paperGold;
-          final lineColor = gold.withValues(
-            alpha: isDark ? 0.62 : 0.45,
+          final dialogBg = theme.dialogTheme.backgroundColor ?? cs.surface;
+          final lineColor = cs.outlineVariant.withValues(
+            alpha: isDark ? 0.28 : 0.36,
           );
+          final accent = fortune.isAuspicious
+              ? AlmanacPalette.auspiciousGreen(isDark: isDark)
+              : AlmanacPalette.inauspiciousRed(isDark: isDark);
+          final detailRows = <(String, String)>[
+            (AlmanacUiCopy.hourDetailTime(locale: locale), fortune.range),
+            (AlmanacUiCopy.hourDetailGanzhi(locale: locale), fortune.ganzhi),
+            (AlmanacUiCopy.hourDetailDeity(locale: locale), fortune.deity),
+            if (fortune.chongSha.isNotEmpty)
+              (
+                AlmanacUiCopy.hourChongShaLabel,
+                AlmanacLocaleFormat.formatHourChongSha(
+                  fortune.chongSha,
+                  locale,
+                ),
+              ),
+            if (fortune.naYin.isNotEmpty)
+              (
+                AlmanacUiCopy.hourNaYinLabel,
+                AlmanacLocaleFormat.formatNaYin(fortune.naYin, locale),
+              ),
+            if (fortune.caiPosition.isNotEmpty ||
+                fortune.xiPosition.isNotEmpty ||
+                fortune.fuPosition.isNotEmpty)
+              (
+                AlmanacUiCopy.hourPositionsLabel,
+                [
+                  if (fortune.caiPosition.isNotEmpty)
+                    '${AlmanacUiCopy.caiShenLabel}: ${AlmanacLocaleFormat.formatDirection(fortune.caiPosition, locale)}',
+                  if (fortune.xiPosition.isNotEmpty)
+                    '${AlmanacUiCopy.xiShenLabel}: ${AlmanacLocaleFormat.formatDirection(fortune.xiPosition, locale)}',
+                  if (fortune.fuPosition.isNotEmpty)
+                    '${AlmanacUiCopy.fuShenLabel}: ${AlmanacLocaleFormat.formatDirection(fortune.fuPosition, locale)}',
+                ].join(' · '),
+              ),
+            if (fortune.yi.isNotEmpty)
+              (
+                AlmanacUiCopy.hourYiLabel,
+                fortune.yi
+                    .take(6)
+                    .map(
+                      (t) => AlmanacLocaleFormat.formatActivityTerm(t, locale),
+                    )
+                    .join(locale == AppLocale.en ? ', ' : ' '),
+              ),
+            if (fortune.ji.isNotEmpty)
+              (
+                AlmanacUiCopy.hourJiLabel,
+                fortune.ji
+                    .take(6)
+                    .map(
+                      (t) => AlmanacLocaleFormat.formatActivityTerm(t, locale),
+                    )
+                    .join(locale == AppLocale.en ? ', ' : ' '),
+              ),
+          ];
           return Dialog(
             insetPadding: const EdgeInsets.symmetric(
               horizontal: 20,
@@ -3423,7 +3607,10 @@ void _showHourFortuneDialog(
                 appSurfaceStyleOf(context)?.cardRadius ??
                     DesignTokens.radiusCard,
               ),
-              side: BorderSide(color: lineColor, width: 0.5),
+              side: BorderSide(
+                color: accent.withValues(alpha: isDark ? 0.36 : 0.28),
+                width: 0.5,
+              ),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
@@ -3446,79 +3633,33 @@ void _showHourFortuneDialog(
                         color: cs.onSurface,
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    _HourDetailLine(
-                      label: AlmanacUiCopy.hourDetailTime(locale: locale),
-                      value: fortune.range,
-                    ),
-                    _HourDetailLine(
-                      label: AlmanacUiCopy.hourDetailGanzhi(locale: locale),
-                      value: fortune.ganzhi,
-                    ),
-                    _HourDetailLine(
-                      label: AlmanacUiCopy.hourDetailDeity(locale: locale),
-                      value: fortune.deity,
-                    ),
-                    if (fortune.chongSha.isNotEmpty)
-                      _HourDetailLine(
-                        label: AlmanacUiCopy.hourChongShaLabel,
-                        value: AlmanacLocaleFormat.formatHourChongSha(
-                          fortune.chongSha,
-                          locale,
+                    const SizedBox(height: 10),
+                    Divider(height: 1, thickness: 0.5, color: lineColor),
+                    const SizedBox(height: 4),
+                    for (var i = 0; i < detailRows.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          color: lineColor.withValues(alpha: 0.7),
                         ),
-                      ),
-                    if (fortune.naYin.isNotEmpty)
                       _HourDetailLine(
-                        label: AlmanacUiCopy.hourNaYinLabel,
-                        value: AlmanacLocaleFormat.formatNaYin(
-                          fortune.naYin,
-                          locale,
-                        ),
+                        label: detailRows[i].$1,
+                        value: detailRows[i].$2,
+                        dialogBg: dialogBg,
                       ),
-                    if (fortune.caiPosition.isNotEmpty ||
-                        fortune.xiPosition.isNotEmpty ||
-                        fortune.fuPosition.isNotEmpty)
-                      _HourDetailLine(
-                        label: AlmanacUiCopy.hourPositionsLabel,
-                        value: [
-                          if (fortune.caiPosition.isNotEmpty)
-                            '${AlmanacUiCopy.caiShenLabel}: ${AlmanacLocaleFormat.formatDirection(fortune.caiPosition, locale)}',
-                          if (fortune.xiPosition.isNotEmpty)
-                            '${AlmanacUiCopy.xiShenLabel}: ${AlmanacLocaleFormat.formatDirection(fortune.xiPosition, locale)}',
-                          if (fortune.fuPosition.isNotEmpty)
-                            '${AlmanacUiCopy.fuShenLabel}: ${AlmanacLocaleFormat.formatDirection(fortune.fuPosition, locale)}',
-                        ].join(' · '),
-                      ),
-                    if (fortune.yi.isNotEmpty)
-                      _HourDetailLine(
-                        label: AlmanacUiCopy.hourYiLabel,
-                        value: fortune.yi
-                            .take(6)
-                            .map(
-                              (t) => AlmanacLocaleFormat.formatActivityTerm(
-                                t,
-                                locale,
-                              ),
-                            )
-                            .join(locale == AppLocale.en ? ', ' : ' '),
-                      ),
-                    if (fortune.ji.isNotEmpty)
-                      _HourDetailLine(
-                        label: AlmanacUiCopy.hourJiLabel,
-                        value: fortune.ji
-                            .take(6)
-                            .map(
-                              (t) => AlmanacLocaleFormat.formatActivityTerm(
-                                t,
-                                locale,
-                              ),
-                            )
-                            .join(locale == AppLocale.en ? ', ' : ' '),
-                      ),
-                    const SizedBox(height: 12),
+                    ],
+                    const SizedBox(height: 10),
                     Align(
                       alignment: Alignment.center,
                       child: TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(88, 44),
+                          foregroundColor: almanacReadableInk(
+                            dialogBg,
+                            cs.primary,
+                          ),
+                        ),
                         onPressed: () {
                           if (!AccountLocalDataCleaner
                               .isCurrentAccountDataGeneration(originGen)) {
@@ -3546,16 +3687,29 @@ void _showHourFortuneDialog(
 class _HourDetailLine extends StatelessWidget {
   final String label;
   final String value;
+  final Color dialogBg;
 
-  const _HourDetailLine({required this.label, required this.value});
+  const _HourDetailLine({
+    required this.label,
+    required this.value,
+    required this.dialogBg,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final labelInk = almanacReadableInk(
+      dialogBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.72 : 0.65),
+    );
+    final valueInk = almanacReadableInk(
+      dialogBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.92 : 0.88),
+    );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: SizedBox(
         width: double.infinity,
         child: Wrap(
@@ -3566,10 +3720,7 @@ class _HourDetailLine extends StatelessWidget {
           children: [
             Text(
               label,
-              style: TextStyle(
-                fontSize: 13,
-                color: cs.onSurface.withValues(alpha: isDark ? 0.75 : 0.70),
-              ),
+              style: TextStyle(fontSize: 13, color: labelInk),
             ),
             Text(
               value,
@@ -3577,7 +3728,7 @@ class _HourDetailLine extends StatelessWidget {
                 fontSize: 14,
                 height: 1.35,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                color: cs.onSurface.withValues(alpha: isDark ? 0.90 : 0.86),
+                color: valueInk,
               ),
             ),
           ],
@@ -3589,40 +3740,24 @@ class _HourDetailLine extends StatelessWidget {
 
 Color _resolveAlmanacBadgeForeground(
   List<Color> candidateCardSurfaces,
-  Color accent, {
-  required bool isDark,
-}) {
+  Color accent,
+) {
   final badgeSurfaces = [
     for (final surface in candidateCardSurfaces)
       Color.alphaBlend(accent.withValues(alpha: 0.10), surface),
   ];
 
-  bool passesAll(Color candidate) {
-    for (final bg in badgeSurfaces) {
-      final composited = Color.alphaBlend(candidate, bg);
-      if (appContrastRatio(bg, composited) < 4.7) return false;
-    }
-    return true;
-  }
-
-  if (passesAll(accent)) return accent;
-
-  final target = isDark ? Colors.white : Colors.black;
-  for (final amount in const <double>[0.14, 0.26, 0.38, 0.50, 0.62, 0.74]) {
-    final candidate = Color.lerp(accent, target, amount) ?? accent;
-    if (passesAll(candidate)) return candidate;
-  }
-
   var worstBg = badgeSurfaces.first;
   var worstRatio = double.infinity;
   for (final bg in badgeSurfaces) {
-    final ratio = appContrastRatio(bg, Color.alphaBlend(accent, bg));
+    final resolved = almanacReadableInk(bg, accent);
+    final ratio = appContrastRatio(bg, Color.alphaBlend(resolved, bg));
     if (ratio < worstRatio) {
       worstRatio = ratio;
       worstBg = bg;
     }
   }
-  return appReadableForeground(worstBg, accent);
+  return almanacReadableInk(worstBg, accent);
 }
 
 class _AlmanacBadge extends StatelessWidget {
@@ -3641,12 +3776,12 @@ class _AlmanacBadge extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final baseAccent = !isDark && color.toARGB32() == 0xFF2E7D32
-        ? AlmanacPalette.auspiciousGreen(isDark: false)
-        : !isDark && color.toARGB32() == 0xFFD84315
-        ? const Color(0xFFBF360C)
-        : AlmanacPalette.adapt(color, isDark: isDark);
+    final baseAccent = AlmanacPalette.adapt(color, isDark: isDark);
     final surfaceStyle = appSurfaceStyleOf(context);
+    final cardFill = surfaceStyle?.cardFillColor;
+    final glassCardSurface = cardFill == null
+        ? null
+        : Color.alphaBlend(cardFill, theme.scaffoldBackgroundColor);
     final candidateSurfaces = surfaceColor != null
         ? <Color>[surfaceColor!]
         : <Color>[
@@ -3655,23 +3790,22 @@ class _AlmanacBadge extends StatelessWidget {
               cs.primary.withValues(alpha: isDark ? 0.045 : 0.025),
               cs.surface,
             ),
-            if (surfaceStyle?.cardFillColor != null)
-              Color.alphaBlend(
-                surfaceStyle!.cardFillColor!,
-                theme.scaffoldBackgroundColor,
-              ),
+            ?glassCardSurface,
           ];
     final fgColor = _resolveAlmanacBadgeForeground(
       candidateSurfaces,
       baseAccent,
-      isDark: isDark,
     );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.14), width: 0.45),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: ShapeDecoration(
+        color: baseAccent.withValues(alpha: isDark ? 0.14 : 0.09),
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: baseAccent.withValues(alpha: 0.22),
+            width: 0.5,
+          ),
+        ),
       ),
       child: Text(
         text,
@@ -3729,51 +3863,42 @@ class _MonthCalendar extends StatelessWidget {
     final cellRadius = compact ? 10.0 : 12.0;
     final cellMargin = compact ? 0.0 : 1.5;
     final highlightByDay = {for (final item in highlights) item.date.day: item};
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
+    final headerInk = almanacReadableInk(cardBg, cs.onSurface);
+    final mutedInk = almanacReadableInk(
+      cardBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.72 : 0.62),
+    );
+    final chevronInk = almanacReadableInk(cardBg, cs.primary);
+    final pillBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.12 : 0.055),
+      cardBg,
+    );
     return Column(
       children: [
         Container(
           padding: EdgeInsets.fromLTRB(
             compact ? 0 : 12,
-            8,
+            10,
             compact ? 0 : 12,
             10,
           ),
           decoration: BoxDecoration(
+            color: cardBg,
             borderRadius: BorderRadius.circular(
-              appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
-            ),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color.alphaBlend(
-                  cs.primary.withValues(alpha: isDark ? 0.10 : 0.045),
-                  cs.surface,
-                ),
-                Color.alphaBlend(
-                  AlmanacPalette.paperGold.withValues(
-                    alpha: isDark ? 0.08 : 0.035,
-                  ),
-                  cs.surface,
-                ),
-              ],
+              surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
             ),
             border: Border.all(
-              color: cs.outlineVariant.withValues(alpha: isDark ? 0.18 : 0.22),
-              width: 0.6,
+              color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+              width: 0.5,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.045),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
           ),
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(2, 0, 2, 2),
+                padding: EdgeInsets.fromLTRB(compact ? 4 : 0, 0, compact ? 4 : 0, 6),
                 child: Row(
                   children: [
                     _MonthNavButton(
@@ -3788,86 +3913,78 @@ class _MonthCalendar extends StatelessWidget {
                           label: AlmanacUiCopy.selectDateTooltip,
                           child: Tooltip(
                             message: AlmanacUiCopy.selectDateTooltip,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: onTitleTap,
-                              child: Material(
-                                color: Colors.transparent,
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: BorderRadius.circular(
+                                DesignTokens.radiusPill,
+                              ),
+                              child: InkWell(
                                 borderRadius: BorderRadius.circular(
-                                  DesignTokens.radiusSm,
+                                  DesignTokens.radiusPill,
                                 ),
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(
-                                    DesignTokens.radiusSm,
+                                onTap: onTitleTap,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 5,
                                   ),
-                                  onTap: onTitleTap,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(
-                                        DesignTokens.radiusSm,
-                                      ),
-                                      border: Border.all(
+                                  decoration: ShapeDecoration(
+                                    color: pillBg,
+                                    shape: StadiumBorder(
+                                      side: BorderSide(
                                         color: cs.outlineVariant.withValues(
-                                          alpha: 0.22,
+                                          alpha: isDark ? 0.24 : 0.28,
                                         ),
-                                        width: 0.45,
+                                        width: 0.5,
                                       ),
                                     ),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.calendar_today_outlined,
-                                          size: 14,
-                                          color: cs.onSurface.withValues(
-                                            alpha: 0.46,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          AlmanacUiCopy.monthHeader(date.month),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleLarge
-                                              ?.copyWith(
-                                                fontSize: 24,
-                                                fontWeight: FontWeight.normal,
-                                                letterSpacing: 0,
-                                                color: cs.onSurface,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        AlmanacUiCopy.monthHeader(date.month),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.copyWith(
+                                              fontSize: 18,
+                                              fontWeight: FontWeight.normal,
+                                              letterSpacing: 0,
+                                              color: almanacReadableInk(
+                                                pillBg,
+                                                cs.onSurface,
                                               ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              AlmanacUiCopy.yearHeader(
-                                                date.year,
-                                              ),
-                                              style:
-                                                  appSecondaryControlLabelStyle(
-                                                    context,
-                                                  ).copyWith(
-                                                    color: cs.onSurfaceVariant,
-                                                    fontFeatures: const [
-                                                      FontFeature.tabularFigures(),
-                                                    ],
+                                            ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            AlmanacUiCopy.yearHeader(date.year),
+                                            style:
+                                                appSecondaryControlLabelStyle(
+                                                  context,
+                                                ).copyWith(
+                                                  color: almanacReadableInk(
+                                                    pillBg,
+                                                    cs.onSurfaceVariant,
                                                   ),
-                                            ),
-                                            const SizedBox(width: 2),
-                                            Icon(
-                                              Icons.keyboard_arrow_down_rounded,
-                                              size: 16,
-                                              color: cs.primary,
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 15,
+                                            color: chevronInk,
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -3884,7 +4001,8 @@ class _MonthCalendar extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 4),
+              Divider(height: 1, thickness: 0.5, color: hairline),
+              const SizedBox(height: 6),
               Row(
                 children: AlmanacUiCopy.weekdayInitials
                     .map(
@@ -3892,8 +4010,9 @@ class _MonthCalendar extends StatelessWidget {
                         child: Center(
                           child: Text(
                             d,
-                            style: const TextStyle(
-                              fontSize: 11,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: mutedInk,
                               fontWeight: FontWeight.normal,
                             ),
                           ),
@@ -3949,40 +4068,68 @@ class _MonthCalendar extends StatelessWidget {
                       final isHoliday = dayData.isHoliday;
                       final isWorkMakeupDay = dayData.isWorkMakeupDay;
                       final selectedFill = Color.alphaBlend(
-                        cs.primary.withValues(alpha: isDark ? 0.20 : 0.12),
-                        cs.surface,
+                        cs.primary.withValues(alpha: isDark ? 0.22 : 0.14),
+                        cardBg,
                       );
                       final selectedText = cs.onSurface;
-                      final cellBg = isToday
+                      final cellBg = isSelected
+                          ? selectedFill
+                          : isToday
                           ? Color.alphaBlend(
                               cs.primary.withValues(
-                                alpha: isDark ? 0.10 : 0.06,
+                                alpha: isDark ? 0.12 : 0.07,
                               ),
-                              cs.surface,
+                              cardBg,
                             )
                           : hasHighlight
                           ? Color.alphaBlend(
                               cs.surfaceContainerHighest.withValues(
-                                alpha: isDark ? 0.12 : 0.22,
+                                alpha: isDark ? 0.16 : 0.24,
                               ),
-                              cs.surface,
+                              cardBg,
                             )
-                          : cs.surface;
-                      final restColor = appReadableForeground(
+                          : cardBg;
+                      final restColor = almanacReadableInk(
                         cellBg,
-                        Color.lerp(
-                          AlmanacPalette.restRed(isDark: isDark),
-                          cs.onSurface,
-                          isDark ? 0.12 : 0.28,
-                        )!,
+                        AlmanacPalette.restRed(isDark: isDark),
                       );
-                      final workColor = appReadableForeground(
+                      final workColor = almanacReadableInk(
                         cellBg,
-                        Color.lerp(
-                          AlmanacPalette.makeupIndigo(isDark: isDark),
-                          cs.onSurface,
-                          isDark ? 0.12 : 0.30,
-                        )!,
+                        AlmanacPalette.makeupIndigo(isDark: isDark),
+                      );
+                      final todayColor = almanacReadableInk(cellBg, cs.primary);
+                      final termColor = almanacReadableInk(
+                        cellBg,
+                        AlmanacPalette.cinnabar(isDark: isDark),
+                      );
+                      final tagBg = Color.alphaBlend(
+                        (isWorkMakeupDay ? workColor : restColor).withValues(
+                          alpha: 0.10,
+                        ),
+                        cellBg,
+                      );
+                      final tagInk = almanacReadableInk(
+                        tagBg,
+                        isWorkMakeupDay ? workColor : restColor,
+                      );
+                      final dayInk = isSelected
+                          ? selectedText
+                          : isWorkMakeupDay
+                          ? workColor
+                          : isHoliday || isWeekend
+                          ? restColor
+                          : (isToday ? todayColor : headerInk);
+                      final labelInk = isSelected
+                          ? selectedText
+                          : (dayData.term != null
+                                ? termColor
+                                : almanacReadableInk(
+                                    cellBg,
+                                    cs.onSurfaceVariant,
+                                  ));
+                      final counterInk = almanacReadableInk(
+                        cellBg,
+                        isSelected ? selectedText : cs.onSurfaceVariant,
                       );
 
                       return Expanded(
@@ -4006,15 +4153,19 @@ class _MonthCalendar extends StatelessWidget {
                               borderRadius: BorderRadius.circular(cellRadius),
                               border: Border.all(
                                 color: isSelected
-                                    ? cs.primary.withValues(alpha: 0.24)
+                                    ? cs.primary.withValues(
+                                        alpha: isDark ? 0.55 : 0.45,
+                                      )
                                     : isToday
-                                    ? cs.primary.withValues(alpha: 0.16)
+                                    ? cs.primary.withValues(
+                                        alpha: isDark ? 0.38 : 0.30,
+                                      )
                                     : hasHighlight
                                     ? cs.outlineVariant.withValues(
-                                        alpha: isDark ? 0.14 : 0.18,
+                                        alpha: isDark ? 0.20 : 0.24,
                                       )
                                     : Colors.transparent,
-                                width: isSelected ? 0.7 : 0.45,
+                                width: isSelected ? 0.6 : 0.5,
                               ),
                             ),
                             decoration: BoxDecoration(
@@ -4022,25 +4173,14 @@ class _MonthCalendar extends StatelessWidget {
                                   ? selectedFill
                                   : isToday
                                   ? cs.primary.withValues(
-                                      alpha: isDark ? 0.10 : 0.06,
+                                      alpha: isDark ? 0.12 : 0.07,
                                     )
                                   : hasHighlight
                                   ? cs.surfaceContainerHighest.withValues(
-                                      alpha: isDark ? 0.12 : 0.22,
+                                      alpha: isDark ? 0.16 : 0.24,
                                     )
                                   : Colors.transparent,
                               borderRadius: BorderRadius.circular(cellRadius),
-                              boxShadow: isSelected
-                                  ? [
-                                      BoxShadow(
-                                        color: cs.primary.withValues(
-                                          alpha: isDark ? 0.16 : 0.10,
-                                        ),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 3),
-                                      ),
-                                    ]
-                                  : null,
                             ),
                             child: Material(
                               type: MaterialType.transparency,
@@ -4068,18 +4208,7 @@ class _MonthCalendar extends StatelessWidget {
                                                 fontFeatures: const [
                                                   FontFeature.tabularFigures(),
                                                 ],
-                                                color: isSelected
-                                                    ? selectedText
-                                                    : isWorkMakeupDay
-                                                    ? workColor
-                                                    : isHoliday || isWeekend
-                                                    ? restColor
-                                                    : (isToday
-                                                          ? cs.primary
-                                                          : cs.onSurface
-                                                                .withValues(
-                                                                  alpha: 0.88,
-                                                                )),
+                                                color: dayInk,
                                               ),
                                             ),
                                             const SizedBox(height: 2),
@@ -4089,9 +4218,7 @@ class _MonthCalendar extends StatelessWidget {
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
                                                 fontSize: labelFontSize,
-                                                color: isSelected
-                                                    ? selectedText
-                                                    : cs.onSurfaceVariant,
+                                                color: labelInk,
                                               ),
                                             ),
                                             if (hasHighlight)
@@ -4104,11 +4231,12 @@ class _MonthCalendar extends StatelessWidget {
                                                 decoration: BoxDecoration(
                                                   color: isSelected
                                                       ? selectedText.withValues(
-                                                          alpha: 0.70,
+                                                          alpha: 0.72,
                                                         )
-                                                      : cs.primary.withValues(
-                                                          alpha: 0.58,
-                                                        ),
+                                                      : (dayData.term != null
+                                                            ? termColor
+                                                            : cs.primary)
+                                                        .withValues(alpha: 0.72),
                                                   shape: BoxShape.circle,
                                                 ),
                                               ),
@@ -4132,7 +4260,7 @@ class _MonthCalendar extends StatelessWidget {
                                                   (isWorkMakeupDay
                                                           ? workColor
                                                           : restColor)
-                                                      .withValues(alpha: 0.08),
+                                                      .withValues(alpha: 0.10),
                                               borderRadius:
                                                   BorderRadius.circular(
                                                     DesignTokens.radiusXs,
@@ -4144,7 +4272,7 @@ class _MonthCalendar extends StatelessWidget {
                                                         .makeupWorkdayTag
                                                   : AlmanacUiCopy.holidayTag,
                                               style: TextStyle(
-                                                color: cs.onSurface,
+                                                color: tagInk,
                                                 fontSize: 8,
                                                 letterSpacing: 0,
                                                 height: 1,
@@ -4161,7 +4289,7 @@ class _MonthCalendar extends StatelessWidget {
                                         child: Text(
                                           '+${highlight.labels.length - 1}',
                                           style: TextStyle(
-                                            color: cs.onSurfaceVariant,
+                                            color: counterInk,
                                             fontSize: 8,
                                             fontFeatures: const [
                                               FontFeature.tabularFigures(),
@@ -4201,7 +4329,14 @@ class _MonthNavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = almanacCardSurface(context);
+    final btnBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.22 : 0.35),
+      cardBg,
+    );
     return IconButton(
       tooltip: tooltip,
       onPressed: onPressed,
@@ -4209,13 +4344,13 @@ class _MonthNavButton extends StatelessWidget {
       style: IconButton.styleFrom(
         minimumSize: const Size(48, 48),
         tapTargetSize: MaterialTapTargetSize.padded,
-        foregroundColor: cs.onSurface.withValues(alpha: 0.62),
-        backgroundColor: cs.surface.withValues(
-          alpha: Theme.of(context).brightness == Brightness.dark ? 0.20 : 0.58,
+        foregroundColor: almanacReadableInk(btnBg, cs.onSurface),
+        backgroundColor: btnBg,
+        side: BorderSide(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.26),
+          width: 0.5,
         ),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-        ),
+        shape: const CircleBorder(),
       ),
     );
   }
@@ -4345,7 +4480,14 @@ void _showAlmanacTermDictionarySheet(
         valueListenable: I18n.localeListenable,
         builder: (context, locale, _) {
           final isEn = locale == AppLocale.en;
-          final cs = Theme.of(context).colorScheme;
+          final theme = Theme.of(context);
+          final cs = theme.colorScheme;
+          final isDark = theme.brightness == Brightness.dark;
+          final sheetBg = almanacCardSurface(context);
+          final pillBg = Color.alphaBlend(
+            cs.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+            sheetBg,
+          );
           final explanation = AlmanacToolsService.explainAlmanacTerm(
             rawTerm,
             english: isEn,
@@ -4372,29 +4514,40 @@ void _showAlmanacTermDictionarySheet(
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
+                        horizontal: 9,
+                        vertical: 3,
                       ),
-                      decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(999),
+                      decoration: ShapeDecoration(
+                        color: pillBg,
+                        shape: StadiumBorder(
+                          side: BorderSide(
+                            color: cs.primary.withValues(alpha: 0.22),
+                            width: 0.5,
+                          ),
+                        ),
                       ),
                       child: Text(
                         isEn ? 'Almanac Term' : cat,
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: cs.primary,
+                          color: almanacReadableInk(pillBg, cs.primary),
                         ),
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 10),
+                Divider(
+                  height: 1,
+                  thickness: 0.5,
+                  color: cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26),
+                ),
+                const SizedBox(height: 10),
                 Text(
                   isEn ? 'Plain Meaning' : AlmanacUiCopy.plainExplanationTitle,
                   style: TextStyle(
                     fontSize: 12,
-                    color: cs.onSurfaceVariant,
+                    color: almanacReadableInk(sheetBg, cs.onSurfaceVariant),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -4402,8 +4555,8 @@ void _showAlmanacTermDictionarySheet(
                   explanation.localizedExplanation(locale),
                   style: TextStyle(
                     fontSize: 14.5,
-                    height: 1.45,
-                    color: cs.onSurface,
+                    height: 1.5,
+                    color: almanacReadableInk(sheetBg, cs.onSurface),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -4412,15 +4565,24 @@ void _showAlmanacTermDictionarySheet(
                   children: [
                     TextButton.icon(
                       key: const ValueKey('term_sheet_find_auspicious_btn'),
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 44),
+                        foregroundColor: almanacReadableInk(
+                          sheetBg,
+                          cs.primary,
+                        ),
+                      ),
                       onPressed: () {
                         final navigator = Navigator.of(context);
                         Navigator.of(sheetContext).pop();
                         navigator.push(
                           MaterialPageRoute(
-                            builder: (_) => AlmanacToolsScreen(
-                              initialTab: 0,
-                              initialDate: date,
-                              initialActivity: rawTerm,
+                            builder: (_) => BrandRouteSurface(
+                              child: AlmanacToolsScreen(
+                                initialTab: 0,
+                                initialDate: date,
+                                initialActivity: rawTerm,
+                              ),
                             ),
                           ),
                         );
@@ -4492,6 +4654,8 @@ class _ExpandableYijiDictionaryCardState
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEn = AlmanacLocaleFormat.isEn;
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
     final suitableAll = _splitAlmanacTerms(widget.detail.suitable);
     final avoidAll = _splitAlmanacTerms(widget.detail.avoid);
     final hasOverflow =
@@ -4503,24 +4667,36 @@ class _ExpandableYijiDictionaryCardState
     final avoidShown = _expanded
         ? avoidAll
         : avoidAll.take(_collapsedCount).toList(growable: false);
+    final sage = AlmanacPalette.auspiciousGreen(isDark: isDark);
+    final cinnabar = AlmanacPalette.inauspiciousRed(isDark: isDark);
 
     return AppSurfaceCard(
       key: const ValueKey('almanac_yiji_dictionary_card'),
       padding: const EdgeInsets.all(14),
+      elevation: 0,
+      boxShadow: const [],
       borderRadius: BorderRadius.circular(
         appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
       ),
       border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
+        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
         width: 0.5,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (hasOverflow) ...[
-            Row(
-              children: [
-                const Spacer(),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  AlmanacUiCopy.tapTermForExplanationHint,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: almanacReadableInk(cardBg, cs.onSurfaceVariant),
+                  ),
+                ),
+              ),
+              if (hasOverflow)
                 InkWell(
                   key: const ValueKey('almanac_yiji_expand_toggle'),
                   borderRadius: BorderRadius.circular(999),
@@ -4528,7 +4704,7 @@ class _ExpandableYijiDictionaryCardState
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,
-                      vertical: 3,
+                      vertical: 4,
                     ),
                     child: Text(
                       _expanded
@@ -4536,23 +4712,40 @@ class _ExpandableYijiDictionaryCardState
                           : AlmanacUiCopy.expandAllTerms,
                       style: TextStyle(
                         fontSize: 12,
-                        color: cs.primary,
+                        color: almanacReadableInk(cardBg, cs.primary),
                         fontWeight: FontWeight.normal,
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-          ],
-          Text(
-            isEn
-                ? 'Suitable Activities (${suitableAll.length})'
-                : '今日宜 · 全项 (${suitableAll.length})',
-            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
+          Divider(height: 1, thickness: 0.5, color: hairline),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: sage, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isEn
+                      ? 'Suitable Activities (${suitableAll.length})'
+                      : '今日宜 · 全项 (${suitableAll.length})',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: almanacReadableInk(cardBg, sage),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -4561,6 +4754,7 @@ class _ExpandableYijiDictionaryCardState
                 _InteractiveTermChip(
                   rawTerm: term,
                   isAuspicious: true,
+                  cardBg: cardBg,
                   onTap: () => _showAlmanacTermDictionarySheet(
                     context,
                     term,
@@ -4570,13 +4764,34 @@ class _ExpandableYijiDictionaryCardState
             ],
           ),
           const SizedBox(height: 12),
-          Text(
-            isEn
-                ? 'Matters to Avoid (${avoidAll.length})'
-                : '今日忌 · 全项 (${avoidAll.length})',
-            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+          Divider(height: 1, thickness: 0.5, color: hairline),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: cinnabar,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  isEn
+                      ? 'Matters to Avoid (${avoidAll.length})'
+                      : '今日忌 · 全项 (${avoidAll.length})',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: almanacReadableInk(cardBg, cinnabar),
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 6,
             runSpacing: 6,
@@ -4585,6 +4800,7 @@ class _ExpandableYijiDictionaryCardState
                 _InteractiveTermChip(
                   rawTerm: term,
                   isAuspicious: false,
+                  cardBg: cardBg,
                   onTap: () => _showAlmanacTermDictionarySheet(
                     context,
                     term,
@@ -4602,11 +4818,13 @@ class _ExpandableYijiDictionaryCardState
 class _InteractiveTermChip extends StatelessWidget {
   final String rawTerm;
   final bool isAuspicious;
+  final Color cardBg;
   final VoidCallback onTap;
 
   const _InteractiveTermChip({
     required this.rawTerm,
     required this.isAuspicious,
+    required this.cardBg,
     required this.onTap,
   });
 
@@ -4614,8 +4832,13 @@ class _InteractiveTermChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final tint = isAuspicious
-        ? AlmanacPalette.goldInk(isDark: isDark)
+        ? AlmanacPalette.auspiciousGreen(isDark: isDark)
         : AlmanacPalette.inauspiciousRed(isDark: isDark);
+    final chipBg = Color.alphaBlend(
+      tint.withValues(alpha: isDark ? 0.14 : 0.08),
+      cardBg,
+    );
+    final fg = almanacReadableInk(chipBg, tint);
     final display = AlmanacLocaleFormat.isEn
         ? AlmanacLocaleFormat.formatActivityTerm(rawTerm)
         : rawTerm;
@@ -4623,17 +4846,21 @@ class _InteractiveTermChip extends StatelessWidget {
       borderRadius: BorderRadius.circular(999),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: tint.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: tint.withValues(alpha: 0.24), width: 0.45),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: ShapeDecoration(
+          color: chipBg,
+          shape: StadiumBorder(
+            side: BorderSide(
+              color: tint.withValues(alpha: isDark ? 0.30 : 0.22),
+              width: 0.5,
+            ),
+          ),
         ),
         child: Text(
           display,
           style: TextStyle(
             fontSize: 12,
-            color: tint,
+            color: fg,
             fontWeight: FontWeight.normal,
           ),
         ),
@@ -4651,6 +4878,8 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
     final huangColor = detail.isHuangDao
         ? AlmanacPalette.huangDaoInk(isDark: isDark)
         : cs.onSurfaceVariant;
@@ -4663,15 +4892,21 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
     ].where((e) => e.$2.trim().isNotEmpty).toList(growable: false);
     final jiShenList = AlmanacLocaleFormat.formatShenShaList(detail.jiShen);
     final xiongShaList = AlmanacLocaleFormat.formatShenShaList(detail.xiongSha);
+    final iconBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+      cardBg,
+    );
 
     return AppSurfaceCard(
       key: const ValueKey('almanac_deities_directions_card'),
       padding: const EdgeInsets.all(14),
+      elevation: 0,
+      boxShadow: const [],
       borderRadius: BorderRadius.circular(
         appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
       ),
       border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
+        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
         width: 0.5,
       ),
       child: Column(
@@ -4685,14 +4920,27 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.explore_outlined, size: 17, color: cs.primary),
-                  const SizedBox(width: 7),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.explore_outlined,
+                      size: 16,
+                      color: almanacReadableInk(iconBg, cs.primary),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Flexible(
                     child: Text(
                       AlmanacUiCopy.deitiesAndDirectionsTitle,
                       style: TextStyle(
                         fontSize: 14,
-                        color: cs.onSurface,
+                        color: almanacReadableInk(cardBg, cs.onSurface),
                         fontWeight: FontWeight.normal,
                       ),
                     ),
@@ -4704,82 +4952,176 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
                   text:
                       '${AlmanacUiCopy.tianShenLabel} ${AlmanacLocaleFormat.formatTianShen(detail.tianShen)} · ${detail.isHuangDao ? AlmanacUiCopy.huangDaoLabel : AlmanacUiCopy.heiDaoLabel}',
                   color: huangColor,
+                  surfaceColor: cardBg,
                 ),
               if (detail.zhiXing.isNotEmpty)
                 _AlmanacBadge(
                   text:
                       '${AlmanacUiCopy.zhiXingLabel}: ${AlmanacLocaleFormat.formatZhiXing(detail.zhiXing)}',
                   color: cs.primary,
+                  surfaceColor: cardBg,
                 ),
             ],
           ),
           if (directions.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 for (final item in directions)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.20),
-                        width: 0.45,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          item.$1,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: cs.onSurfaceVariant,
+                  Builder(
+                    builder: (context) {
+                      final dirBg = Color.alphaBlend(
+                        cs.primary.withValues(alpha: isDark ? 0.10 : 0.045),
+                        cardBg,
+                      );
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 7,
+                        ),
+                        decoration: BoxDecoration(
+                          color: dirBg,
+                          borderRadius: BorderRadius.circular(
+                            appSurfaceStyleOf(context)?.smallTileRadius ??
+                                DesignTokens.radiusSm,
+                          ),
+                          border: Border.all(
+                            color: hairline,
+                            width: 0.5,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          AlmanacLocaleFormat.formatDirection(item.$2),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: cs.primary,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              item.$1,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: almanacReadableInk(
+                                  dirBg,
+                                  cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              AlmanacLocaleFormat.formatDirection(item.$2),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: almanacReadableInk(dirBg, cs.primary),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      );
+                    },
                   ),
               ],
             ),
           ],
-          if (jiShenList.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              '${AlmanacUiCopy.jiShenLabel}: ${jiShenList.join(AlmanacLocaleFormat.isEn ? ', ' : ' ')}',
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                color: cs.onSurface.withValues(alpha: 0.86),
+          if (jiShenList.isNotEmpty || xiongShaList.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Divider(height: 1, thickness: 0.5, color: hairline),
+          ],
+          if (jiShenList.isNotEmpty)
+            _AlmanacTabularRow(
+              label: AlmanacUiCopy.jiShenLabel,
+              value: jiShenList.join(AlmanacLocaleFormat.isEn ? ', ' : ' '),
+              labelColor: almanacReadableInk(
+                cardBg,
+                AlmanacPalette.auspiciousGreen(isDark: isDark),
+              ),
+              valueColor: almanacReadableInk(
+                cardBg,
+                cs.onSurface.withValues(alpha: 0.88),
               ),
             ),
-          ],
-          if (xiongShaList.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              '${AlmanacUiCopy.xiongShaLabel}: ${xiongShaList.join(AlmanacLocaleFormat.isEn ? ', ' : ' ')}',
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                color: cs.onSurfaceVariant,
+          if (jiShenList.isNotEmpty && xiongShaList.isNotEmpty)
+            Divider(height: 1, thickness: 0.5, color: hairline),
+          if (xiongShaList.isNotEmpty)
+            _AlmanacTabularRow(
+              label: AlmanacUiCopy.xiongShaLabel,
+              value: xiongShaList.join(AlmanacLocaleFormat.isEn ? ', ' : ' '),
+              labelColor: almanacReadableInk(
+                cardBg,
+                AlmanacPalette.inauspiciousRed(isDark: isDark),
               ),
+              valueColor: almanacReadableInk(cardBg, cs.onSurfaceVariant),
             ),
-          ],
         ],
+      ),
+    );
+  }
+}
+
+class _AlmanacTabularRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color labelColor;
+  final Color valueColor;
+
+  const _AlmanacTabularRow({
+    required this.label,
+    required this.value,
+    required this.labelColor,
+    required this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final textScaler = MediaQuery.textScalerOf(context);
+          final stacked =
+              constraints.maxWidth < 280 || textScaler.scale(1.0) >= 1.6;
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: labelColor),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: valueColor,
+                  ),
+                ),
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 84,
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 12, color: labelColor),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.45,
+                    color: valueColor,
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -4806,17 +5148,29 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
     final shuJiu = AlmanacLocaleFormat.formatShuJiu(detail.shuJiu);
     final sanFu = AlmanacLocaleFormat.formatSanFu(detail.sanFu);
+    final iconBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+      cardBg,
+    );
+    final bannerBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.11 : 0.055),
+      cardBg,
+    );
 
     return AppSurfaceCard(
       key: const ValueKey('almanac_phenology_season_card'),
       padding: const EdgeInsets.all(14),
+      elevation: 0,
+      boxShadow: const [],
       borderRadius: BorderRadius.circular(
         appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
       ),
       border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
+        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
         width: 0.5,
       ),
       child: Column(
@@ -4830,14 +5184,27 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.spa_outlined, size: 17, color: cs.primary),
-                  const SizedBox(width: 7),
+                  Container(
+                    width: 28,
+                    height: 28,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: iconBg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      Icons.spa_outlined,
+                      size: 16,
+                      color: almanacReadableInk(iconBg, cs.primary),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   Flexible(
                     child: Text(
                       AlmanacUiCopy.phenologyAndSeasonTitle,
                       style: TextStyle(
                         fontSize: 14,
-                        color: cs.onSurface,
+                        color: almanacReadableInk(cardBg, cs.onSurface),
                         fontWeight: FontWeight.normal,
                       ),
                     ),
@@ -4847,14 +5214,16 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
               _AlmanacBadge(
                 text: AlmanacUiCopy.isoWeekBadge(detail.isoWeekNumber),
                 color: cs.primary,
+                surfaceColor: cardBg,
               ),
               _AlmanacBadge(
                 text: AlmanacUiCopy.dayOfYearBadge(detail.dayOfYear),
                 color: cs.secondary,
+                surfaceColor: cardBg,
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 6,
@@ -4864,48 +5233,56 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
                   text:
                       '${AlmanacUiCopy.xingZuoLabel}: ${AlmanacLocaleFormat.formatXingZuo(detail.xingZuo)}',
                   color: cs.primary,
+                  surfaceColor: cardBg,
                 ),
               if (detail.yueXiang.isNotEmpty)
                 _AlmanacBadge(
                   text:
                       '${AlmanacUiCopy.yueXiangLabel}: ${AlmanacLocaleFormat.formatYueXiang(detail.yueXiang)}',
                   color: AlmanacPalette.makeupIndigo(isDark: isDark),
+                  surfaceColor: cardBg,
                 ),
               if (detail.hou.isNotEmpty)
                 _AlmanacBadge(
                   text:
                       '${AlmanacUiCopy.houLabel}: ${AlmanacLocaleFormat.formatHou(detail.hou)}',
-                  color: AlmanacPalette.termGreen(isDark: isDark),
+                  color: AlmanacPalette.cinnabar(isDark: isDark),
+                  surfaceColor: cardBg,
                 ),
               if (detail.wuHou.isNotEmpty)
                 _AlmanacBadge(
                   text:
                       '${AlmanacUiCopy.wuHouLabel}: ${AlmanacLocaleFormat.formatWuHou(detail.wuHou)}',
                   color: AlmanacPalette.holidayTeal(isDark: isDark),
+                  surfaceColor: cardBg,
                 ),
               if (shuJiu != null && shuJiu.isNotEmpty)
                 _AlmanacBadge(
                   text: '${AlmanacUiCopy.shuJiuLabel}: $shuJiu',
                   color: AlmanacPalette.workdayBlue(isDark: isDark),
+                  surfaceColor: cardBg,
                 ),
               if (sanFu != null && sanFu.isNotEmpty)
                 _AlmanacBadge(
                   text: '${AlmanacUiCopy.sanFuLabel}: $sanFu',
                   color: AlmanacPalette.sanFuOrange(isDark: isDark),
+                  surfaceColor: cardBg,
                 ),
             ],
           ),
           if (detail.currentSolarTerm != null &&
               detail.currentSolarTermExactTime != null) ...[
             const SizedBox(height: 10),
+            Divider(height: 1, thickness: 0.5, color: hairline),
+            const SizedBox(height: 8),
             Text(
               '${AlmanacLocaleFormat.formatSolarTerm(detail.currentSolarTerm!) ?? detail.currentSolarTerm!} · ${_formatMoment(detail.currentSolarTermExactTime!)}',
               style: TextStyle(
                 fontSize: 12.5,
                 fontFeatures: const [FontFeature.tabularFigures()],
-                color: appReadableForeground(
-                  cs.surface,
-                  AlmanacPalette.termGreen(isDark: isDark),
+                color: almanacReadableInk(
+                  cardBg,
+                  AlmanacPalette.cinnabar(isDark: isDark),
                 ),
               ),
             ),
@@ -4914,10 +5291,17 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
             const SizedBox(height: 10),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+                color: bannerBg,
+                borderRadius: BorderRadius.circular(
+                  appSurfaceStyleOf(context)?.smallTileRadius ??
+                      DesignTokens.radiusSm,
+                ),
+                border: Border.all(
+                  color: cs.primary.withValues(alpha: isDark ? 0.24 : 0.18),
+                  width: 0.5,
+                ),
               ),
               child: Wrap(
                 alignment: WrapAlignment.spaceBetween,
@@ -4930,17 +5314,23 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontFeatures: const [FontFeature.tabularFigures()],
-                      color: cs.onSurface.withValues(alpha: 0.88),
+                      color: almanacReadableInk(bannerBg, cs.onSurface),
                     ),
                   ),
                   TextButton(
                     key: const ValueKey('almanac_open_solar_terms_tool_btn'),
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      foregroundColor: almanacReadableInk(bannerBg, cs.primary),
+                    ),
                     onPressed: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => AlmanacToolsScreen(
-                            initialTab: 3,
-                            initialDate: date,
+                          builder: (_) => BrandRouteSurface(
+                            child: AlmanacToolsScreen(
+                              initialTab: 3,
+                              initialDate: date,
+                            ),
                           ),
                         ),
                       );

@@ -937,6 +937,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                   isNotStarted: notStarted,
                   totalSeconds: st.totalSeconds,
                   completedSessions: st.completedSessions,
+                  sessionCountToday: provider.sessionCountToday,
                   taskName: st.taskName,
                   tag: st.tag,
                   whiteNoiseSound: st.whiteNoiseSound,
@@ -1311,7 +1312,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          '${slice.completedSessions} ${s.focusCompletedSuffix}',
+                          '${slice.sessionCountToday} ${s.focusCompletedSuffix}',
                           softWrap: true,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(
@@ -1454,7 +1455,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                             ringSize: ringSize,
                             tight: tight,
                             isCountUp: slice.isCountUp,
-                            completedSessions: slice.completedSessions,
+                            completedSessions: slice.sessionCountToday,
                             completedSuffix: s.focusCompletedSuffix,
                             timerLabel: s.focusTabTimer,
                             textColor: cs.onSurface,
@@ -7233,6 +7234,7 @@ class _TimerTabSlice {
   final bool isNotStarted;
   final int totalSeconds;
   final int completedSessions;
+  final int sessionCountToday;
   final String? taskName;
   final String? tag;
   final String whiteNoiseSound;
@@ -7251,6 +7253,7 @@ class _TimerTabSlice {
     required this.isNotStarted,
     required this.totalSeconds,
     required this.completedSessions,
+    required this.sessionCountToday,
     required this.taskName,
     required this.tag,
     required this.whiteNoiseSound,
@@ -7273,6 +7276,7 @@ class _TimerTabSlice {
           other.isNotStarted == isNotStarted &&
           other.totalSeconds == totalSeconds &&
           other.completedSessions == completedSessions &&
+          other.sessionCountToday == sessionCountToday &&
           other.taskName == taskName &&
           other.tag == tag &&
           other.whiteNoiseSound == whiteNoiseSound &&
@@ -7292,6 +7296,7 @@ class _TimerTabSlice {
     isNotStarted,
     totalSeconds,
     completedSessions,
+    sessionCountToday,
     taskName,
     tag,
     whiteNoiseSound,
@@ -7596,7 +7601,7 @@ class _TodayFocusStatsStrip extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -7612,7 +7617,7 @@ class _TodayFocusStatsStrip extends StatelessWidget {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Flexible(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -7622,7 +7627,7 @@ class _TodayFocusStatsStrip extends StatelessWidget {
                             '${stats.todayFocusMinutes}/${stats.dailyFocusGoalMinutes}${isEn ? 'm' : '分'}',
                             softWrap: true,
                             style: TextStyle(
-                              fontSize: compact ? 13.5 : 14.5,
+                              fontSize: compact ? 13 : 13.5,
                               fontWeight: FontWeight.normal,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -7642,7 +7647,7 @@ class _TodayFocusStatsStrip extends StatelessWidget {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 2),
+                    const SizedBox(width: 1),
                     Icon(Icons.chevron_right, size: 15, color: mutedInk),
                   ],
                 ),
@@ -7653,7 +7658,7 @@ class _TodayFocusStatsStrip extends StatelessWidget {
 
         return AppSurfaceCard(
           padding: EdgeInsets.symmetric(
-            horizontal: compact ? 10 : 12,
+            horizontal: compact ? 8 : 10,
             vertical: compact ? 6 : 8,
           ),
           elevation: 0,
@@ -7670,11 +7675,11 @@ class _TodayFocusStatsStrip extends StatelessWidget {
                 );
                 return Row(
                   children: [
-                    Expanded(child: Center(child: sessionCell)),
+                    Expanded(flex: 7, child: Center(child: sessionCell)),
                     Container(width: 0.5, height: 26, color: dividerColor),
-                    Expanded(child: Center(child: minutesCell)),
+                    Expanded(flex: 8, child: Center(child: minutesCell)),
                     Container(width: 0.5, height: 26, color: dividerColor),
-                    Expanded(child: Center(child: goalCell)),
+                    Expanded(flex: 10, child: Center(child: goalCell)),
                   ],
                 );
               }
@@ -7702,12 +7707,12 @@ class _TodayFocusStatsStrip extends StatelessWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             icon,
-            const SizedBox(width: 7),
+            const SizedBox(width: 5),
             Flexible(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -7717,7 +7722,7 @@ class _TodayFocusStatsStrip extends StatelessWidget {
                     value,
                     softWrap: true,
                     style: TextStyle(
-                      fontSize: compact ? 13.5 : 14.5,
+                      fontSize: compact ? 13 : 13.5,
                       fontWeight: FontWeight.normal,
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: valueColor,

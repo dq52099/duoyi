@@ -1257,6 +1257,12 @@ class _NoteActionFailure {
   final NoteEditorOrigin origin;
 }
 
+String _noteCardDisplayTitle(NoteItem note) {
+  final raw = note.title.trim();
+  final stripped = raw.replaceFirst(RegExp(r'^#{1,6}\s+'), '').trim();
+  return stripped.isNotEmpty ? stripped : raw;
+}
+
 class _NoteListCard extends StatelessWidget {
   final NoteItem note;
   final bool archived;
@@ -1317,7 +1323,7 @@ class _NoteListCard extends StatelessWidget {
             ],
             Expanded(
               child: Text(
-                note.title,
+                _noteCardDisplayTitle(note),
                 style: TextStyle(
                   fontSize: 16,
                   height: 1.35,

@@ -11,7 +11,7 @@ import '../services/holiday_calendar.dart';
 import '../widgets/app_date_format.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/brand_background.dart'
-    show BrandRouteSurface, LocaleStatePreservingRoute;
+    show BrandBackground, BrandRouteSurface, LocaleStatePreservingRoute;
 import '../widgets/surface_components.dart';
 import 'almanac_screen.dart';
 
@@ -78,29 +78,42 @@ class _AlmanacToolsScreenState extends State<AlmanacToolsScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final routeBackground = theme.brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final hasBrandSurface =
+        context.findAncestorWidgetOfExactType<BrandBackground>() != null ||
+        context.findAncestorWidgetOfExactType<BrandRouteSurface>() != null;
+    final tabSurface = isLiquidGlass && !isDark
+        ? const Color(0xFFE5EEF8)
+        : routeBackground;
+    final activeTabInk = almanacReadableInk(tabSurface, cs.onSurface);
+    final inactiveTabInk = almanacReadableInk(tabSurface, cs.onSurfaceVariant);
+    final indicatorInk = almanacReadableInk(tabSurface, cs.primary);
     final baseDate = _dateOnly(widget.initialDate ?? DateTime.now());
 
-    return Scaffold(
-      backgroundColor: routeBackground,
+    final scaffold = Scaffold(
+      backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
       appBar: AppBar(
         title: Text(AlmanacUiCopy.almanacToolsTitle),
         titleTextStyle: appSecondaryRouteTitleTextStyle(context),
         centerTitle: false,
         titleSpacing: 4,
         leadingWidth: 44,
-        backgroundColor: routeBackground.withValues(alpha: 0.96),
+        backgroundColor: isLiquidGlass
+            ? Colors.transparent
+            : routeBackground.withValues(alpha: 0.96),
         surfaceTintColor: Colors.transparent,
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          labelColor: cs.primary,
-          unselectedLabelColor: cs.onSurfaceVariant,
-          indicatorColor: cs.primary,
-          dividerColor: cs.outlineVariant.withValues(alpha: 0.20),
+          labelColor: activeTabInk,
+          unselectedLabelColor: inactiveTabInk,
+          indicatorColor: indicatorInk,
+          dividerColor: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+          dividerHeight: 0.5,
           labelStyle: const TextStyle(
             fontSize: 13.5,
             fontWeight: FontWeight.normal,
@@ -129,32 +142,37 @@ class _AlmanacToolsScreenState extends State<AlmanacToolsScreen>
           ],
         ),
       ),
-      body: ColoredBox(
-        color: routeBackground.withValues(alpha: 0.92),
-        child: TabBarView(
-          controller: _tabController,
-          children: [
-            _AuspiciousFinderTab(
-              initialDate: baseDate,
-              initialActivity: widget.initialActivity,
-              onOpenAlmanac: _openAlmanacDate,
-            ),
-            _HolidayScheduleTab(
-              initialDate: baseDate,
-              onOpenAlmanac: _openAlmanacDate,
-            ),
-            _DateToolsTab(
-              initialDate: baseDate,
-              initialSecondDate: widget.initialSecondDate,
-              onOpenAlmanac: _openAlmanacDate,
-            ),
-            _SolarTermsBaziTab(
-              initialDate: baseDate,
-              onOpenAlmanac: _openAlmanacDate,
-            ),
-          ],
-        ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _AuspiciousFinderTab(
+            initialDate: baseDate,
+            initialActivity: widget.initialActivity,
+            onOpenAlmanac: _openAlmanacDate,
+          ),
+          _HolidayScheduleTab(
+            initialDate: baseDate,
+            onOpenAlmanac: _openAlmanacDate,
+          ),
+          _DateToolsTab(
+            initialDate: baseDate,
+            initialSecondDate: widget.initialSecondDate,
+            onOpenAlmanac: _openAlmanacDate,
+          ),
+          _SolarTermsBaziTab(
+            initialDate: baseDate,
+            onOpenAlmanac: _openAlmanacDate,
+          ),
+        ],
       ),
+    );
+
+    if (!isLiquidGlass || hasBrandSurface) {
+      return scaffold;
+    }
+    return Material(
+      color: routeBackground,
+      child: BrandBackground(child: scaffold),
     );
   }
 
@@ -223,6 +241,22 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28);
+    final selectedBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.14),
+      cardBg,
+    );
+    final unselectedBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.18 : 0.26),
+      cardBg,
+    );
+    final selectedInk = almanacReadableInk(selectedBg, cs.onSurface);
+    final unselectedInk = almanacReadableInk(unselectedBg, cs.onSurface);
+    final primaryInk = almanacReadableInk(unselectedBg, cs.primary);
+    final cardPrimaryInk = almanacReadableInk(cardBg, cs.primary);
+    final mutedCardInk = almanacReadableInk(cardBg, cs.onSurfaceVariant);
+    final sage = AlmanacPalette.auspiciousGreen(isDark: isDark);
     final query = _queryController.text.trim();
     final matches = query.isEmpty
         ? const <AuspiciousDayMatch>[]
@@ -240,7 +274,7 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
           14,
           12,
           14,
-          24 + MediaQuery.paddingOf(context).bottom,
+          36 + MediaQuery.paddingOf(context).bottom,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -250,11 +284,10 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
               children: [
                 AppSurfaceCard(
                   padding: const EdgeInsets.all(14),
+                  elevation: 0,
+                  boxShadow: const [],
                   borderRadius: BorderRadius.circular(cardRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.18),
-                    width: 0.45,
-                  ),
+                  border: Border.all(color: hairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -262,7 +295,7 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                         AlmanacUiCopy.selectActivityLabel,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: cs.onSurface,
+                          color: almanacReadableInk(cardBg, cs.onSurface),
                           fontWeight: FontWeight.normal,
                         ),
                       ),
@@ -278,6 +311,10 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                           suffixIcon: query.isEmpty
                               ? null
                               : IconButton(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                  ),
                                   onPressed: () {
                                     _queryController.clear();
                                     setState(() {});
@@ -293,35 +330,52 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                         children: [
                           for (final preset
                               in AlmanacToolsService.presetActivities)
-                            ChoiceChip(
-                              key: ValueKey(
-                                'auspicious_preset_${preset.key}',
-                              ),
-                              label: Text(
-                                preset.localizedLabel(),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.normal,
-                                ),
-                              ),
-                              selected:
-                                  query == preset.key ||
-                                  query == preset.labelZh ||
-                                  query.toLowerCase() ==
-                                      preset.labelEn.toLowerCase(),
-                              selectedColor: cs.primary.withValues(alpha: 0.14),
-                              side: BorderSide(
-                                color: cs.outlineVariant.withValues(alpha: 0.32),
-                                width: 0.45,
-                              ),
-                              onSelected: (_) {
-                                _queryController.text = preset.key;
-                                setState(() {});
+                            Builder(
+                              builder: (context) {
+                                final isSelected =
+                                    query == preset.key ||
+                                    query == preset.labelZh ||
+                                    query.toLowerCase() ==
+                                        preset.labelEn.toLowerCase();
+                                return ChoiceChip(
+                                  key: ValueKey(
+                                    'auspicious_preset_${preset.key}',
+                                  ),
+                                  shape: const StadiumBorder(),
+                                  showCheckmark: false,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  label: Text(
+                                    preset.localizedLabel(),
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: isSelected
+                                          ? selectedInk
+                                          : unselectedInk,
+                                      fontWeight: FontWeight.normal,
+                                    ),
+                                  ),
+                                  selected: isSelected,
+                                  backgroundColor: unselectedBg,
+                                  selectedColor: selectedBg,
+                                  side: BorderSide(
+                                    color: isSelected
+                                        ? cs.primary.withValues(alpha: 0.40)
+                                        : hairline,
+                                    width: 0.5,
+                                  ),
+                                  onSelected: (_) {
+                                    _queryController.text = preset.key;
+                                    setState(() {});
+                                  },
+                                );
                               },
                             ),
                         ],
                       ),
                       const SizedBox(height: 12),
+                      Divider(height: 1, thickness: 0.5, color: hairline),
+                      const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -329,39 +383,56 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                         children: [
                           ActionChip(
                             key: const ValueKey('auspicious_start_date_chip'),
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            backgroundColor: unselectedBg,
                             avatar: Icon(
                               Icons.calendar_today_outlined,
                               size: 15,
-                              color: cs.primary,
+                              color: primaryInk,
                             ),
                             label: Text(
                               '${AlmanacUiCopy.startDateLabel}: ${AppDateFormat.date(context, _startDate)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
+                                color: unselectedInk,
                                 fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.32),
-                              width: 0.45,
-                            ),
+                            side: BorderSide(color: hairline, width: 0.5),
                             onPressed: _pickStartDate,
                           ),
                           for (final days in _rangeOptions)
                             ChoiceChip(
                               key: ValueKey('auspicious_range_$days'),
+                              shape: const StadiumBorder(),
+                              showCheckmark: false,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
                               label: Text(
                                 AlmanacUiCopy.rangeDaysOption(days),
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
+                                  color: _rangeDays == days
+                                      ? selectedInk
+                                      : unselectedInk,
                                   fontWeight: FontWeight.normal,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
                                 ),
                               ),
                               selected: _rangeDays == days,
-                              selectedColor: cs.primary.withValues(alpha: 0.14),
+                              backgroundColor: unselectedBg,
+                              selectedColor: selectedBg,
                               side: BorderSide(
-                                color: cs.outlineVariant.withValues(alpha: 0.32),
-                                width: 0.45,
+                                color: _rangeDays == days
+                                    ? cs.primary.withValues(alpha: 0.40)
+                                    : hairline,
+                                width: 0.5,
                               ),
                               onSelected: (_) =>
                                   setState(() => _rangeDays = days),
@@ -376,18 +447,30 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                         children: [
                           FilterChip(
                             key: const ValueKey('auspicious_weekends_filter'),
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
                             selected: _weekendsOrHolidaysOnly,
+                            checkmarkColor: almanacReadableInk(
+                              selectedBg,
+                              cs.primary,
+                            ),
                             label: Text(
                               AlmanacUiCopy.weekendsOrHolidaysOnlyLabel,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
+                                color: _weekendsOrHolidaysOnly
+                                    ? selectedInk
+                                    : unselectedInk,
                                 fontWeight: FontWeight.normal,
                               ),
                             ),
-                            selectedColor: cs.primary.withValues(alpha: 0.14),
+                            backgroundColor: unselectedBg,
+                            selectedColor: selectedBg,
                             side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.32),
-                              width: 0.45,
+                              color: _weekendsOrHolidaysOnly
+                                  ? cs.primary.withValues(alpha: 0.40)
+                                  : hairline,
+                              width: 0.5,
                             ),
                             onSelected: (v) =>
                                 setState(() => _weekendsOrHolidaysOnly = v),
@@ -451,20 +534,20 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                             child: Container(
                               constraints: const BoxConstraints(minHeight: 44),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
+                                horizontal: 12,
                                 vertical: 8,
                               ),
-                              decoration: BoxDecoration(
+                              decoration: ShapeDecoration(
                                 color: _avoidZodiac != null
-                                    ? cs.primary.withValues(alpha: 0.12)
-                                    : cs.surface,
-                                borderRadius: BorderRadius.circular(
-                                  appSurfaceStyleOf(context)?.smallTileRadius ??
-                                      DesignTokens.radiusSm,
-                                ),
-                                border: Border.all(
-                                  color: cs.outlineVariant.withValues(alpha: 0.35),
-                                  width: 0.45,
+                                    ? selectedBg
+                                    : unselectedBg,
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: _avoidZodiac != null
+                                        ? cs.primary.withValues(alpha: 0.40)
+                                        : hairline,
+                                    width: 0.5,
+                                  ),
                                 ),
                               ),
                               child: Row(
@@ -473,25 +556,39 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                   Icon(
                                     Icons.pets_outlined,
                                     size: 14,
-                                    color: cs.primary,
+                                    color: _avoidZodiac != null
+                                        ? almanacReadableInk(
+                                            selectedBg,
+                                            cs.primary,
+                                          )
+                                        : primaryInk,
                                   ),
                                   const SizedBox(width: 5),
-                                  Text(
-                                    _avoidZodiac == null
-                                        ? '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacUiCopy.noZodiacFilterLabel}'
-                                        : '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacLocaleFormat.formatZodiac(_avoidZodiac!)}',
-                                    style: appSecondaryControlTextStyle(
-                                      context,
-                                    ).copyWith(
-                                      color: cs.onSurface,
-                                      fontWeight: FontWeight.normal,
+                                  Flexible(
+                                    child: Text(
+                                      _avoidZodiac == null
+                                          ? '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacUiCopy.noZodiacFilterLabel}'
+                                          : '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacLocaleFormat.formatZodiac(_avoidZodiac!)}',
+                                      style: appSecondaryControlTextStyle(
+                                        context,
+                                      ).copyWith(
+                                        color: _avoidZodiac != null
+                                            ? selectedInk
+                                            : unselectedInk,
+                                        fontWeight: FontWeight.normal,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 2),
                                   Icon(
                                     Icons.keyboard_arrow_down_rounded,
                                     size: 16,
-                                    color: cs.onSurfaceVariant,
+                                    color: _avoidZodiac != null
+                                        ? selectedInk
+                                        : almanacReadableInk(
+                                            unselectedBg,
+                                            cs.onSurfaceVariant,
+                                          ),
                                   ),
                                 ],
                               ),
@@ -510,8 +607,12 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                     key: const ValueKey('auspicious_matches_summary'),
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: cs.onSurfaceVariant,
+                      color: almanacReadableInk(
+                        Theme.of(context).scaffoldBackgroundColor,
+                        cs.onSurfaceVariant,
+                      ),
                       fontWeight: FontWeight.normal,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -519,11 +620,10 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                 if (matches.isEmpty)
                   AppSurfaceCard(
                     padding: const EdgeInsets.all(24),
+                    elevation: 0,
+                    boxShadow: const [],
                     borderRadius: BorderRadius.circular(cardRadius),
-                    border: Border.all(
-                      color: cs.outlineVariant.withValues(alpha: 0.16),
-                      width: 0.45,
-                    ),
+                    border: Border.all(color: hairline, width: 0.5),
                     child: Text(
                       AlmanacLocaleFormat.isEn
                           ? 'No matching dates'
@@ -531,7 +631,7 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13.5,
-                        color: cs.onSurfaceVariant,
+                        color: mutedCardInk,
                       ),
                     ),
                   )
@@ -540,12 +640,11 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: AppSurfaceCard(
-                        padding: const EdgeInsets.all(13),
+                        padding: const EdgeInsets.all(14),
+                        elevation: 0,
+                        boxShadow: const [],
                         borderRadius: BorderRadius.circular(cardRadius),
-                        border: Border.all(
-                          color: cs.outlineVariant.withValues(alpha: 0.18),
-                          width: 0.45,
-                        ),
+                        border: Border.all(color: hairline, width: 0.5),
                         onTap: () => widget.onOpenAlmanac(match.date),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -556,7 +655,7 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                 Expanded(
                                   child: Wrap(
                                     spacing: 6,
-                                    runSpacing: 4,
+                                    runSpacing: 5,
                                     crossAxisAlignment:
                                         WrapCrossAlignment.center,
                                     children: [
@@ -568,7 +667,10 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                         ),
                                         style: TextStyle(
                                           fontSize: 14.5,
-                                          color: cs.onSurface,
+                                          color: almanacReadableInk(
+                                            cardBg,
+                                            cs.onSurface,
+                                          ),
                                           fontWeight: FontWeight.normal,
                                           fontFeatures: const [
                                             FontFeature.tabularFigures(),
@@ -612,28 +714,72 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                     ],
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Icon(
                                   Icons.chevron_right_rounded,
                                   size: 19,
-                                  color: cs.onSurfaceVariant,
+                                  color: cardPrimaryInk,
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 6),
+                            const SizedBox(height: 8),
+                            Divider(height: 1, thickness: 0.5, color: hairline),
+                            const SizedBox(height: 8),
                             Text(
                               '${AlmanacLocaleFormat.formatGanzhiLine(match.detail)} · ${AlmanacLocaleFormat.formatClash(match.detail)}',
                               style: TextStyle(
                                 fontSize: 12,
-                                color: cs.onSurfaceVariant,
+                                color: mutedCardInk,
                               ),
                             ),
                             const SizedBox(height: 6),
-                            Text(
-                              '${AlmanacUiCopy.auspiciousLabel}: ${AlmanacLocaleFormat.formatActivitiesPreview(match.detail.suitable, maxTerms: 6)}',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: cs.onSurface.withValues(alpha: 0.85),
-                              ),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: ShapeDecoration(
+                                    color: sage.withValues(
+                                      alpha: isDark ? 0.16 : 0.10,
+                                    ),
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: Text(
+                                    AlmanacUiCopy.auspiciousLabel,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: almanacReadableInk(
+                                        Color.alphaBlend(
+                                          sage.withValues(
+                                            alpha: isDark ? 0.16 : 0.10,
+                                          ),
+                                          cardBg,
+                                        ),
+                                        sage,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    AlmanacLocaleFormat.formatActivitiesPreview(
+                                      match.detail.suitable,
+                                      maxTerms: 6,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: almanacReadableInk(
+                                        cardBg,
+                                        cs.onSurface.withValues(alpha: 0.86),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -686,8 +832,25 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
+    final tileRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28);
     final holidayColor = AlmanacPalette.holidayTeal(isDark: isDark);
     final makeupColor = AlmanacPalette.makeupIndigo(isDark: isDark);
+    final selectedBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.14),
+      cardBg,
+    );
+    final unselectedBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.18 : 0.26),
+      cardBg,
+    );
+    final selectedInk = almanacReadableInk(selectedBg, cs.onSurface);
+    final unselectedInk = almanacReadableInk(unselectedBg, cs.onSurface);
+    final heroBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.12 : 0.06),
+      cardBg,
+    );
     final years = HolidayCalendar.supportedYears;
     final now = _dateOnly(DateTime.now());
     final nextHoliday = HolidayCalendar.nextHoliday(now);
@@ -699,7 +862,7 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
           14,
           12,
           14,
-          24 + MediaQuery.paddingOf(context).bottom,
+          36 + MediaQuery.paddingOf(context).bottom,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -713,13 +876,12 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                     child: AppSurfaceCard(
                       key: const ValueKey('holiday_next_countdown_hero'),
                       padding: const EdgeInsets.all(15),
+                      elevation: 0,
+                      boxShadow: const [],
                       borderRadius: BorderRadius.circular(cardRadius),
-                      color: Color.alphaBlend(
-                        cs.primary.withValues(alpha: 0.08),
-                        cs.surface,
-                      ),
+                      color: heroBg,
                       border: Border.all(
-                        color: cs.primary.withValues(alpha: 0.25),
+                        color: cs.primary.withValues(alpha: isDark ? 0.30 : 0.22),
                         width: 0.5,
                       ),
                       onTap: () => widget.onOpenAlmanac(nextHoliday.startDate),
@@ -731,7 +893,7 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                               Icon(
                                 Icons.celebration_outlined,
                                 size: 18,
-                                color: cs.primary,
+                                color: almanacReadableInk(heroBg, cs.primary),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -742,11 +904,15 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                   ),
                                   style: TextStyle(
                                     fontSize: 15,
-                                    color: cs.onSurface,
+                                    color: almanacReadableInk(
+                                      heroBg,
+                                      cs.onSurface,
+                                    ),
                                     fontWeight: FontWeight.normal,
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               _ToolPill(
                                 text: AlmanacUiCopy.holidayDaysBadge(
                                   nextHoliday.totalDays,
@@ -760,7 +926,10 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                             '${I18nDateFormat.date(nextHoliday.startDate)} – ${I18nDateFormat.date(nextHoliday.endDate)}',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: cs.onSurfaceVariant,
+                              color: almanacReadableInk(
+                                heroBg,
+                                cs.onSurfaceVariant,
+                              ),
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -773,7 +942,7 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                 '${AlmanacUiCopy.bridgeLeaveTipLabel}: ${nextHoliday.localizedBridgeLeaveTip()}',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: cs.primary,
+                                  color: almanacReadableInk(heroBg, cs.primary),
                                 ),
                               ),
                             ),
@@ -788,18 +957,28 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                     for (final y in years)
                       ChoiceChip(
                         key: ValueKey('holiday_year_chip_$y'),
+                        shape: const StadiumBorder(),
+                        showCheckmark: false,
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
                         label: Text(
                           AlmanacUiCopy.yearHeader(y),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
+                            color: _selectedYear == y
+                                ? selectedInk
+                                : unselectedInk,
                             fontWeight: FontWeight.normal,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         selected: _selectedYear == y,
-                        selectedColor: cs.primary.withValues(alpha: 0.14),
+                        backgroundColor: unselectedBg,
+                        selectedColor: selectedBg,
                         side: BorderSide(
-                          color: cs.outlineVariant.withValues(alpha: 0.32),
-                          width: 0.45,
+                          color: _selectedYear == y
+                              ? cs.primary.withValues(alpha: 0.40)
+                              : hairline,
+                          width: 0.5,
                         ),
                         onSelected: (_) => setState(() => _selectedYear = y),
                       ),
@@ -812,11 +991,10 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                     child: AppSurfaceCard(
                       key: ValueKey('holiday_card_${item.id}'),
                       padding: const EdgeInsets.all(14),
+                      elevation: 0,
+                      boxShadow: const [],
                       borderRadius: BorderRadius.circular(cardRadius),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.18),
-                        width: 0.45,
-                      ),
+                      border: Border.all(color: hairline, width: 0.5),
                       onTap: () => widget.onOpenAlmanac(item.startDate),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -828,11 +1006,15 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                   item.localizedName(),
                                   style: TextStyle(
                                     fontSize: 15,
-                                    color: cs.onSurface,
+                                    color: almanacReadableInk(
+                                      cardBg,
+                                      cs.onSurface,
+                                    ),
                                     fontWeight: FontWeight.normal,
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               _ToolPill(
                                 text: AlmanacUiCopy.holidayDaysBadge(
                                   item.totalDays,
@@ -841,17 +1023,22 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 5),
                           Text(
                             '${I18nDateFormat.date(item.startDate)} – ${I18nDateFormat.date(item.endDate)}',
                             style: TextStyle(
                               fontSize: 12.5,
-                              color: cs.onSurfaceVariant,
+                              color: almanacReadableInk(
+                                cardBg,
+                                cs.onSurfaceVariant,
+                              ),
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
                             ),
                           ),
+                          const SizedBox(height: 10),
+                          Divider(height: 1, thickness: 0.5, color: hairline),
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 6,
@@ -862,7 +1049,10 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                 '${AlmanacUiCopy.makeupWorkdaysLabel}:',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: cs.onSurfaceVariant,
+                                  color: almanacReadableInk(
+                                    cardBg,
+                                    cs.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                               if (item.makeupDates.isEmpty)
@@ -873,13 +1063,27 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                               else
                                 for (final m in item.makeupDates)
                                   ActionChip(
+                                    shape: const StadiumBorder(),
                                     visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.padded,
+                                    backgroundColor: Color.alphaBlend(
+                                      makeupColor.withValues(
+                                        alpha: isDark ? 0.14 : 0.08,
+                                      ),
+                                      cardBg,
+                                    ),
                                     label: Text(
                                       I18nDateFormat.monthDay(m),
                                       style: TextStyle(
                                         fontSize: 11.5,
-                                        color: appReadableForeground(
-                                          cs.surface,
+                                        color: almanacReadableInk(
+                                          Color.alphaBlend(
+                                            makeupColor.withValues(
+                                              alpha: isDark ? 0.14 : 0.08,
+                                            ),
+                                            cardBg,
+                                          ),
                                           makeupColor,
                                         ),
                                         fontWeight: FontWeight.normal,
@@ -890,9 +1094,9 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                     ),
                                     side: BorderSide(
                                       color: makeupColor.withValues(
-                                        alpha: 0.28,
+                                        alpha: 0.26,
                                       ),
-                                      width: 0.45,
+                                      width: 0.5,
                                     ),
                                     onPressed: () => widget.onOpenAlmanac(m),
                                   ),
@@ -907,9 +1111,13 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                 vertical: 8,
                               ),
                               decoration: BoxDecoration(
-                                color: cs.primary.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(
-                                  DesignTokens.radiusSm,
+                                color: cs.primary.withValues(
+                                  alpha: isDark ? 0.10 : 0.055,
+                                ),
+                                borderRadius: BorderRadius.circular(tileRadius),
+                                border: Border.all(
+                                  color: cs.primary.withValues(alpha: 0.16),
+                                  width: 0.5,
                                 ),
                               ),
                               child: Row(
@@ -918,7 +1126,15 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                   Icon(
                                     Icons.lightbulb_outline_rounded,
                                     size: 15,
-                                    color: cs.primary,
+                                    color: almanacReadableInk(
+                                      Color.alphaBlend(
+                                        cs.primary.withValues(
+                                          alpha: isDark ? 0.10 : 0.055,
+                                        ),
+                                        cardBg,
+                                      ),
+                                      cs.primary,
+                                    ),
                                   ),
                                   const SizedBox(width: 6),
                                   Expanded(
@@ -926,7 +1142,15 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                                       '${AlmanacUiCopy.bridgeLeaveTipLabel}: ${item.localizedBridgeLeaveTip()}',
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: cs.onSurface.withValues(alpha: 0.85),
+                                        color: almanacReadableInk(
+                                          Color.alphaBlend(
+                                            cs.primary.withValues(
+                                              alpha: isDark ? 0.10 : 0.055,
+                                            ),
+                                            cardBg,
+                                          ),
+                                          cs.onSurface.withValues(alpha: 0.86),
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1029,6 +1253,23 @@ class _DateToolsTabState extends State<_DateToolsTab> {
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
     final tileRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28);
+    final selectedBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.14),
+      cardBg,
+    );
+    final unselectedBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.18 : 0.26),
+      cardBg,
+    );
+    final selectedInk = almanacReadableInk(selectedBg, cs.onSurface);
+    final unselectedInk = almanacReadableInk(unselectedBg, cs.onSurface);
+    final primaryIconInk = almanacReadableInk(unselectedBg, cs.primary);
+    final resultBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.11 : 0.055),
+      cardBg,
+    );
     final holidayColor = AlmanacPalette.holidayTeal(isDark: isDark);
     final makeupColor = AlmanacPalette.makeupIndigo(isDark: isDark);
     final interval = AlmanacToolsService.calculateDateInterval(
@@ -1071,7 +1312,7 @@ class _DateToolsTabState extends State<_DateToolsTab> {
           14,
           12,
           14,
-          24 + MediaQuery.paddingOf(context).bottom,
+          36 + MediaQuery.paddingOf(context).bottom,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -1083,11 +1324,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                 AppSurfaceCard(
                   key: const ValueKey('date_interval_card'),
                   padding: const EdgeInsets.all(14),
+                  elevation: 0,
+                  boxShadow: const [],
                   borderRadius: BorderRadius.circular(cardRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.18),
-                    width: 0.45,
-                  ),
+                  border: Border.all(color: hairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1095,7 +1335,7 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                         AlmanacUiCopy.intervalCalcTitle,
                         style: TextStyle(
                           fontSize: 15,
-                          color: cs.onSurface,
+                          color: almanacReadableInk(cardBg, cs.onSurface),
                           fontWeight: FontWeight.normal,
                         ),
                       ),
@@ -1107,13 +1347,19 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                         children: [
                           ActionChip(
                             key: const ValueKey('interval_start_picker'),
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            backgroundColor: unselectedBg,
                             label: Text(
                               '${AlmanacUiCopy.startDateLabel}: ${AppDateFormat.date(context, _intervalStart)}',
+                              style: TextStyle(
+                                color: unselectedInk,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.35),
-                              width: 0.45,
-                            ),
+                            side: BorderSide(color: hairline, width: 0.5),
                             onPressed: () async {
                               final p = await _pickSolar(
                                 _intervalStart,
@@ -1125,6 +1371,11 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                           ),
                           IconButton(
                             tooltip: 'Swap',
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
+                            ),
+                            color: almanacReadableInk(cardBg, cs.primary),
                             onPressed: () {
                               setState(() {
                                 final tmp = _intervalStart;
@@ -1136,13 +1387,19 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                           ),
                           ActionChip(
                             key: const ValueKey('interval_end_picker'),
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            backgroundColor: unselectedBg,
                             label: Text(
                               '${AlmanacUiCopy.endDateLabel}: ${AppDateFormat.date(context, _intervalEnd)}',
+                              style: TextStyle(
+                                color: unselectedInk,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.35),
-                              width: 0.45,
-                            ),
+                            side: BorderSide(color: hairline, width: 0.5),
                             onPressed: () async {
                               final p = await _pickSolar(
                                 _intervalEnd,
@@ -1153,54 +1410,83 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                             },
                           ),
                           FilterChip(
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
                             selected: _inclusive,
-                            label: Text(AlmanacUiCopy.includeEndDateLabel),
-                            selectedColor: cs.primary.withValues(alpha: 0.14),
+                            checkmarkColor: almanacReadableInk(
+                              selectedBg,
+                              cs.primary,
+                            ),
+                            label: Text(
+                              AlmanacUiCopy.includeEndDateLabel,
+                              style: TextStyle(
+                                color: _inclusive ? selectedInk : unselectedInk,
+                              ),
+                            ),
+                            backgroundColor: unselectedBg,
+                            selectedColor: selectedBg,
                             side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.35),
-                              width: 0.45,
+                              color: _inclusive
+                                  ? cs.primary.withValues(alpha: 0.40)
+                                  : hairline,
+                              width: 0.5,
                             ),
                             onSelected: (v) => setState(() => _inclusive = v),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _MetricPill(
-                            key: const ValueKey('interval_calendar_days'),
-                            label: AlmanacUiCopy.calendarDaysLabel,
-                            value: '${interval.calendarDays}',
-                            color: cs.primary,
-                          ),
-                          _MetricPill(
-                            label: AlmanacUiCopy.workdaysLabel,
-                            value: '${interval.workdays}',
-                            color: AlmanacPalette.workdayBlue(isDark: isDark),
-                          ),
-                          _MetricPill(
-                            label: AlmanacUiCopy.restDaysLabel,
-                            value: '${interval.restDays}',
-                            color: holidayColor,
-                          ),
-                          _MetricPill(
-                            label: AlmanacUiCopy.weekendDaysLabel,
-                            value: '${interval.weekendDays}',
-                            color: AlmanacPalette.termGreen(isDark: isDark),
-                          ),
-                          _MetricPill(
-                            label: AlmanacUiCopy.holidayDaysLabel,
-                            value: '${interval.holidayDays}',
-                            color: AlmanacPalette.sanFuOrange(isDark: isDark),
-                          ),
-                          _MetricPill(
-                            label: AlmanacUiCopy.makeupDaysLabel,
-                            value: '${interval.makeupWorkdays}',
-                            color: makeupColor,
-                          ),
-                        ],
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final scale = MediaQuery.textScalerOf(context).scale(1);
+                          final cols = (constraints.maxWidth < 400 || scale >= 1.5)
+                              ? 2
+                              : (constraints.maxWidth < 680 ? 3 : 6);
+                          const spacing = 8.0;
+                          final itemWidth =
+                              (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                          final metrics = [
+                            _MetricPill(
+                              key: const ValueKey('interval_calendar_days'),
+                              label: AlmanacUiCopy.calendarDaysLabel,
+                              value: '${interval.calendarDays}',
+                              color: cs.primary,
+                            ),
+                            _MetricPill(
+                              label: AlmanacUiCopy.workdaysLabel,
+                              value: '${interval.workdays}',
+                              color: AlmanacPalette.workdayBlue(isDark: isDark),
+                            ),
+                            _MetricPill(
+                              label: AlmanacUiCopy.restDaysLabel,
+                              value: '${interval.restDays}',
+                              color: holidayColor,
+                            ),
+                            _MetricPill(
+                              label: AlmanacUiCopy.weekendDaysLabel,
+                              value: '${interval.weekendDays}',
+                              color: AlmanacPalette.termGreen(isDark: isDark),
+                            ),
+                            _MetricPill(
+                              label: AlmanacUiCopy.holidayDaysLabel,
+                              value: '${interval.holidayDays}',
+                              color: AlmanacPalette.sanFuOrange(isDark: isDark),
+                            ),
+                            _MetricPill(
+                              label: AlmanacUiCopy.makeupDaysLabel,
+                              value: '${interval.makeupWorkdays}',
+                              color: makeupColor,
+                            ),
+                          ];
+                          return Wrap(
+                            spacing: spacing,
+                            runSpacing: spacing,
+                            children: [
+                              for (final metric in metrics)
+                                SizedBox(width: itemWidth, child: metric),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
@@ -1211,11 +1497,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                 AppSurfaceCard(
                   key: const ValueKey('date_offset_card'),
                   padding: const EdgeInsets.all(14),
+                  elevation: 0,
+                  boxShadow: const [],
                   borderRadius: BorderRadius.circular(cardRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.18),
-                    width: 0.45,
-                  ),
+                  border: Border.all(color: hairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1223,7 +1508,7 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                         AlmanacUiCopy.offsetCalcTitle,
                         style: TextStyle(
                           fontSize: 15,
-                          color: cs.onSurface,
+                          color: almanacReadableInk(cardBg, cs.onSurface),
                           fontWeight: FontWeight.normal,
                         ),
                       ),
@@ -1234,13 +1519,19 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ActionChip(
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            backgroundColor: unselectedBg,
                             label: Text(
                               '${AlmanacUiCopy.baseDateLabel}: ${AppDateFormat.date(context, _offsetBase)}',
+                              style: TextStyle(
+                                color: unselectedInk,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.35),
-                              width: 0.45,
-                            ),
+                            side: BorderSide(color: hairline, width: 0.5),
                             onPressed: () async {
                               final p = await _pickSolar(
                                 _offsetBase,
@@ -1250,8 +1541,8 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                               setState(() => _offsetBase = p);
                             },
                           ),
-                          SizedBox(
-                            width: 150,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 170),
                             child: TextField(
                               key: const ValueKey('date_offset_input'),
                               controller: _offsetController,
@@ -1268,12 +1559,28 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                           ),
                           FilterChip(
                             key: const ValueKey('date_offset_workdays_chip'),
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
                             selected: _offsetWorkdaysOnly,
-                            label: Text(AlmanacUiCopy.workdaysOnlyLabel),
-                            selectedColor: cs.primary.withValues(alpha: 0.14),
+                            checkmarkColor: almanacReadableInk(
+                              selectedBg,
+                              cs.primary,
+                            ),
+                            label: Text(
+                              AlmanacUiCopy.workdaysOnlyLabel,
+                              style: TextStyle(
+                                color: _offsetWorkdaysOnly
+                                    ? selectedInk
+                                    : unselectedInk,
+                              ),
+                            ),
+                            backgroundColor: unselectedBg,
+                            selectedColor: selectedBg,
                             side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.35),
-                              width: 0.45,
+                              color: _offsetWorkdaysOnly
+                                  ? cs.primary.withValues(alpha: 0.40)
+                                  : hairline,
+                              width: 0.5,
                             ),
                             onSelected: (v) =>
                                 setState(() => _offsetWorkdaysOnly = v),
@@ -1287,12 +1594,21 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                         children: [
                           for (final d in const [-30, -7, 7, 30, 90, 100])
                             ActionChip(
+                              shape: const StadiumBorder(),
                               visualDensity: VisualDensity.compact,
-                              label: Text(d > 0 ? '+$d' : '$d'),
-                              side: BorderSide(
-                                color: cs.outlineVariant.withValues(alpha: 0.30),
-                                width: 0.45,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              backgroundColor: unselectedBg,
+                              label: Text(
+                                d > 0 ? '+$d' : '$d',
+                                style: TextStyle(
+                                  color: unselectedInk,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
+                              side: BorderSide(color: hairline, width: 0.5),
                               onPressed: () {
                                 _offsetController.text = '$d';
                                 setState(() {});
@@ -1300,13 +1616,17 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.06),
+                          color: resultBg,
                           borderRadius: BorderRadius.circular(tileRadius),
+                          border: Border.all(
+                            color: cs.primary.withValues(alpha: 0.20),
+                            width: 0.5,
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -1319,14 +1639,17 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                     key: const ValueKey('date_offset_result'),
                                     style: TextStyle(
                                       fontSize: 14,
-                                      color: cs.onSurface,
+                                      color: almanacReadableInk(
+                                        resultBg,
+                                        cs.onSurface,
+                                      ),
                                       fontWeight: FontWeight.normal,
                                       fontFeatures: const [
                                         FontFeature.tabularFigures(),
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
+                                  const SizedBox(height: 6),
                                   Wrap(
                                     spacing: 6,
                                     runSpacing: 4,
@@ -1364,13 +1687,17 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                             ),
                             IconButton(
                               tooltip: AlmanacUiCopy.openAlmanacLabel,
+                              constraints: const BoxConstraints(
+                                minWidth: 44,
+                                minHeight: 44,
+                              ),
                               onPressed: () => widget.onOpenAlmanac(
                                 offsetResult.targetDate,
                               ),
                               icon: Icon(
                                 Icons.open_in_new_rounded,
                                 size: 18,
-                                color: cs.primary,
+                                color: almanacReadableInk(resultBg, cs.primary),
                               ),
                             ),
                           ],
@@ -1385,11 +1712,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                 AppSurfaceCard(
                   key: const ValueKey('solar_lunar_converter_card'),
                   padding: const EdgeInsets.all(14),
+                  elevation: 0,
+                  boxShadow: const [],
                   borderRadius: BorderRadius.circular(cardRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.18),
-                    width: 0.45,
-                  ),
+                  border: Border.all(color: hairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1397,41 +1723,41 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                         AlmanacUiCopy.solarLunarConverterTitle,
                         style: TextStyle(
                           fontSize: 15,
-                          color: cs.onSurface,
+                          color: almanacReadableInk(cardBg, cs.onSurface),
                           fontWeight: FontWeight.normal,
                         ),
                       ),
                       const SizedBox(height: 10),
-                      SegmentedButton<bool>(
+                      _ToolsConverterModeSwitch(
                         key: const ValueKey('converter_mode_segmented'),
-                        segments: [
-                          ButtonSegment(
-                            value: true,
-                            label: Text(AlmanacUiCopy.solarToLunarTab),
-                          ),
-                          ButtonSegment(
-                            value: false,
-                            label: Text(AlmanacUiCopy.lunarToSolarTab),
-                          ),
-                        ],
-                        selected: {_solarToLunarMode},
-                        onSelectionChanged: (s) =>
-                            setState(() => _solarToLunarMode = s.first),
+                        solarToLunarMode: _solarToLunarMode,
+                        cardBg: cardBg,
+                        hairline: hairline,
+                        onChanged: (mode) =>
+                            setState(() => _solarToLunarMode = mode),
                       ),
                       const SizedBox(height: 12),
                       if (_solarToLunarMode)
                         ActionChip(
                           key: const ValueKey('converter_solar_date_chip'),
+                          shape: const StadiumBorder(),
+                          materialTapTargetSize: MaterialTapTargetSize.padded,
+                          backgroundColor: unselectedBg,
                           avatar: Icon(
                             Icons.calendar_month_outlined,
                             size: 16,
-                            color: cs.primary,
+                            color: primaryIconInk,
                           ),
-                          label: Text(AppDateFormat.date(context, _convSolar)),
-                          side: BorderSide(
-                            color: cs.outlineVariant.withValues(alpha: 0.35),
-                            width: 0.45,
+                          label: Text(
+                            AppDateFormat.date(context, _convSolar),
+                            style: TextStyle(
+                              color: unselectedInk,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
+                          side: BorderSide(color: hairline, width: 0.5),
                           onPressed: () async {
                             final p = await _pickSolar(
                               _convSolar,
@@ -1530,18 +1856,31 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                 key: const ValueKey(
                                   'converter_leap_month_switch',
                                 ),
+                                shape: const StadiumBorder(),
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.padded,
                                 selected: effectiveIsLeap,
+                                checkmarkColor: almanacReadableInk(
+                                  selectedBg,
+                                  cs.primary,
+                                ),
                                 label: Text(
                                   AlmanacUiCopy.isEn
                                       ? '${AlmanacUiCopy.isLeapMonthLabel} · Month $leapOfYear'
                                       : '${AlmanacUiCopy.isLeapMonthLabel} · ${LunarCalendar.monthName(leapOfYear, isLeap: true)}',
-                                ),
-                                selectedColor: cs.primary.withValues(alpha: 0.14),
-                                side: BorderSide(
-                                  color: cs.outlineVariant.withValues(
-                                    alpha: 0.35,
+                                  style: TextStyle(
+                                    color: effectiveIsLeap
+                                        ? selectedInk
+                                        : unselectedInk,
                                   ),
-                                  width: 0.45,
+                                ),
+                                backgroundColor: unselectedBg,
+                                selectedColor: selectedBg,
+                                side: BorderSide(
+                                  color: effectiveIsLeap
+                                      ? cs.primary.withValues(alpha: 0.40)
+                                      : hairline,
+                                  width: 0.5,
                                 ),
                                 onSelected: (selected) {
                                   setState(() {
@@ -1557,7 +1896,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                 AlmanacUiCopy.yearHasNoLeapMonth,
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: cs.onSurfaceVariant,
+                                  color: almanacReadableInk(
+                                    cardBg,
+                                    cs.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                           ],
@@ -1568,8 +1910,12 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: cs.primary.withValues(alpha: 0.06),
+                            color: resultBg,
                             borderRadius: BorderRadius.circular(tileRadius),
+                            border: Border.all(
+                              color: cs.primary.withValues(alpha: 0.20),
+                              width: 0.5,
+                            ),
                           ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1588,7 +1934,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                       ),
                                       style: TextStyle(
                                         fontSize: 14.5,
-                                        color: cs.onSurface,
+                                        color: almanacReadableInk(
+                                          resultBg,
+                                          cs.onSurface,
+                                        ),
                                         fontWeight: FontWeight.normal,
                                         fontFeatures: const [
                                           FontFeature.tabularFigures(),
@@ -1598,13 +1947,20 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                   ),
                                   IconButton(
                                     tooltip: AlmanacUiCopy.openAlmanacLabel,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 44,
+                                      minHeight: 44,
+                                    ),
                                     onPressed: () => widget.onOpenAlmanac(
                                       conversionDetail.solarDate,
                                     ),
                                     icon: Icon(
                                       Icons.open_in_new_rounded,
                                       size: 18,
-                                      color: cs.primary,
+                                      color: almanacReadableInk(
+                                        resultBg,
+                                        cs.primary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -1617,7 +1973,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                 key: const ValueKey('converter_lunar_result'),
                                 style: TextStyle(
                                   fontSize: 13.5,
-                                  color: cs.primary,
+                                  color: almanacReadableInk(
+                                    resultBg,
+                                    cs.primary,
+                                  ),
                                 ),
                               ),
                               if (conversionDetail.detail != null) ...[
@@ -1628,7 +1987,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                   ),
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: cs.onSurfaceVariant,
+                                    color: almanacReadableInk(
+                                      resultBg,
+                                      cs.onSurfaceVariant,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1671,7 +2033,12 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                       else
                         Text(
                           AlmanacUiCopy.unavailable,
-                          style: TextStyle(color: cs.onSurfaceVariant),
+                          style: TextStyle(
+                            color: almanacReadableInk(
+                              cardBg,
+                              cs.onSurfaceVariant,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -1685,6 +2052,111 @@ class _DateToolsTabState extends State<_DateToolsTab> {
   }
 
 
+}
+
+class _ToolsConverterModeSwitch extends StatelessWidget {
+  final bool solarToLunarMode;
+  final Color cardBg;
+  final Color hairline;
+  final ValueChanged<bool> onChanged;
+
+  const _ToolsConverterModeSwitch({
+    super.key,
+    required this.solarToLunarMode,
+    required this.cardBg,
+    required this.hairline,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final trackBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.24 : 0.36),
+      cardBg,
+    );
+    final activeBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
+      cardBg,
+    );
+    final activeInk = almanacReadableInk(activeBg, cs.onSurface);
+    final inactiveInk = almanacReadableInk(trackBg, cs.onSurfaceVariant);
+
+    Widget buildTab(bool isSolarToLunar, String label) {
+      final selected = solarToLunarMode == isSolarToLunar;
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+          onTap: () => onChanged(isSolarToLunar),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 40),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            alignment: Alignment.center,
+            decoration: ShapeDecoration(
+              color: selected ? activeBg : Colors.transparent,
+              shape: StadiumBorder(
+                side: selected
+                    ? BorderSide(
+                        color: cs.primary.withValues(alpha: 0.34),
+                        width: 0.5,
+                      )
+                    : BorderSide.none,
+              ),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: selected ? activeInk : inactiveInk,
+                fontWeight: FontWeight.normal,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(1.0);
+        final stacked = constraints.maxWidth < 260 || scale >= 1.85;
+        return Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: trackBg,
+            borderRadius: BorderRadius.circular(
+              stacked ? DesignTokens.radiusControl : DesignTokens.radiusPill,
+            ),
+            border: Border.all(color: hairline, width: 0.5),
+          ),
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    buildTab(true, AlmanacUiCopy.solarToLunarTab),
+                    const SizedBox(height: 3),
+                    buildTab(false, AlmanacUiCopy.lunarToSolarTab),
+                  ],
+                )
+              : Row(
+                  children: [
+                    Expanded(
+                      child: buildTab(true, AlmanacUiCopy.solarToLunarTab),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: buildTab(false, AlmanacUiCopy.lunarToSolarTab),
+                    ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -1732,7 +2204,17 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
     final tileRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
-    final termAccent = AlmanacPalette.termGreen(isDark: isDark);
+    final cardBg = almanacCardSurface(context);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28);
+    final chipBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.18 : 0.26),
+      cardBg,
+    );
+    final termAccent = AlmanacPalette.cinnabar(isDark: isDark);
+    final termBannerBg = Color.alphaBlend(
+      termAccent.withValues(alpha: isDark ? 0.11 : 0.055),
+      cardBg,
+    );
     final now = DateTime.now();
     final nextTerm = LunarCalendar.nextSolarTerm(now);
     final terms = LunarCalendar.yearSolarTerms(_termsYear);
@@ -1750,7 +2232,7 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
           14,
           12,
           14,
-          24 + MediaQuery.paddingOf(context).bottom,
+          36 + MediaQuery.paddingOf(context).bottom,
         ),
         child: Center(
           child: ConstrainedBox(
@@ -1762,11 +2244,10 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                 AppSurfaceCard(
                   key: const ValueKey('bazi_calculator_card'),
                   padding: const EdgeInsets.all(14),
+                  elevation: 0,
+                  boxShadow: const [],
                   borderRadius: BorderRadius.circular(cardRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.18),
-                    width: 0.45,
-                  ),
+                  border: Border.all(color: hairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -1774,7 +2255,7 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                         AlmanacUiCopy.baziTitle,
                         style: TextStyle(
                           fontSize: 15,
-                          color: cs.onSurface,
+                          color: almanacReadableInk(cardBg, cs.onSurface),
                           fontWeight: FontWeight.normal,
                         ),
                       ),
@@ -1786,18 +2267,24 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                         children: [
                           ActionChip(
                             key: const ValueKey('bazi_birth_date_chip'),
+                            shape: const StadiumBorder(),
+                            materialTapTargetSize: MaterialTapTargetSize.padded,
+                            backgroundColor: chipBg,
                             avatar: Icon(
                               Icons.cake_outlined,
                               size: 16,
-                              color: cs.primary,
+                              color: almanacReadableInk(chipBg, cs.primary),
                             ),
                             label: Text(
                               '${AlmanacUiCopy.birthDateTimeLabel}: ${AppDateFormat.date(context, _birthDate)}',
+                              style: TextStyle(
+                                color: almanacReadableInk(chipBg, cs.onSurface),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.35),
-                              width: 0.45,
-                            ),
+                            side: BorderSide(color: hairline, width: 0.5),
                             onPressed: () async {
                               final p = await AppDatePicker.pickSolar(
                                 context,
@@ -1834,7 +2321,16 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                         const SizedBox(height: 12),
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final narrow = constraints.maxWidth < 460;
+                            final scale =
+                                MediaQuery.textScalerOf(context).scale(1.0);
+                            final twoCols =
+                                constraints.maxWidth < 460 || scale >= 1.4;
+                            final pillarBg = Color.alphaBlend(
+                              cs.primary.withValues(
+                                alpha: isDark ? 0.12 : 0.055,
+                              ),
+                              cardBg,
+                            );
                             final pillars = [
                               (
                                 AlmanacUiCopy.yearPillarLabel,
@@ -1861,65 +2357,107 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                                 bazi.timeNaYin,
                               ),
                             ];
-                            return GridView.count(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              crossAxisCount: narrow ? 2 : 4,
-                              mainAxisSpacing: 8,
-                              crossAxisSpacing: 8,
-                              childAspectRatio: narrow ? 1.85 : 1.18,
-                              children: [
-                                for (final p in pillars)
-                                  Container(
-                                    padding: const EdgeInsets.all(8),
-                                    decoration: BoxDecoration(
-                                      color: cs.primary.withValues(alpha: 0.06),
-                                      borderRadius: BorderRadius.circular(
-                                        tileRadius,
-                                      ),
-                                      border: Border.all(
-                                        color: cs.primary.withValues(
-                                          alpha: 0.16,
+                            Widget buildPillar(
+                              (String, String, String, String) p,
+                            ) {
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: pillarBg,
+                                  borderRadius: BorderRadius.circular(
+                                    tileRadius,
+                                  ),
+                                  border: Border.all(
+                                    color: cs.primary.withValues(alpha: 0.18),
+                                    width: 0.5,
+                                  ),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      p.$1,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: almanacReadableInk(
+                                          pillarBg,
+                                          cs.onSurfaceVariant,
                                         ),
-                                        width: 0.45,
                                       ),
                                     ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      AlmanacLocaleFormat.formatGanZhi(p.$2),
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        color: almanacReadableInk(
+                                          pillarBg,
+                                          cs.primary,
+                                        ),
+                                        fontWeight: FontWeight.normal,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${AlmanacLocaleFormat.formatWuXing(p.$3)} · ${AlmanacLocaleFormat.formatNaYin(p.$4)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        color: almanacReadableInk(
+                                          pillarBg,
+                                          cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+
+                            if (twoCols) {
+                              return Column(
+                                children: [
+                                  IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
                                       children: [
-                                        Text(
-                                          p.$1,
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            color: cs.onSurfaceVariant,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          AlmanacLocaleFormat.formatGanZhi(
-                                            p.$2,
-                                          ),
-                                          style: TextStyle(
-                                            fontSize: 16,
-                                            color: cs.primary,
-                                            fontWeight: FontWeight.normal,
-                                          ),
-                                        ),
-                                        Text(
-                                          '${AlmanacLocaleFormat.formatWuXing(p.$3)} · ${AlmanacLocaleFormat.formatNaYin(p.$4)}',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: cs.onSurfaceVariant,
-                                          ),
-                                        ),
+                                        Expanded(child: buildPillar(pillars[0])),
+                                        const SizedBox(width: 8),
+                                        Expanded(child: buildPillar(pillars[1])),
                                       ],
                                     ),
                                   ),
-                              ],
+                                  const SizedBox(height: 8),
+                                  IntrinsicHeight(
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Expanded(child: buildPillar(pillars[2])),
+                                        const SizedBox(width: 8),
+                                        Expanded(child: buildPillar(pillars[3])),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              );
+                            }
+                            return IntrinsicHeight(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (var i = 0; i < pillars.length; i++) ...[
+                                    if (i > 0) const SizedBox(width: 8),
+                                    Expanded(child: buildPillar(pillars[i])),
+                                  ],
+                                ],
+                              ),
                             );
                           },
                         ),
@@ -1958,106 +2496,148 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                 AppSurfaceCard(
                   key: const ValueKey('solar_terms_24_card'),
                   padding: const EdgeInsets.all(14),
+                  elevation: 0,
+                  boxShadow: const [],
                   borderRadius: BorderRadius.circular(cardRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.18),
-                    width: 0.45,
-                  ),
+                  border: Border.all(color: hairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
                         children: [
-                          Expanded(
-                            child: Text(
-                              AlmanacUiCopy.yearSolarTermsTitle,
-                              style: TextStyle(
-                                fontSize: 15,
-                                color: cs.onSurface,
-                                fontWeight: FontWeight.normal,
-                              ),
+                          Text(
+                            AlmanacUiCopy.yearSolarTermsTitle,
+                            style: TextStyle(
+                              fontSize: 15,
+                              color: almanacReadableInk(cardBg, cs.onSurface),
+                              fontWeight: FontWeight.normal,
                             ),
                           ),
-                          IconButton(
-                            onPressed: _termsYear <= 1900
-                                ? null
-                                : () => setState(() => _termsYear--),
-                            icon: const Icon(Icons.chevron_left, size: 20),
-                          ),
-                          Semantics(
-                            button: true,
-                            label: AlmanacUiCopy.selectDateTooltip,
-                            child: Material(
-                              color: Colors.transparent,
-                              borderRadius: BorderRadius.circular(
-                                DesignTokens.radiusPill,
-                              ),
-                              child: InkWell(
-                                key: const ValueKey('solar_terms_year_button'),
-                                borderRadius: BorderRadius.circular(
-                                  DesignTokens.radiusPill,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
                                 ),
-                                onTap: _pickSolarTermsYear,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
+                                onPressed: _termsYear <= 1900
+                                    ? null
+                                    : () => setState(() => _termsYear--),
+                                icon: const Icon(Icons.chevron_left, size: 20),
+                              ),
+                              Semantics(
+                                button: true,
+                                label: AlmanacUiCopy.selectDateTooltip,
+                                child: Material(
+                                  color: Colors.transparent,
+                                  borderRadius: BorderRadius.circular(
+                                    DesignTokens.radiusPill,
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: cs.primary.withValues(alpha: 0.08),
+                                  child: InkWell(
+                                    key: const ValueKey(
+                                      'solar_terms_year_button',
+                                    ),
                                     borderRadius: BorderRadius.circular(
                                       DesignTokens.radiusPill,
                                     ),
-                                    border: Border.all(
-                                      color: cs.primary.withValues(alpha: 0.24),
-                                      width: 0.45,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        AlmanacUiCopy.yearHeader(_termsYear),
-                                        style: TextStyle(
-                                          fontSize: 13.5,
-                                          color: cs.primary,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                                    onTap: _pickSolarTermsYear,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 11,
+                                        vertical: 5,
+                                      ),
+                                      decoration: ShapeDecoration(
+                                        color: Color.alphaBlend(
+                                          cs.primary.withValues(
+                                            alpha: isDark ? 0.16 : 0.08,
+                                          ),
+                                          cardBg,
+                                        ),
+                                        shape: StadiumBorder(
+                                          side: BorderSide(
+                                            color: cs.primary.withValues(
+                                              alpha: 0.24,
+                                            ),
+                                            width: 0.5,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(width: 2),
-                                      Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        size: 16,
-                                        color: cs.primary,
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            AlmanacUiCopy.yearHeader(
+                                              _termsYear,
+                                            ),
+                                            style: TextStyle(
+                                              fontSize: 13.5,
+                                              color: almanacReadableInk(
+                                                Color.alphaBlend(
+                                                  cs.primary.withValues(
+                                                    alpha: isDark ? 0.16 : 0.08,
+                                                  ),
+                                                  cardBg,
+                                                ),
+                                                cs.primary,
+                                              ),
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 2),
+                                          Icon(
+                                            Icons.keyboard_arrow_down_rounded,
+                                            size: 16,
+                                            color: almanacReadableInk(
+                                              Color.alphaBlend(
+                                                cs.primary.withValues(
+                                                  alpha: isDark ? 0.16 : 0.08,
+                                                ),
+                                                cardBg,
+                                              ),
+                                              cs.primary,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: _termsYear >= 2099
-                                ? null
-                                : () => setState(() => _termsYear++),
-                            icon: const Icon(Icons.chevron_right, size: 20),
+                              IconButton(
+                                constraints: const BoxConstraints(
+                                  minWidth: 44,
+                                  minHeight: 44,
+                                ),
+                                onPressed: _termsYear >= 2099
+                                    ? null
+                                    : () => setState(() => _termsYear++),
+                                icon: const Icon(Icons.chevron_right, size: 20),
+                              ),
+                            ],
                           ),
                         ],
                       ),
                       if (nextTerm != null)
                         Container(
                           width: double.infinity,
-                          margin: const EdgeInsets.only(top: 6, bottom: 10),
+                          margin: const EdgeInsets.only(top: 8, bottom: 10),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 8,
+                            horizontal: 11,
+                            vertical: 9,
                           ),
                           decoration: BoxDecoration(
-                            color: termAccent.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(
-                              DesignTokens.radiusSm,
+                            color: termBannerBg,
+                            borderRadius: BorderRadius.circular(tileRadius),
+                            border: Border.all(
+                              color: termAccent.withValues(alpha: 0.24),
+                              width: 0.5,
                             ),
                           ),
                           child: Text(
@@ -2067,62 +2647,70 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
-                              color: appReadableForeground(
-                                Color.alphaBlend(
-                                  termAccent.withValues(alpha: 0.08),
-                                  cs.surface,
-                                ),
-                                AlmanacPalette.auspiciousGreen(isDark: isDark),
+                              color: almanacReadableInk(
+                                termBannerBg,
+                                termAccent,
                               ),
                             ),
                           ),
                         ),
-                      for (final term in terms)
+                      for (var i = 0; i < terms.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, thickness: 0.5, color: hairline),
                         InkWell(
-                          onTap: () => widget.onOpenAlmanac(term.exactDateTime),
+                          onTap: () =>
+                              widget.onOpenAlmanac(terms[i].exactDateTime),
                           borderRadius: BorderRadius.circular(
                             DesignTokens.radiusSm,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
-                              vertical: 8,
+                              vertical: 9,
                             ),
                             child: Row(
                               children: [
                                 _ToolPill(
-                                  text: AlmanacLocaleFormat.formatSolarTerm(
-                                        term.name,
+                                  text:
+                                      AlmanacLocaleFormat.formatSolarTerm(
+                                        terms[i].name,
                                       ) ??
-                                      term.name,
+                                      terms[i].name,
                                   color: nextTerm != null &&
-                                          term.exactDateTime ==
+                                          terms[i].exactDateTime ==
                                               nextTerm.exactDateTime
                                       ? cs.primary
                                       : termAccent,
                                 ),
-                                const SizedBox(width: 8),
+                                const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
-                                    _formatDateTime(term.exactDateTime),
+                                    _formatDateTime(terms[i].exactDateTime),
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       fontFeatures: const [
                                         FontFeature.tabularFigures(),
                                       ],
-                                      color: cs.onSurface.withValues(alpha: 0.86),
+                                      color: almanacReadableInk(
+                                        cardBg,
+                                        cs.onSurface.withValues(alpha: 0.88),
+                                      ),
                                     ),
                                   ),
                                 ),
                                 Icon(
                                   Icons.chevron_right_rounded,
                                   size: 16,
-                                  color: cs.onSurfaceVariant,
+                                  color: almanacReadableInk(
+                                    cardBg,
+                                    cs.onSurfaceVariant,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -2146,12 +2734,14 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
           final theme = Theme.of(dialogContext);
           final cs = theme.colorScheme;
           final isDark = theme.brightness == Brightness.dark;
+          final dialogBg = theme.dialogTheme.backgroundColor ?? cs.surface;
           final selectedFill = Color.alphaBlend(
-            cs.primary.withValues(alpha: isDark ? 0.20 : 0.13),
-            cs.surface,
+            cs.primary.withValues(alpha: isDark ? 0.22 : 0.14),
+            dialogBg,
           );
-          final itemFill = cs.surfaceContainerHighest.withValues(
-            alpha: isDark ? 0.22 : 0.36,
+          final itemFill = Color.alphaBlend(
+            cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.22 : 0.36),
+            dialogBg,
           );
           final pillRadius = BorderRadius.circular(DesignTokens.radiusSm);
           return AppDialog(
@@ -2159,58 +2749,74 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
               AlmanacUiCopy.selectDateTooltip,
               style: const TextStyle(fontWeight: FontWeight.normal),
             ),
-            content: SizedBox(
-              width: 320,
-              height: 260,
-              child: Scrollbar(
-                controller: controller,
-                thumbVisibility: true,
-                child: GridView.builder(
+            content: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 320,
+                maxHeight: (MediaQuery.sizeOf(dialogContext).height * 0.48)
+                    .clamp(130.0, 260.0),
+              ),
+              child: SizedBox(
+                width: double.maxFinite,
+                child: Scrollbar(
                   controller: controller,
-                  itemCount: 200,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 4,
-                    mainAxisSpacing: 6,
-                    crossAxisSpacing: 6,
-                    mainAxisExtent: 38,
-                  ),
-                  itemBuilder: (context, index) {
-                    final year = 1900 + index;
-                    final isCurrent = year == _termsYear;
-                    return Material(
-                      color: Colors.transparent,
-                      borderRadius: pillRadius,
-                      child: InkWell(
-                        key: ValueKey('solar_terms_year_option_$year'),
+                  thumbVisibility: true,
+                  child: GridView.builder(
+                    controller: controller,
+                    itemCount: 200,
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount:
+                          MediaQuery.sizeOf(dialogContext).width < 340 ||
+                              MediaQuery.textScalerOf(dialogContext).scale(1) >=
+                                  1.6
+                          ? 3
+                          : 4,
+                      mainAxisSpacing: 6,
+                      crossAxisSpacing: 6,
+                      mainAxisExtent:
+                          (MediaQuery.textScalerOf(dialogContext).scale(13.0) *
+                                      1.35 +
+                                  20.0)
+                              .clamp(40.0, 68.0),
+                    ),
+                    itemBuilder: (context, index) {
+                      final year = 1900 + index;
+                      final isCurrent = year == _termsYear;
+                      final cellBg = isCurrent ? selectedFill : itemFill;
+                      return Material(
+                        color: Colors.transparent,
                         borderRadius: pillRadius,
-                        onTap: () => Navigator.of(dialogContext).pop(year),
-                        child: Container(
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: isCurrent ? selectedFill : itemFill,
-                            borderRadius: pillRadius,
-                            border: Border.all(
-                              color: isCurrent
-                                  ? cs.primary.withValues(alpha: 0.34)
-                                  : cs.outlineVariant.withValues(alpha: 0.18),
-                              width: 0.45,
+                        child: InkWell(
+                          key: ValueKey('solar_terms_year_option_$year'),
+                          borderRadius: pillRadius,
+                          onTap: () => Navigator.of(dialogContext).pop(year),
+                          child: Container(
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: cellBg,
+                              borderRadius: pillRadius,
+                              border: Border.all(
+                                color: isCurrent
+                                    ? cs.primary.withValues(alpha: 0.40)
+                                    : cs.outlineVariant.withValues(alpha: 0.22),
+                                width: 0.5,
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            '$year',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: cs.onSurface,
-                              fontWeight: FontWeight.normal,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
+                            child: Text(
+                              '$year',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: almanacReadableInk(cellBg, cs.onSurface),
+                                fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),
@@ -2243,23 +2849,24 @@ class _ToolPill extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final adapted = AlmanacPalette.adapt(color, isDark: isDark);
-    final cardBg = Color.alphaBlend(
-      appSurfaceStyleOf(context)?.cardFillColor ?? cs.surface,
-      isDark ? cs.surface : cs.surfaceContainerLowest,
+    final cardBg = almanacCardSurface(context);
+    final pillBg = Color.alphaBlend(
+      adapted.withValues(alpha: isDark ? 0.14 : 0.09),
+      cardBg,
     );
-    final pillBg = Color.alphaBlend(adapted.withValues(alpha: 0.10), cardBg);
-    final fg = appReadableForeground(
+    final fg = almanacReadableInk(
       pillBg,
-      Color.lerp(adapted, cs.onSurface, 0.16) ?? adapted,
+      Color.lerp(adapted, cs.onSurface, 0.14) ?? adapted,
     );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: adapted.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-        border: Border.all(
-          color: adapted.withValues(alpha: 0.22),
-          width: 0.45,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: ShapeDecoration(
+        color: pillBg,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: adapted.withValues(alpha: 0.24),
+            width: 0.5,
+          ),
         ),
       ),
       child: Text(
@@ -2273,8 +2880,6 @@ class _ToolPill extends StatelessWidget {
       ),
     );
   }
-
-
 }
 
 class _MetricPill extends StatelessWidget {
@@ -2295,23 +2900,27 @@ class _MetricPill extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final adapted = AlmanacPalette.adapt(color, isDark: isDark);
-    final cardBg = Color.alphaBlend(
-      appSurfaceStyleOf(context)?.cardFillColor ?? cs.surface,
-      isDark ? cs.surface : cs.surfaceContainerLowest,
+    final cardBg = almanacCardSurface(context);
+    final pillBg = Color.alphaBlend(
+      adapted.withValues(alpha: isDark ? 0.13 : 0.075),
+      cardBg,
     );
-    final pillBg = Color.alphaBlend(adapted.withValues(alpha: 0.08), cardBg);
-    final fg = appReadableForeground(
+    final valueFg = almanacReadableInk(
       pillBg,
-      Color.lerp(adapted, cs.onSurface, 0.12) ?? adapted,
+      Color.lerp(adapted, cs.onSurface, 0.10) ?? adapted,
     );
+    final labelFg = almanacReadableInk(pillBg, cs.onSurfaceVariant);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
-        color: adapted.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+        color: pillBg,
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
+        ),
         border: Border.all(
-          color: adapted.withValues(alpha: 0.18),
-          width: 0.45,
+          color: adapted.withValues(alpha: 0.20),
+          width: 0.5,
         ),
       ),
       child: Column(
@@ -2320,18 +2929,19 @@ class _MetricPill extends StatelessWidget {
           Text(
             value,
             style: TextStyle(
-              fontSize: 15,
-              color: fg,
+              fontSize: 16,
+              color: valueFg,
               fontWeight: FontWeight.normal,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 1),
+          const SizedBox(height: 2),
           Text(
             label,
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 11,
-              color: cs.onSurfaceVariant,
+              color: labelFg,
               fontWeight: FontWeight.normal,
             ),
           ),

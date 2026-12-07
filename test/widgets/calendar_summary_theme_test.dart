@@ -298,7 +298,7 @@ void main() {
             final headers = RouteRenderProbe(tester, scenario.boundary, name);
             for (final heading in [
               CalendarAgendaUiCopy.anniversarySectionTitle,
-              CalendarAgendaUiCopy.courseSectionTitle,
+              CalendarAgendaUiCopy.courseSectionTitle.replaceFirst('📚 ', ''),
             ]) {
               await headers.text(
                 find.text(heading),
@@ -306,6 +306,11 @@ void main() {
                 minimumGeometricScale: .999,
               );
             }
+            expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
+            expect(
+              find.text(CalendarAgendaUiCopy.courseSectionTitle),
+              findsNothing,
+            );
             probe.rows.addAll(headers.rows);
             probe.errors.addAll(headers.errors);
             tester
@@ -452,12 +457,25 @@ void main() {
             );
             expect(
               find.text(
-                locale == AppLocale.en ? '📚 Courses on this day' : '📚 当日课程',
+                locale == AppLocale.en ? 'Courses on this day' : '当日课程',
               ),
               findsOneWidget,
             );
+            expect(find.byIcon(Icons.menu_book_outlined), findsOneWidget);
+            expect(
+              find.text(
+                locale == AppLocale.en ? '📚 Courses on this day' : '📚 当日课程',
+              ),
+              findsNothing,
+            );
             expect(
               find.text(CalendarAgendaUiCopy.anniversarySectionTitle),
+              findsNothing,
+            );
+            expect(
+              find.text(
+                CalendarAgendaUiCopy.courseSectionTitle.replaceFirst('📚 ', ''),
+              ),
               findsNothing,
             );
             expect(
