@@ -2470,6 +2470,67 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
         builder: (ctx, setSt) => ValueListenableBuilder<AppLocale>(
           valueListenable: I18n.localeListenable,
           builder: (context, _, _) {
+            final screenWidth = MediaQuery.sizeOf(context).width;
+            final media = (textScaler: MediaQuery.textScalerOf(context));
+            final horizontalInset = screenWidth < 360 ? 12.0 : 20.0;
+            final availableWidth = screenWidth - horizontalInset * 2;
+            final dialogMaxWidth = availableWidth.isFinite
+                ? availableWidth.clamp(0.0, 420.0).toDouble()
+                : 420.0;
+            final contentWidth = math.max(0.0, dialogMaxWidth - 52.0);
+
+            final textDirection = Directionality.of(context);
+            final locale = Localizations.maybeLocaleOf(context);
+            final boldFactor = MediaQuery.boldTextOf(context) ? 1.12 : 1.0;
+
+            final labelPainter = TextPainter(
+              text: TextSpan(
+                text: TodoDetailUiCopy.triggerDirectionLabel,
+                style: DefaultTextStyle.of(context).style,
+              ),
+              textDirection: textDirection,
+              textScaler: media.textScaler,
+              locale: locale,
+              maxLines: 1,
+            )..layout();
+            final labelWidth = labelPainter.width * boldFactor;
+            labelPainter.dispose();
+
+            final arrivePainter = TextPainter(
+              text: TextSpan(
+                text: TodoDetailUiCopy.arriveTrigger,
+                style:
+                    Theme.of(context).textTheme.labelLarge ??
+                    DefaultTextStyle.of(context).style,
+              ),
+              textDirection: textDirection,
+              textScaler: media.textScaler,
+              locale: locale,
+              maxLines: 1,
+            )..layout();
+            final arriveChipWidth = arrivePainter.width * boldFactor + 64.0;
+            arrivePainter.dispose();
+
+            final leavePainter = TextPainter(
+              text: TextSpan(
+                text: TodoDetailUiCopy.leaveTrigger,
+                style:
+                    Theme.of(context).textTheme.labelLarge ??
+                    DefaultTextStyle.of(context).style,
+              ),
+              textDirection: textDirection,
+              textScaler: media.textScaler,
+              locale: locale,
+              maxLines: 1,
+            )..layout();
+            final leaveChipWidth = leavePainter.width * boldFactor + 64.0;
+            leavePainter.dispose();
+
+            final chipsWidth = arriveChipWidth + leaveChipWidth + 8.0;
+            const double minSpacerWidth = 20.0;
+            final fitsInline =
+                labelWidth + chipsWidth + minSpacerWidth <= contentWidth;
+
             final chipWrap = Wrap(
               spacing: 4,
               runSpacing: 4,
@@ -2489,28 +2550,37 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
               ],
             );
 
-            final triggerControl = SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  Text(TodoDetailUiCopy.triggerDirectionLabel),
-                  chipWrap,
-                ],
-              ),
-            );
+            final triggerControl = fitsInline
+                ? Row(
+                    children: [
+                      Flexible(
+                        child: Text(TodoDetailUiCopy.triggerDirectionLabel),
+                      ),
+                      const SizedBox(width: 16),
+                      const Spacer(),
+                      chipWrap,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(TodoDetailUiCopy.triggerDirectionLabel),
+                      const SizedBox(height: 6),
+                      chipWrap,
+                    ],
+                  );
 
             return AppDialog(
               title: Text(
                 TodoDetailUiCopy.addLocationReminderDialogTitle,
               ), // title: const Text('添加位置提醒')
               content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+                child: SizedBox(
+                  width: contentWidth,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                     TextField(
                       controller: titleCtrl,
                       decoration: InputDecoration(
@@ -2572,7 +2642,8 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                       onChanged: (value) => setSt(() => oneShot = value),
                       title: Text(TodoDetailUiCopy.autoCloseAfterTrigger),
                     ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               actions: [

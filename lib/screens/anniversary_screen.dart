@@ -1211,162 +1211,174 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
                   final stacked =
                       constraints.maxWidth < 330 ||
                       MediaQuery.textScalerOf(context).scale(14) > 20;
-                  return Wrap(
-                    alignment: WrapAlignment.end,
-                    spacing: 12,
-                    runSpacing: 12,
+                  final leftCol = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: stacked
-                            ? constraints.maxWidth
-                            : constraints.maxWidth - 124,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (item.isPinned)
-                                  Padding(
-                                    padding: const EdgeInsets.only(
-                                      top: 2,
-                                      right: 6,
-                                    ),
-                                    child: Icon(
-                                      Icons.push_pin,
-                                      size: 14,
-                                      color: pinInk,
-                                    ),
-                                  ),
-                                Expanded(
-                                  child: Text(
-                                    item.title,
-                                    style: titleStyle,
-                                    softWrap: true,
-                                  ),
-                                ),
-                              ],
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (item.isPinned)
+                            Padding(
+                              padding: const EdgeInsets.only(
+                                top: 2,
+                                right: 6,
+                              ),
+                              child: Icon(
+                                Icons.push_pin,
+                                size: 14,
+                                color: pinInk,
+                              ),
                             ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [
-                                _AnniversaryPill(
-                                  label: _typeLabel(),
-                                  color: color,
-                                ),
-                                if (item.calendarType ==
-                                    AnniversaryCalendarType.lunar)
-                                  _AnniversaryPill(
-                                    label: I18n.tr('calendar.lunar'),
-                                    color: DesignTokens.defaultWarning,
-                                    cardSurface: cardSurface,
-                                  ),
-                                if (item.remind)
-                                  _AnniversaryPill(
-                                    label:
-                                        '${_formatAnniversaryAdvance(item.remindDaysBefore)} '
-                                        '${I18nDateFormat.timeOfDay(hour: item.remindHour, minute: item.remindMinute)}',
-                                    color: cs.primary,
-                                    cardSurface: cardSurface,
-                                    icon: Icons.notifications_active_outlined,
-                                  ),
-                                if (item.yearsPassed != null &&
-                                    item.yearsPassed! > 0)
-                                  Text(
-                                    '${I18n.tr('anniversary.years_elapsed.prefix')}${item.yearsPassed}${I18n.tr('anniversary.years_elapsed.suffix')}',
-                                    style: metaStyle,
-                                  ),
-                              ],
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              style: titleStyle,
+                              softWrap: true,
                             ),
-                            const SizedBox(height: 6),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _AnniversaryPill(
+                            label: _typeLabel(),
+                            color: color,
+                          ),
+                          if (item.calendarType ==
+                              AnniversaryCalendarType.lunar)
+                            _AnniversaryPill(
+                              label: I18n.tr('calendar.lunar'),
+                              color: DesignTokens.defaultWarning,
+                              cardSurface: cardSurface,
+                            ),
+                          if (item.remind)
+                            _AnniversaryPill(
+                              label:
+                                  '${_formatAnniversaryAdvance(item.remindDaysBefore)} '
+                                  '${I18nDateFormat.timeOfDay(hour: item.remindHour, minute: item.remindMinute)}',
+                              color: cs.primary,
+                              cardSurface: cardSurface,
+                              icon: Icons.notifications_active_outlined,
+                            ),
+                          if (item.yearsPassed != null &&
+                              item.yearsPassed! > 0)
                             Text(
-                              item.calendarType == AnniversaryCalendarType.lunar
-                                  ? '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)} (${I18n.tr('calendar.chinese_lunar')}: ${AlmanacLocaleFormat.formatLunarDate(lunar)})'
-                                  : '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)}',
+                              '${I18n.tr('anniversary.years_elapsed.prefix')}${item.yearsPassed}${I18n.tr('anniversary.years_elapsed.suffix')}',
                               style: metaStyle,
                             ),
-                            if (item.description != null &&
-                                item.description!.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Text(
-                                  item.description!,
-                                  softWrap: true,
-                                  style: metaStyle,
-                                ),
-                              ),
-                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        item.calendarType == AnniversaryCalendarType.lunar
+                            ? '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)} (${I18n.tr('calendar.chinese_lunar')}: ${AlmanacLocaleFormat.formatLunarDate(lunar)})'
+                            : '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)}',
+                        style: metaStyle,
+                      ),
+                      if (item.description != null &&
+                          item.description!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            item.description!,
+                            softWrap: true,
+                            style: metaStyle,
+                          ),
+                        ),
+                    ],
+                  );
+                  final badgeBox = ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: 54,
+                      maxWidth: stacked ? constraints.maxWidth : 112,
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: badgeBg,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.16),
+                          width: 0.45,
                         ),
                       ),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: 54,
-                          maxWidth: stacked ? constraints.maxWidth : 112,
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 7,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            isPast
+                                ? I18n.tr('countdown.days.elapsed')
+                                : (days == 0
+                                      ? I18n.tr('today.anniversary.today')
+                                      : I18n.tr('countdown.days.remaining')),
+                            style: metaStyle.copyWith(color: badgeMetaInk),
                           ),
-                          decoration: BoxDecoration(
-                            color: badgeBg,
-                            borderRadius: BorderRadius.circular(11),
-                            border: Border.all(
-                              color: color.withValues(alpha: 0.16),
-                              width: 0.45,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                          const SizedBox(height: 3),
+                          Wrap(
+                            alignment: WrapAlignment.end,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 4,
+                            runSpacing: 4,
                             children: [
                               Text(
-                                isPast
-                                    ? I18n.tr('countdown.days.elapsed')
-                                    : (days == 0
-                                          ? I18n.tr('today.anniversary.today')
-                                          : I18n.tr('countdown.days.remaining')),
-                                style: metaStyle.copyWith(color: badgeMetaInk),
+                                days == 0
+                                    ? I18n.tr('anniversary.today_short')
+                                    : days.abs().toString(),
+                                style: TextStyle(
+                                  fontSize: days == 0 ? 14 : 18,
+                                  height: 1,
+                                  fontWeight: FontWeight.normal,
+                                  color: badgeInk,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
-                              const SizedBox(height: 3),
-                              Wrap(
-                                alignment: WrapAlignment.end,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 4,
-                                runSpacing: 4,
-                                children: [
-                                  Text(
-                                    days == 0
-                                        ? I18n.tr('anniversary.today_short')
-                                        : days.abs().toString(),
-                                    style: TextStyle(
-                                      fontSize: days == 0 ? 14 : 18,
-                                      height: 1,
-                                      fontWeight: FontWeight.normal,
-                                      color: badgeInk,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
+                              if (days != 0)
+                                Text(
+                                  I18n.tr('unit.day'),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: badgeMetaInk,
+                                    fontWeight: FontWeight.normal,
                                   ),
-                                  if (days != 0)
-                                    Text(
-                                      I18n.tr('unit.day'),
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: badgeMetaInk,
-                                        fontWeight: FontWeight.normal,
-                                      ),
-                                    ),
-                                ],
-                              ),
+                                ),
                             ],
                           ),
-                        ),
+                        ],
                       ),
-                    ],
+                    ),
+                  );
+                  return SizedBox(
+                    width: constraints.maxWidth,
+                    child: stacked
+                        ? Wrap(
+                            alignment: WrapAlignment.end,
+                            spacing: 12,
+                            runSpacing: 12,
+                            children: [
+                              SizedBox(
+                                width: constraints.maxWidth,
+                                child: leftCol,
+                              ),
+                              badgeBox,
+                            ],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: leftCol),
+                              const SizedBox(width: 12),
+                              badgeBox,
+                            ],
+                          ),
                   );
                 },
               ),

@@ -427,6 +427,18 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  static final RegExp _atxHeadingPrefixPattern = RegExp(r'^#{1,6}\s+');
+
+  String _displayHitTitle(SearchHit h) {
+    final raw = h.title;
+    if (h.kind != SearchKind.note || h.generatedTitle != null) {
+      return raw;
+    }
+    final trimmed = raw.trim();
+    final stripped = trimmed.replaceFirst(_atxHeadingPrefixPattern, '').trim();
+    return stripped.isNotEmpty ? stripped : raw;
+  }
+
   Widget _highlight(String text, String q, Color highlightColor) {
     if (q.isEmpty) return Text(text);
     final lower = text.toLowerCase();
@@ -611,7 +623,11 @@ class _SearchScreenState extends State<SearchScreen> {
                     color: titleFg,
                     height: 1.3,
                   ),
-                  child: _highlight(h.title, _query, highlightColor),
+                  child: _highlight(
+                    _displayHitTitle(h),
+                    _query,
+                    highlightColor,
+                  ),
                 ),
                 if (h.subtitle != null && h.subtitle!.isNotEmpty) ...[
                   const SizedBox(height: 3),

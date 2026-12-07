@@ -1068,14 +1068,9 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
           maxTotalGroupWidth = cardWidth;
         }
       } else {
-        final textScale =
-            MediaQuery.textScalerOf(context).scale(12.0) / 12.0;
-        final minReadableLaneWidth = math.max(165.0, 165.0 * textScale);
-        final fitTwoLanes =
-            k == 2 && (2 * minReadableLaneWidth + laneGap) <= availableWidth;
         final totalMinGroupWidth = k * minLaneWidth + (k - 1) * laneGap;
         final double laneWidth;
-        if (fitTwoLanes || totalMinGroupWidth <= availableWidth) {
+        if (totalMinGroupWidth <= availableWidth) {
           laneWidth = (availableWidth - (k - 1) * laneGap) / k;
         } else {
           laneWidth = minLaneWidth;
@@ -1206,7 +1201,6 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
             event: event,
             compact: placement.height < 88,
             timelineHeight: placement.height,
-            laneWidth: placement.width,
             todoById: widget.todoById,
           ),
         ),
@@ -1284,7 +1278,6 @@ class _DraggableEventCard extends StatefulWidget {
   final CalendarEvent event;
   final bool compact;
   final double? timelineHeight;
-  final double? laneWidth;
   final Map<String, TodoItem> todoById;
 
   const _DraggableEventCard({
@@ -1292,7 +1285,6 @@ class _DraggableEventCard extends StatefulWidget {
     required this.todoById,
     this.compact = false,
     this.timelineHeight,
-    this.laneWidth,
   });
 
   @override
@@ -1555,25 +1547,6 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
     );
   }
 
-  double _measureSingleLineWidth(
-    BuildContext context,
-    String text,
-    TextStyle style,
-  ) {
-    final defaultStyle = DefaultTextStyle.of(context).style;
-    final resolved = style.inherit ? defaultStyle.merge(style) : style;
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: resolved),
-      textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-      maxLines: 1,
-    )..layout();
-    final width = painter.width * (MediaQuery.boldTextOf(context) ? 1.15 : 1.0);
-    painter.dispose();
-    return width;
-  }
-
   Widget _buildCompactContent(
     BuildContext context,
     CalendarEvent e, {
@@ -1595,127 +1568,73 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
         : isOverdue
         ? cs.error
         : eventVisual.color;
-    final timeText = e.time == null
-        ? null
-        : I18nDateFormat.timeOfDay(
-            hour: e.time!.hour,
-            minute: e.time!.minute,
-          );
-    const titleStyle = TextStyle(fontSize: 12, fontWeight: FontWeight.normal);
-    const timeStyle = TextStyle(
-      fontSize: 10,
-      fontFeatures: [FontFeature.tabularFigures()],
-    );
-    final measuredTitleWidth = _measureSingleLineWidth(
-      context,
-      title,
-      titleStyle,
-    );
-    final measuredTimeWidth = timeText == null
-        ? 0.0
-        : _measureSingleLineWidth(context, timeText, timeStyle);
-    final textScale = MediaQuery.textScalerOf(context).scale(12.0) / 12.0;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final effectiveLaneWidth =
-            widget.laneWidth ?? (constraints.maxWidth + 16.9);
-        final narrowLane = effectiveLaneWidth < 165.0;
-        const leftChrome = 32.0;
-        final minTitleBudget = math.min(
-          measuredTitleWidth,
-          (narrowLane ? 32.0 : 28.0) * textScale,
-        );
-        final timeTotalWidth = timeText == null
-            ? 0.0
-            : (6.0 + measuredTimeWidth);
-        final conflictTotalWidth = e.hasConflict ? 18.0 : 0.0;
-        final fitsTime =
-            timeText != null &&
-            (!constraints.maxWidth.isFinite ||
-                leftChrome + minTitleBudget + timeTotalWidth <=
-                    constraints.maxWidth);
-        final fitsConflict =
-            e.hasConflict &&
-            (!narrowLane ||
-                !constraints.maxWidth.isFinite ||
-                leftChrome +
-                        minTitleBudget +
-                        (fitsTime ? timeTotalWidth : 0.0) +
-                        conflictTotalWidth <=
-                    constraints.maxWidth);
-
-        return Row(
-          children: [
-            Container(
-              width: 3,
-              height: 14,
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: showStrike ? 0.55 : 0.88),
-                borderRadius: BorderRadius.circular(999),
-              ),
+    return Row(
+      children: [
+        Container(
+          width: 3,
+          height: 14,
+          decoration: BoxDecoration(
+            color: accentColor.withValues(alpha: showStrike ? 0.55 : 0.88),
+            borderRadius: BorderRadius.circular(999),
+          ),
+        ),
+        const SizedBox(width: 5),
+        _buildLeadingIndicatorOrToggle(
+          context,
+          e,
+          title: title,
+          visual: visual,
+          eventVisual: eventVisual,
+          compact: true,
+        ),
+        const SizedBox(width: 5),
+        Expanded(
+          child: Text(
+            title,
+            key: ValueKey('calendar-compact-title-${e.id}'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.normal,
+              color: showStrike
+                  ? cs.onSurfaceVariant
+                  : isOverdue
+                  ? _readableStateForeground(
+                      cs.error,
+                      isDark: cs.brightness == Brightness.dark,
+                    )
+                  : null,
+              decoration: showStrike ? TextDecoration.lineThrough : null,
             ),
-            const SizedBox(width: 5),
-            _buildLeadingIndicatorOrToggle(
-              context,
-              e,
-              title: title,
-              visual: visual,
-              eventVisual: eventVisual,
-              compact: true,
+          ),
+        ),
+        if (e.time != null) ...[
+          const SizedBox(width: 6),
+          Text(
+            I18nDateFormat.timeOfDay(
+              hour: e.time!.hour,
+              minute: e.time!.minute,
             ),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(
-                title,
-                key: ValueKey('calendar-compact-title-${e.id}'),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.normal,
-                  color: showStrike
-                      ? cs.onSurfaceVariant
-                      : isOverdue
-                      ? _readableStateForeground(
-                          cs.error,
-                          isDark: cs.brightness == Brightness.dark,
-                        )
-                      : null,
-                  decoration: showStrike ? TextDecoration.lineThrough : null,
-                ),
-              ),
+            style: TextStyle(
+              fontSize: 10,
+              color: cs.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-            if (fitsTime) ...[
-              const SizedBox(width: 6),
-              Flexible(
-                fit: FlexFit.loose,
-                child: Text(
-                  timeText,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: cs.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
-            if (fitsConflict) ...[
-              const SizedBox(width: 4),
-              Tooltip(
-                message: CalendarAgendaUiCopy.timeConflictTooltip,
-                child: Icon(
-                  Icons.warning_amber_rounded,
-                  size: 14,
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ],
-          ],
-        );
-      },
+          ),
+        ],
+        if (e.hasConflict) ...[
+          const SizedBox(width: 4),
+          Tooltip(
+            message: CalendarAgendaUiCopy.timeConflictTooltip,
+            child: Icon(
+              Icons.warning_amber_rounded,
+              size: 14,
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -1743,217 +1662,142 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
         e.type == CalendarEventType.habit && _isHabitCompletedLive(context, e);
     final showStrike = isCompleted || habitCompleted;
     final accentColor = statusColor ?? eventVisual.color;
-    final statusLabel = isCompleted
-        ? MainUiCopy.calendarStatusCompleted
-        : MainUiCopy.calendarStatusOverdue;
-    final badgeTotalWidth = statusColor == null
-        ? 0.0
-        : 6.0 +
-              _measureSingleLineWidth(
-                context,
-                statusLabel,
-                const TextStyle(fontSize: 10),
-              ) +
-              14.0;
-    final textScale = MediaQuery.textScalerOf(context).scale(13.0) / 13.0;
-    final leftFixed = 3.0 + 8.0 + (_canDrag ? 20.0 : 0.0) + 21.0 + 6.0;
-    final minTitleBudget = 44.0 * textScale;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final effectiveLaneWidth =
-            widget.laneWidth ?? (constraints.maxWidth + 20.9);
-        final narrowLane = effectiveLaneWidth < 165.0;
-        final conflictWidth = e.hasConflict ? 18.0 : 0.0;
-        final chevronWidth = !limitedHeight && !narrowLane ? 19.0 : 0.0;
-        final stackStatus =
-            !limitedHeight &&
-            (appSurfaceStyleOf(context) != null ||
-                narrowLane ||
-                (statusColor != null &&
-                    constraints.maxWidth.isFinite &&
-                    leftFixed +
-                            minTitleBudget +
-                            badgeTotalWidth +
-                            conflictWidth +
-                            chevronWidth >
-                        constraints.maxWidth));
-        final showInlineBadge =
-            statusColor != null &&
-            !stackStatus &&
-            !narrowLane &&
-            (!constraints.maxWidth.isFinite ||
-                leftFixed + minTitleBudget + badgeTotalWidth <=
-                    constraints.maxWidth);
-        final showInlineConflict =
-            e.hasConflict &&
-            !stackStatus &&
-            !narrowLane &&
-            (!constraints.maxWidth.isFinite ||
-                leftFixed +
-                        minTitleBudget +
-                        (showInlineBadge ? badgeTotalWidth : 0.0) +
-                        conflictWidth <=
-                    constraints.maxWidth);
-        final showInlineChevron =
-            !limitedHeight &&
-            !narrowLane &&
-            (!constraints.maxWidth.isFinite ||
-                leftFixed +
-                        minTitleBudget +
-                        (showInlineBadge ? badgeTotalWidth : 0.0) +
-                        (showInlineConflict ? conflictWidth : 0.0) +
-                        19.0 <=
-                    constraints.maxWidth);
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final stackStatus = !limitedHeight && appSurfaceStyleOf(context) != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
+            Container(
+              width: 3,
+              height: 18,
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: showStrike ? 0.55 : 0.88),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+            const SizedBox(width: 8),
+            if (_canDrag) ...[
+              Icon(Icons.drag_indicator, size: 16, color: cs.onSurfaceVariant),
+              const SizedBox(width: 4),
+            ],
+            _buildLeadingIndicatorOrToggle(
+              context,
+              e,
+              title: title,
+              visual: visual,
+              eventVisual: eventVisual,
+              compact: false,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: limitedHeight ? 2 : null,
+                overflow: limitedHeight ? TextOverflow.ellipsis : null,
+                style: TextStyle(
+                  fontSize: 13,
+                  height: 1.2,
+                  fontWeight: FontWeight.normal,
+                  color: showStrike
+                      ? cs.onSurfaceVariant
+                      : isOverdue
+                      ? _readableStateForeground(
+                          cs.error,
+                          isDark: cs.brightness == Brightness.dark,
+                        )
+                      : null,
+                  decoration: showStrike ? TextDecoration.lineThrough : null,
+                ),
+              ),
+            ),
+            if (statusColor != null && !stackStatus) ...[
+              const SizedBox(width: 6),
+              _CalendarAgendaStatusBadge(
+                label: isCompleted
+                    ? MainUiCopy.calendarStatusCompleted
+                    : MainUiCopy.calendarStatusOverdue,
+                color: statusColor,
+              ),
+            ],
+            if (e.hasConflict && !stackStatus)
+              Tooltip(
+                message: CalendarAgendaUiCopy.timeConflictTooltip,
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            if (!limitedHeight) ...[
+              const SizedBox(width: 4),
+              Icon(
+                Icons.chevron_right,
+                size: 15,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+              ),
+            ],
+          ],
+        ),
+        if (stackStatus && (statusColor != null || e.hasConflict))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Container(
-                  width: 3,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: accentColor.withValues(
-                      alpha: showStrike ? 0.55 : 0.88,
-                    ),
-                    borderRadius: BorderRadius.circular(999),
+                if (statusColor != null)
+                  _CalendarAgendaStatusBadge(
+                    label: isCompleted
+                        ? MainUiCopy.calendarStatusCompleted
+                        : MainUiCopy.calendarStatusOverdue,
+                    color: statusColor,
+                    useSurfaceForeground: true,
                   ),
-                ),
-                const SizedBox(width: 8),
-                if (_canDrag) ...[
-                  Icon(
-                    Icons.drag_indicator,
-                    size: 16,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                ],
-                _buildLeadingIndicatorOrToggle(
-                  context,
-                  e,
-                  title: title,
-                  visual: visual,
-                  eventVisual: eventVisual,
-                  compact: false,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: limitedHeight ? (narrowLane ? 1 : 2) : null,
-                    overflow: limitedHeight ? TextOverflow.ellipsis : null,
-                    style: TextStyle(
-                      fontSize: 13,
-                      height: 1.2,
-                      fontWeight: FontWeight.normal,
-                      color: showStrike
-                          ? cs.onSurfaceVariant
-                          : isOverdue
-                          ? _readableStateForeground(
-                              cs.error,
-                              isDark: cs.brightness == Brightness.dark,
-                            )
-                          : null,
-                      decoration: showStrike
-                          ? TextDecoration.lineThrough
-                          : null,
-                    ),
-                  ),
-                ),
-                if (showInlineBadge) ...[
-                  const SizedBox(width: 6),
-                  Flexible(
-                    fit: FlexFit.loose,
-                    child: _CalendarAgendaStatusBadge(
-                      label: statusLabel,
-                      color: statusColor,
-                    ),
-                  ),
-                ],
-                if (showInlineConflict) ...[
-                  const SizedBox(width: 2),
+                if (e.hasConflict)
                   Tooltip(
                     message: CalendarAgendaUiCopy.timeConflictTooltip,
                     child: Icon(
                       Icons.warning_amber_rounded,
                       size: 16,
-                      color: Theme.of(context).colorScheme.error,
+                      color: cs.error,
                     ),
                   ),
-                ],
-                if (showInlineChevron) ...[
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.chevron_right,
-                    size: 15,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.65),
-                  ),
-                ],
               ],
             ),
-            if (stackStatus && (statusColor != null || e.hasConflict))
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (statusColor != null)
-                      _CalendarAgendaStatusBadge(
-                        label: statusLabel,
-                        color: statusColor,
-                        useSurfaceForeground: true,
-                      ),
-                    if (e.hasConflict)
-                      Tooltip(
-                        message: CalendarAgendaUiCopy.timeConflictTooltip,
-                        child: Icon(
-                          Icons.warning_amber_rounded,
-                          size: 16,
-                          color: cs.error,
-                        ),
-                      ),
-                  ],
-                ),
+          ),
+        if (subtitle != null && subtitle.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(
+              subtitle,
+              maxLines: limitedHeight ? 1 : null,
+              overflow: limitedHeight ? TextOverflow.ellipsis : null,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.2,
+                color: cs.onSurfaceVariant,
               ),
-            if (subtitle != null && subtitle.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  subtitle,
-                  maxLines: limitedHeight ? 1 : null,
-                  overflow: limitedHeight ? TextOverflow.ellipsis : null,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.2,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
+            ),
+          ),
+        if (e.time != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Text(
+              I18nDateFormat.timeOfDay(
+                hour: e.time!.hour,
+                minute: e.time!.minute,
               ),
-            if (e.time case final eventTime? when !limitedHeight || !narrowLane)
-              Padding(
-                padding: const EdgeInsets.only(top: 3),
-                child: Text(
-                  I18nDateFormat.timeOfDay(
-                    hour: eventTime.hour,
-                    minute: eventTime.minute,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.2,
-                    color: cs.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.2,
+                color: cs.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-          ],
-        );
-      },
+            ),
+          ),
+      ],
     );
   }
 
@@ -2194,8 +2038,6 @@ class _CalendarAgendaStatusBadge extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         child: Text(
           label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 10,
             color: useSurfaceForeground
