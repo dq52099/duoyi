@@ -610,17 +610,37 @@ class CalendarDayAgenda extends StatelessWidget {
   }
 
   Widget _sectionTitle(String text) => Builder(
-    builder: (context) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 12,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-          fontWeight: FontWeight.normal,
-        ),
-      ),
-    ),
+    builder: (context) {
+      final cs = Theme.of(context).colorScheme;
+      final style = TextStyle(
+        fontSize: 12,
+        color: cs.onSurfaceVariant,
+        fontWeight: FontWeight.normal,
+      );
+      const clockEmojiPrefix = '🕘 ';
+      if (text.startsWith(clockEmojiPrefix)) {
+        final label = text.substring(clockEmojiPrefix.length);
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.schedule_outlined,
+                size: 15,
+                color: cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Flexible(child: Text(label, style: style)),
+            ],
+          ),
+        );
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(text, style: style),
+      );
+    },
   );
 
   List<Widget> _buildTimeline(

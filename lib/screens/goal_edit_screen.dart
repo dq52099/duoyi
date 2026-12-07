@@ -448,6 +448,11 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : null,
       appBar: AppBar(
+        titleTextStyle: appSecondaryRouteTitleTextStyle(context),
+        backgroundColor: isLiquidGlass
+            ? Colors.transparent
+            : routeBackground.withValues(alpha: 0.96),
+        surfaceTintColor: Colors.transparent,
         title: Text(
           _isExisting
               ? _goalText('编辑目标', 'Edit goal')
@@ -478,11 +483,11 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(
+        padding: EdgeInsets.fromLTRB(
           DesignTokens.spaceLg,
           DesignTokens.spaceMd,
           DesignTokens.spaceLg,
-          DesignTokens.space3xl,
+          DesignTokens.space3xl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
           _BasicSection(
@@ -508,6 +513,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
             }),
             onSave: () => _persist(pop: false),
           ),
+          _FormGroupHeader(title: _goalText('周期与调度', 'Schedule & rules')),
           _RecurrenceSection(
             rule: _recurrence,
             nextDispatchLabel: _nextDispatchLabel(
@@ -589,6 +595,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
             onChange: (v) => setState(() => _skipHolidays = v),
             onSave: () => _persist(pop: false),
           ),
+          _FormGroupHeader(title: _goalText('联动与目标', 'Links & targets')),
           _FocusSection(
             focus: _focus,
             minutesCtrl: _focusMinutesCtrl,
@@ -715,6 +722,33 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
             }),
             onManualChange: (v) => setState(() => _manualProgress = v),
           ),
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: DesignTokens.spaceSm),
+            child: Padding(
+              padding: const EdgeInsets.only(top: DesignTokens.spaceSm),
+              child: FilledButton(
+                key: const ValueKey('goal_edit_primary_save_button'),
+                style: appSecondaryFilledButtonStyle(context).copyWith(
+                  minimumSize: const WidgetStatePropertyAll(
+                    Size(double.infinity, 46),
+                  ),
+                ),
+                onPressed: canEditCurrentWorkspace && !_persisting
+                    ? () => _persist(pop: true)
+                    : null,
+                child: Text(
+                  _isExisting
+                      ? _goalText('保存修改', 'Save changes')
+                      : _goalText('创建目标', 'Create goal'),
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.normal,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -806,6 +840,21 @@ class _BasicSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _goalEditCardBg(context);
+    final dividerColor = cs.outlineVariant.withValues(alpha: 0.24);
+    final selectedStatusBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+      cardBg,
+    );
+    final selectedStatusFg = _goalEditReadable(selectedStatusBg, cs.primary);
+    final unselectedStatusFg = _goalEditReadable(
+      cardBg,
+      cs.onSurfaceVariant,
+    );
+
     return _SectionCard(
       title: _goalText('基础信息', 'Basics'),
       icon: Icons.flag_outlined,
@@ -818,64 +867,80 @@ class _BasicSection extends StatelessWidget {
             labelText: _goalText('目标', 'Goal'),
           ),
         ),
-        const SizedBox(height: DesignTokens.spaceMd),
+        const SizedBox(height: DesignTokens.spaceSm),
         TextField(
           controller: descCtrl,
+          minLines: 2,
           maxLines: 3,
           decoration: InputDecoration(
             labelText: _goalText('描述', 'Description'),
             alignLabelWithHint: true,
           ),
         ),
-        const SizedBox(height: DesignTokens.spaceLg),
+        const SizedBox(height: DesignTokens.spaceMd),
         _GoalDateFields(
           startDate: startDate,
           targetDate: targetDate,
           onPickStart: onPickStart,
           onPickTarget: onPickTarget,
         ),
-        const SizedBox(height: DesignTokens.spaceLg),
-        Text(_goalText('颜色', 'Color'), style: _subtleLabel(context)),
+        const SizedBox(height: DesignTokens.spaceMd),
+        Divider(height: 0.5, thickness: 0.5, color: dividerColor),
+        const SizedBox(height: DesignTokens.spaceMd),
+        Text(_goalText('图标与颜色', 'Icon & color'), style: _subtleLabel(context)),
         const SizedBox(height: DesignTokens.spaceXs),
         Wrap(
           spacing: DesignTokens.spaceSm,
+          runSpacing: DesignTokens.spaceXs,
           children: _presetColors.map((v) {
             final selected = v == colorValue;
-            return GestureDetector(
-              onTap: () => onColor(v),
-              child: Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: Color(v),
-                  shape: BoxShape.circle,
-                  border: selected
-                      ? Border.all(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.onSurface.withValues(alpha: 0.58),
-                          width: 0.45,
-                        )
+            final dotColor = Color(v);
+            final checkColor = dotColor.computeLuminance() > 0.45
+                ? const Color(0xFF111827)
+                : Colors.white;
+            return Semantics(
+              button: true,
+              selected: selected,
+              child: GestureDetector(
+                onTap: () => onColor(v),
+                child: Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: selected
+                          ? cs.onSurface.withValues(alpha: 0.58)
+                          : cs.outline.withValues(alpha: 0.14),
+                      width: 0.45,
+                    ),
+                  ),
+                  child: selected
+                      ? Icon(Icons.check_rounded, size: 15, color: checkColor)
                       : null,
                 ),
               ),
             );
           }).toList(),
         ),
-        const SizedBox(height: DesignTokens.spaceLg),
-        Text(_goalText('图标', 'Icon'), style: _subtleLabel(context)),
-        const SizedBox(height: DesignTokens.spaceXs),
+        const SizedBox(height: DesignTokens.spaceSm),
         _GoalIconField(
           iconName: iconName,
           colorValue: colorValue,
           onPick: onIcon,
         ),
-        const SizedBox(height: DesignTokens.spaceLg),
+        const SizedBox(height: DesignTokens.spaceMd),
+        Divider(height: 0.5, thickness: 0.5, color: dividerColor),
+        const SizedBox(height: DesignTokens.spaceMd),
         Text(_goalText('状态', 'Status'), style: _subtleLabel(context)),
         const SizedBox(height: DesignTokens.spaceXs),
         Wrap(
           spacing: DesignTokens.spaceXs,
+          runSpacing: DesignTokens.spaceXs,
           children: GoalStatus.values.map((s) {
+            final isSel = status == s;
             final label = switch (s) {
               GoalStatus.active => _goalText('进行中', 'Active'),
               GoalStatus.paused => _goalText('暂停', 'Paused'),
@@ -883,8 +948,26 @@ class _BasicSection extends StatelessWidget {
               GoalStatus.abandoned => _goalText('放弃', 'Abandoned'),
             };
             return ChoiceChip(
-              label: Text(label),
-              selected: status == s,
+              label: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.normal,
+                  color: isSel ? selectedStatusFg : unselectedStatusFg,
+                ),
+              ),
+              selected: isSel,
+              showCheckmark: false,
+              backgroundColor: cardBg,
+              selectedColor: selectedStatusBg,
+              side: BorderSide(
+                color: isSel
+                    ? cs.primary.withValues(alpha: 0.34)
+                    : cs.outlineVariant.withValues(alpha: 0.32),
+                width: 0.45,
+              ),
+              shape: const StadiumBorder(),
+              visualDensity: VisualDensity.compact,
               onSelected: (_) => onStatus(s),
             );
           }).toList(),
@@ -1041,20 +1124,41 @@ class _GoalIconField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
     final color = Color(colorValue);
     final icon = goalIconFromName(iconName);
+    final cardBg = _goalEditCardBg(context);
+    final fieldBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.40),
+      cardBg,
+    );
+    final iconTileBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.18 : 0.12),
+      fieldBg,
+    );
+    final iconFg = _goalEditReadable(iconTileBg, color);
+    final changeFg = _goalEditReadable(
+      fieldBg,
+      cs.onSurface.withValues(alpha: 0.68),
+    );
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: DesignTokens.borderRadiusSm,
+        borderRadius: BorderRadius.circular(
+          surfaceStyle?.smallTileRadius ?? DesignTokens.radiusSm,
+        ),
         onTap: onPick,
         child: Ink(
           decoration: BoxDecoration(
-            color: cs.surfaceContainerHighest.withValues(alpha: 0.42),
-            borderRadius: DesignTokens.borderRadiusSm,
+            color: fieldBg,
+            borderRadius: BorderRadius.circular(
+              surfaceStyle?.smallTileRadius ?? DesignTokens.radiusSm,
+            ),
             border: Border.all(
-              color: cs.outline.withValues(alpha: 0.22),
+              color: cs.outline.withValues(alpha: 0.18),
               width: 0.45,
             ),
           ),
@@ -1066,14 +1170,20 @@ class _GoalIconField extends StatelessWidget {
             child: Row(
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
+                  width: 36,
+                  height: 36,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.14),
-                    borderRadius: DesignTokens.borderRadiusMd,
+                    color: iconTileBg,
+                    borderRadius: BorderRadius.circular(
+                      surfaceStyle?.smallTileRadius ?? DesignTokens.radiusMd,
+                    ),
+                    border: Border.all(
+                      color: color.withValues(alpha: 0.20),
+                      width: 0.45,
+                    ),
                   ),
-                  child: Icon(icon, color: color, size: 22),
+                  child: Icon(icon, color: iconFg, size: 19),
                 ),
                 const SizedBox(width: DesignTokens.spaceMd),
                 Expanded(
@@ -1083,7 +1193,8 @@ class _GoalIconField extends StatelessWidget {
                       Text(
                         goalIconLabel(iconName),
                         style: const TextStyle(
-                          fontWeight: DesignTokens.fontWeightRegular,
+                          fontSize: 14,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1091,7 +1202,8 @@ class _GoalIconField extends StatelessWidget {
                         _goalText('点击更换', 'Change icon'),
                         style: TextStyle(
                           fontSize: DesignTokens.fontSizeSm,
-                          color: cs.onSurface.withValues(alpha: 0.62),
+                          color: changeFg,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                     ],
@@ -1191,6 +1303,18 @@ Future<String?> _showGoalIconPicker(
               itemBuilder: (context, index) {
                 final choice = goalIconChoices[index];
                 final isSelected = choice.name == selected;
+                final sheetBg = cs.surface;
+                final tileBg = Color.alphaBlend(
+                  isSelected
+                      ? choice.color.withValues(alpha: 0.14)
+                      : cs.surfaceContainerHighest.withValues(alpha: 0.36),
+                  sheetBg,
+                );
+                final tileIconColor = appReadableForeground(tileBg, choice.color);
+                final tileLabelColor = appReadableForeground(
+                  tileBg,
+                  cs.onSurface.withValues(alpha: 0.78),
+                );
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
@@ -1200,11 +1324,7 @@ Future<String?> _showGoalIconPicker(
                     },
                     child: Ink(
                       decoration: BoxDecoration(
-                        color: isSelected
-                            ? choice.color.withValues(alpha: 0.14)
-                            : cs.surfaceContainerHighest.withValues(
-                                alpha: 0.36,
-                              ),
+                        color: tileBg,
                         borderRadius: DesignTokens.borderRadiusMd,
                         border: Border.all(
                           color: isSelected
@@ -1221,7 +1341,7 @@ Future<String?> _showGoalIconPicker(
                               children: [
                                 Icon(
                                   choice.icon,
-                                  color: choice.color,
+                                  color: tileIconColor,
                                   size: 24,
                                 ),
                                 const SizedBox(height: 6),
@@ -1236,11 +1356,8 @@ Future<String?> _showGoalIconPicker(
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: DesignTokens.fontSizeXs,
-                                      fontWeight:
-                                          DesignTokens.fontWeightRegular,
-                                      color: cs.onSurface.withValues(
-                                        alpha: 0.76,
-                                      ),
+                                      fontWeight: FontWeight.normal,
+                                      color: tileLabelColor,
                                     ),
                                   ),
                                 ),
@@ -1254,7 +1371,7 @@ Future<String?> _showGoalIconPicker(
                               child: Icon(
                                 Icons.check_circle,
                                 size: 16,
-                                color: choice.color,
+                                color: tileIconColor,
                               ),
                             ),
                         ],
@@ -1309,49 +1426,66 @@ class _RecurrenceSection extends StatelessWidget {
           onTap: onPick,
         ),
         const SizedBox(height: DesignTokens.spaceXs),
-        Container(
-          padding: const EdgeInsets.all(DesignTokens.spaceMd),
-          decoration: BoxDecoration(
-            color: Theme.of(
-              context,
-            ).colorScheme.primary.withValues(alpha: 0.06),
-            borderRadius: DesignTokens.borderRadiusSm,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.event_available,
-                size: 16,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: DesignTokens.spaceSm),
-              Expanded(
-                child: Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: DesignTokens.spaceXs,
-                  runSpacing: DesignTokens.spaceXs,
-                  children: [
-                    Text(
-                      _goalText('下一次派发日：', 'Next scheduled date: '),
-                      style: TextStyle(
-                        fontSize: DesignTokens.fontSizeSm,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                    Text(
-                      nextDispatchLabel,
-                      style: TextStyle(
-                        fontSize: DesignTokens.fontSizeBase,
-                        fontWeight: DesignTokens.fontWeightRegular,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
-                    ),
-                  ],
+        Builder(
+          builder: (context) {
+            final theme = Theme.of(context);
+            final cs = theme.colorScheme;
+            final isDark = theme.brightness == Brightness.dark;
+            final cardBg = _goalEditCardBg(context);
+            final calloutBg = Color.alphaBlend(
+              cs.primary.withValues(alpha: isDark ? 0.14 : 0.06),
+              cardBg,
+            );
+            final calloutFg = appReadableForeground(calloutBg, cs.onSurface);
+            final calloutIconFg = appReadableForeground(calloutBg, cs.primary);
+            return Container(
+              padding: const EdgeInsets.all(DesignTokens.spaceMd),
+              decoration: BoxDecoration(
+                color: calloutBg,
+                borderRadius: DesignTokens.borderRadiusSm,
+                border: Border.all(
+                  color: cs.primary.withValues(alpha: 0.16),
+                  width: 0.45,
                 ),
               ),
-            ],
-          ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.event_available,
+                    size: 16,
+                    color: calloutIconFg,
+                  ),
+                  const SizedBox(width: DesignTokens.spaceSm),
+                  Expanded(
+                    child: Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: DesignTokens.spaceXs,
+                      runSpacing: DesignTokens.spaceXs,
+                      children: [
+                        Text(
+                          _goalText('下一次派发日：', 'Next scheduled date: '),
+                          style: TextStyle(
+                            fontSize: DesignTokens.fontSizeSm,
+                            color: calloutFg,
+                            fontWeight: FontWeight.normal,
+                          ),
+                        ),
+                        Text(
+                          nextDispatchLabel,
+                          style: TextStyle(
+                            fontSize: DesignTokens.fontSizeBase,
+                            fontWeight: FontWeight.normal,
+                            color: calloutFg,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ],
     );
@@ -1967,33 +2101,47 @@ class _MilestonesSection extends StatelessWidget {
           ),
         const SizedBox(height: DesignTokens.spaceSm),
         ...milestones.asMap().entries.map(
-          (e) => Dismissible(
-            key: ValueKey(e.value.id),
-            direction: DismissDirection.endToStart,
-            onDismissed: (_) => onRemove(e.key),
-            background: Container(
-              alignment: Alignment.centerRight,
-              padding: const EdgeInsets.only(right: DesignTokens.spaceLg),
-              color: DesignTokens.resultError,
-              child: const Icon(Icons.delete, color: Colors.white),
-            ),
-            child: CheckboxListTile(
-              value: e.value.isCompleted,
-              onChanged: (v) => onToggle(e.value, v ?? false),
-              title: Text(
-                e.value.title,
-                style: TextStyle(
-                  decoration: e.value.isCompleted
-                      ? TextDecoration.lineThrough
-                      : null,
-                  color: e.value.isCompleted
-                      ? Theme.of(context).colorScheme.onSurfaceVariant
-                      : null,
+          (e) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (e.key > 0)
+                Divider(
+                  height: 0.5,
+                  thickness: 0.5,
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: 0.20),
+                ),
+              Dismissible(
+                key: ValueKey(e.value.id),
+                direction: DismissDirection.endToStart,
+                onDismissed: (_) => onRemove(e.key),
+                background: Container(
+                  alignment: Alignment.centerRight,
+                  padding: const EdgeInsets.only(right: DesignTokens.spaceLg),
+                  color: DesignTokens.resultError,
+                  child: const Icon(Icons.delete, color: Colors.white),
+                ),
+                child: CheckboxListTile(
+                  value: e.value.isCompleted,
+                  onChanged: (v) => onToggle(e.value, v ?? false),
+                  title: Text(
+                    e.value.title,
+                    style: TextStyle(
+                      decoration: e.value.isCompleted
+                          ? TextDecoration.lineThrough
+                          : null,
+                      color: e.value.isCompleted
+                          ? Theme.of(context).colorScheme.onSurfaceVariant
+                          : null,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
                 ),
               ),
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-            ),
+            ],
           ),
         ),
         Row(
@@ -2028,6 +2176,40 @@ class _MilestonesSection extends StatelessWidget {
 // Shared widgets
 // ---------------------------------------------------------------------------
 
+class _FormGroupHeader extends StatelessWidget {
+  final String title;
+
+  const _FormGroupHeader({required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final backdrop = Color.alphaBlend(
+      theme.scaffoldBackgroundColor,
+      theme.brightness == Brightness.dark
+          ? const Color(0xFF121212)
+          : Colors.white,
+    );
+    final fg = appReadableForeground(
+      backdrop,
+      cs.onSurfaceVariant.withValues(alpha: 0.85),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
+      child: Text(
+        title,
+        style: TextStyle(
+          fontSize: 12.5,
+          color: fg,
+          fontWeight: FontWeight.normal,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+}
+
 class _SectionCard extends StatelessWidget {
   final String title;
   final IconData icon;
@@ -2047,8 +2229,17 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surface = appSurfaceStyleOf(context);
+    final cardBg = _goalEditCardBg(context);
+    final squircleBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+      cardBg,
+    );
+    final squircleIconFg = _goalEditReadable(squircleBg, cs.primary);
+    final subtitleFg = _goalEditReadable(cardBg, cs.onSurfaceVariant);
     final radius = BorderRadius.circular(
       surface?.cardRadius ?? DesignTokens.radiusLg,
     );
@@ -2060,6 +2251,22 @@ class _SectionCard extends StatelessWidget {
               fontWeight: FontWeight.normal,
               color: cs.onSurface,
             );
+    final leadingIcon = Container(
+      width: 32,
+      height: 32,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: squircleBg,
+        borderRadius: BorderRadius.circular(
+          surface?.smallTileRadius ?? DesignTokens.radiusSm,
+        ),
+        border: Border.all(
+          color: cs.primary.withValues(alpha: 0.16),
+          width: 0.45,
+        ),
+      ),
+      child: Icon(icon, size: 17, color: squircleIconFg),
+    );
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: DesignTokens.spaceMd),
       padding: EdgeInsets.zero,
@@ -2104,13 +2311,13 @@ class _SectionCard extends StatelessWidget {
                   DesignTokens.spaceLg,
                   DesignTokens.spaceLg,
                 ),
-                leading: stackedTitle ? null : Icon(icon, color: cs.primary),
+                leading: stackedTitle ? null : leadingIcon,
                 title: stackedTitle
                     ? Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(icon, color: cs.primary),
+                          leadingIcon,
                           const SizedBox(height: DesignTokens.spaceXs),
                           heading,
                         ],
@@ -2123,7 +2330,8 @@ class _SectionCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: DesignTokens.fontSizeSm,
                           fontFeatures: const [FontFeature.tabularFigures()],
-                          color: cs.onSurfaceVariant,
+                          color: subtitleFg,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                 children: [
@@ -2162,6 +2370,17 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final cardBg = _goalEditCardBg(context);
+    final fieldBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: 0.34),
+      cardBg,
+    );
+    final labelFg = appReadableForeground(
+      fieldBg,
+      cs.onSurface.withValues(alpha: 0.68),
+    );
+    final valueFg = appReadableForeground(fieldBg, cs.onSurface);
+    final iconFg = appReadableForeground(fieldBg, cs.primary);
     final hasDate = date != null;
     final labelText = compact ? _compactDateFieldLabel(label) : label;
     final valueText = date == null
@@ -2177,7 +2396,8 @@ class _DateField extends StatelessWidget {
       labelText,
       style: TextStyle(
         fontSize: compact ? 11 : DesignTokens.fontSizeXs,
-        color: cs.onSurface.withValues(alpha: 0.55),
+        color: labelFg,
+        fontWeight: FontWeight.normal,
       ),
     );
     final valueWidget = Text(
@@ -2185,6 +2405,7 @@ class _DateField extends StatelessWidget {
       textAlign: stacked ? TextAlign.start : TextAlign.end,
       style: TextStyle(
         fontSize: valueFontSize,
+        color: valueFg,
         fontWeight: FontWeight.normal,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
@@ -2207,7 +2428,7 @@ class _DateField extends StatelessWidget {
             ? const EdgeInsets.fromLTRB(6, 7, 4, 7)
             : const EdgeInsets.fromLTRB(10, 8, 8, 8),
         decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.34),
+          color: fieldBg,
           borderRadius: DesignTokens.borderRadiusMd,
           border: Border.all(
             color: cs.outline.withValues(alpha: 0.16),
@@ -2227,7 +2448,7 @@ class _DateField extends StatelessWidget {
                     child: Icon(
                       Icons.close,
                       size: leadingIconSize,
-                      color: cs.onSurface.withValues(alpha: 0.5),
+                      color: labelFg,
                     ),
                   ),
                 ),
@@ -2236,7 +2457,7 @@ class _DateField extends StatelessWidget {
               Icon(
                 Icons.calendar_today_outlined,
                 size: leadingIconSize,
-                color: cs.primary,
+                color: iconFg,
               ),
             SizedBox(width: compact ? 3 : DesignTokens.spaceXs),
             Expanded(
@@ -2294,10 +2515,58 @@ String _goalWeekday(int day) => I18n.tr(
   ][day],
 );
 
-TextStyle _subtleLabel(BuildContext context) => TextStyle(
-  fontSize: DesignTokens.fontSizeSm,
-  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.65),
-);
+Color _goalEditReadable(
+  Color background,
+  Color preferred, {
+  double minContrast = 4.85,
+}) {
+  final effective = Color.alphaBlend(preferred, background);
+  if (appContrastRatio(background, effective) >= minContrast) {
+    return appReadableForeground(background, preferred);
+  }
+  final bgLum = background.computeLuminance();
+  var hsl = HSLColor.fromColor(preferred);
+  var candidate = preferred;
+  final shouldLighten = bgLum < 0.5;
+  for (var i = 0; i < 32; i++) {
+    final nextL = shouldLighten
+        ? (hsl.lightness + 0.02).clamp(0.0, 1.0)
+        : (hsl.lightness - 0.02).clamp(0.0, 1.0);
+    if ((nextL - hsl.lightness).abs() < 0.001 ||
+        nextL <= 0.02 ||
+        nextL >= 0.98) {
+      break;
+    }
+    hsl = hsl.withLightness(nextL);
+    candidate = hsl.toColor();
+    if (appContrastRatio(background, candidate) >= minContrast) {
+      return appReadableForeground(background, candidate);
+    }
+  }
+  return appReadableForeground(background, candidate);
+}
+
+Color _goalEditCardBg(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final backdrop = Color.alphaBlend(
+    theme.scaffoldBackgroundColor,
+    isDark ? const Color(0xFF121212) : Colors.white,
+  );
+  return Color.alphaBlend(surfaceStyle?.cardFillColor ?? cs.surface, backdrop);
+}
+
+TextStyle _subtleLabel(BuildContext context) {
+  final cardBg = _goalEditCardBg(context);
+  final cs = Theme.of(context).colorScheme;
+  return TextStyle(
+    fontSize: DesignTokens.fontSizeSm,
+    fontWeight: FontWeight.normal,
+    color: _goalEditReadable(cardBg, cs.onSurface.withValues(alpha: 0.72)),
+  );
+}
 
 String _compactDateFieldLabel(String label) {
   if (label == _goalText('开始日期', 'Start date')) return _goalText('开始', 'Start');

@@ -1,6 +1,7 @@
 import '../widgets/app_date_format.dart';
 import '../core/i18n_date_format.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../core/brand_strings.dart';
+import '../core/completion_visibility_policy.dart';
 import '../core/design_tokens.dart';
 import '../core/desktop_tokens.dart';
 import '../core/focus_report.dart';
@@ -23,6 +25,7 @@ import '../providers/custom_focus_sound_provider.dart';
 import '../providers/auth_provider.dart';
 import '../providers/focus_room_provider.dart';
 import '../providers/pomodoro_provider.dart';
+import '../providers/share_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/todo_provider.dart';
 import '../services/account_local_data_cleaner.dart';
@@ -49,6 +52,81 @@ String _focusRoomErrorText(Object error) {
     error,
     fallbackMessage: FocusRoomUiCopy.serviceUnavailableFallback(I18n.current),
   );
+}
+
+Color _pomodoroCardSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
+  return Color.alphaBlend(cardFill, theme.scaffoldBackgroundColor);
+}
+
+Border? _pomodoroFlatHairlineBorder(
+  BuildContext context, {
+  Color? accentColor,
+}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  if (accentColor != null) {
+    return Border.all(
+      color: accentColor.withValues(alpha: isDark ? 0.34 : 0.24),
+      width: 0.5,
+    );
+  }
+  CardSkinReward? cardSkin;
+  try {
+    cardSkin = context.select<ThemeProvider?, CardSkinReward?>(
+      (provider) => provider?.activeCardSkin,
+    );
+  } catch (_) {
+    cardSkin = null;
+  }
+  if (cardSkin != null && cardSkin.id != ThemeProvider.defaultCardSkinId) {
+    return null;
+  }
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final themeBorder = surfaceStyle?.cardBorder;
+  final hasEmptyThemeBorder =
+      themeBorder != null &&
+      themeBorder.top == BorderSide.none &&
+      themeBorder.right == BorderSide.none &&
+      themeBorder.bottom == BorderSide.none &&
+      themeBorder.left == BorderSide.none;
+  if (!hasEmptyThemeBorder) return null;
+  final flatBorderColor = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.20)
+      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                DesignTokens.defaultBorder)
+            .withValues(alpha: 0.72);
+  return Border.all(color: flatBorderColor, width: 0.5);
+}
+
+Color _pomodoroReadableForeground(
+  Color background,
+  Color preferred,
+  Color fallback,
+) {
+  final primaryPick = appReadableForeground(background, preferred);
+  final primaryRatio = appContrastRatio(
+    background,
+    Color.alphaBlend(primaryPick, background),
+  );
+  if (primaryRatio >= 4.8) return primaryPick;
+  final fallbackPick = appReadableForeground(background, fallback);
+  final fallbackRatio = appContrastRatio(
+    background,
+    Color.alphaBlend(fallbackPick, background),
+  );
+  if (fallbackRatio >= 4.8) return fallbackPick;
+  const darkInk = Color(0xFF111827);
+  final darkRatio = appContrastRatio(background, darkInk);
+  final whiteRatio = appContrastRatio(background, Colors.white);
+  if (darkRatio >= 4.8 || whiteRatio >= 4.8) {
+    return darkRatio >= whiteRatio ? darkInk : Colors.white;
+  }
+  return Colors.black;
 }
 
 Future<void> showPomodoroSessionEditor(
@@ -539,6 +617,10 @@ class _PomodoroDialogBody extends StatelessWidget {
 class _PomodoroScreenState extends State<_PomodoroScreenBody>
     with SingleTickerProviderStateMixin {
   late TabController _tabCtrl;
+  String? _linkedTodoId;
+  String? _baselineFocusSessionId;
+  String? _dismissedPromptSessionId;
+  bool _completingTodo = false;
 
   Future<void> _selectDuration(
     BuildContext actionContext,
@@ -582,6 +664,15 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this);
     I18n.localeListenable.addListener(_onLocaleChanged);
+    final initialSessions = context.read<PomodoroProvider?>()?.sessions;
+    if (initialSessions != null) {
+      for (var i = initialSessions.length - 1; i >= 0; i--) {
+        if (initialSessions[i].type == PomodoroType.focus) {
+          _baselineFocusSessionId = initialSessions[i].id;
+          break;
+        }
+      }
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final pomodoro = context.read<PomodoroProvider>();
@@ -621,6 +712,162 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
     }
   }
 
+  TodoItem? _selectLinkedTodo(TodoProvider? todoProvider, String? taskName) {
+    if (todoProvider == null) return null;
+    final trimmedName = taskName?.trim();
+    if (trimmedName == null || trimmedName.isEmpty) return null;
+    final targetId = _linkedTodoId;
+    if (targetId != null) {
+      for (final todo in todoProvider.todos) {
+        if (todo.id == targetId &&
+            !todo.isArchivedAfterRollover &&
+            todo.title.trim() == trimmedName) {
+          return todo;
+        }
+      }
+    }
+    final now = DateTime.now();
+    TodoItem? fallback;
+    for (final todo in todoProvider.activeTodos) {
+      if (todo.title.trim() == trimmedName) {
+        if (CompletionVisibilityPolicy.shouldShowInToday(todo, now)) {
+          return todo;
+        }
+        fallback ??= todo;
+      }
+    }
+    return fallback;
+  }
+
+  void _showLongBreakCycleHint(BuildContext context, int sessionsPerLongBreak) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (messenger == null || !messenger.mounted) return;
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: ValueListenableBuilder<AppLocale>(
+          valueListenable: I18n.localeListenable,
+          builder: (_, locale, _) => Text(
+            locale == AppLocale.en
+                ? 'Switched to break (long break follows every $sessionsPerLongBreak focus rounds)'
+                : '已切换至休息（每完成 $sessionsPerLongBreak 轮专注自动长休息）',
+          ),
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _completeLinkedTodo(
+    BuildContext context,
+    PomodoroProvider pomodoro,
+    TodoItem todo, {
+    String? promptSessionId,
+  }) async {
+    if (_completingTodo || todo.isCompleted) return;
+    final canEdit = context.read<ShareProvider?>()?.canEdit(todo.workspaceId) ?? true;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (!canEdit) {
+      messenger?.showSnackBar(
+        SnackBar(
+          content: ValueListenableBuilder<AppLocale>(
+            valueListenable: I18n.localeListenable,
+            builder: (_, locale, _) => Text(
+              locale == AppLocale.en
+                  ? 'Shared workspace is read-only'
+                  : '共享清单当前为只读权限',
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+    final todoProvider = context.read<TodoProvider?>();
+    if (todoProvider == null) return;
+    final origin = SettingsActionOrigin(context);
+    final generation = AccountLocalDataCleaner.accountDataGeneration;
+    setState(() => _completingTodo = true);
+    try {
+      final changed = await todoProvider.completeTodos([
+        todo.id,
+      ], recordCompletionTime: false);
+      if (!mounted ||
+          !origin.isCurrent(checkRoute: false) ||
+          !AccountLocalDataCleaner.isCurrentAccountDataGeneration(generation)) {
+        return;
+      }
+      if (changed > 0) {
+        setState(() {
+          if (_linkedTodoId == todo.id) _linkedTodoId = null;
+          if (promptSessionId != null) {
+            _dismissedPromptSessionId = promptSessionId;
+          }
+        });
+        if (pomodoro.state.taskName?.trim() == todo.title.trim()) {
+          pomodoro.setTaskName(null);
+          pomodoro.setTag(null);
+        }
+        messenger?.hideCurrentSnackBar();
+        messenger?.showSnackBar(
+          SnackBar(
+            content: ValueListenableBuilder<AppLocale>(
+              valueListenable: I18n.localeListenable,
+              builder: (_, locale, _) => Text(
+                locale == AppLocale.en
+                    ? 'Completed "${todo.title}"'
+                    : '已完成任务「${todo.title}」',
+              ),
+            ),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (_) {
+      if (!mounted ||
+          !origin.isCurrent(checkRoute: false) ||
+          !AccountLocalDataCleaner.isCurrentAccountDataGeneration(generation)) {
+        return;
+      }
+      messenger?.showSnackBar(
+        SnackBar(
+          content: ValueListenableBuilder<AppLocale>(
+            valueListenable: I18n.localeListenable,
+            builder: (_, locale, _) => Text(
+              locale == AppLocale.en
+                  ? 'Could not complete task. Please try again.'
+                  : '标记任务完成失败，请重试',
+            ),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _completingTodo = false);
+      }
+    }
+  }
+
+  Future<void> _updateConfigFlag(
+    BuildContext context,
+    PomodoroProvider provider,
+    void Function(PomodoroConfig next) update,
+  ) async {
+    final origin = SettingsActionOrigin(context);
+    final generation = provider.storageGeneration;
+    final next = provider.config.copyWith();
+    update(next);
+    await provider.setConfig(next);
+    if (!mounted ||
+        !origin.isCurrent(checkRoute: false) ||
+        provider.storageGeneration != generation) {
+      return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = context.select<ThemeProvider, BrandStrings>(
@@ -644,10 +891,15 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
         backgroundColor: Colors.transparent,
         appBar: AppBar(
           title: Text(s.focusTitle),
+          backgroundColor: widget.useShellBackground
+              ? Colors.transparent
+              : null,
+          surfaceTintColor: Colors.transparent,
           bottom: TabBar(
             controller: _tabCtrl,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
+            dividerColor: Colors.transparent,
             tabs: [
               Tab(text: s.focusTabTimer),
               Tab(text: s.focusTabHistory),
@@ -666,8 +918,19 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                 final notStarted = st.isCountUp
                     ? st.remainingSeconds == 0
                     : st.remainingSeconds == st.totalSeconds;
+                String? latestFocusSessionId;
+                String? latestFocusTaskName;
+                for (var i = provider.sessions.length - 1; i >= 0; i--) {
+                  final session = provider.sessions[i];
+                  if (session.type == PomodoroType.focus) {
+                    latestFocusSessionId = session.id;
+                    latestFocusTaskName = session.taskName;
+                    break;
+                  }
+                }
                 return _TimerTabSlice(
                   storageGeneration: provider.storageGeneration,
+                  persistedRevision: provider.persistedRevision,
                   type: st.type,
                   isCountUp: st.isCountUp,
                   isRunning: st.isRunning,
@@ -675,11 +938,14 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                   totalSeconds: st.totalSeconds,
                   completedSessions: st.completedSessions,
                   taskName: st.taskName,
+                  tag: st.tag,
                   whiteNoiseSound: st.whiteNoiseSound,
                   focusRoomId: st.focusRoomId,
                   defaultFocusMinutes: provider.defaultFocusMinutes,
                   focusDurationUsesDefault:
                       provider.config.focusDurationUsesDefault,
+                  latestFocusSessionId: latestFocusSessionId,
+                  latestFocusTaskName: latestFocusTaskName,
                 );
               },
               builder: (context, slice, _) {
@@ -693,10 +959,19 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                     context.select<ThemeProvider, FocusBackdropReward>(
                       (t) => t.activeFocusBackdrop,
                     );
-                final color = _typeColor(
-                  slice.type,
-                  Theme.of(context).colorScheme,
+                final linkedTodo = context.select<TodoProvider?, TodoItem?>(
+                  (todoProvider) =>
+                      _selectLinkedTodo(todoProvider, slice.taskName),
                 );
+                final locale = I18n.current;
+                final isEn = locale == AppLocale.en;
+                final theme = Theme.of(context);
+                final cs = theme.colorScheme;
+                final isDark = theme.brightness == Brightness.dark;
+                final color = _typeColor(slice.type, cs);
+                final cardSurface = _pomodoroCardSurface(context);
+                final flatBorder = _pomodoroFlatHairlineBorder(context);
+
                 return LayoutBuilder(
                   builder: (context, constraints) {
                     final availableHeight = constraints.maxHeight;
@@ -709,7 +984,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                         : 172.0;
                     final cardPadding = tight
                         ? const EdgeInsets.all(10)
-                        : compact
+                        : (compact || constraints.maxWidth < 360)
                         ? const EdgeInsets.all(12)
                         : const EdgeInsets.all(14);
                     final contentWidth = (constraints.maxWidth - 24)
@@ -725,158 +1000,454 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                     final colTextWidth =
                         ((availableCardWidth - 8) / 2) - tileNonTextWidth;
                     final useTwoColumns = (colTextWidth / textScale) >= 90;
-                    final cs = Theme.of(context).colorScheme;
                     final surfaceStyle = appSurfaceStyleOf(context);
-                    final cardGradient =
-                        focusBackdrop.id == ThemeProvider.defaultFocusBackdropId
+                    final hasCustomBackdrop =
+                        focusBackdrop.id != ThemeProvider.defaultFocusBackdropId;
+                    final cardGradient = !hasCustomBackdrop
                         ? null
                         : LinearGradient(
                             colors: [
                               focusBackdrop.colors.first.withValues(
-                                alpha: 0.22,
+                                alpha: isDark ? 0.14 : 0.10,
                               ),
-                              focusBackdrop.colors.last.withValues(alpha: 0.14),
+                              focusBackdrop.colors.last.withValues(
+                                alpha: isDark ? 0.08 : 0.05,
+                              ),
                               cs.surface,
                             ],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           );
+                    final backdropBadgeBg = hasCustomBackdrop
+                        ? Color.alphaBlend(
+                            focusBackdrop.colors.first.withValues(alpha: 0.10),
+                            cardSurface,
+                          )
+                        : cardSurface;
+                    final backdropBadgeFg = hasCustomBackdrop
+                        ? _pomodoroReadableForeground(
+                            backdropBadgeBg,
+                            focusBackdrop.colors.first,
+                            cs.onSurface,
+                          )
+                        : cs.onSurface;
 
-                    final card = AppSurfaceCard(
-                      padding: cardPadding,
-                      gradient: cardGradient,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: tight ? 38 : 44,
-                                height: tight ? 38 : 44,
-                                decoration: BoxDecoration(
-                                  color: color.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(
-                                    surfaceStyle?.smallTileRadius ??
-                                        DesignTokens.radiusControl,
-                                  ),
-                                ),
-                                child: Icon(
-                                  Icons.timer_outlined,
-                                  color: color,
-                                  size: tight ? 22 : 24,
-                                ),
+                    final isBreak =
+                        slice.type == PomodoroType.shortBreak ||
+                        slice.type == PomodoroType.longBreak;
+                    final statusText = slice.isRunning
+                        ? (isBreak
+                              ? MainUiCopy.pomodoroStatusResting
+                              : MainUiCopy.pomodoroStatusFocusing)
+                        : (slice.isNotStarted
+                              ? MainUiCopy.pomodoroStatusNotStarted
+                              : (isBreak
+                                    ? MainUiCopy.pomodoroStatusBreakPaused
+                                    : MainUiCopy.pomodoroStatusPaused));
+                    final statusBg = Color.alphaBlend(
+                      color.withValues(alpha: isDark ? 0.20 : 0.10),
+                      cardSurface,
+                    );
+                    final statusFg = _pomodoroReadableForeground(
+                      statusBg,
+                      cs.onSurface,
+                      cs.onSurface,
+                    );
+
+                    final latestFocusId = slice.latestFocusSessionId;
+                    final showCompletionLoopBanner =
+                        linkedTodo != null &&
+                        !linkedTodo.isCompleted &&
+                        latestFocusId != null &&
+                        latestFocusId != _baselineFocusSessionId &&
+                        latestFocusId != _dismissedPromptSessionId &&
+                        (slice.latestFocusTaskName?.trim() ==
+                                linkedTodo.title.trim() ||
+                            slice.taskName?.trim() == linkedTodo.title.trim());
+
+                    final mainButtonTooltip = slice.isRunning
+                        ? (isBreak
+                              ? MainUiCopy.pomodoroActionPauseBreak
+                              : MainUiCopy.pomodoroActionPauseFocus)
+                        : (slice.isNotStarted
+                              ? (isBreak
+                                    ? MainUiCopy.pomodoroActionStartBreak
+                                    : MainUiCopy.pomodoroActionStartFocus)
+                              : (isBreak
+                                    ? MainUiCopy.pomodoroActionResumeBreak
+                                    : MainUiCopy.pomodoroActionResumeFocus));
+                    final mainButtonShortLabel = slice.isRunning
+                        ? (isEn ? 'Pause' : '暂停')
+                        : (isBreak
+                              ? MainUiCopy.pomodoroActionStartBreak
+                              : (slice.isNotStarted
+                                    ? MainUiCopy.pomodoroActionStartFocus
+                                    : MainUiCopy.pomodoroActionResumeFocus));
+                    final actionFg = _pomodoroReadableForeground(
+                      color,
+                      Colors.white,
+                      Colors.white,
+                    );
+                    final innerCardWidth = (availableCardWidth - 2.0)
+                        .clamp(0.0, 720.0)
+                        .toDouble();
+                    final textDirection =
+                        Directionality.maybeOf(context) ?? TextDirection.ltr;
+                    final textScaler = MediaQuery.textScalerOf(context);
+                    final fabTheme = theme.floatingActionButtonTheme;
+                    final effectiveTapTarget =
+                        theme.iconButtonTheme.style?.tapTargetSize ??
+                        theme.materialTapTargetSize;
+                    final effectiveDensity =
+                        theme.iconButtonTheme.style?.visualDensity ??
+                        theme.visualDensity;
+                    final densityAdjustment =
+                        effectiveDensity.baseSizeAdjustment.dx;
+                    final tapTargetMinWidth =
+                        effectiveTapTarget == MaterialTapTargetSize.padded
+                        ? (kMinInteractiveDimension + densityAdjustment)
+                        : 0.0;
+                    final double actionIconSize = tight ? 44.0 : 46.0;
+                    final double actionButtonWidth = math.max(
+                      actionIconSize + densityAdjustment,
+                      tapTargetMinWidth,
+                    );
+                    final double expandedActionGap = tight ? 12.0 : 16.0;
+                    final actionLabelStyle =
+                        (fabTheme.extendedTextStyle ??
+                                theme.textTheme.labelLarge ??
+                                const TextStyle())
+                            .merge(
+                              TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.normal,
+                                color: actionFg,
                               ),
-                              if (focusBackdrop.id !=
-                                  ThemeProvider.defaultFocusBackdropId) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: tight ? 7 : 9,
-                                    vertical: tight ? 4 : 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: focusBackdrop.colors.first
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        focusBackdrop.icon,
-                                        size: 13,
-                                        color: focusBackdrop.colors.first,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        focusBackdrop.name,
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: focusBackdrop.colors.first,
-                                        ),
-                                      ),
-                                    ],
+                            );
+                    final actionLabelPainter = TextPainter(
+                      text: TextSpan(
+                        text: mainButtonShortLabel,
+                        style: actionLabelStyle,
+                      ),
+                      textDirection: textDirection,
+                      textScaler: textScaler,
+                    )..layout();
+                    final double measuredActionLabelWidth =
+                        (MediaQuery.maybeBoldTextOf(context) ?? false)
+                        ? actionLabelPainter.width * 1.15
+                        : actionLabelPainter.width;
+                    actionLabelPainter.dispose();
+                    final EdgeInsetsGeometry resolvedFabPadding =
+                        fabTheme.extendedPadding ??
+                        const EdgeInsetsDirectional.only(
+                          start: 16.0,
+                          end: 20.0,
+                        );
+                    final double fabPaddingHorizontal = resolvedFabPadding
+                        .resolve(textDirection)
+                        .horizontal;
+                    final double fabIconLabelSpacing =
+                        fabTheme.extendedIconLabelSpacing ?? 8.0;
+                    final double expandedFabWidth =
+                        fabPaddingHorizontal +
+                        22.0 +
+                        fabIconLabelSpacing +
+                        measuredActionLabelWidth;
+                    final double expandedActionRowWidth =
+                        actionButtonWidth * 2 +
+                        expandedActionGap * 2 +
+                        expandedFabWidth;
+                    final showExpandedActionLabel =
+                        !tight &&
+                        (availableCardWidth / textScale) >= 290 &&
+                        expandedActionRowWidth <= innerCardWidth - 2.0;
+                    final double circularFabSize = tight ? 48.0 : 54.0;
+                    final double minCircularRowWidth =
+                        actionButtonWidth * 2 + circularFabSize;
+                    final double effectiveActionGap = showExpandedActionLabel
+                        ? expandedActionGap
+                        : ((innerCardWidth - minCircularRowWidth) / 2).clamp(
+                            4.0,
+                            expandedActionGap,
+                          );
+
+                    final chipUnselectedBg = Color.alphaBlend(
+                      cs.surfaceContainerHighest.withValues(
+                        alpha: isDark ? 0.24 : 0.34,
+                      ),
+                      cardSurface,
+                    );
+                    final chipSelectedBg = Color.alphaBlend(
+                      color.withValues(alpha: isDark ? 0.22 : 0.12),
+                      cardSurface,
+                    );
+                    final chipUnselectedFg = _pomodoroReadableForeground(
+                      chipUnselectedBg,
+                      cs.onSurface,
+                      cs.onSurface,
+                    );
+                    final chipSelectedFg = _pomodoroReadableForeground(
+                      chipSelectedBg,
+                      color,
+                      cs.onSurface,
+                    );
+
+                    ChoiceChip buildPresetChip({
+                      Key? key,
+                      Widget? avatar,
+                      required String label,
+                      required bool selected,
+                      required ValueChanged<bool>? onSelected,
+                    }) {
+                      return ChoiceChip(
+                        key: key,
+                        visualDensity: VisualDensity.compact,
+                        showCheckmark: false,
+                        avatar: avatar,
+                        label: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.normal,
+                            color: selected ? chipSelectedFg : chipUnselectedFg,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        selected: selected,
+                        onSelected: onSelected,
+                        backgroundColor: chipUnselectedBg,
+                        selectedColor: chipSelectedBg,
+                        disabledColor: chipUnselectedBg.withValues(alpha: 0.72),
+                        shape: const StadiumBorder(),
+                        side: BorderSide(
+                          color: selected
+                              ? color.withValues(alpha: isDark ? 0.48 : 0.38)
+                              : cs.outlineVariant.withValues(
+                                  alpha: isDark ? 0.24 : 0.36,
+                                ),
+                          width: 0.5,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                      );
+                    }
+
+                    final headerIconBadge = Container(
+                      width: tight ? 32 : 36,
+                      height: tight ? 32 : 36,
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: isDark ? 0.16 : 0.10),
+                        borderRadius: BorderRadius.circular(
+                          surfaceStyle?.smallTileRadius ??
+                              DesignTokens.radiusControl,
+                        ),
+                        border: Border.all(
+                          color: color.withValues(alpha: isDark ? 0.28 : 0.20),
+                          width: 0.5,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.timer_outlined,
+                        color: color,
+                        size: tight ? 18 : 20,
+                      ),
+                    );
+                    final backdropBadge = !hasCustomBackdrop
+                        ? null
+                        : Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: tight ? 7 : 9,
+                              vertical: tight ? 4 : 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: backdropBadgeBg,
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: focusBackdrop.colors.first.withValues(
+                                  alpha: 0.24,
+                                ),
+                                width: 0.5,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  focusBackdrop.icon,
+                                  size: 13,
+                                  color: backdropBadgeFg,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    focusBackdrop.name,
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.normal,
+                                      color: backdropBadgeFg,
+                                    ),
                                   ),
                                 ),
                               ],
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      slice.isCountUp
-                                          ? MainUiCopy.pomodoroFreeTimer
-                                          : typeLabel(slice.type),
-                                      softWrap: true,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleMedium
-                                          ?.copyWith(
-                                            fontSize: tight ? 15 : 17,
-                                            color: cs.onSurface,
-                                            fontWeight: FontWeight.normal,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${slice.completedSessions} ${s.focusCompletedSuffix}',
-                                      softWrap: true,
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: cs.onSurface,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                          ),
-                                    ),
-                                  ],
-                                ),
+                            ),
+                          );
+                    final headerTitleColumn = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          slice.isCountUp
+                              ? MainUiCopy.pomodoroFreeTimer
+                              : typeLabel(slice.type),
+                          softWrap: true,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(
+                                fontSize: tight ? 15 : 16.5,
+                                color: cs.onSurface,
+                                fontWeight: FontWeight.normal,
                               ),
-                              Builder(
-                                builder: (_) {
-                                  final isBreak =
-                                      slice.type == PomodoroType.shortBreak ||
-                                      slice.type == PomodoroType.longBreak;
-                                  final statusText = slice.isRunning
-                                      ? (isBreak
-                                            ? MainUiCopy.pomodoroStatusResting
-                                            : MainUiCopy.pomodoroStatusFocusing)
-                                      : (slice.isNotStarted
-                                            ? MainUiCopy
-                                                  .pomodoroStatusNotStarted
-                                            : (isBreak
-                                                  ? MainUiCopy
-                                                        .pomodoroStatusBreakPaused
-                                                  : MainUiCopy
-                                                        .pomodoroStatusPaused));
-                                  return Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: tight ? 8 : 10,
-                                      vertical: tight ? 4 : 6,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: color.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      statusText,
-                                      softWrap: true,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.normal,
-                                        color: cs.onSurface,
-                                      ),
-                                    ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          '${slice.completedSessions} ${s.focusCompletedSuffix}',
+                          softWrap: true,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                fontSize: 12.5,
+                                color: cs.onSurface,
+                                fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                        ),
+                      ],
+                    );
+                    final statusBadge = Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: tight ? 8 : 10,
+                        vertical: tight ? 4 : 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusBg,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: color.withValues(alpha: isDark ? 0.34 : 0.24),
+                          width: 0.5,
+                        ),
+                      ),
+                      child: Text(
+                        statusText,
+                        softWrap: true,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.normal,
+                          color: statusFg,
+                        ),
+                      ),
+                    );
+                    final stackHeaderBadges =
+                        (innerCardWidth / textScale) <
+                        (hasCustomBackdrop ? 250 : 220);
+
+                    final heroCard = AppSurfaceCard(
+                      padding: cardPadding,
+                      gradient: cardGradient,
+                      border: flatBorder,
+                      elevation: 0,
+                      boxShadow: const [],
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (stackHeaderBadges) ...[
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                headerIconBadge,
+                                const SizedBox(width: 10),
+                                Expanded(child: headerTitleColumn),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                ?backdropBadge,
+                                statusBadge,
+                              ],
+                            ),
+                          ] else
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                headerIconBadge,
+                                if (backdropBadge != null) ...[
+                                  const SizedBox(width: 8),
+                                  Flexible(child: backdropBadge),
+                                ],
+                                const SizedBox(width: 10),
+                                Expanded(child: headerTitleColumn),
+                                const SizedBox(width: 8),
+                                Flexible(child: statusBadge),
+                              ],
+                            ),
+                          SizedBox(height: tight ? 8 : 12),
+                          _FocusModePills(
+                            selectedType: slice.type,
+                            locale: locale,
+                            color: color,
+                            compact: tight,
+                            onSelectType: (targetType) {
+                              if (targetType == PomodoroType.focus) {
+                                if (slice.type != PomodoroType.focus) {
+                                  _confirmStrictFocusExit(
+                                    context,
+                                    FocusPenaltyReason.skip,
+                                    provider.skipSession,
                                   );
-                                },
-                              ),
-                            ],
+                                } else if (slice.isCountUp &&
+                                    !slice.isRunning) {
+                                  provider.setCountUpMode(false);
+                                }
+                              } else if (targetType ==
+                                  PomodoroType.shortBreak) {
+                                if (slice.type == PomodoroType.focus) {
+                                  _confirmStrictFocusExit(
+                                    context,
+                                    FocusPenaltyReason.skip,
+                                    provider.skipSession,
+                                  );
+                                }
+                              } else {
+                                if (slice.type == PomodoroType.focus) {
+                                  _confirmStrictFocusExit(
+                                    context,
+                                    FocusPenaltyReason.skip,
+                                    () {
+                                      provider.skipSession();
+                                      if (mounted) {
+                                        _showLongBreakCycleHint(
+                                          context,
+                                          provider.config.sessionsPerLongBreak,
+                                        );
+                                      }
+                                    },
+                                  );
+                                } else if (slice.type ==
+                                    PomodoroType.shortBreak) {
+                                  _showLongBreakCycleHint(
+                                    context,
+                                    provider.config.sessionsPerLongBreak,
+                                  );
+                                }
+                              }
+                            },
                           ),
-                          SizedBox(height: tight ? 6 : 10),
+                          SizedBox(height: tight ? 8 : 12),
                           _PomodoroLiveTimer(
                             provider: provider,
                             color: color,
@@ -889,90 +1460,246 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                             textColor: cs.onSurface,
                             formatTime: _formatTime,
                           ),
+                          SizedBox(height: tight ? 7 : 10),
                           if (slice.taskName != null &&
                               slice.taskName!.isNotEmpty)
-                            Padding(
-                              padding: EdgeInsets.only(top: tight ? 5 : 7),
-                              child: Center(
-                                child: GestureDetector(
-                                  onTap: () => _editTaskName(
-                                    context,
-                                    provider,
-                                    slice.taskName!,
-                                  ),
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxWidth:
-                                          MediaQuery.sizeOf(context).width - 96,
+                            Center(
+                              child: Wrap(
+                                alignment: WrapAlignment.center,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  GestureDetector(
+                                    onTap: () => _editTaskName(
+                                      context,
+                                      provider,
+                                      slice.taskName!,
                                     ),
-                                    child: Container(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: tight ? 8 : 10,
-                                        vertical: tight ? 4 : 6,
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        maxWidth: availableCardWidth,
                                       ),
-                                      decoration: BoxDecoration(
-                                        color: cs.surfaceContainerHighest
-                                            .withValues(alpha: 0.75),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
+                                      child: Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: tight ? 10 : 12,
+                                          vertical: tight ? 5 : 6,
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(
-                                            Icons.assignment_outlined,
-                                            size: 14,
-                                            color: cs.onSurface.withValues(
-                                              alpha: 0.64,
+                                        decoration: BoxDecoration(
+                                          color: Color.alphaBlend(
+                                            cs.primary.withValues(
+                                              alpha: isDark ? 0.16 : 0.08,
                                             ),
+                                            cardSurface,
                                           ),
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            child: Text(
-                                              slice.taskName!,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: cs.onSurface.withValues(
-                                                  alpha: 0.72,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                          border: Border.all(
+                                            color: cs.primary.withValues(
+                                              alpha: isDark ? 0.34 : 0.24,
+                                            ),
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              linkedTodo != null
+                                                  ? Icons.check_circle_outline
+                                                  : Icons.assignment_outlined,
+                                              size: 14,
+                                              color: cs.primary,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Flexible(
+                                              flex: 2,
+                                              child: Text(
+                                                slice.taskName!,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: cs.onSurface,
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.normal,
                                                 ),
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.normal,
                                               ),
                                             ),
-                                          ),
-                                        ],
+                                            if (slice.tag != null &&
+                                                slice.tag!
+                                                    .trim()
+                                                    .isNotEmpty) ...[
+                                              const SizedBox(width: 6),
+                                              Flexible(
+                                                child: Text(
+                                                  '#${slice.tag!.trim()}',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: cs.onSurfaceVariant,
+                                                    fontSize: 12,
+                                                    fontWeight:
+                                                        FontWeight.normal,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
+                                  if (linkedTodo != null &&
+                                      !linkedTodo.isCompleted)
+                                    _PomodoroPillButton(
+                                      key: const ValueKey(
+                                        'pomodoro_complete_linked_todo_btn',
+                                      ),
+                                      icon: Icons.task_alt_outlined,
+                                      label: isEn ? 'Complete task' : '标记任务完成',
+                                      accentColor: DesignTokens.defaultSuccess,
+                                      filledTint: true,
+                                      onTap: _completingTodo
+                                          ? null
+                                          : () => _completeLinkedTodo(
+                                              context,
+                                              provider,
+                                              linkedTodo,
+                                              promptSessionId: latestFocusId,
+                                            ),
+                                    ),
+                                ],
+                              ),
+                            )
+                          else
+                            Center(
+                              child: _PomodoroPillButton(
+                                key: const ValueKey('pomodoro_link_todo_pill'),
+                                icon: Icons.add_task_outlined,
+                                label: isEn ? '+ Link a to-do' : '+ 关联待办任务',
+                                accentColor: cs.primary,
+                                onTap: () =>
+                                    _showTaskPresetPicker(context, provider),
                               ),
                             ),
-                          SizedBox(height: tight ? 6 : 9),
+                          if (showCompletionLoopBanner) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Color.alphaBlend(
+                                  DesignTokens.defaultSuccess.withValues(
+                                    alpha: isDark ? 0.14 : 0.08,
+                                  ),
+                                  cardSurface,
+                                ),
+                                borderRadius: BorderRadius.circular(
+                                  surfaceStyle?.smallTileRadius ??
+                                      DesignTokens.radiusControl,
+                                ),
+                                border: Border.all(
+                                  color: DesignTokens.defaultSuccess.withValues(
+                                    alpha: 0.28,
+                                  ),
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.celebration_outlined,
+                                        size: 16,
+                                        color: DesignTokens.defaultSuccess,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          isEn
+                                              ? 'Focus finished · Complete "${linkedTodo.title}"?'
+                                              : '专注完成 · 是否完成「${linkedTodo.title}」？',
+                                          softWrap: true,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.normal,
+                                            color: cs.onSurface,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: isEn ? 'Dismiss' : '关闭提示',
+                                        visualDensity: VisualDensity.compact,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 36,
+                                          minHeight: 36,
+                                        ),
+                                        iconSize: 16,
+                                        onPressed: () => setState(
+                                          () => _dismissedPromptSessionId =
+                                              latestFocusId,
+                                        ),
+                                        icon: const Icon(Icons.close),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: _PomodoroPillButton(
+                                      icon: Icons.check_circle_outline,
+                                      label: isEn ? 'Complete task' : '标记任务完成',
+                                      accentColor: DesignTokens.defaultSuccess,
+                                      filledTint: true,
+                                      onTap: _completingTodo
+                                          ? null
+                                          : () => _completeLinkedTodo(
+                                              context,
+                                              provider,
+                                              linkedTodo,
+                                              promptSessionId: latestFocusId,
+                                            ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                          SizedBox(height: tight ? 8 : 10),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
                             alignment: WrapAlignment.center,
                             children: [
-                              ChoiceChip(
-                                visualDensity: VisualDensity.compact,
-                                avatar: const Icon(Icons.timer_outlined),
-                                label: Text(MainUiCopy.pomodoroFreeTimer),
+                              buildPresetChip(
+                                avatar: Icon(
+                                  Icons.timer_outlined,
+                                  size: 15,
+                                  color: slice.isCountUp
+                                      ? chipSelectedFg
+                                      : cs.onSurfaceVariant,
+                                ),
+                                label: MainUiCopy.pomodoroFreeTimer,
                                 selected: slice.isCountUp,
                                 onSelected: slice.isRunning
                                     ? null
                                     : (_) => provider.setCountUpMode(true),
                               ),
-                              ChoiceChip(
+                              buildPresetChip(
                                 key: const ValueKey(
                                   'pomodoro-default-duration',
                                 ),
-                                visualDensity: VisualDensity.compact,
-                                label: Text(
-                                  FocusRoomUiCopy.defaultDuration(
-                                    slice.defaultFocusMinutes,
-                                  ),
+                                label: FocusRoomUiCopy.defaultDuration(
+                                  slice.defaultFocusMinutes,
                                 ),
                                 selected:
                                     !slice.isCountUp &&
@@ -996,48 +1723,189 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                             slice.totalSeconds == min * 60),
                                   )
                                   .map(
-                                    (min) => ChoiceChip(
-                                  visualDensity: VisualDensity.compact,
-                                  label: Text(
-                                    FocusRoomUiCopy.minutesSuffix(
-                                      min,
-                                      I18n.current,
+                                    (min) => buildPresetChip(
+                                      label: FocusRoomUiCopy.minutesSuffix(
+                                        min,
+                                        I18n.current,
+                                      ),
+                                      selected:
+                                          !slice.isCountUp &&
+                                          !slice.focusDurationUsesDefault &&
+                                          slice.totalSeconds == min * 60 &&
+                                          slice.type == PomodoroType.focus,
+                                      onSelected: slice.isRunning
+                                          ? null
+                                          : (_) => _selectDuration(
+                                              context,
+                                              provider,
+                                              durationOrigin,
+                                              durationGeneration,
+                                              minutes: min,
+                                            ),
                                     ),
                                   ),
-                                  selected:
-                                      !slice.isCountUp &&
-                                      !slice.focusDurationUsesDefault &&
-                                      slice.totalSeconds == min * 60 &&
-                                      slice.type == PomodoroType.focus,
-                                  onSelected: slice.isRunning
-                                      ? null
-                                      : (_) => _selectDuration(
-                                          context,
-                                          provider,
-                                          durationOrigin,
-                                          durationGeneration,
-                                          minutes: min,
-                                        ),
-                                ),
-                              ),
                             ],
                           ),
-                          SizedBox(height: tight ? 6 : 8),
-                          Selector<PomodoroProvider, _DailyGoalSlice>(
-                            selector: (_, p) => _DailyGoalSlice(
-                              persistedRevision: p.persistedRevision,
-                              todayFocusMinutes: p.todayFocusMinutes,
-                              dailyFocusGoalMinutes: p.dailyFocusGoalMinutes,
-                              dailyFocusGoalProgress: p.dailyFocusGoalProgress,
-                            ),
-                            builder: (context, _, _) => _DailyFocusGoalRingTile(
-                              key: const ValueKey('pomodoro_mobile_goal_ring'),
-                              provider: provider,
-                              color: color,
-                              compact: tight,
-                              onTap: () =>
-                                  _showDailyGoalEditor(context, provider),
-                            ),
+                          SizedBox(height: tight ? 10 : 14),
+                          Builder(
+                            builder: (context) {
+                              final resetButton = IconButton(
+                                onPressed: () => _confirmStrictFocusExit(
+                                  context,
+                                  FocusPenaltyReason.reset,
+                                  provider.resetTimer,
+                                ),
+                                tooltip: MainUiCopy.pomodoroActionReset,
+                                icon: const Icon(Icons.refresh, size: 20),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  fixedSize: Size(
+                                    tight ? 44 : 46,
+                                    tight ? 44 : 46,
+                                  ),
+                                  backgroundColor: chipUnselectedBg,
+                                  foregroundColor: cs.onSurface,
+                                  side: BorderSide(
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: isDark ? 0.24 : 0.34,
+                                    ),
+                                    width: 0.5,
+                                  ),
+                                  shape: const CircleBorder(),
+                                ),
+                              );
+                              final mainActionButton = showExpandedActionLabel
+                                  ? FloatingActionButton.extended(
+                                      heroTag: 'pomodoro_main_timer_fab',
+                                      tooltip: mainButtonTooltip,
+                                      onPressed: provider.toggleTimer,
+                                      elevation: 0,
+                                      highlightElevation: 0,
+                                      focusElevation: 0,
+                                      hoverElevation: 0,
+                                      backgroundColor: color,
+                                      foregroundColor: actionFg,
+                                      shape: const StadiumBorder(),
+                                      icon: Icon(
+                                        slice.isRunning
+                                            ? Icons.pause
+                                            : Icons.play_arrow,
+                                        size: 22,
+                                        color: actionFg,
+                                      ),
+                                      label: Text(
+                                        mainButtonShortLabel,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.normal,
+                                          color: actionFg,
+                                        ),
+                                      ),
+                                    )
+                                  : SizedBox(
+                                      width: circularFabSize,
+                                      height: circularFabSize,
+                                      child: FloatingActionButton(
+                                        heroTag: 'pomodoro_main_timer_fab',
+                                        tooltip: mainButtonTooltip,
+                                        onPressed: provider.toggleTimer,
+                                        elevation: 0,
+                                        highlightElevation: 0,
+                                        focusElevation: 0,
+                                        hoverElevation: 0,
+                                        shape: const CircleBorder(),
+                                        backgroundColor: color,
+                                        foregroundColor: actionFg,
+                                        child: Icon(
+                                          slice.isRunning
+                                              ? Icons.pause
+                                              : Icons.play_arrow,
+                                          size: tight ? 26 : 28,
+                                          color: actionFg,
+                                        ),
+                                      ),
+                                    );
+                              final skipButton = IconButton(
+                                onPressed: slice.isCountUp
+                                    ? provider.finishCurrentSession
+                                    : () => _confirmStrictFocusExit(
+                                        context,
+                                        FocusPenaltyReason.skip,
+                                        provider.skipSession,
+                                      ),
+                                tooltip: slice.isCountUp
+                                    ? MainUiCopy.pomodoroActionFinishCountUp
+                                    : MainUiCopy.pomodoroActionSkip,
+                                icon: Icon(
+                                  slice.isCountUp
+                                      ? Icons.stop
+                                      : Icons.skip_next,
+                                  size: 20,
+                                ),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  fixedSize: Size(
+                                    tight ? 44 : 46,
+                                    tight ? 44 : 46,
+                                  ),
+                                  backgroundColor: chipUnselectedBg,
+                                  foregroundColor: cs.onSurface,
+                                  side: BorderSide(
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: isDark ? 0.24 : 0.34,
+                                    ),
+                                    width: 0.5,
+                                  ),
+                                  shape: const CircleBorder(),
+                                ),
+                              );
+                              if (!showExpandedActionLabel &&
+                                  innerCardWidth < minCircularRowWidth + 8.0) {
+                                return Wrap(
+                                  alignment: WrapAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    resetButton,
+                                    mainActionButton,
+                                    skipButton,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  resetButton,
+                                  SizedBox(width: effectiveActionGap),
+                                  mainActionButton,
+                                  SizedBox(width: effectiveActionGap),
+                                  skipButton,
+                                ],
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    );
+
+                    final setupCard = AppSurfaceCard(
+                      padding: cardPadding,
+                      border: flatBorder,
+                      elevation: 0,
+                      boxShadow: const [],
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isEn ? 'Focus Setup' : '专注环境与设置',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  fontSize: 12.5,
+                                  color: cs.onSurfaceVariant,
+                                  fontWeight: FontWeight.normal,
+                                ),
                           ),
                           SizedBox(height: tight ? 6 : 8),
                           if (useTwoColumns)
@@ -1056,7 +1924,9 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                           ),
                                     isUserContent:
                                         slice.taskName?.isNotEmpty == true,
-                                    color: color,
+                                    color: slice.taskName?.isNotEmpty == true
+                                        ? cs.primary
+                                        : cs.onSurfaceVariant,
                                     compact: tight,
                                     onTap: () => _showTaskPresetPicker(
                                       context,
@@ -1069,7 +1939,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   child: _WhiteNoiseControlTile(
                                     sound: slice.whiteNoiseSound,
                                     color: slice.whiteNoiseSound != 'none'
-                                        ? color
+                                        ? cs.primary
                                         : cs.onSurfaceVariant,
                                     compact: tight,
                                     onTap: () => _showSoundPicker(
@@ -1093,7 +1963,9 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                       I18n.current,
                                     ),
                               isUserContent: slice.taskName?.isNotEmpty == true,
-                              color: color,
+                              color: slice.taskName?.isNotEmpty == true
+                                  ? cs.primary
+                                  : cs.onSurfaceVariant,
                               compact: tight,
                               onTap: () =>
                                   _showTaskPresetPicker(context, provider),
@@ -1102,7 +1974,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                             _WhiteNoiseControlTile(
                               sound: slice.whiteNoiseSound,
                               color: slice.whiteNoiseSound != 'none'
-                                  ? color
+                                  ? cs.primary
                                   : cs.onSurfaceVariant,
                               compact: tight,
                               onTap: () => _showSoundPicker(
@@ -1112,6 +1984,16 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                               ),
                             ),
                           ],
+                          SizedBox(height: tight ? 6 : 8),
+                          _ActiveFocusRoomTile(
+                            focusRoomId: slice.focusRoomId,
+                            compact: tight,
+                            onTap: () => _showFocusRoomPicker(
+                              context,
+                              provider,
+                              context.read<FocusRoomProvider>(),
+                            ),
+                          ),
                           if (!kIsWeb) ...[
                             SizedBox(height: tight ? 6 : 8),
                             Selector<PomodoroProvider, _DndSlice>(
@@ -1127,7 +2009,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                 accessGranted: dnd.accessGranted,
                                 supported: dnd.supported,
                                 compact: tight,
-                                color: color,
+                                color: cs.primary,
                                 onChanged: provider.setAutoEnableDnd,
                                 onTap: () => _showDndSheet(context),
                               ),
@@ -1142,117 +2024,93 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                 enabled: strict.strictFocusMode,
                                 todayCount: strict.todayPenaltiesCount,
                                 compact: tight,
-                                color: color,
+                                color: cs.primary,
                                 onChanged: provider.setStrictFocusMode,
                                 onTap: () => _showStrictFocusSheet(context),
                               ),
                             ),
                           ],
-                          SizedBox(height: tight ? 6 : 8),
-                          _ActiveFocusRoomTile(
-                            focusRoomId: slice.focusRoomId,
-                            compact: tight,
-                            onTap: () => _showFocusRoomPicker(
-                              context,
-                              provider,
-                              context.read<FocusRoomProvider>(),
+                          SizedBox(height: tight ? 8 : 10),
+                          Divider(
+                            height: 1,
+                            thickness: 0.5,
+                            color: cs.outlineVariant.withValues(
+                              alpha: isDark ? 0.20 : 0.28,
                             ),
                           ),
-                          SizedBox(height: tight ? 8 : 10),
-                          Builder(
-                            builder: (context) {
-                              final isBreak =
-                                  slice.type == PomodoroType.shortBreak ||
-                                  slice.type == PomodoroType.longBreak;
-                              final mainButtonTooltip = slice.isRunning
-                                  ? (isBreak
-                                        ? MainUiCopy.pomodoroActionPauseBreak
-                                        : MainUiCopy.pomodoroActionPauseFocus)
-                                  : (slice.isNotStarted
-                                        ? (isBreak
-                                              ? MainUiCopy
-                                                    .pomodoroActionStartBreak
-                                              : MainUiCopy
-                                                    .pomodoroActionStartFocus)
-                                        : (isBreak
-                                              ? MainUiCopy
-                                                    .pomodoroActionResumeBreak
-                                              : MainUiCopy
-                                                    .pomodoroActionResumeFocus));
-
-                              return Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  IconButton.filled(
-                                    onPressed: () => _confirmStrictFocusExit(
-                                      context,
-                                      FocusPenaltyReason.reset,
-                                      provider.resetTimer,
-                                    ),
-                                    tooltip: MainUiCopy.pomodoroActionReset,
-                                    icon: const Icon(Icons.refresh),
-                                    style: IconButton.styleFrom(
-                                      minimumSize: const Size(48, 48),
-                                      backgroundColor:
-                                          cs.surfaceContainerHighest,
-                                      foregroundColor: cs.onSurface,
-                                    ),
+                          SizedBox(height: tight ? 6 : 8),
+                          Selector<PomodoroProvider, _FocusSettingsSlice>(
+                            selector: (_, p) => _FocusSettingsSlice(
+                              autoStartBreaks: p.config.autoStartBreaks,
+                              autoStartFocus: p.config.autoStartFocus,
+                              playSoundInBreak: p.config.playSoundInBreak,
+                              shortBreakSeconds: p.config.shortBreakDuration,
+                              longBreakSeconds: p.config.longBreakDuration,
+                              sessionsPerLongBreak:
+                                  p.config.sessionsPerLongBreak,
+                            ),
+                            builder: (context, cfg, _) => Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _FocusPreferenceSwitchRow(
+                                  icon: Icons.free_breakfast_outlined,
+                                  title: isEn ? 'Auto-start breaks' : '自动开始休息',
+                                  value: cfg.autoStartBreaks,
+                                  compact: tight,
+                                  onChanged: (v) => _updateConfigFlag(
+                                    context,
+                                    provider,
+                                    (next) => next.autoStartBreaks = v,
                                   ),
-                                  SizedBox(width: tight ? 14 : 18),
-                                  SizedBox(
-                                    width: tight ? 50 : 58,
-                                    height: tight ? 50 : 58,
-                                    child: FloatingActionButton(
-                                      heroTag: 'pomodoro_main_timer_fab',
-                                      tooltip: mainButtonTooltip,
-                                      onPressed: provider.toggleTimer,
-                                      backgroundColor: color,
-                                      child: Icon(
-                                        slice.isRunning
-                                            ? Icons.pause
-                                            : Icons.play_arrow,
-                                        size: tight ? 28 : 30,
-                                        color: appReadableForeground(
-                                          color,
-                                          Colors.white,
-                                        ),
-                                      ),
-                                    ),
+                                ),
+                                _FocusPreferenceSwitchRow(
+                                  icon: Icons.play_circle_outline,
+                                  title: isEn ? 'Auto-start focus' : '自动开始专注',
+                                  value: cfg.autoStartFocus,
+                                  compact: tight,
+                                  onChanged: (v) => _updateConfigFlag(
+                                    context,
+                                    provider,
+                                    (next) => next.autoStartFocus = v,
                                   ),
-                                  SizedBox(width: tight ? 14 : 18),
-                                  IconButton.filled(
-                                    onPressed: slice.isCountUp
-                                        ? provider.finishCurrentSession
-                                        : () => _confirmStrictFocusExit(
-                                            context,
-                                            FocusPenaltyReason.skip,
-                                            provider.skipSession,
-                                          ),
-                                    tooltip: slice.isCountUp
-                                        ? MainUiCopy.pomodoroActionFinishCountUp
-                                        : MainUiCopy.pomodoroActionSkip,
-                                    icon: Icon(
-                                      slice.isCountUp
-                                          ? Icons.stop
-                                          : Icons.skip_next,
-                                    ),
-                                    style: IconButton.styleFrom(
-                                      minimumSize: const Size(48, 48),
-                                      backgroundColor:
-                                          cs.surfaceContainerHighest,
-                                      foregroundColor: cs.onSurface,
-                                    ),
+                                ),
+                                _FocusPreferenceSwitchRow(
+                                  icon: Icons.music_note_outlined,
+                                  title: isEn
+                                      ? 'Keep ambient sound in break'
+                                      : '休息时保持白噪音',
+                                  value: cfg.playSoundInBreak,
+                                  compact: tight,
+                                  onChanged: (v) => _updateConfigFlag(
+                                    context,
+                                    provider,
+                                    (next) => next.playSoundInBreak = v,
                                   ),
-                                ],
-                              );
-                            },
+                                ),
+                                _FocusPreferenceLinkRow(
+                                  icon: Icons.tune_outlined,
+                                  title: isEn ? 'Break durations' : '休息时长与周期',
+                                  valueText: isEn
+                                      ? '${cfg.shortBreakSeconds ~/ 60}m / ${cfg.longBreakSeconds ~/ 60}m · every ${cfg.sessionsPerLongBreak}'
+                                      : '${cfg.shortBreakSeconds ~/ 60} / ${cfg.longBreakSeconds ~/ 60} 分钟 · 每 ${cfg.sessionsPerLongBreak} 轮',
+                                  compact: tight,
+                                  onTap: () => _showBreakSettingsSheet(
+                                    context,
+                                    provider,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     );
 
-                    final topPadding = compact ? 6.0 : 8.0;
-                    final bottomPadding = compact ? 8.0 : 12.0;
+                    final topPadding = compact ? 8.0 : 10.0;
+                    final bottomPadding = math.max(
+                      32.0 + MediaQuery.paddingOf(context).bottom,
+                      compact ? 32.0 : 40.0,
+                    );
                     return SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(
                         12,
@@ -1262,7 +2120,62 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                       ),
                       child: Align(
                         alignment: Alignment.topCenter,
-                        child: SizedBox(width: contentWidth, child: card),
+                        child: SizedBox(
+                          width: contentWidth,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Selector<PomodoroProvider, _DailyGoalSlice>(
+                                selector: (_, p) => _DailyGoalSlice(
+                                  persistedRevision: p.persistedRevision,
+                                  sessionCountToday: p.sessionCountToday,
+                                  todayFocusMinutes: p.todayFocusMinutes,
+                                  dailyFocusGoalMinutes:
+                                      p.dailyFocusGoalMinutes,
+                                  dailyFocusGoalProgress:
+                                      p.dailyFocusGoalProgress,
+                                ),
+                                builder: (context, stats, _) =>
+                                    _TodayFocusStatsStrip(
+                                      stats: stats,
+                                      color: color,
+                                      compact: tight,
+                                      onEditGoal: () => _showDailyGoalEditor(
+                                        context,
+                                        provider,
+                                      ),
+                                    ),
+                              ),
+                              SizedBox(height: tight ? 8 : 10),
+                              heroCard,
+                              SizedBox(height: tight ? 8 : 10),
+                              setupCard,
+                              SizedBox(height: tight ? 8 : 10),
+                              Selector<PomodoroProvider, _TodayFocusLogSlice>(
+                                selector: (_, p) {
+                                  final today = p.todayFocusSessions;
+                                  return _TodayFocusLogSlice(
+                                    persistedRevision: p.persistedRevision,
+                                    sessionCountToday: p.sessionCountToday,
+                                    todayFocusMinutes: p.todayFocusMinutes,
+                                    count: today.length,
+                                  );
+                                },
+                                builder: (context, _, _) => _TodayFocusLogCard(
+                                  sessions: provider.todayFocusSessions,
+                                  compact: tight,
+                                  onViewAll: () => _tabCtrl.animateTo(1),
+                                  onEditSession: (session) =>
+                                      showPomodoroSessionEditor(
+                                        context,
+                                        session,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -1677,6 +2590,9 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
             ),
             TextButton(
               onPressed: () {
+                if (mounted) {
+                  setState(() => _linkedTodoId = null);
+                }
                 provider.setTaskName(null);
                 provider.setTag(null);
                 Navigator.pop(ctx);
@@ -1685,7 +2601,11 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
             ),
             FilledButton(
               onPressed: () {
-                provider.setTaskName(ctrl.text);
+                final nextTitle = ctrl.text.trim();
+                if (mounted && nextTitle != current.trim()) {
+                  setState(() => _linkedTodoId = null);
+                }
+                provider.setTaskName(nextTitle.isEmpty ? null : nextTitle);
                 provider.setTag(tagCtrl.text);
                 Navigator.pop(ctx);
               },
@@ -1929,10 +2849,16 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                           color: Theme.of(context)
                               .colorScheme
                               .surfaceContainerHighest
-                              .withValues(alpha: 0.35),
+                              .withValues(alpha: 0.28),
                           borderRadius: BorderRadius.circular(
                             appSurfaceStyleOf(context)?.smallTileRadius ??
                                 DesignTokens.radiusControl,
+                          ),
+                          border: Border.all(
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.outlineVariant.withValues(alpha: 0.24),
+                            width: 0.5,
                           ),
                         ),
                         child: Column(
@@ -2133,91 +3059,78 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
   void _showTaskPresetPicker(BuildContext context, PomodoroProvider provider) {
     final activeTodos =
         context.read<TodoProvider?>()?.activeTodos ?? const <TodoItem>[];
-    showAppModalSheet(
+    showAppModalSheet<void>(
       context: context,
       builder: (ctx) => ValueListenableBuilder<AppLocale>(
         valueListenable: I18n.localeListenable,
-        builder: (ctx, locale, _) {
-          final isEn = locale == AppLocale.en;
-          final presets = FocusRoomUiCopy.taskPresets(locale);
-          return AppModalSheet(
-            title: FocusRoomUiCopy.focusTaskLabel(locale),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  _editTaskName(
-                    context,
-                    provider,
-                    provider.state.taskName ?? '',
-                  );
-                },
-                child: Text(FocusRoomUiCopy.manualInputButton(locale)),
-              ),
-              if (provider.state.taskName?.isNotEmpty == true)
-                TextButton(
-                  onPressed: () {
-                    provider.setTaskName(null);
-                    Navigator.pop(ctx);
-                  },
-                  child: Text(FocusRoomUiCopy.clearAction(locale)),
-                ),
-            ],
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (activeTodos.isNotEmpty) ...[
-                  Text(
-                    isEn ? 'Active Todos' : '进行中的待办任务',
-                    style: Theme.of(ctx).textTheme.labelMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final todo in activeTodos.take(12))
-                        ActionChip(
-                          key: ValueKey('pomodoro_todo_pick_${todo.id}'),
-                          avatar: const Icon(
-                            Icons.check_circle_outline,
-                            size: 16,
-                          ),
-                          label: Text(todo.title),
-                          onPressed: () {
-                            provider.setTaskName(todo.title);
-                            Navigator.pop(ctx);
-                          },
-                        ),
-                    ],
-                  ),
-                  const Divider(height: 20),
-                ],
-                Text(
-                  isEn ? 'Quick Presets' : '快捷场景预设',
-                  style: Theme.of(ctx).textTheme.labelMedium,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final preset in presets)
-                      ActionChip(
-                        avatar: const Icon(Icons.assignment_outlined, size: 16),
-                        label: Text(preset),
-                        onPressed: () {
-                          provider.setTaskName(preset);
-                          Navigator.pop(ctx);
-                        },
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
+        builder: (ctx, locale, _) => _TaskPickerSheetBody(
+          locale: locale,
+          activeTodos: activeTodos,
+          currentTaskName: provider.state.taskName,
+          linkedTodoId: _linkedTodoId,
+          onSelectTodo: (todo) {
+            if (mounted) {
+              setState(() => _linkedTodoId = todo.id);
+            }
+            provider.setTaskName(todo.title);
+            provider.setTag(todo.tags.isNotEmpty ? todo.tags.first : null);
+            Navigator.pop(ctx);
+          },
+          onSelectText: (title) {
+            final clean = title.trim();
+            if (clean.isEmpty) return;
+            if (mounted) {
+              setState(() => _linkedTodoId = null);
+            }
+            provider.setTaskName(clean);
+            Navigator.pop(ctx);
+          },
+          onUnlink: () {
+            if (mounted) {
+              setState(() => _linkedTodoId = null);
+            }
+            provider.setTaskName(null);
+            provider.setTag(null);
+            Navigator.pop(ctx);
+          },
+          onManualEdit: () {
+            Navigator.pop(ctx);
+            _editTaskName(
+              context,
+              provider,
+              provider.state.taskName ?? '',
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showBreakSettingsSheet(
+    BuildContext context,
+    PomodoroProvider provider,
+  ) async {
+    await showAppModalSheet<void>(
+      context: context,
+      builder: (ctx) => ValueListenableBuilder<AppLocale>(
+        valueListenable: I18n.localeListenable,
+        builder: (ctx, locale, _) => _FocusBreakSettingsSheet(
+          locale: locale,
+          initialShortBreakMin: (provider.config.shortBreakDuration ~/ 60)
+              .clamp(1, 60),
+          initialLongBreakMin: (provider.config.longBreakDuration ~/ 60)
+              .clamp(5, 90),
+          initialSessionsPerLongBreak: provider.config.sessionsPerLongBreak
+              .clamp(2, 8),
+          onSave: (shortMin, longMin, rounds) async {
+            final next = provider.config.copyWith();
+            next.shortBreakDuration = shortMin * 60;
+            next.longBreakDuration = longMin * 60;
+            next.sessionsPerLongBreak = rounds;
+            await provider.setConfig(next);
+            if (ctx.mounted) Navigator.pop(ctx);
+          },
+        ),
       ),
     );
   }
@@ -2383,6 +3296,12 @@ class _FocusRoomTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final tileFill = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.22 : 0.28),
+      cardSurface,
+    );
     final tileRadius =
         appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
     return Material(
@@ -2394,11 +3313,13 @@ class _FocusRoomTile extends StatelessWidget {
           onTap: onTap,
           child: Ink(
             decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withValues(alpha: 0.28),
+              color: tileFill,
               borderRadius: BorderRadius.circular(tileRadius),
               border: Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.16),
-                width: 0.45,
+                color: cs.outlineVariant.withValues(
+                  alpha: isDark ? 0.20 : 0.30,
+                ),
+                width: 0.5,
               ),
             ),
             child: ConstrainedBox(
@@ -2518,7 +3439,9 @@ class _ActiveFocusRoomTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallbackColor = Theme.of(context).colorScheme.onSurfaceVariant;
+    final cs = Theme.of(context).colorScheme;
+    final primaryColor = cs.primary;
+    final mutedColor = cs.onSurfaceVariant;
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
       builder: (context, locale, _) =>
@@ -2534,7 +3457,9 @@ class _ActiveFocusRoomTile extends StatelessWidget {
                   activeRoom != null,
                   locale,
                 ),
-                colorValue: activeRoom?.accentColor ?? fallbackColor.toARGB32(),
+                colorValue: activeRoom != null
+                    ? primaryColor.toARGB32()
+                    : mutedColor.toARGB32(),
                 locale: locale,
               );
             },
@@ -2547,131 +3472,6 @@ class _ActiveFocusRoomTile extends StatelessWidget {
               locale: state.locale,
             ),
           ),
-    );
-  }
-}
-
-class _DailyFocusGoalRingTile extends StatelessWidget {
-  final PomodoroProvider provider;
-  final Color color;
-  final bool compact;
-  final VoidCallback onTap;
-
-  const _DailyFocusGoalRingTile({
-    super.key,
-    required this.provider,
-    required this.color,
-    required this.compact,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<AppLocale>(
-      valueListenable: I18n.localeListenable,
-      builder: (context, locale, _) {
-        final isEn = locale == AppLocale.en;
-        final theme = Theme.of(context);
-        final cs = theme.colorScheme;
-        final isDark = theme.brightness == Brightness.dark;
-        final tileRadius =
-            appSurfaceStyleOf(context)?.smallTileRadius ??
-            DesignTokens.radiusControl;
-        final todayMins = provider.todayFocusMinutes;
-        final goalMins = provider.dailyFocusGoalMinutes;
-        final progress = provider.dailyFocusGoalProgress;
-        final pct = (progress * 100).round();
-        final ringDim = compact ? 28.0 : 34.0;
-        final completedColor = isDark
-            ? const Color(0xFF66BB6A)
-            : DesignTokens.defaultSuccess;
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(tileRadius),
-            onTap: onTap,
-            child: Ink(
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest.withValues(alpha: 0.28),
-                borderRadius: BorderRadius.circular(tileRadius),
-                border: Border.all(
-                  color: cs.outlineVariant.withValues(alpha: 0.16),
-                  width: 0.45,
-                ),
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 8 : 10,
-                  vertical: compact ? 5 : 7,
-                ),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: ringDim,
-                      height: ringDim,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          CircularProgressIndicator(
-                            value: progress,
-                            strokeWidth: 3.2,
-                            backgroundColor: color.withValues(alpha: 0.14),
-                            color: progress >= 1.0 ? completedColor : color,
-                          ),
-                          Text(
-                            '$pct%',
-                            style: TextStyle(
-                              fontSize: compact ? 8.5 : 9.5,
-                              color: cs.onSurface,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            isEn ? 'Daily Focus Goal' : '今日专注目标',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                              fontSize: 13,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(
-                            isEn
-                                ? '$todayMins / $goalMins min'
-                                : '$todayMins / $goalMins 分钟',
-                            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontSize: compact ? 13.5 : 14.5,
-                              color: cs.onSurface,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.tune_outlined,
-                      size: 16,
-                      color: cs.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -2759,6 +3559,12 @@ class _StrictFocusTile extends StatelessWidget {
           todayCount,
           locale,
         );
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final cardSurface = _pomodoroCardSurface(context);
+        final tileFill = Color.alphaBlend(
+          cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.22 : 0.28),
+          cardSurface,
+        );
         final tileRadius =
             appSurfaceStyleOf(context)?.smallTileRadius ??
             DesignTokens.radiusControl;
@@ -2771,11 +3577,13 @@ class _StrictFocusTile extends StatelessWidget {
               onTap: onTap,
               child: Ink(
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.28),
+                  color: tileFill,
                   borderRadius: BorderRadius.circular(tileRadius),
                   border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.16),
-                    width: 0.45,
+                    color: cs.outlineVariant.withValues(
+                      alpha: isDark ? 0.20 : 0.30,
+                    ),
+                    width: 0.5,
                   ),
                 ),
                 child: ConstrainedBox(
@@ -4923,11 +5731,8 @@ class _FocusSocialRankingCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
     final currentLocale = locale ?? I18n.current;
-    final color = ranking.scope == FocusLeaderboardScope.friends
-        ? cs.primary
-        : (isDark ? const Color(0xFFFFB74D) : DesignTokens.defaultWarning);
+    final color = cs.primary;
     final successColor = isDark
         ? const Color(0xFF66BB6A)
         : DesignTokens.defaultSuccess;
@@ -4947,12 +5752,10 @@ class _FocusSocialRankingCard extends StatelessWidget {
     // 刷新好友榜
     // 刷新全局榜
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(12),
-      color: color.withValues(alpha: 0.08),
-      borderRadius: BorderRadius.circular(
-        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-      ),
-      border: Border.all(color: color.withValues(alpha: 0.22), width: 0.45),
+      padding: const EdgeInsets.all(14),
+      elevation: 0,
+      boxShadow: const [],
+      border: _pomodoroFlatHairlineBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5071,7 +5874,7 @@ class _FocusRoomRankingCard extends StatelessWidget {
     final currentLocale = locale ?? I18n.current;
     final color = Color(ranking.room.accentColor);
     final cardFill = Color.alphaBlend(
-      color.withValues(alpha: 0.08),
+      color.withValues(alpha: 0.035),
       cs.surface,
     );
     final readableColor = appReadableForeground(cardFill, color);
@@ -5079,12 +5882,14 @@ class _FocusRoomRankingCard extends StatelessWidget {
         ? const Color(0xFF66BB6A)
         : DesignTokens.defaultSuccess;
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(12),
-      color: color.withValues(alpha: 0.08),
+      padding: const EdgeInsets.all(14),
+      color: color.withValues(alpha: 0.035),
+      elevation: 0,
+      boxShadow: const [],
       borderRadius: BorderRadius.circular(
         surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      border: Border.all(color: color.withValues(alpha: 0.24), width: 0.45),
+      border: Border.all(color: color.withValues(alpha: 0.20), width: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5334,6 +6139,12 @@ class _FocusDndTile extends StatelessWidget {
         // 开始专注后开启
         // 需要系统授权
         // 手动开启
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final cardSurface = _pomodoroCardSurface(context);
+        final tileFill = Color.alphaBlend(
+          cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.22 : 0.28),
+          cardSurface,
+        );
         final tileRadius =
             appSurfaceStyleOf(context)?.smallTileRadius ??
             DesignTokens.radiusControl;
@@ -5346,11 +6157,13 @@ class _FocusDndTile extends StatelessWidget {
               onTap: onTap,
               child: Ink(
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.28),
+                  color: tileFill,
                   borderRadius: BorderRadius.circular(tileRadius),
                   border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.16),
-                    width: 0.45,
+                    color: cs.outlineVariant.withValues(
+                      alpha: isDark ? 0.20 : 0.30,
+                    ),
+                    width: 0.5,
                   ),
                 ),
                 child: ConstrainedBox(
@@ -5453,6 +6266,12 @@ class _FocusControlTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final tileFill = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.22 : 0.28),
+      cardSurface,
+    );
     final tileRadius =
         appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
     return Material(
@@ -5464,11 +6283,13 @@ class _FocusControlTile extends StatelessWidget {
           onTap: onTap,
           child: Ink(
             decoration: BoxDecoration(
-              color: cs.surfaceContainerHighest.withValues(alpha: 0.36),
+              color: tileFill,
               borderRadius: BorderRadius.circular(tileRadius),
               border: Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.16),
-                width: 0.45,
+                color: cs.outlineVariant.withValues(
+                  alpha: isDark ? 0.20 : 0.30,
+                ),
+                width: 0.5,
               ),
             ),
             child: ConstrainedBox(
@@ -5636,6 +6457,8 @@ class _HistoryTabRow {
 class _HistoryTabState extends State<_HistoryTab> {
   int? _cachedRevision;
   int? _cachedDayKey;
+  int? _cachedSessionsCount;
+  String? _cachedLatestSessionId;
   List<PomodoroSession> _cachedFocusSessions = const <PomodoroSession>[];
   List<int> _cachedChartData = const <int>[0, 0, 0, 0, 0, 0, 0];
   int _cachedChartWeekMinutes = 0;
@@ -5643,13 +6466,26 @@ class _HistoryTabState extends State<_HistoryTab> {
 
   int? _rowsRevision;
   int? _rowsDayKey;
+  int? _rowsSessionsCount;
+  String? _rowsLatestSessionId;
   AppLocale? _rowsLocale;
   String? _rowsPattern;
   List<_HistoryTabRow> _cachedRows = const <_HistoryTabRow>[];
 
-  void _ensureSessionCache(PomodoroProvider provider, int revision, DateTime now) {
+  void _ensureSessionCache(
+    PomodoroProvider provider,
+    int revision,
+    int sessionsCount,
+    String? latestSessionId,
+    DateTime now,
+  ) {
     final dayKey = now.year * 10000 + now.month * 100 + now.day;
-    if (_cachedRevision == revision && _cachedDayKey == dayKey) return;
+    if (_cachedRevision == revision &&
+        _cachedDayKey == dayKey &&
+        _cachedSessionsCount == sessionsCount &&
+        _cachedLatestSessionId == latestSessionId) {
+      return;
+    }
 
     final sessions =
         provider.sessions.where((s) => s.type == PomodoroType.focus).toList()
@@ -5665,22 +6501,24 @@ class _HistoryTabState extends State<_HistoryTab> {
       final start = s.startTime;
       final sessionDay = DateTime(start.year, start.month, start.day);
       final idx = sessionDay.difference(chartStart).inDays;
-      if (idx >= 0 && idx < 7 && start.isAfter(dayStarts[idx])) {
+      if (idx >= 0 && idx < 7 && !start.isBefore(dayStarts[idx])) {
         daySeconds[idx] += s.durationSeconds;
       }
     }
     final chartData = List<int>.unmodifiable(
       daySeconds.map((sec) => sec ~/ 60),
     );
-    var weekTotal = 0;
+    final weekTotal =
+        daySeconds.fold<int>(0, (sum, sec) => sum + sec) ~/ 60;
     var weekMax = 0;
     for (final m in chartData) {
-      weekTotal += m;
       if (m > weekMax) weekMax = m;
     }
 
     _cachedRevision = revision;
     _cachedDayKey = dayKey;
+    _cachedSessionsCount = sessionsCount;
+    _cachedLatestSessionId = latestSessionId;
     _cachedFocusSessions = List<PomodoroSession>.unmodifiable(sessions);
     _cachedChartData = chartData;
     _cachedChartWeekMinutes = weekTotal;
@@ -5689,6 +6527,8 @@ class _HistoryTabState extends State<_HistoryTab> {
 
   List<_HistoryTabRow> _rowsFor(
     int revision,
+    int sessionsCount,
+    String? latestSessionId,
     DateTime now,
     AppLocale locale,
     String? pattern,
@@ -5696,6 +6536,8 @@ class _HistoryTabState extends State<_HistoryTab> {
     final dayKey = now.year * 10000 + now.month * 100 + now.day;
     if (_rowsRevision == revision &&
         _rowsDayKey == dayKey &&
+        _rowsSessionsCount == sessionsCount &&
+        _rowsLatestSessionId == latestSessionId &&
         _rowsLocale == locale &&
         _rowsPattern == pattern) {
       return _cachedRows;
@@ -5710,6 +6552,8 @@ class _HistoryTabState extends State<_HistoryTab> {
     }
     _rowsRevision = revision;
     _rowsDayKey = dayKey;
+    _rowsSessionsCount = sessionsCount;
+    _rowsLatestSessionId = latestSessionId;
     _rowsLocale = locale;
     _rowsPattern = pattern;
     _cachedRows = List<_HistoryTabRow>.unmodifiable(rows);
@@ -5718,15 +6562,42 @@ class _HistoryTabState extends State<_HistoryTab> {
 
   @override
   Widget build(BuildContext context) {
-    final revision = context.select<PomodoroProvider, int>(
-      (provider) => provider.persistedRevision,
-    );
+    final statsSlice = context
+        .select<
+          PomodoroProvider,
+          ({
+            int revision,
+            int sessionsCount,
+            String? latestSessionId,
+            int sessionCountToday,
+            int todayFocusMinutes,
+            int totalFocusMinutes,
+          })
+        >(
+          (provider) => (
+            revision: provider.persistedRevision,
+            sessionsCount: provider.sessions.length,
+            latestSessionId: provider.sessions.isEmpty
+                ? null
+                : provider.sessions.last.id,
+            sessionCountToday: provider.sessionCountToday,
+            todayFocusMinutes: provider.todayFocusMinutes,
+            totalFocusMinutes: provider.totalFocusMinutes,
+          ),
+        );
+    final revision = statsSlice.revision;
     final provider = context.read<PomodoroProvider>();
     final s = context.select<ThemeProvider, BrandStrings>(
       (t) => t.brand.strings,
     );
     final now = DateTime.now();
-    _ensureSessionCache(provider, revision, now);
+    _ensureSessionCache(
+      provider,
+      revision,
+      statsSlice.sessionsCount,
+      statsSlice.latestSessionId,
+      now,
+    );
     final sessions = _cachedFocusSessions;
 
     if (sessions.isEmpty) {
@@ -5743,7 +6614,14 @@ class _HistoryTabState extends State<_HistoryTab> {
       builder: (context, locale, _) {
         final cs = Theme.of(context).colorScheme;
         final labels = FocusRoomUiCopy.chartWeekdayLabels(locale);
-        final rows = _rowsFor(revision, now, locale, pattern);
+        final rows = _rowsFor(
+          revision,
+          statsSlice.sessionsCount,
+          statsSlice.latestSessionId,
+          now,
+          locale,
+          pattern,
+        );
         final headerSubtitleColor = cs.onSurface.withValues(alpha: 0.62);
         return Center(
           child: ConstrainedBox(
@@ -5753,13 +6631,16 @@ class _HistoryTabState extends State<_HistoryTab> {
             child: CustomScrollView(
               slivers: [
                 SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
                   sliver: SliverToBoxAdapter(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         AppSurfaceCard(
-                          padding: const EdgeInsets.all(16),
+                          padding: const EdgeInsets.all(14),
+                          elevation: 0,
+                          boxShadow: const [],
+                          border: _pomodoroFlatHairlineBorder(context),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -5768,24 +6649,38 @@ class _HistoryTabState extends State<_HistoryTab> {
                                 // 最近 7 天
                                 padding: EdgeInsets.zero,
                               ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _MiniStat(
+                              const SizedBox(height: 6),
+                              LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final textScale =
+                                      MediaQuery.textScalerOf(context).scale(16) /
+                                      16;
+                                  final useInlineStack =
+                                      constraints.maxWidth < 300 ||
+                                      textScale >= 1.5;
+                                  final neutralIconColor =
+                                      _pomodoroReadableForeground(
+                                        _pomodoroCardSurface(context),
+                                        cs.onSurface.withValues(alpha: 0.72),
+                                        cs.onSurface,
+                                      );
+                                  final statWidgets = <Widget>[
+                                    _MiniStat(
                                       label: FocusRoomUiCopy.todayLabel(locale),
                                       // 今日
                                       value: FocusRoomUiCopy.sessionsCountSuffix(
-                                        provider.sessionCountToday,
+                                        statsSlice.sessionCountToday,
                                         locale,
                                       ), // 次
+                                      subValue: FocusRoomUiCopy.minutesSuffix(
+                                        statsSlice.todayFocusMinutes,
+                                        locale,
+                                      ),
                                       icon: Icons.today_outlined,
                                       color: cs.primary,
+                                      inline: useInlineStack,
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _MiniStat(
+                                    _MiniStat(
                                       label: FocusRoomUiCopy.thisWeekLabel(
                                         locale,
                                       ),
@@ -5796,26 +6691,48 @@ class _HistoryTabState extends State<_HistoryTab> {
                                       ), // 分钟
                                       icon: Icons.view_week_outlined,
                                       color: cs.primary,
+                                      inline: useInlineStack,
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: _MiniStat(
+                                    _MiniStat(
                                       label: FocusRoomUiCopy.totalLabel(locale),
                                       // 总计
                                       value: FocusRoomUiCopy.minutesSuffix(
-                                        provider.totalFocusMinutes,
+                                        statsSlice.totalFocusMinutes,
                                         locale,
                                       ), // 分钟
-                                      icon: Icons.schedule,
-                                      color: cs.tertiary,
+                                      icon: Icons.schedule_outlined,
+                                      color: neutralIconColor,
+                                      inline: useInlineStack,
                                     ),
-                                  ),
-                                ],
+                                  ];
+                                  if (useInlineStack) {
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        statWidgets[0],
+                                        const SizedBox(height: 10),
+                                        statWidgets[1],
+                                        const SizedBox(height: 10),
+                                        statWidgets[2],
+                                      ],
+                                    );
+                                  }
+                                  return Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Expanded(child: statWidgets[0]),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: statWidgets[1]),
+                                      const SizedBox(width: 12),
+                                      Expanded(child: statWidgets[2]),
+                                    ],
+                                  );
+                                },
                               ),
-                              const SizedBox(height: 16),
+                              const SizedBox(height: 10),
                               SizedBox(
-                                height: 180,
+                                height: 132,
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 4,
@@ -5880,7 +6797,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 8),
                         AppSectionHeader(
                           title: FocusRoomUiCopy.sessionRecordsTitle(locale),
                           // 会话记录
@@ -5888,50 +6805,86 @@ class _HistoryTabState extends State<_HistoryTab> {
                             sessions.length,
                             locale,
                           ), // 次专注
-                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                         ),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _showFocusReport(
-                                    context,
-                                    FocusReportPeriod.week,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.summarize_outlined,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    FocusRoomUiCopy.copyWeeklyReportButton(
-                                      locale,
-                                    ),
-                                  ),
-                                  // 复制本周专注报告
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final textScale =
+                                  MediaQuery.textScalerOf(context).scale(14) /
+                                  14;
+                              final stackButtons =
+                                  constraints.maxWidth < 360 ||
+                                  textScale >= 1.35;
+                              final buttonStyle = OutlinedButton.styleFrom(
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
                                 ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: OutlinedButton.icon(
-                                  onPressed: () => _showFocusReport(
-                                    context,
-                                    FocusReportPeriod.month,
+                                side: BorderSide(
+                                  color: cs.outlineVariant.withValues(
+                                    alpha: 0.48,
                                   ),
-                                  icon: const Icon(
-                                    Icons.ios_share_outlined,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    FocusRoomUiCopy.copyMonthlyReportButton(
-                                      locale,
-                                    ),
-                                  ),
-                                  // 复制本月报告
+                                  width: 0.5,
                                 ),
-                              ),
-                            ],
+                              );
+                              final weekButton = OutlinedButton.icon(
+                                style: buttonStyle,
+                                onPressed: () => _showFocusReport(
+                                  context,
+                                  FocusReportPeriod.week,
+                                ),
+                                icon: const Icon(
+                                  Icons.summarize_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  FocusRoomUiCopy.copyWeeklyReportButton(
+                                    locale,
+                                  ),
+                                  softWrap: true,
+                                ),
+                                // 复制本周专注报告
+                              );
+                              final monthButton = OutlinedButton.icon(
+                                style: buttonStyle,
+                                onPressed: () => _showFocusReport(
+                                  context,
+                                  FocusReportPeriod.month,
+                                ),
+                                icon: const Icon(
+                                  Icons.ios_share_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  FocusRoomUiCopy.copyMonthlyReportButton(
+                                    locale,
+                                  ),
+                                  softWrap: true,
+                                ),
+                                // 复制本月报告
+                              );
+                              if (stackButtons) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    weekButton,
+                                    const SizedBox(height: 8),
+                                    monthButton,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                children: [
+                                  Expanded(child: weekButton),
+                                  const SizedBox(width: 8),
+                                  Expanded(child: monthButton),
+                                ],
+                              );
+                            },
                           ),
                         ),
                       ],
@@ -6091,51 +7044,111 @@ class _HistoryTabState extends State<_HistoryTab> {
 class _MiniStat extends StatelessWidget {
   final String label;
   final String value;
+  final String? subValue;
   final IconData icon;
   final Color color;
+  final bool inline;
 
   const _MiniStat({
     required this.label,
     required this.value,
+    this.subValue,
     required this.icon,
     required this.color,
+    this.inline = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final subColor = _pomodoroReadableForeground(
+      _pomodoroCardSurface(context),
+      cs.onSurface.withValues(alpha: 0.65),
+      cs.onSurface,
+    );
+    final iconBadge = Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+        border: Border.all(
+          color: color.withValues(alpha: 0.24),
+          width: 0.5,
+        ),
+      ),
+      child: Icon(icon, size: 15, color: color),
+    );
+    final valueText = Text(
+      value,
+      softWrap: true,
+      style: TextStyle(
+        fontWeight: FontWeight.normal,
+        fontSize: inline ? 15.5 : 17.5,
+        fontFeatures: const [FontFeature.tabularFigures()],
+        color: cs.onSurface,
+      ),
+    );
+    final labelText = Text(
+      label,
+      softWrap: true,
+      style: TextStyle(
+        color: subColor,
+        fontSize: 13,
+        fontWeight: FontWeight.normal,
+      ),
+    );
+    if (inline) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          iconBadge,
+          const SizedBox(width: 10),
+          Expanded(child: labelText),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                valueText,
+                if (subValue != null)
+                  Text(
+                    subValue!,
+                    softWrap: true,
+                    style: TextStyle(
+                      color: subColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+        iconBadge,
+        const SizedBox(height: 6),
+        valueText,
+        if (subValue != null) ...[
+          const SizedBox(height: 1),
+          Text(
+            subValue!,
+            softWrap: true,
+            style: TextStyle(
+              color: subColor,
+              fontSize: 12,
+              fontWeight: FontWeight.normal,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
-          child: Icon(icon, size: 15, color: color),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: FontWeight.normal,
-            fontSize: 18,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: cs.onSurface,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            color: cs.onSurface.withValues(alpha: 0.62),
-            fontSize: 13.5,
-            fontWeight: FontWeight.normal,
-          ),
-        ),
+        ],
+        const SizedBox(height: 1),
+        labelText,
       ],
     );
   }
@@ -6213,6 +7226,7 @@ class _MiniStat extends StatelessWidget {
 // 专注报告 Markdown 已复制
 class _TimerTabSlice {
   final int storageGeneration;
+  final int persistedRevision;
   final PomodoroType type;
   final bool isCountUp;
   final bool isRunning;
@@ -6220,13 +7234,17 @@ class _TimerTabSlice {
   final int totalSeconds;
   final int completedSessions;
   final String? taskName;
+  final String? tag;
   final String whiteNoiseSound;
   final String? focusRoomId;
   final int defaultFocusMinutes;
   final bool focusDurationUsesDefault;
+  final String? latestFocusSessionId;
+  final String? latestFocusTaskName;
 
   const _TimerTabSlice({
     required this.storageGeneration,
+    required this.persistedRevision,
     required this.type,
     required this.isCountUp,
     required this.isRunning,
@@ -6234,10 +7252,13 @@ class _TimerTabSlice {
     required this.totalSeconds,
     required this.completedSessions,
     required this.taskName,
+    required this.tag,
     required this.whiteNoiseSound,
     required this.focusRoomId,
     required this.defaultFocusMinutes,
     required this.focusDurationUsesDefault,
+    required this.latestFocusSessionId,
+    required this.latestFocusTaskName,
   });
 
   @override
@@ -6245,6 +7266,7 @@ class _TimerTabSlice {
       identical(this, other) ||
       other is _TimerTabSlice &&
           other.storageGeneration == storageGeneration &&
+          other.persistedRevision == persistedRevision &&
           other.type == type &&
           other.isCountUp == isCountUp &&
           other.isRunning == isRunning &&
@@ -6252,14 +7274,18 @@ class _TimerTabSlice {
           other.totalSeconds == totalSeconds &&
           other.completedSessions == completedSessions &&
           other.taskName == taskName &&
+          other.tag == tag &&
           other.whiteNoiseSound == whiteNoiseSound &&
           other.focusRoomId == focusRoomId &&
           other.defaultFocusMinutes == defaultFocusMinutes &&
-          other.focusDurationUsesDefault == focusDurationUsesDefault;
+          other.focusDurationUsesDefault == focusDurationUsesDefault &&
+          other.latestFocusSessionId == latestFocusSessionId &&
+          other.latestFocusTaskName == latestFocusTaskName;
 
   @override
   int get hashCode => Object.hash(
     storageGeneration,
+    persistedRevision,
     type,
     isCountUp,
     isRunning,
@@ -6267,21 +7293,26 @@ class _TimerTabSlice {
     totalSeconds,
     completedSessions,
     taskName,
+    tag,
     whiteNoiseSound,
     focusRoomId,
     defaultFocusMinutes,
     focusDurationUsesDefault,
+    latestFocusSessionId,
+    latestFocusTaskName,
   );
 }
 
 class _DailyGoalSlice {
   final int persistedRevision;
+  final int sessionCountToday;
   final int todayFocusMinutes;
   final int dailyFocusGoalMinutes;
   final double dailyFocusGoalProgress;
 
   const _DailyGoalSlice({
     required this.persistedRevision,
+    required this.sessionCountToday,
     required this.todayFocusMinutes,
     required this.dailyFocusGoalMinutes,
     required this.dailyFocusGoalProgress,
@@ -6292,6 +7323,7 @@ class _DailyGoalSlice {
       identical(this, other) ||
       other is _DailyGoalSlice &&
           other.persistedRevision == persistedRevision &&
+          other.sessionCountToday == sessionCountToday &&
           other.todayFocusMinutes == todayFocusMinutes &&
           other.dailyFocusGoalMinutes == dailyFocusGoalMinutes &&
           other.dailyFocusGoalProgress == dailyFocusGoalProgress;
@@ -6299,6 +7331,7 @@ class _DailyGoalSlice {
   @override
   int get hashCode => Object.hash(
     persistedRevision,
+    sessionCountToday,
     todayFocusMinutes,
     dailyFocusGoalMinutes,
     dailyFocusGoalProgress,
@@ -6422,4 +7455,1424 @@ class _DndSheetSlice {
   int get hashCode => Object.hash(autoEnableDnd, supported, accessGranted);
 }
 
-// -----------------------------------------------------------------------------
+class _FocusSettingsSlice {
+  final bool autoStartBreaks;
+  final bool autoStartFocus;
+  final bool playSoundInBreak;
+  final int shortBreakSeconds;
+  final int longBreakSeconds;
+  final int sessionsPerLongBreak;
+
+  const _FocusSettingsSlice({
+    required this.autoStartBreaks,
+    required this.autoStartFocus,
+    required this.playSoundInBreak,
+    required this.shortBreakSeconds,
+    required this.longBreakSeconds,
+    required this.sessionsPerLongBreak,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _FocusSettingsSlice &&
+          other.autoStartBreaks == autoStartBreaks &&
+          other.autoStartFocus == autoStartFocus &&
+          other.playSoundInBreak == playSoundInBreak &&
+          other.shortBreakSeconds == shortBreakSeconds &&
+          other.longBreakSeconds == longBreakSeconds &&
+          other.sessionsPerLongBreak == sessionsPerLongBreak;
+
+  @override
+  int get hashCode => Object.hash(
+    autoStartBreaks,
+    autoStartFocus,
+    playSoundInBreak,
+    shortBreakSeconds,
+    longBreakSeconds,
+    sessionsPerLongBreak,
+  );
+}
+
+class _TodayFocusLogSlice {
+  final int persistedRevision;
+  final int sessionCountToday;
+  final int todayFocusMinutes;
+  final int count;
+
+  const _TodayFocusLogSlice({
+    required this.persistedRevision,
+    required this.sessionCountToday,
+    required this.todayFocusMinutes,
+    required this.count,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is _TodayFocusLogSlice &&
+          other.persistedRevision == persistedRevision &&
+          other.sessionCountToday == sessionCountToday &&
+          other.todayFocusMinutes == todayFocusMinutes &&
+          other.count == count;
+
+  @override
+  int get hashCode => Object.hash(
+    persistedRevision,
+    sessionCountToday,
+    todayFocusMinutes,
+    count,
+  );
+}
+
+class _TodayFocusStatsStrip extends StatelessWidget {
+  final _DailyGoalSlice stats;
+  final Color color;
+  final bool compact;
+  final VoidCallback onEditGoal;
+
+  const _TodayFocusStatsStrip({
+    required this.stats,
+    required this.color,
+    required this.compact,
+    required this.onEditGoal,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final primaryInk = _pomodoroReadableForeground(
+      cardSurface,
+      cs.onSurface,
+      isDark ? Colors.white : const Color(0xFF111827),
+    );
+    final mutedInk = _pomodoroReadableForeground(
+      cardSurface,
+      cs.onSurface.withValues(alpha: 0.72),
+      primaryInk,
+    );
+    final iconNeutral = _pomodoroReadableForeground(
+      cardSurface,
+      cs.onSurface.withValues(alpha: 0.68),
+      primaryInk,
+    );
+    final accentInk = _pomodoroReadableForeground(
+      cardSurface,
+      color,
+      primaryInk,
+    );
+
+    return ValueListenableBuilder<AppLocale>(
+      valueListenable: I18n.localeListenable,
+      builder: (context, locale, _) {
+        final isEn = locale == AppLocale.en;
+        final goalProgress = stats.dailyFocusGoalProgress.clamp(0.0, 1.0);
+        final sessionCell = _buildStatCell(
+          icon: Icon(Icons.check_circle_outline, size: 16, color: accentInk),
+          value: '${stats.sessionCountToday}',
+          label: isEn ? 'Today done' : '今日完成',
+          valueColor: primaryInk,
+          labelColor: mutedInk,
+        );
+        final minutesCell = _buildStatCell(
+          icon: Icon(Icons.schedule_outlined, size: 16, color: iconNeutral),
+          value: isEn
+              ? '${stats.todayFocusMinutes}m'
+              : '${stats.todayFocusMinutes}分钟',
+          label: isEn ? 'Focused' : '今日专注',
+          valueColor: primaryInk,
+          labelColor: mutedInk,
+        );
+        final goalCell = Semantics(
+          button: true,
+          label: isEn ? 'Edit daily focus goal' : '编辑每日专注目标',
+          child: InkWell(
+            key: const ValueKey('pomodoro_mobile_goal_ring'),
+            borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+            onTap: onEditGoal,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        value: goalProgress,
+                        strokeWidth: 2.2,
+                        color: color,
+                        backgroundColor: cs.outlineVariant.withValues(
+                          alpha: isDark ? 0.34 : 0.42,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${stats.todayFocusMinutes}/${stats.dailyFocusGoalMinutes}${isEn ? 'm' : '分'}',
+                            softWrap: true,
+                            style: TextStyle(
+                              fontSize: compact ? 13.5 : 14.5,
+                              fontWeight: FontWeight.normal,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: primaryInk,
+                            ),
+                          ),
+                          Text(
+                            isEn ? 'Daily goal' : '每日目标',
+                            softWrap: true,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.normal,
+                              color: mutedInk,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 2),
+                    Icon(Icons.chevron_right, size: 15, color: mutedInk),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+
+        return AppSurfaceCard(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 10 : 12,
+            vertical: compact ? 6 : 8,
+          ),
+          elevation: 0,
+          boxShadow: const [],
+          border: _pomodoroFlatHairlineBorder(context),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final textScale =
+                  MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
+              if (constraints.maxWidth >= 308 &&
+                  (constraints.maxWidth / textScale) >= 310) {
+                final dividerColor = cs.outlineVariant.withValues(
+                  alpha: isDark ? 0.28 : 0.36,
+                );
+                return Row(
+                  children: [
+                    Expanded(child: Center(child: sessionCell)),
+                    Container(width: 0.5, height: 26, color: dividerColor),
+                    Expanded(child: Center(child: minutesCell)),
+                    Container(width: 0.5, height: 26, color: dividerColor),
+                    Expanded(child: Center(child: goalCell)),
+                  ],
+                );
+              }
+              return Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [sessionCell, minutesCell, goalCell],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStatCell({
+    required Widget icon,
+    required String value,
+    required String label,
+    required Color valueColor,
+    required Color labelColor,
+  }) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            icon,
+            const SizedBox(width: 7),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontSize: compact ? 13.5 : 14.5,
+                      fontWeight: FontWeight.normal,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: valueColor,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.normal,
+                      color: labelColor,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FocusModePills extends StatelessWidget {
+  final PomodoroType selectedType;
+  final AppLocale locale;
+  final Color color;
+  final bool compact;
+  final ValueChanged<PomodoroType> onSelectType;
+
+  const _FocusModePills({
+    required this.selectedType,
+    required this.locale,
+    required this.color,
+    required this.compact,
+    required this.onSelectType,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final trackBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.30 : 0.44),
+      cardSurface,
+    );
+    final selectedBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.28 : 0.14),
+      cardSurface,
+    );
+    final selectedFg = _pomodoroReadableForeground(
+      selectedBg,
+      color,
+      cs.onSurface,
+    );
+    final unselectedFg = _pomodoroReadableForeground(
+      trackBg,
+      cs.onSurface.withValues(alpha: 0.78),
+      cs.onSurface,
+    );
+
+    final options = <(PomodoroType, String)>[
+      (PomodoroType.focus, FocusRoomUiCopy.focusTypeFocus(locale)),
+      (PomodoroType.shortBreak, FocusRoomUiCopy.focusTypeShortBreak(locale)),
+      (PomodoroType.longBreak, FocusRoomUiCopy.focusTypeLongBreak(locale)),
+    ];
+
+    Widget buildPill(
+      PomodoroType optionType,
+      String label, {
+      required bool inWrap,
+    }) {
+      final isSelected = selectedType == optionType;
+      final bg = isSelected ? selectedBg : (inWrap ? trackBg : Colors.transparent);
+      final fg = isSelected ? selectedFg : unselectedFg;
+      final border = isSelected
+          ? Border.all(
+              color: color.withValues(alpha: isDark ? 0.42 : 0.34),
+              width: 0.5,
+            )
+          : (inWrap
+                ? Border.all(
+                    color: cs.outlineVariant.withValues(
+                      alpha: isDark ? 0.28 : 0.38,
+                    ),
+                    width: 0.5,
+                  )
+                : null);
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => onSelectType(optionType),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(999),
+              border: border,
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: compact ? 36 : 40),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: inWrap ? 12 : 10,
+                  vertical: compact ? 6 : 8,
+                ),
+                child: Center(
+                  widthFactor: inWrap ? 1.0 : null,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    softWrap: true,
+                    style: TextStyle(
+                      fontSize: compact ? 12.5 : 13,
+                      fontWeight: FontWeight.normal,
+                      color: fg,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(13.0) / 13.0;
+        if (constraints.maxWidth >= 270 && textScale <= 1.35) {
+          return Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: trackBg,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: cs.outlineVariant.withValues(
+                  alpha: isDark ? 0.28 : 0.40,
+                ),
+                width: 0.5,
+              ),
+            ),
+            child: Row(
+              children: [
+                for (final (optType, optLabel) in options)
+                  Expanded(child: buildPill(optType, optLabel, inWrap: false)),
+              ],
+            ),
+          );
+        }
+        return Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: [
+            for (final (optType, optLabel) in options)
+              buildPill(optType, optLabel, inWrap: true),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PomodoroPillButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color accentColor;
+  final bool filledTint;
+  final VoidCallback? onTap;
+
+  const _PomodoroPillButton({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.accentColor,
+    this.filledTint = false,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final bg = filledTint
+        ? Color.alphaBlend(
+            accentColor.withValues(alpha: isDark ? 0.20 : 0.11),
+            cardSurface,
+          )
+        : Color.alphaBlend(
+            cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.40),
+            cardSurface,
+          );
+    final fg = _pomodoroReadableForeground(
+      bg,
+      filledTint ? accentColor : cs.onSurface,
+      cs.onSurface,
+    );
+    final borderColor = filledTint
+        ? accentColor.withValues(alpha: isDark ? 0.36 : 0.28)
+        : cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.50);
+
+    return Opacity(
+      opacity: onTap == null ? 0.55 : 1.0,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: borderColor, width: 0.5),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 38),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(icon, size: 15, color: fg),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        label,
+                        softWrap: true,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.normal,
+                          color: fg,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FocusPreferenceSwitchRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final bool value;
+  final bool compact;
+  final ValueChanged<bool> onChanged;
+
+  const _FocusPreferenceSwitchRow({
+    required this.icon,
+    required this.title,
+    required this.value,
+    required this.compact,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final iconColor = _pomodoroReadableForeground(
+      cardSurface,
+      cs.onSurface.withValues(alpha: 0.72),
+      cs.onSurface,
+    );
+    final dividerColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.20 : 0.28,
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(height: 0.5, color: dividerColor),
+        InkWell(
+          borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+          onTap: () => onChanged(!value),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 10,
+                vertical: compact ? 4 : 5,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: iconColor),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.normal,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Switch(value: value, onChanged: onChanged),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FocusPreferenceLinkRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String valueText;
+  final bool compact;
+  final VoidCallback onTap;
+
+  const _FocusPreferenceLinkRow({
+    required this.icon,
+    required this.title,
+    required this.valueText,
+    required this.compact,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final iconColor = _pomodoroReadableForeground(
+      cardSurface,
+      cs.onSurface.withValues(alpha: 0.72),
+      cs.onSurface,
+    );
+    final valueColor = _pomodoroReadableForeground(
+      cardSurface,
+      cs.onSurface.withValues(alpha: 0.68),
+      cs.onSurface,
+    );
+    final dividerColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.20 : 0.28,
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(height: 0.5, color: dividerColor),
+        InkWell(
+          borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 46),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compact ? 8 : 10,
+                vertical: compact ? 8 : 10,
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, size: 18, color: iconColor),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      title,
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.normal,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      valueText,
+                      textAlign: TextAlign.end,
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.normal,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: valueColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(Icons.chevron_right, size: 18, color: valueColor),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TodayFocusLogCard extends StatelessWidget {
+  final List<PomodoroSession> sessions;
+  final bool compact;
+  final VoidCallback onViewAll;
+  final ValueChanged<PomodoroSession> onEditSession;
+
+  const _TodayFocusLogCard({
+    required this.sessions,
+    required this.compact,
+    required this.onViewAll,
+    required this.onEditSession,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardSurface = _pomodoroCardSurface(context);
+    final mutedColor = _pomodoroReadableForeground(
+      cardSurface,
+      cs.onSurface.withValues(alpha: 0.66),
+      cs.onSurface,
+    );
+    final primaryAccent = _pomodoroReadableForeground(
+      cardSurface,
+      cs.primary,
+      cs.onSurface,
+    );
+    final dividerColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.20 : 0.28,
+    );
+
+    final sorted = List<PomodoroSession>.of(sessions)
+      ..sort((a, b) => b.startTime.compareTo(a.startTime));
+    final visible = sorted.take(4).toList(growable: false);
+
+    return ValueListenableBuilder<AppLocale>(
+      valueListenable: I18n.localeListenable,
+      builder: (context, locale, _) {
+        final isEn = locale == AppLocale.en;
+        return AppSurfaceCard(
+          padding: EdgeInsets.all(compact ? 12 : 14),
+          elevation: 0,
+          boxShadow: const [],
+          border: _pomodoroFlatHairlineBorder(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.history_outlined, size: 18, color: primaryAccent),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      isEn ? "Today's focus log" : '今日专注记录',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.normal,
+                        color: cs.onSurface,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(44, 36),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: onViewAll,
+                    child: Text(
+                      isEn ? 'All' : '全部记录',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.normal,
+                        color: primaryAccent,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (visible.isEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 14,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Color.alphaBlend(
+                      cs.surfaceContainerHighest.withValues(
+                        alpha: isDark ? 0.22 : 0.34,
+                      ),
+                      cardSurface,
+                    ),
+                    borderRadius: BorderRadius.circular(
+                      DesignTokens.radiusControl,
+                    ),
+                    border: Border.all(color: dividerColor, width: 0.5),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.timelapse_outlined,
+                        size: 18,
+                        color: mutedColor,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          isEn
+                              ? 'No completed focus sessions today yet.'
+                              : '今天还没有已完成的专注记录',
+                          softWrap: true,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.normal,
+                            color: mutedColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: 4),
+                for (final session in visible) ...[
+                  Container(height: 0.5, color: dividerColor),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+                    onTap: () => onEditSession(session),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    (session.taskName ?? '').trim().isNotEmpty
+                                        ? session.taskName!.trim()
+                                        : (isEn ? 'Untitled focus' : '自由专注'),
+                                    softWrap: true,
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.normal,
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 2,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      Text(
+                                        I18nDateFormat.time(
+                                          session.startTime,
+                                          locale: locale,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.normal,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                          color: mutedColor,
+                                        ),
+                                      ),
+                                      if ((session.tag ?? '').trim().isNotEmpty)
+                                        Text(
+                                          '#${session.tag!.trim()}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.normal,
+                                            color: primaryAccent,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                isEn
+                                    ? '${(session.durationSeconds ~/ 60).clamp(1, 999)}m'
+                                    : '${(session.durationSeconds ~/ 60).clamp(1, 999)} 分钟',
+                                textAlign: TextAlign.end,
+                                softWrap: true,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.normal,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                  color: mutedColor,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 16,
+                              color: mutedColor,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TaskPickerSheetBody extends StatefulWidget {
+  final AppLocale locale;
+  final List<TodoItem> activeTodos;
+  final String? currentTaskName;
+  final String? linkedTodoId;
+  final ValueChanged<TodoItem> onSelectTodo;
+  final ValueChanged<String> onSelectText;
+  final VoidCallback onUnlink;
+  final VoidCallback onManualEdit;
+
+  const _TaskPickerSheetBody({
+    required this.locale,
+    required this.activeTodos,
+    required this.currentTaskName,
+    required this.linkedTodoId,
+    required this.onSelectTodo,
+    required this.onSelectText,
+    required this.onUnlink,
+    required this.onManualEdit,
+  });
+
+  @override
+  State<_TaskPickerSheetBody> createState() => _TaskPickerSheetBodyState();
+}
+
+class _TaskPickerSheetBodyState extends State<_TaskPickerSheetBody> {
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.locale == AppLocale.en;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final query = _searchCtrl.text.trim();
+    final lowerQuery = query.toLowerCase();
+    final now = DateTime.now();
+
+    final todayTodos = <TodoItem>[];
+    final otherTodos = <TodoItem>[];
+    for (final todo in widget.activeTodos) {
+      if (todo.isCompleted) continue;
+      if (lowerQuery.isNotEmpty) {
+        final titleMatch = todo.title.toLowerCase().contains(lowerQuery);
+        final tagMatch = todo.tags.any(
+          (tag) => tag.toLowerCase().contains(lowerQuery),
+        );
+        if (!titleMatch && !tagMatch) continue;
+      }
+      final inToday =
+          CompletionVisibilityPolicy.shouldShowInToday(todo, now) ||
+          todo.isOverdue;
+      if (inToday) {
+        todayTodos.add(todo);
+      } else {
+        otherTodos.add(todo);
+      }
+    }
+    todayTodos.sort((a, b) {
+      final overdueCmp = (b.isOverdue ? 1 : 0) - (a.isOverdue ? 1 : 0);
+      if (overdueCmp != 0) return overdueCmp;
+      final dueCmp = (b.dueDate != null ? 1 : 0) - (a.dueDate != null ? 1 : 0);
+      if (dueCmp != 0) return dueCmp;
+      return 0;
+    });
+
+    final borderColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.34 : 0.45,
+    );
+    final hasCurrentTask = (widget.currentTaskName ?? '').trim().isNotEmpty;
+    final presets = FocusRoomUiCopy.taskPresets(widget.locale);
+
+    Widget buildTodoRow(TodoItem todo) {
+      final isSelected =
+          (widget.linkedTodoId != null && widget.linkedTodoId == todo.id) ||
+          (widget.linkedTodoId == null &&
+              (widget.currentTaskName ?? '').trim() == todo.title.trim());
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+          onTap: () => widget.onSelectTodo(todo),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? cs.primary.withValues(alpha: isDark ? 0.16 : 0.08)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+              border: Border.all(
+                color: isSelected
+                    ? cs.primary.withValues(alpha: 0.36)
+                    : borderColor,
+                width: 0.5,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isSelected
+                      ? Icons.check_circle_outline
+                      : Icons.radio_button_unchecked,
+                  size: 18,
+                  color: isSelected
+                      ? cs.primary
+                      : cs.onSurface.withValues(alpha: 0.58),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        todo.title,
+                        softWrap: true,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.normal,
+                          color: cs.onSurface,
+                        ),
+                      ),
+                      if (todo.isOverdue || todo.tags.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 2,
+                          children: [
+                            if (todo.isOverdue)
+                              Text(
+                                isEn ? 'Overdue' : '已逾期',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.normal,
+                                  color: cs.error,
+                                ),
+                              ),
+                            for (final tag in todo.tags.take(2))
+                              Text(
+                                '#$tag',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.normal,
+                                  color: cs.onSurface.withValues(alpha: 0.62),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AppModalSheet(
+      title: isEn ? 'Link focus task' : '关联专注任务',
+      subtitle: hasCurrentTask
+          ? (isEn
+                ? 'Current: ${widget.currentTaskName}'
+                : '当前关联：${widget.currentTaskName}')
+          : (isEn
+                ? 'Pick a pending task or enter a custom topic.'
+                : '选择待办任务或输入自定义专注主题'),
+      actions: [
+        if (hasCurrentTask)
+          TextButton(
+            onPressed: widget.onUnlink,
+            child: Text(
+              isEn ? 'Unlink' : '取消关联',
+              style: const TextStyle(fontWeight: FontWeight.normal),
+            ),
+          ),
+        TextButton(
+          onPressed: widget.onManualEdit,
+          child: Text(
+            FocusRoomUiCopy.manualInputButton(widget.locale),
+            style: const TextStyle(fontWeight: FontWeight.normal),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(
+            FocusRoomUiCopy.closeAction(widget.locale),
+            style: const TextStyle(fontWeight: FontWeight.normal),
+          ),
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _searchCtrl,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (val) {
+              final clean = val.trim();
+              if (clean.isNotEmpty) {
+                widget.onSelectText(clean);
+              }
+            },
+            decoration: InputDecoration(
+              hintText: isEn ? 'Search to-dos or type a topic' : '搜索待办或输入自由任务',
+              prefixIcon: const Icon(Icons.search, size: 18),
+              suffixIcon: query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: isEn ? 'Clear' : '清空',
+                      onPressed: () {
+                        _searchCtrl.clear();
+                        setState(() {});
+                      },
+                      icon: const Icon(Icons.close, size: 16),
+                    ),
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+                borderSide: BorderSide(color: borderColor, width: 0.5),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+                borderSide: BorderSide(color: borderColor, width: 0.5),
+              ),
+            ),
+          ),
+          if (query.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            _PomodoroPillButton(
+              icon: Icons.add_circle_outline,
+              label: isEn ? 'Use custom task "$query"' : '设为自由任务「$query」',
+              accentColor: cs.primary,
+              filledTint: true,
+              onTap: () => widget.onSelectText(query),
+            ),
+          ],
+          if (todayTodos.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text(
+              isEn ? 'Today' : '今日待办',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.normal,
+                color: cs.onSurface.withValues(alpha: 0.68),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final todo in todayTodos) ...[
+              buildTodoRow(todo),
+              const SizedBox(height: 6),
+            ],
+          ],
+          if (otherTodos.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(
+              isEn ? 'Other pending tasks' : '其他待办任务',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.normal,
+                color: cs.onSurface.withValues(alpha: 0.68),
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (final todo in otherTodos) ...[
+              buildTodoRow(todo),
+              const SizedBox(height: 6),
+            ],
+          ],
+          if (todayTodos.isEmpty && otherTodos.isEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              query.isNotEmpty
+                  ? (isEn ? 'No matching pending tasks.' : '没有匹配的待办任务')
+                  : (isEn ? 'No pending tasks yet.' : '暂无待办任务'),
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.normal,
+                color: cs.onSurface.withValues(alpha: 0.62),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Text(
+            isEn ? 'Quick presets' : '快捷专注主题',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.normal,
+              color: cs.onSurface.withValues(alpha: 0.68),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final preset in presets)
+                ChoiceChip(
+                  label: Text(
+                    preset,
+                    style: const TextStyle(fontWeight: FontWeight.normal),
+                  ),
+                  selected: (widget.currentTaskName ?? '').trim() == preset,
+                  showCheckmark: false,
+                  shape: const StadiumBorder(),
+                  side: BorderSide(color: borderColor, width: 0.5),
+                  onSelected: (_) => widget.onSelectText(preset),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FocusBreakSettingsSheet extends StatefulWidget {
+  final AppLocale locale;
+  final int initialShortBreakMin;
+  final int initialLongBreakMin;
+  final int initialSessionsPerLongBreak;
+  final Future<void> Function(int shortMin, int longMin, int rounds) onSave;
+
+  const _FocusBreakSettingsSheet({
+    required this.locale,
+    required this.initialShortBreakMin,
+    required this.initialLongBreakMin,
+    required this.initialSessionsPerLongBreak,
+    required this.onSave,
+  });
+
+  @override
+  State<_FocusBreakSettingsSheet> createState() =>
+      _FocusBreakSettingsSheetState();
+}
+
+class _FocusBreakSettingsSheetState extends State<_FocusBreakSettingsSheet> {
+  late int _shortMin;
+  late int _longMin;
+  late int _rounds;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _shortMin = widget.initialShortBreakMin;
+    _longMin = widget.initialLongBreakMin;
+    _rounds = widget.initialSessionsPerLongBreak;
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await widget.onSave(_shortMin, _longMin, _rounds);
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+      }
+    }
+  }
+
+  Widget _buildStepperSection({
+    required String title,
+    required String valueText,
+    required List<int> presets,
+    required int currentValue,
+    required int minValue,
+    required int maxValue,
+    required ValueChanged<int> onChanged,
+    required String Function(int) presetLabel,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final borderColor = cs.outlineVariant.withValues(alpha: 0.42);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                softWrap: true,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.normal,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: currentValue > minValue
+                  ? () => onChanged(currentValue - 1)
+                  : null,
+              icon: const Icon(Icons.remove_circle_outline, size: 20),
+            ),
+            Text(
+              valueText,
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.normal,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: cs.onSurface,
+              ),
+            ),
+            IconButton(
+              onPressed: currentValue < maxValue
+                  ? () => onChanged(currentValue + 1)
+                  : null,
+              icon: const Icon(Icons.add_circle_outline, size: 20),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final value in presets)
+              ChoiceChip(
+                label: Text(
+                  presetLabel(value),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.normal,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                selected: currentValue == value,
+                showCheckmark: false,
+                shape: const StadiumBorder(),
+                side: BorderSide(color: borderColor, width: 0.5),
+                onSelected: (_) => onChanged(value),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.locale == AppLocale.en;
+    return AppModalSheet(
+      title: isEn ? 'Break durations' : '休息时长与周期',
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.pop(context),
+          child: Text(
+            isEn ? 'Cancel' : '取消',
+            style: const TextStyle(fontWeight: FontWeight.normal),
+          ),
+        ),
+        FilledButton(
+          onPressed: _saving ? null : _submit,
+          child: Text(
+            isEn ? 'Save' : '保存',
+            style: const TextStyle(fontWeight: FontWeight.normal),
+          ),
+        ),
+      ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildStepperSection(
+            title: isEn ? 'Short break' : '短休时长',
+            valueText: isEn ? '$_shortMin min' : '$_shortMin 分钟',
+            presets: const [3, 5, 10, 15],
+            currentValue: _shortMin,
+            minValue: 1,
+            maxValue: 60,
+            onChanged: (v) => setState(() => _shortMin = v),
+            presetLabel: (v) => isEn ? '${v}m' : '$v 分钟',
+          ),
+          const SizedBox(height: 16),
+          _buildStepperSection(
+            title: isEn ? 'Long break' : '长休时长',
+            valueText: isEn ? '$_longMin min' : '$_longMin 分钟',
+            presets: const [10, 15, 20, 30],
+            currentValue: _longMin,
+            minValue: 5,
+            maxValue: 90,
+            onChanged: (v) => setState(() => _longMin = v),
+            presetLabel: (v) => isEn ? '${v}m' : '$v 分钟',
+          ),
+          const SizedBox(height: 16),
+          _buildStepperSection(
+            title: isEn ? 'Sessions per long break' : '长休间隔轮次',
+            valueText: isEn ? '$_rounds' : '$_rounds 轮',
+            presets: const [2, 3, 4, 6],
+            currentValue: _rounds,
+            minValue: 2,
+            maxValue: 8,
+            onChanged: (v) => setState(() => _rounds = v),
+            presetLabel: (v) => isEn ? '$v' : '$v 轮',
+          ),
+        ],
+      ),
+    );
+  }
+}

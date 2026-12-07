@@ -133,7 +133,9 @@ void main() {
         expect(find.text('10月11日的日记'), findsOneWidget);
         expect(find.text('用户正文保持原样'), findsOneWidget);
         if (!week) {
-          expect(find.text('🕘 时间线'), findsOneWidget);
+          expect(find.text('时间线'), findsOneWidget);
+          expect(find.byIcon(Icons.schedule_outlined), findsOneWidget);
+          expect(find.text('🕘 时间线'), findsNothing);
           expect(find.text('📝 全天/无时间'), findsOneWidget);
         }
         final tiles = find.byWidgetPredicate(
@@ -158,8 +160,11 @@ void main() {
         expect(find.text('25 min'), findsOneWidget); // raw subtitle was absent
         expect(find.text('Good'), findsOneWidget);
         if (!week) {
-          expect(find.text('🕘 Timeline'), findsOneWidget);
+          expect(find.text('Timeline'), findsOneWidget);
+          expect(find.byIcon(Icons.schedule_outlined), findsOneWidget);
           expect(find.text('📝 All-day / Untimed'), findsOneWidget);
+          expect(find.text('时间线'), findsNothing);
+          expect(find.text('🕘 Timeline'), findsNothing);
           expect(find.text('🕘 时间线'), findsNothing);
           expect(find.text('📝 全天/无时间'), findsNothing);
         }

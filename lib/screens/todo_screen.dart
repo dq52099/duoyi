@@ -2095,6 +2095,7 @@ class _TodoScreenState extends State<TodoScreen> {
                       child: SingleChildScrollView(
                         key: const ValueKey('todo_header_scroll'),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             if (!_batchMode)
                               _TodoTodaySummaryCard(
@@ -2625,10 +2626,13 @@ class _TodoTodaySummaryCard extends StatelessWidget {
                 .toList(),
           );
           if (compact) {
-            return Column(
+            final compactColumn = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [header, const SizedBox(height: 6), chipRow],
             );
+            return constraints.hasBoundedWidth
+                ? SizedBox(width: constraints.maxWidth, child: compactColumn)
+                : compactColumn;
           }
           return Row(
             children: [

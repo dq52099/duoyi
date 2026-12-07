@@ -305,14 +305,16 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   // 避免“写日记”按钮滚动到底时压住最后一张日记卡。
                   padding: EdgeInsets.fromLTRB(
                     12,
-                    12,
+                    10,
                     12,
                     MediaQuery.paddingOf(context).bottom + 88,
                   ),
                   // 虚拟化：摘要卡、筛选栏、（可选）洞察卡与列表头，
-                  // 其余索引按过滤后 entries 懒构建卡片，避免全量构建。
+                  // 其余索引按过滤后 entries 懒构建卡片，避免全量构建；
+                  // 末尾额外 20px 留白凑足 108px FAB 安全净空。
                   itemCount:
-                      headerCount + (filtered.isEmpty ? 1 : filtered.length),
+                      headerCount +
+                      (filtered.isEmpty ? 1 : filtered.length + 1),
                   itemBuilder: (context, index) {
                     if (index == 0) return _buildSummaryCard(context, provider);
                     if (index == 1) {
@@ -334,7 +336,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
                     if (filtered.isEmpty) {
                       return _buildNoFilterMatches(context, isEn);
                     }
-                    final entry = filtered[index - headerCount];
+                    final entryIndex = index - headerCount;
+                    if (entryIndex == filtered.length) {
+                      return const SizedBox(height: 20);
+                    }
+                    final entry = filtered[entryIndex];
                     return KeyedSubtree(
                       key: _keyForEntry(entry.id),
                       child: _DiaryCard(
@@ -377,8 +383,28 @@ class _DiaryScreenState extends State<DiaryScreen> {
     List<DiaryEntry> allEntries,
     bool isEn,
   ) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final tags = _sortedTagsFor(allEntries, _entriesFingerprint(allEntries));
+    final surfaceBase = _diaryOpaqueSurface(context);
+    final selectedBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.20 : 0.12),
+      surfaceBase,
+    );
+    final selectedFg = _diaryReadableTint(selectedBg, cs.primary, cs.onSurface);
+    final unselectedFg = appReadableForeground(surfaceBase, cs.onSurface);
+    final chipBorder = BorderSide(
+      color: cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.45),
+      width: 0.5,
+    );
+    final selectedBorder = BorderSide(
+      color: cs.primary.withValues(alpha: isDark ? 0.45 : 0.38),
+      width: 0.5,
+    );
+    final searchBorderColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.34 : 0.45,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -393,20 +419,56 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   controller: _searchController,
                   onChanged: (value) => setState(() => _searchQuery = value),
                   textInputAction: TextInputAction.search,
+                  style: appSecondaryControlTextStyle(context),
                   decoration: InputDecoration(
                     hintText: isEn
                         ? 'Search diary content, location or #tag...'
                         : '搜索日记正文、地点或 #标签...',
-                    prefixIcon: const Icon(Icons.search, size: 18),
+                    filled: true,
+                    fillColor: surfaceBase.withValues(alpha: isDark ? 0.82 : 0.92),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: searchBorderColor,
+                        width: 0.5,
+                      ),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: searchBorderColor,
+                        width: 0.5,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(
+                        color: cs.primary.withValues(alpha: 0.65),
+                        width: 0.6,
+                      ),
+                    ),
+                    prefixIcon: const Icon(Icons.search, size: 17),
+                    prefixIconConstraints: const BoxConstraints(
+                      minWidth: 34,
+                      minHeight: 34,
+                    ),
                     suffixIcon: _searchQuery.isEmpty
                         ? null
                         : IconButton(
-                            icon: const Icon(Icons.close, size: 18),
+                            icon: const Icon(Icons.close_rounded, size: 16),
                             onPressed: () {
                               _searchController.clear();
                               setState(() => _searchQuery = '');
                             },
                           ),
+                    suffixIconConstraints: const BoxConstraints(
+                      minWidth: 34,
+                      minHeight: 34,
+                    ),
                     isDense: true,
                   ),
                 ),
@@ -414,11 +476,17 @@ class _DiaryScreenState extends State<DiaryScreen> {
               const SizedBox(width: 6),
               ChoiceChip(
                 key: const ValueKey('diary_markdown_preview_toggle'),
+                showCheckmark: false,
+                shape: const StadiumBorder(),
+                backgroundColor: surfaceBase,
+                selectedColor: selectedBg,
+                side: _markdownPreview ? selectedBorder : chipBorder,
                 label: Text(
                   'MD',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.normal,
+                    color: _markdownPreview ? selectedFg : unselectedFg,
                   ),
                 ),
                 tooltip: isEn ? 'Toggle Markdown preview' : '切换 Markdown 预览',
@@ -431,12 +499,19 @@ class _DiaryScreenState extends State<DiaryScreen> {
               const SizedBox(width: 6),
               ChoiceChip(
                 key: const ValueKey('diary_filter_expand_toggle'),
+                showCheckmark: false,
+                shape: const StadiumBorder(),
+                backgroundColor: surfaceBase,
+                selectedColor: selectedBg,
+                side: (_showFilters || _hasActiveFilters)
+                    ? selectedBorder
+                    : chipBorder,
                 label: Icon(
                   Icons.tune_rounded,
                   size: 16,
                   color: (_showFilters || _hasActiveFilters)
-                      ? cs.primary
-                      : cs.onSurfaceVariant,
+                      ? selectedFg
+                      : unselectedFg,
                 ),
                 tooltip: isEn
                     ? 'Mood, weather & tag filters'
@@ -458,9 +533,12 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   if (_hasActiveFilters) ...[
                     ActionChip(
                       key: const ValueKey('diary_clear_filters_btn'),
+                      shape: const StadiumBorder(),
+                      backgroundColor: surfaceBase,
+                      side: chipBorder,
                       label: Text(
                         isEn ? 'Clear' : '重置',
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(fontSize: 13, color: unselectedFg),
                       ),
                       onPressed: () {
                         _searchController.clear();
@@ -479,9 +557,17 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   for (final m in Mood.values) ...[
                     ChoiceChip(
                       key: ValueKey('diary_mood_filter_${m.name}'),
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      backgroundColor: surfaceBase,
+                      selectedColor: selectedBg,
+                      side: _moodFilter == m ? selectedBorder : chipBorder,
                       label: Text(
                         '${m.emoji} ${_moodLabel(m)}',
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: _moodFilter == m ? selectedFg : unselectedFg,
+                        ),
                       ),
                       selected: _moodFilter == m,
                       onSelected: (_) => setState(
@@ -495,9 +581,19 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   for (final w in Weather.values) ...[
                     ChoiceChip(
                       key: ValueKey('diary_weather_filter_${w.name}'),
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      backgroundColor: surfaceBase,
+                      selectedColor: selectedBg,
+                      side: _weatherFilter == w ? selectedBorder : chipBorder,
                       label: Text(
                         '${w.emoji} ${_weatherLabel(w)}',
-                        style: const TextStyle(fontSize: 13),
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: _weatherFilter == w
+                              ? selectedFg
+                              : unselectedFg,
+                        ),
                       ),
                       selected: _weatherFilter == w,
                       onSelected: (_) => setState(
@@ -511,7 +607,18 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   for (final t in tags) ...[
                     ChoiceChip(
                       key: ValueKey('diary_tag_filter_$t'),
-                      label: Text('#$t', style: const TextStyle(fontSize: 13)),
+                      showCheckmark: false,
+                      shape: const StadiumBorder(),
+                      backgroundColor: surfaceBase,
+                      selectedColor: selectedBg,
+                      side: _tagFilter == t ? selectedBorder : chipBorder,
+                      label: Text(
+                        '#$t',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: _tagFilter == t ? selectedFg : unselectedFg,
+                        ),
+                      ),
                       selected: _tagFilter == t,
                       onSelected: (_) => setState(
                         () => _tagFilter = _tagFilter == t ? null : t,
@@ -563,7 +670,12 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
   /// 摘要头卡：统计行 + 心情热力图。
   Widget _buildSummaryCard(BuildContext context, DiaryProvider provider) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppSurfaceCard(
+      elevation: 0,
+      boxShadow: const [],
+      color: _diaryOpaqueSurface(context),
       padding: const EdgeInsets.all(16),
       border: _diaryCardBorder(context),
       child: Column(
@@ -575,7 +687,14 @@ class _DiaryScreenState extends State<DiaryScreen> {
           ),
           const SizedBox(height: 12),
           _buildSummaryMetrics(context, provider),
-          const SizedBox(height: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Divider(
+              height: 1,
+              thickness: 0.5,
+              color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.35),
+            ),
+          ),
           MoodHeatmap(
             entriesByDate: provider.entriesByDate,
             onOpenDay: (date) => _openEdit(
@@ -593,6 +712,18 @@ class _DiaryScreenState extends State<DiaryScreen> {
   Widget _buildSummaryMetrics(BuildContext context, DiaryProvider provider) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceBase = _diaryOpaqueSurface(context);
+    final primaryTone = _diaryReadableTint(surfaceBase, cs.primary, cs.onSurface);
+    final secondaryTone = appReadableForeground(
+      surfaceBase,
+      cs.onSurfaceVariant,
+    );
+    final streakTone = _diaryReadableTint(
+      surfaceBase,
+      isDark ? const Color(0xFFFFB74D) : DesignTokens.defaultWarning,
+      cs.onSurface,
+    );
     final totalTitle = I18n.tr('diary.summary.total');
     final totalValue = _formatDiaryEntryCount(provider.totalCount);
     final monthTitle = I18n.tr('diary.summary.this_month');
@@ -606,7 +737,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
       color: cs.onSurface,
     );
     final titleStyle = theme.textTheme.bodySmall?.copyWith(
-      color: cs.onSurface.withValues(alpha: 0.62),
+      color: cs.onSurface.withValues(alpha: isDark ? 0.68 : 0.64),
       fontWeight: FontWeight.normal,
     );
 
@@ -615,19 +746,19 @@ class _DiaryScreenState extends State<DiaryScreen> {
         title: totalTitle,
         value: totalValue,
         icon: Icons.book_outlined,
-        color: cs.primary,
+        color: primaryTone,
       ),
       (
         title: monthTitle,
         value: monthValue,
-        icon: Icons.calendar_month,
-        color: cs.secondary,
+        icon: Icons.calendar_month_outlined,
+        color: secondaryTone,
       ),
       (
         title: streakTitle,
         value: streakValue,
-        icon: Icons.bolt,
-        color: cs.tertiary,
+        icon: Icons.local_fire_department_outlined,
+        color: streakTone,
       ),
     ];
 
@@ -652,8 +783,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   context,
                   totalTitle,
                   totalValue,
-                  Icons.book_outlined,
-                  cs.primary,
+                  metrics[0].icon,
+                  metrics[0].color,
                 ),
               ),
               _metricDivider(cs),
@@ -662,8 +793,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   context,
                   monthTitle,
                   monthValue,
-                  Icons.calendar_month,
-                  cs.secondary,
+                  metrics[1].icon,
+                  metrics[1].color,
                 ),
               ),
               _metricDivider(cs),
@@ -672,8 +803,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   context,
                   streakTitle,
                   streakValue,
-                  Icons.bolt,
-                  cs.tertiary,
+                  metrics[2].icon,
+                  metrics[2].color,
                 ),
               ),
             ],
@@ -825,17 +956,28 @@ class _DiaryScreenState extends State<DiaryScreen> {
   }) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
+    final surfaceBase = _diaryOpaqueSurface(context);
+    final iconFill = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.14 : 0.08),
+      surfaceBase,
+    );
+    final iconFg = _diaryReadableTint(iconFill, color, cs.onSurface);
     final iconBox = Container(
       width: 32,
       height: 32,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
+        color: iconFill,
         borderRadius: BorderRadius.circular(
           surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
         ),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.22 : 0.14),
+          width: 0.5,
+        ),
       ),
-      child: Icon(icon, color: color, size: 17),
+      child: Icon(icon, color: iconFg, size: 17),
     );
     final valueText = Text(
       value,
@@ -848,7 +990,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
     final titleText = Text(
       title,
       style: theme.textTheme.bodySmall?.copyWith(
-        color: cs.onSurface.withValues(alpha: 0.62),
+        color: cs.onSurface.withValues(alpha: isDark ? 0.68 : 0.64),
         fontWeight: FontWeight.normal,
       ),
     );
@@ -888,18 +1030,18 @@ class _DiaryScreenState extends State<DiaryScreen> {
 
   Widget _metricDivider(ColorScheme cs) {
     return Container(
-      width: 1,
+      width: 0.5,
       height: 42,
       margin: const EdgeInsets.symmetric(horizontal: 12),
-      color: cs.outlineVariant.withValues(alpha: 0.55),
+      color: cs.outlineVariant.withValues(alpha: 0.45),
     );
   }
 
   Widget _horizontalMetricDivider(ColorScheme cs) {
     return Container(
-      height: 1,
+      height: 0.5,
       margin: const EdgeInsets.symmetric(vertical: 10),
-      color: cs.outlineVariant.withValues(alpha: 0.55),
+      color: cs.outlineVariant.withValues(alpha: 0.45),
     );
   }
 
@@ -1083,6 +1225,36 @@ String _formatDiaryRecentSubtitle(int count) {
   return '$count${I18n.tr(suffixKey)}';
 }
 
+Color _diaryOpaqueSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final opaqueBackdrop = Color.alphaBlend(
+    theme.scaffoldBackgroundColor,
+    isDark ? const Color(0xFF121212) : Colors.white,
+  );
+  return surfaceStyle?.cardFillColor != null
+      ? Color.alphaBlend(surfaceStyle!.cardFillColor!, opaqueBackdrop)
+      : Color.alphaBlend(cs.surface, opaqueBackdrop);
+}
+
+Color _diaryReadableTint(
+  Color background,
+  Color preferred,
+  Color fallbackInk,
+) {
+  final safeInk = appReadableForeground(background, fallbackInk);
+  for (var step = 0; step <= 10; step++) {
+    final candidate = Color.lerp(preferred, safeInk, step / 10.0) ?? safeInk;
+    final composited = Color.alphaBlend(candidate, background);
+    if (appContrastRatio(background, composited) >= 4.8) {
+      return appReadableForeground(background, candidate);
+    }
+  }
+  return safeInk;
+}
+
 Border _diaryCardBorder(BuildContext context, {Color? accent}) {
   final theme = Theme.of(context);
   final isDark = theme.brightness == Brightness.dark;
@@ -1095,11 +1267,14 @@ Border _diaryCardBorder(BuildContext context, {Color? accent}) {
     color: accent == null ? base : Color.lerp(base, accent, 0.24)!,
     width: 0.5,
   );
-  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    return surfaceStyle?.cardBorder ?? fallback;
+  final styleBorder = surfaceStyle?.cardBorder;
+  final hasVisibleBorder =
+      styleBorder != null && styleBorder.top.style != BorderStyle.none;
+  if (surfaceStyle == AppSurfaceStyle.liquidGlass && hasVisibleBorder) {
+    return styleBorder;
   }
-  if (!isDark && surfaceStyle != null && accent == null) {
-    return surfaceStyle.cardBorder ?? fallback;
+  if (!isDark && hasVisibleBorder && accent == null) {
+    return styleBorder;
   }
   return fallback;
 }
@@ -1114,7 +1289,11 @@ class _DiaryInsightCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _diaryOpaqueSurface(context);
     return AppSurfaceCard(
+      elevation: 0,
+      boxShadow: const [],
+      color: cardBg,
       padding: const EdgeInsets.all(14),
       border: _diaryCardBorder(context),
       child: Column(
@@ -1122,19 +1301,27 @@ class _DiaryInsightCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.psychology_alt_outlined, color: cs.primary, size: 20),
+              Icon(Icons.psychology_alt_outlined, color: cs.primary, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   I18n.tr('diary.ai.insights'),
                   style: theme.textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.normal,
+                    color: cs.onSurface,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Divider(
+              height: 1,
+              thickness: 0.5,
+              color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.35),
+            ),
+          ),
           for (final insight in insights)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -1144,10 +1331,13 @@ class _DiaryInsightCard extends StatelessWidget {
                   Icon(
                     _insightIcon(insight.kind),
                     size: 16,
-                    color: appReadableForeground(
-                      cs.surface,
-                      _insightColor(cs, insight.kind, isDark: isDark),
-                    ),
+                    color: insight.kind == DiaryInsightKind.overview
+                        ? cs.primary
+                        : _diaryReadableTint(
+                            cardBg,
+                            _insightColor(cs, insight.kind, isDark: isDark),
+                            cs.onSurface,
+                          ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1156,9 +1346,10 @@ class _DiaryInsightCard extends StatelessWidget {
                       children: [
                         Text(
                           insight.title,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.normal,
+                            color: cs.onSurface,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -1166,8 +1357,10 @@ class _DiaryInsightCard extends StatelessWidget {
                           insight.message,
                           style: TextStyle(
                             fontSize: 13.0,
-                            color: cs.onSurface.withValues(alpha: 0.62),
-                            height: 1.35,
+                            color: cs.onSurface.withValues(
+                              alpha: isDark ? 0.74 : 0.72,
+                            ),
+                            height: 1.4,
                           ),
                         ),
                       ],
@@ -1223,15 +1416,16 @@ class _DiaryCard extends StatelessWidget {
     final surfaceStyle = appSurfaceStyleOf(context);
     final lunar = LunarCalendar.fromSolar(entry.date);
     final accent = _moodColor(entry.mood, cs, isDark: isDark);
-    final cardBg = Color.alphaBlend(
-      surfaceStyle?.cardFillColor ?? cs.surface,
-      theme.scaffoldBackgroundColor,
+    final cardBg = _diaryOpaqueSurface(context);
+    final badgeBg = Color.alphaBlend(
+      accent.withValues(alpha: isDark ? 0.14 : 0.08),
+      cardBg,
     );
-    final badgeBg = Color.alphaBlend(accent.withValues(alpha: 0.1), cardBg);
-    final readableAccent = appReadableForeground(badgeBg, accent);
-    final readableLunarColor = appReadableForeground(
+    final readableAccent = _diaryReadableTint(badgeBg, accent, cs.onSurface);
+    final readableLunarColor = _diaryReadableTint(
       badgeBg,
       readableAccent.withValues(alpha: 0.85),
+      cs.onSurface,
     );
 
     final dateBadge = Container(
@@ -1240,9 +1434,13 @@ class _DiaryCard extends StatelessWidget {
         vertical: 8,
       ),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.1),
+        color: badgeBg,
         borderRadius: BorderRadius.circular(
           surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
+        ),
+        border: Border.all(
+          color: accent.withValues(alpha: isDark ? 0.24 : 0.16),
+          width: 0.5,
         ),
       ),
       child: Column(
@@ -1281,8 +1479,25 @@ class _DiaryCard extends StatelessWidget {
       ),
     );
 
+    final charCount = entry.content.trim().length;
+    final isEn = I18n.current == AppLocale.en;
+    final metaFooterColor = cs.onSurface.withValues(
+      alpha: isDark ? 0.64 : 0.60,
+    );
+    final tagBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.24 : 0.35),
+      cardBg,
+    );
+    final tagFg = appReadableForeground(
+      tagBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.78 : 0.74),
+    );
+
     return AppSurfaceCard(
       key: ValueKey('diary_card_${entry.id}'),
+      elevation: 0,
+      boxShadow: const [],
+      color: cardBg,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       border: highlighted
@@ -1293,10 +1508,10 @@ class _DiaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 6,
-            height: 98,
+            width: 3,
+            height: 76,
             decoration: BoxDecoration(
-              color: accent,
+              color: accent.withValues(alpha: isDark ? 0.85 : 0.78),
               borderRadius: BorderRadius.circular(999),
             ),
           ),
@@ -1401,7 +1616,9 @@ class _DiaryCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontSize: 14.5,
-                        color: cs.onSurface.withValues(alpha: 0.72),
+                        color: cs.onSurface.withValues(
+                          alpha: isDark ? 0.80 : 0.76,
+                        ),
                         height: 1.55,
                       ),
                     ),
@@ -1423,31 +1640,6 @@ class _DiaryCard extends StatelessWidget {
                     ),
                   ),
                 ],
-                if ((entry.location ?? '').trim().isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 13,
-                        color: cs.primary,
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(
-                          entry.location!.trim(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontSize: 13,
-                            color: cs.onSurface.withValues(alpha: 0.72),
-                            fontWeight: FontWeight.normal,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
                 if (entry.tags.isNotEmpty) ...[
                   const SizedBox(height: 10),
                   Wrap(
@@ -1458,25 +1650,80 @@ class _DiaryCard extends StatelessWidget {
                           (t) => Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
-                              vertical: 4,
+                              vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: cs.surfaceContainerHighest.withValues(
-                                alpha: 0.75,
-                              ),
+                              color: tagBg,
                               borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: cs.outlineVariant.withValues(
+                                  alpha: isDark ? 0.28 : 0.36,
+                                ),
+                                width: 0.5,
+                              ),
                             ),
                             child: Text(
                               '#$t',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 13,
-                                color: cs.onSurface.withValues(alpha: 0.7),
+                                fontSize: 12.5,
+                                color: tagFg,
                                 fontWeight: FontWeight.normal,
                               ),
                             ),
                           ),
                         )
                         .toList(),
+                  ),
+                ],
+                if ((entry.location ?? '').trim().isNotEmpty ||
+                    charCount > 0) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if ((entry.location ?? '').trim().isNotEmpty)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 13,
+                              color: _diaryReadableTint(
+                                cardBg,
+                                cs.primary,
+                                cs.onSurface,
+                              ),
+                            ),
+                            const SizedBox(width: 3),
+                            Flexible(
+                              child: Text(
+                                entry.location!.trim(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 12.5,
+                                  color: cs.onSurface.withValues(
+                                    alpha: isDark ? 0.72 : 0.70,
+                                  ),
+                                  fontWeight: FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (charCount > 0)
+                        Text(
+                          isEn ? '$charCount chars' : '$charCount 字',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 12,
+                            color: metaFooterColor,
+                            fontWeight: FontWeight.normal,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                    ],
                   ),
                 ],
               ],
@@ -1544,7 +1791,10 @@ class _DiaryCard extends StatelessWidget {
         int badgeCount = 0;
         if (entry.mood != null) {
           badgesWidth +=
-              measureText(entry.mood!.emoji, effectiveBadgeStyle) + 16.0;
+              measureText(entry.mood!.emoji, effectiveBadgeStyle) +
+              4.0 +
+              measureText(_moodLabel(entry.mood!), effectiveBadgeStyle) +
+              16.0;
           badgeCount++;
         }
         if (entry.weather != null) {
@@ -1565,7 +1815,11 @@ class _DiaryCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (entry.mood != null)
-                _DiaryBadge(label: entry.mood!.emoji, color: accent),
+                _DiaryBadge(
+                  label: entry.mood!.emoji,
+                  textLabel: _moodLabel(entry.mood!),
+                  color: accent,
+                ),
               if (entry.weather != null) ...[
                 if (entry.mood != null) const SizedBox(width: 6),
                 _DiaryBadge(label: entry.weather!.emoji, color: cs.primary),
@@ -1580,7 +1834,11 @@ class _DiaryCard extends StatelessWidget {
           return Row(
             children: [
               if (entry.mood != null)
-                _DiaryBadge(label: entry.mood!.emoji, color: accent),
+                _DiaryBadge(
+                  label: entry.mood!.emoji,
+                  textLabel: _moodLabel(entry.mood!),
+                  color: accent,
+                ),
               if (entry.weather != null) ...[
                 if (entry.mood != null) const SizedBox(width: 6),
                 _DiaryBadge(label: entry.weather!.emoji, color: cs.primary),
@@ -1602,7 +1860,11 @@ class _DiaryCard extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (entry.mood != null)
-                    _DiaryBadge(label: entry.mood!.emoji, color: accent),
+                    _DiaryBadge(
+                      label: entry.mood!.emoji,
+                      textLabel: _moodLabel(entry.mood!),
+                      color: accent,
+                    ),
                   if (entry.weather != null)
                     _DiaryBadge(label: entry.weather!.emoji, color: cs.primary),
                 ],
@@ -1619,27 +1881,67 @@ class _DiaryCard extends StatelessWidget {
 
 class _DiaryBadge extends StatelessWidget {
   final String label;
+  final String? textLabel;
   final Color color;
 
-  const _DiaryBadge({required this.label, required this.color});
+  const _DiaryBadge({
+    required this.label,
+    this.textLabel,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _diaryOpaqueSurface(context);
+    final badgeBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.14 : 0.08),
+      cardBg,
+    );
+    final fg = _diaryReadableTint(badgeBg, color, cs.onSurface);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: badgeBg,
         borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.normal,
-          color: cs.onSurface.withValues(alpha: 0.68),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.24 : 0.16),
+          width: 0.5,
         ),
       ),
+      child: textLabel == null
+          ? Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.normal,
+                color: fg,
+              ),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.normal,
+                    color: fg,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  textLabel!,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.normal,
+                    color: fg,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }
@@ -1734,6 +2036,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
   List<String> _imagePaths = [];
   bool _markdownPreview = false;
   bool _showLocationField = false;
+  bool _showPrompts = false;
 
   _DiaryEditorOrigin? _origin;
   bool _saving = false;
@@ -1868,12 +2171,54 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
     final enabled = isCurrent && !_saving;
 
     final lunar = LunarCalendar.fromSolar(_date);
-    final cs = Theme.of(context).colorScheme;
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final isEn = I18n.current == AppLocale.en;
+    final editorSurface = _diaryOpaqueSurface(context);
+    final datePillBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+      editorSurface,
+    );
+    final datePillFg = _diaryReadableTint(datePillBg, cs.primary, cs.onSurface);
+    final dateLunarFg = _diaryReadableTint(
+      datePillBg,
+      datePillFg.withValues(alpha: 0.78),
+      cs.onSurface,
+    );
+    final selectedChipBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.20 : 0.12),
+      editorSurface,
+    );
+    final selectedChipFg = _diaryReadableTint(
+      selectedChipBg,
+      cs.primary,
+      cs.onSurface,
+    );
+    final unselectedChipFg = appReadableForeground(editorSurface, cs.onSurface);
+    final subtleBorder = BorderSide(
+      color: cs.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.42),
+      width: 0.5,
+    );
+    final selectedBorder = BorderSide(
+      color: cs.primary.withValues(alpha: isDark ? 0.45 : 0.38),
+      width: 0.5,
+    );
+    final writingPrompts = isEn
+        ? const [
+            'One small win today: ',
+            'What brought me calm today: ',
+            'Something I want to remember: ',
+          ]
+        : const [
+            '今天最值得记住的一件小事：',
+            '今天让我感到平静或开心的是：',
+            '明天想对自己说的一句话：',
+          ];
+
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
       appBar: AppBar(
@@ -1890,7 +2235,12 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
       ),
       body: AppSecondaryControlTheme(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.fromLTRB(
+            16,
+            14,
+            16,
+            32 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             if (!isCurrent) ...[
               Padding(
@@ -1950,7 +2300,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                     vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.08),
+                    color: datePillBg,
                     borderRadius: BorderRadius.circular(
                       appSurfaceStyleOf(context)?.smallTileRadius ??
                           DesignTokens.radiusControl,
@@ -1965,11 +2315,11 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                     runSpacing: 6,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Icon(Icons.calendar_today, size: 16, color: cs.primary),
+                      Icon(Icons.calendar_today, size: 16, color: datePillFg),
                       Text(
                         AppDateFormat.date(context, _date),
                         style: TextStyle(
-                          color: cs.primary,
+                          color: datePillFg,
                           fontWeight: FontWeight.normal,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -1977,7 +2327,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                       Text(
                         AlmanacLocaleFormat.formatLunarDate(lunar),
                         style: TextStyle(
-                          color: cs.primary.withValues(alpha: 0.7),
+                          color: dateLunarFg,
                           fontSize: 13,
                         ),
                       ),
@@ -1989,7 +2339,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
               // Mood selector.
               Text(
                 I18n.tr('diary.editor.mood_prompt'),
-                style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -1997,33 +2347,40 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                 runSpacing: 6,
                 children: Mood.values.map((m) {
                   final selected = _mood == m;
+                  final moodBg = selected ? selectedChipBg : editorSurface;
+                  final moodFg = selected ? selectedChipFg : unselectedChipFg;
                   return GestureDetector(
                     onTap: !enabled
                         ? null
                         : () => setState(() => _mood = selected ? null : m),
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 9,
+                      ),
                       decoration: BoxDecoration(
-                        color: selected
-                            ? cs.primary.withValues(alpha: 0.15)
-                            : Colors.transparent,
+                        color: moodBg,
                         borderRadius: BorderRadius.circular(
                           appSurfaceStyleOf(context)?.smallTileRadius ??
                               DesignTokens.radiusControl,
                         ),
                         border: Border.all(
-                          color: selected ? cs.primary : cs.outlineVariant,
+                          color: selected
+                              ? cs.primary
+                              : cs.outlineVariant.withValues(
+                                  alpha: isDark ? 0.34 : 0.45,
+                                ),
                           width: 0.45,
                         ),
                       ),
                       child: Column(
                         children: [
-                          Text(m.emoji, style: const TextStyle(fontSize: 24)),
+                          Text(m.emoji, style: const TextStyle(fontSize: 18)),
                           const SizedBox(height: 2),
                           Text(
                             _moodLabel(m),
-                            style: const TextStyle(fontSize: 12.5),
+                            style: TextStyle(fontSize: 12.5, color: moodFg),
                           ),
                         ],
                       ),
@@ -2035,7 +2392,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
               // Weather selector.
               Text(
                 I18n.tr('diary.editor.weather'),
-                style: TextStyle(fontSize: 14, color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 13.5, color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -2044,7 +2401,18 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                 children: Weather.values.map((w) {
                   final selected = _weather == w;
                   return FilterChip(
-                    label: Text('${w.emoji} ${_weatherLabel(w)}'),
+                    showCheckmark: false,
+                    shape: const StadiumBorder(),
+                    backgroundColor: editorSurface,
+                    selectedColor: selectedChipBg,
+                    side: selected ? selectedBorder : subtleBorder,
+                    label: Text(
+                      '${w.emoji} ${_weatherLabel(w)}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: selected ? selectedChipFg : unselectedChipFg,
+                      ),
+                    ),
                     selected: selected,
                     onSelected: !enabled
                         ? null
@@ -2180,14 +2548,20 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                       if (!_showLocationField)
                         ActionChip(
                           key: const ValueKey('diary_editor_add_location_btn'),
-                          avatar: const Icon(
+                          shape: const StadiumBorder(),
+                          backgroundColor: editorSurface,
+                          side: subtleBorder,
+                          avatar: Icon(
                             Icons.location_on_outlined,
                             size: 16,
+                            color: unselectedChipFg,
                           ),
                           label: Text(
-                            I18n.current == AppLocale.en
-                                ? 'Add location'
-                                : '添加位置',
+                            isEn ? 'Add location' : '添加位置',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: unselectedChipFg,
+                            ),
                           ),
                           onPressed: enabled
                               ? () => setState(() => _showLocationField = true)
@@ -2196,15 +2570,57 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                           materialTapTargetSize:
                               MaterialTapTargetSize.shrinkWrap,
                         ),
+                      ActionChip(
+                        key: const ValueKey('diary_editor_prompt_toggle'),
+                        shape: const StadiumBorder(),
+                        backgroundColor: _showPrompts
+                            ? selectedChipBg
+                            : editorSurface,
+                        side: _showPrompts ? selectedBorder : subtleBorder,
+                        avatar: Icon(
+                          Icons.lightbulb_outline,
+                          size: 15,
+                          color: _showPrompts
+                              ? selectedChipFg
+                              : unselectedChipFg,
+                        ),
+                        label: Text(
+                          isEn ? 'Prompts' : '灵感',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: _showPrompts
+                                ? selectedChipFg
+                                : unselectedChipFg,
+                          ),
+                        ),
+                        onPressed: enabled
+                            ? () => setState(() => _showPrompts = !_showPrompts)
+                            : null,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
                       OutlinedButton.icon(
                         key: const ValueKey('diary_editor_add_image_btn'),
+                        style: OutlinedButton.styleFrom(
+                          shape: const StadiumBorder(),
+                          side: subtleBorder,
+                          backgroundColor: editorSurface,
+                          foregroundColor: unselectedChipFg,
+                          visualDensity: VisualDensity.compact,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                        ),
                         onPressed: enabled ? _pickImage : null,
                         icon: const Icon(
                           Icons.photo_library_outlined,
-                          size: 18,
+                          size: 16,
                         ),
                         label: Text(
-                          I18n.current == AppLocale.en ? 'Add Photo' : '添加图片',
+                          isEn ? 'Add Photo' : '添加图片',
+                          style: const TextStyle(fontSize: 13),
                         ),
                       ),
                     ],
@@ -2216,9 +2632,19 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                     children: [
                       ChoiceChip(
                         key: const ValueKey('diary_editor_edit_mode'),
+                        showCheckmark: false,
+                        shape: const StadiumBorder(),
+                        backgroundColor: editorSurface,
+                        selectedColor: selectedChipBg,
+                        side: !_markdownPreview ? selectedBorder : subtleBorder,
                         label: Text(
-                          I18n.current == AppLocale.en ? 'Edit' : '编辑',
-                          style: const TextStyle(fontSize: 13),
+                          isEn ? 'Edit' : '编辑',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: !_markdownPreview
+                                ? selectedChipFg
+                                : unselectedChipFg,
+                          ),
                         ),
                         selected: !_markdownPreview,
                         onSelected: (_) =>
@@ -2228,11 +2654,19 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                       ),
                       ChoiceChip(
                         key: const ValueKey('diary_editor_preview_mode'),
+                        showCheckmark: false,
+                        shape: const StadiumBorder(),
+                        backgroundColor: editorSurface,
+                        selectedColor: selectedChipBg,
+                        side: _markdownPreview ? selectedBorder : subtleBorder,
                         label: Text(
-                          I18n.current == AppLocale.en
-                              ? 'Preview'
-                              : 'Markdown 预览',
-                          style: const TextStyle(fontSize: 13),
+                          isEn ? 'Preview' : 'Markdown 预览',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: _markdownPreview
+                                ? selectedChipFg
+                                : unselectedChipFg,
+                          ),
                         ),
                         selected: _markdownPreview,
                         onSelected: (_) =>
@@ -2244,6 +2678,44 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                   ),
                 ],
               ),
+              if (_showPrompts && !_markdownPreview) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final prompt in writingPrompts)
+                      ActionChip(
+                        shape: const StadiumBorder(),
+                        backgroundColor: editorSurface,
+                        side: subtleBorder,
+                        label: Text(
+                          prompt.trim(),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: unselectedChipFg,
+                          ),
+                        ),
+                        onPressed: enabled
+                            ? () {
+                                final current = _content.text;
+                                final sep =
+                                    current.trim().isEmpty ? '' : '\n';
+                                final next = '$current$sep$prompt';
+                                _content.value = TextEditingValue(
+                                  text: next,
+                                  selection: TextSelection.collapsed(
+                                    offset: next.length,
+                                  ),
+                                );
+                              }
+                            : null,
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                  ],
+                ),
+              ],
               if (_imagePaths.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Wrap(
@@ -2289,9 +2761,9 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
               const SizedBox(height: 14),
               // Body.
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: cs.surface,
+                  color: editorSurface,
                   borderRadius: BorderRadius.circular(
                     appSurfaceStyleOf(context)?.smallTileRadius ??
                         DesignTokens.radiusControl,
@@ -2310,7 +2782,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                             ? Text(
                                 I18n.tr('diary.editor.content_hint'),
                                 style: TextStyle(
-                                  fontSize: 15,
+                                  fontSize: 15.5,
                                   color: cs.onSurfaceVariant,
                                 ),
                               )
@@ -2327,7 +2799,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                           focusedBorder: InputBorder.none,
                           enabledBorder: InputBorder.none,
                         ),
-                        style: const TextStyle(fontSize: 15, height: 1.6),
+                        style: const TextStyle(fontSize: 15.5, height: 1.65),
                       ),
               ),
             ],

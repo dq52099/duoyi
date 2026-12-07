@@ -852,7 +852,7 @@ class _TodayScreenState extends State<TodayScreen> {
             builder: (context) {
               final theme = Theme.of(context);
               final cs = theme.colorScheme;
-              return AppSectionHeader(
+              return _TodaySectionHeader(
                 title: title,
                 subtitle: subtitle,
                 actionLabel: onMore == null
@@ -2258,7 +2258,7 @@ class _TodayHabitsSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppSectionHeader(
+          _TodaySectionHeader(
             title: title,
             subtitle: subtitle,
             actionLabel: I18n.tr('today.view'),
@@ -2455,6 +2455,142 @@ class _TodayHabitCheckInRow extends StatelessWidget {
   }
 }
 
+class _TodaySectionHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final EdgeInsetsGeometry padding;
+  final TextStyle? titleStyle;
+  final TextStyle? actionTextStyle;
+
+  const _TodaySectionHeader({
+    required this.title,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+    this.padding = const EdgeInsets.fromLTRB(16, 10, 12, 4),
+    this.titleStyle,
+    this.actionTextStyle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final opaqueBackdrop = Color.alphaBlend(
+      theme.scaffoldBackgroundColor,
+      isDark ? const Color(0xFF121212) : Colors.white,
+    );
+    final cardSurface = Color.alphaBlend(
+      appSurfaceStyleOf(context)?.cardFillColor ?? cs.surface,
+      opaqueBackdrop,
+    );
+    final actionForeground = appReadableForeground(cardSurface, cs.primary);
+    final titleColumn = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style:
+              titleStyle ??
+              appSecondaryMenuItemTextStyle(context).copyWith(
+                color: cs.onSurface,
+                fontSize: DesignTokens.fontSizeMd,
+                height: 1.25,
+                fontWeight: FontWeight.normal,
+              ),
+        ),
+        if (subtitle != null && subtitle!.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle!,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: appSecondaryControlLabelStyle(
+              context,
+            ).copyWith(color: appSecondaryDescriptionColor(context)),
+          ),
+        ],
+      ],
+    );
+    final action = onAction == null || actionLabel == null
+        ? null
+        : TextButton(
+            onPressed: onAction,
+            style: TextButton.styleFrom(
+              foregroundColor: actionForeground,
+              textStyle:
+                  actionTextStyle ??
+                  theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.normal,
+                  ),
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    actionLabel!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 2),
+                Icon(Icons.chevron_right, size: 16, color: actionForeground),
+              ],
+            ),
+          );
+    return Padding(
+      padding: padding,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          if (action == null) return titleColumn;
+          if (constraints.maxWidth < 290) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                titleColumn,
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+                    child: action,
+                  ),
+                ),
+              ],
+            );
+          }
+
+          return Row(
+            crossAxisAlignment: (subtitle == null || subtitle!.isEmpty)
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              Expanded(child: titleColumn),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: (constraints.maxWidth * 0.42).clamp(96.0, 180.0),
+                ),
+                child: action,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class _TodayScheduleSection extends StatelessWidget {
   final List<CalendarEvent> events;
   final VoidCallback onOpenCalendar;
@@ -2478,7 +2614,7 @@ class _TodayScheduleSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppSectionHeader(
+          _TodaySectionHeader(
             title: isEn ? "Today's Schedule" : '今日日程',
             subtitle: '${events.length} ${I18n.tr('today.unit.item')}',
             actionLabel: I18n.tr('today.view'),

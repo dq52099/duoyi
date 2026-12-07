@@ -84,21 +84,37 @@ extension _WidgetCategoryX on _WidgetCategory {
   String get label => WidgetUiCopy.categoryLabel(this);
 }
 
+Color _widgetReadableColor(
+  Color background,
+  Color preferred, {
+  double minRatio = 4.8,
+}) {
+  final blended = Color.alphaBlend(preferred, background);
+  if (appContrastRatio(background, blended) >= minRatio) {
+    return blended;
+  }
+  final darkContrast = appContrastRatio(background, const Color(0xFF111827));
+  final lightContrast = appContrastRatio(background, Colors.white);
+  final target = darkContrast >= lightContrast
+      ? const Color(0xFF111827)
+      : Colors.white;
+  for (final t in const [0.18, 0.34, 0.50, 0.66, 0.82, 1.0]) {
+    final candidate = Color.lerp(blended, target, t) ?? target;
+    if (appContrastRatio(background, candidate) >= minRatio) {
+      return candidate;
+    }
+  }
+  return appReadableForeground(background, preferred);
+}
+
 Color _widgetCatalogAccentColor(ColorScheme cs, bool isDark, int slot) {
-  final base = switch (slot % 3) {
+  final candidate = switch (slot % 3) {
     0 => cs.primary,
-    1 => cs.secondary,
-    _ => cs.tertiary,
+    1 => Color.lerp(cs.primary, cs.secondary, 0.55) ?? cs.secondary,
+    _ => cs.onSurface.withValues(alpha: isDark ? 0.78 : 0.68),
   };
-  final hsl = HSLColor.fromColor(base);
-  final hue = (hsl.hue + slot * 28.0) % 360.0;
-  final sat = hsl.saturation.clamp(0.45, 0.78).toDouble();
-  final light = isDark
-      ? hsl.lightness.clamp(0.62, 0.74).toDouble()
-      : hsl.lightness.clamp(0.32, 0.44).toDouble();
-  final candidate = HSLColor.fromAHSL(1.0, hue, sat, light).toColor();
   final pillBg = Color.alphaBlend(candidate.withValues(alpha: 0.10), cs.surface);
-  return appReadableForeground(pillBg, candidate);
+  return _widgetReadableColor(pillBg, candidate, minRatio: 4.8);
 }
 
 class _WidgetCatalogItem {
@@ -755,10 +771,14 @@ class _WidgetScreenState extends State<WidgetScreen>
     ColorScheme screenCs,
     bool isDark,
   ) {
+    final hairline = screenCs.outlineVariant.withValues(
+      alpha: isDark ? 0.20 : 0.28,
+    );
     return RepaintBoundary(
       child: AppSurfaceCard(
         key: ValueKey('widget_gallery_${item.kind.name}'),
         padding: const EdgeInsets.all(DesignTokens.spaceMd),
+        boxShadow: const [],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -769,13 +789,15 @@ class _WidgetScreenState extends State<WidgetScreen>
               color: item.colorFor(screenCs, isDark),
             ),
             const SizedBox(height: 10),
+            Divider(height: 1, thickness: 0.5, color: hairline),
+            const SizedBox(height: 10),
             item.previewBuilder(
               _displayMode,
               _hostPlatform == WidgetHostPlatform.android
                   ? TargetPlatform.android
                   : TargetPlatform.iOS,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             _AddWidgetButton(
               hostPlatform: _hostPlatform,
               isActive: widget.isActive,
@@ -861,7 +883,12 @@ class _WidgetScreenState extends State<WidgetScreen>
             child: WebTarget.isDesktopWebBuild
                 ? const _DesktopWebWidgetFallback()
                 : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      8,
+                      12,
+                      36 + MediaQuery.paddingOf(context).bottom,
+                    ),
                     itemCount: 7 + filteredCatalog.length * 2,
                     itemBuilder: (context, index) {
                       if (index == 0) {
@@ -1020,38 +1047,57 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.28);
     return ListView(
       key: const ValueKey('desktop_web_widget_fallback'),
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
+      padding: EdgeInsets.fromLTRB(
+        12,
+        8,
+        12,
+        36 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
         AppSectionHeader(
           title: WidgetUiCopy.desktopWebTitle,
           padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
         ),
         const SizedBox(height: 12),
-        _WidgetCatalogTile(
-          icon: Icons.calendar_month_outlined,
-          title: WidgetUiCopy.catalogTitle(DuoyiWidgetKind.calendar),
-          color: cs.primary,
-        ),
-        const SizedBox(height: 10),
-        const WidgetPreviewCard.calendar(
-          displayMode: WidgetDisplayMode.detailed,
-        ),
-        const SizedBox(height: 12),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: FilledButton.icon(
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const CalendarScreen())),
-            style: appSecondaryFilledButtonStyle(context).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
-              visualDensity: VisualDensity.standard,
-            ),
-            icon: const Icon(Icons.calendar_month_outlined, size: 18),
-            label: Text(WidgetUiCopy.desktopWebOpenCalendar),
+        AppSurfaceCard(
+          boxShadow: const [],
+          padding: const EdgeInsets.all(DesignTokens.spaceMd),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _WidgetCatalogTile(
+                icon: Icons.calendar_month_outlined,
+                title: WidgetUiCopy.catalogTitle(DuoyiWidgetKind.calendar),
+                color: cs.primary,
+              ),
+              const SizedBox(height: 10),
+              Divider(height: 1, thickness: 0.5, color: hairline),
+              const SizedBox(height: 10),
+              const WidgetPreviewCard.calendar(
+                displayMode: WidgetDisplayMode.detailed,
+              ),
+              const SizedBox(height: 12),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const CalendarScreen()),
+                  ),
+                  style: appSecondaryFilledButtonStyle(context).copyWith(
+                    minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
+                    visualDensity: VisualDensity.standard,
+                  ),
+                  icon: const Icon(Icons.calendar_month_outlined, size: 18),
+                  label: Text(WidgetUiCopy.desktopWebOpenCalendar),
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -1176,7 +1222,8 @@ class _WidgetPreviewToolbar extends StatelessWidget {
     };
     return AppSurfaceCard(
       key: const ValueKey('widget_preview_toolbar'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      boxShadow: const [],
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Wrap(
         spacing: 8,
         runSpacing: 6,
@@ -1228,10 +1275,20 @@ class _WidgetPreviewSegmentToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final radius = surfaceStyle?.smallTileRadius ?? 10.0;
-    final containerBg = cs.surface;
+    final containerBg = isDark
+        ? Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.04),
+            cs.surface,
+          )
+        : Color.alphaBlend(
+            cs.surfaceContainerHighest.withValues(alpha: 0.34),
+            cs.surface,
+          );
     return Material(
       type: MaterialType.transparency,
       child: Container(
@@ -1241,7 +1298,7 @@ class _WidgetPreviewSegmentToggle extends StatelessWidget {
           color: containerBg,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.45),
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.38),
             width: 0.5,
           ),
         ),
@@ -1286,18 +1343,28 @@ class _SegmentChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardBase = Color.alphaBlend(
       surfaceStyle?.cardFillColor ?? cs.surface,
-      theme.scaffoldBackgroundColor,
+      surfaceStyle == AppSurfaceStyle.liquidGlass && !isDark
+          ? const Color(0xFFDFEAF7)
+          : theme.scaffoldBackgroundColor,
     );
     final fill = selected
-        ? Color.alphaBlend(cs.primary.withValues(alpha: 0.14), cs.surface)
-        : cs.surface;
+        ? Color.alphaBlend(
+            cs.primary.withValues(alpha: isDark ? 0.18 : 0.11),
+            cs.surface,
+          )
+        : Colors.transparent;
     final effectiveFill = Color.alphaBlend(fill, cardBase);
     final foreground = selected
-        ? appReadableForeground(effectiveFill, cs.primary)
-        : appReadableForeground(effectiveFill, cs.onSurfaceVariant);
+        ? _widgetReadableColor(effectiveFill, cs.onSurface, minRatio: 4.8)
+        : _widgetReadableColor(
+            effectiveFill,
+            cs.onSurface.withValues(alpha: 0.72),
+            minRatio: 4.8,
+          );
     return Semantics(
       button: true,
       selected: selected,
@@ -1310,6 +1377,12 @@ class _SegmentChip extends StatelessWidget {
           decoration: BoxDecoration(
             color: fill,
             borderRadius: BorderRadius.circular(radius),
+            border: selected
+                ? Border.all(
+                    color: cs.primary.withValues(alpha: isDark ? 0.36 : 0.24),
+                    width: 0.5,
+                  )
+                : null,
           ),
           child: Align(
             alignment: Alignment.center,
@@ -1359,6 +1432,7 @@ class _WidgetPinSupportBanner extends StatelessWidget {
         support == AndroidWidgetPinResult.unavailable;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final color = manualHost
         ? cs.primary
         : checking
@@ -1383,29 +1457,48 @@ class _WidgetPinSupportBanner extends StatelessWidget {
         ? WidgetUiCopy.pinSupportSupportedMessage
         : WidgetUiCopy.pinSupportResultMessage(support);
     final surfaceStyle = appSurfaceStyleOf(context);
+    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final iconRadius = surfaceStyle?.smallTileRadius ?? 10.0;
-    final Color? actionForeground;
-    if (surfaceStyle != null) {
-      final routeBackground = Color.alphaBlend(
-        theme.scaffoldBackgroundColor,
-        cs.surface,
-      );
-      final cardBase = Color.alphaBlend(
-        surfaceStyle.cardFillColor ?? cs.surface,
-        routeBackground,
-      );
-      final bannerBackground = Color.alphaBlend(
-        color.withValues(alpha: 0.08),
-        cardBase,
-      );
-      actionForeground = appReadableForeground(bannerBackground, cs.primary);
-    } else {
-      actionForeground = null;
-    }
+    final worstBase = isLiquidGlass && !isDark
+        ? const Color(0xFFDFEAF7)
+        : theme.scaffoldBackgroundColor;
+    final cardBase = Color.alphaBlend(
+      surfaceStyle?.cardFillColor ?? cs.surface,
+      worstBase,
+    );
+    final tintAlpha = isDark ? 0.12 : 0.055;
+    final bannerBackground = Color.alphaBlend(
+      color.withValues(alpha: tintAlpha),
+      cardBase,
+    );
+    final iconBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.18 : 0.10),
+      bannerBackground,
+    );
+    final iconForeground = _widgetReadableColor(iconBg, color, minRatio: 4.8);
+    final titleForeground = _widgetReadableColor(
+      bannerBackground,
+      cs.onSurface,
+      minRatio: 5.0,
+    );
+    final messageForeground = _widgetReadableColor(
+      bannerBackground,
+      cs.onSurface.withValues(alpha: 0.74),
+      minRatio: 4.8,
+    );
+    final actionForeground = _widgetReadableColor(
+      bannerBackground,
+      cs.primary,
+      minRatio: 4.8,
+    );
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
-      color: color.withValues(alpha: 0.08),
-      border: Border.all(color: color.withValues(alpha: 0.12), width: 0.45),
+      boxShadow: const [],
+      color: color.withValues(alpha: tintAlpha),
+      border: Border.all(
+        color: color.withValues(alpha: isDark ? 0.26 : 0.18),
+        width: 0.5,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 600;
@@ -1417,13 +1510,17 @@ class _WidgetPinSupportBanner extends StatelessWidget {
                 height: 34,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
+                  color: color.withValues(alpha: isDark ? 0.18 : 0.10),
                   borderRadius: BorderRadius.circular(iconRadius),
+                  border: Border.all(
+                    color: color.withValues(alpha: isDark ? 0.24 : 0.16),
+                    width: 0.5,
+                  ),
                 ),
                 child: Icon(
                   supported ? Icons.check_circle_outline : Icons.info_outline,
                   size: 18,
-                  color: color,
+                  color: iconForeground,
                 ),
               ),
               const SizedBox(width: 10),
@@ -1434,7 +1531,7 @@ class _WidgetPinSupportBanner extends StatelessWidget {
                     Text(
                       title,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: cs.onSurface,
+                        color: titleForeground,
                         fontWeight: FontWeight.normal,
                       ),
                     ),
@@ -1442,7 +1539,7 @@ class _WidgetPinSupportBanner extends StatelessWidget {
                     Text(
                       message,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: cs.onSurface.withValues(alpha: 0.72),
+                        color: messageForeground,
                         fontWeight: FontWeight.normal,
                       ),
                     ),
@@ -1586,32 +1683,65 @@ class _WidgetDisplayModePanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isPriorityTheme = surfaceStyle != null;
+    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
     final cardBackground = Color.alphaBlend(
       cardFill,
-      theme.scaffoldBackgroundColor,
+      isLiquidGlass && !isDark
+          ? const Color(0xFFDFEAF7)
+          : theme.scaffoldBackgroundColor,
     );
-    final retryButtonStyle = isPriorityTheme
-        ? TextButton.styleFrom(
-            foregroundColor: appReadableForeground(
-              cardBackground,
-              cs.onSurface,
-            ),
-          )
-        : null;
-    final errorColor = isPriorityTheme
-        ? appReadableForeground(cardBackground, cs.error)
-        : cs.error;
+    final retryButtonStyle = TextButton.styleFrom(
+      foregroundColor: isPriorityTheme
+          ? _widgetReadableColor(cardBackground, cs.onSurface, minRatio: 5.0)
+          : _widgetReadableColor(cardBackground, cs.primary, minRatio: 4.8),
+      minimumSize: const Size(44, 44),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final errorColor = _widgetReadableColor(
+      cardBackground,
+      cs.error,
+      minRatio: 4.8,
+    );
+    final descColor = _widgetReadableColor(
+      cardBackground,
+      cs.onSurface.withValues(alpha: 0.74),
+      minRatio: 4.8,
+    );
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.30);
+    final iconBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+      cardBackground,
+    );
+    final iconFg = _widgetReadableColor(iconBg, cs.primary, minRatio: 4.8);
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
+      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.tune, size: 18, color: cs.primary),
+              Container(
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+                  borderRadius: BorderRadius.circular(
+                    surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
+                  ),
+                  border: Border.all(
+                    color: cs.primary.withValues(alpha: isDark ? 0.24 : 0.16),
+                    width: 0.5,
+                  ),
+                ),
+                child: Icon(Icons.tune, size: 16, color: iconFg),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1619,7 +1749,11 @@ class _WidgetDisplayModePanel extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.normal,
-                    color: cs.onSurface,
+                    color: _widgetReadableColor(
+                      cardBackground,
+                      cs.onSurface,
+                      minRatio: 5.0,
+                    ),
                   ),
                 ),
               ),
@@ -1697,11 +1831,11 @@ class _WidgetDisplayModePanel extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.normal,
-              color: cs.onSurfaceVariant,
+              color: descColor,
             ),
           ),
           if (syncPending && !loading && !loadFailed) ...[
-            const SizedBox(height: 8),
+            Divider(height: 16, thickness: 0.5, color: hairline),
             Semantics(
               liveRegion: true,
               child: Text(
@@ -1709,7 +1843,7 @@ class _WidgetDisplayModePanel extends StatelessWidget {
                     ? WidgetUiCopy.updatingStyle
                     : WidgetUiCopy.styleSyncPending,
                 key: const ValueKey('widget_style_sync_pending'),
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                style: TextStyle(fontSize: 12, color: descColor),
               ),
             ),
             Align(
@@ -1724,7 +1858,7 @@ class _WidgetDisplayModePanel extends StatelessWidget {
             ),
           ],
           if (loading || loadFailed) ...[
-            const SizedBox(height: 8),
+            Divider(height: 16, thickness: 0.5, color: hairline),
             Semantics(
               liveRegion: true,
               child: Text(
@@ -1733,7 +1867,7 @@ class _WidgetDisplayModePanel extends StatelessWidget {
                     : WidgetUiCopy.styleLoadFailed,
                 style: TextStyle(
                   fontSize: 12,
-                  color: loadFailed ? errorColor : cs.onSurfaceVariant,
+                  color: loadFailed ? errorColor : descColor,
                 ),
               ),
             ),
@@ -4769,7 +4903,32 @@ class _WidgetCatalogTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final cardBg = Color.alphaBlend(
+      surfaceStyle?.cardFillColor ?? cs.surface,
+      isLiquidGlass && !isDark
+          ? const Color(0xFFDFEAF7)
+          : theme.scaffoldBackgroundColor,
+    );
+    final iconBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.16 : 0.10),
+      cardBg,
+    );
+    final iconFg = _widgetReadableColor(iconBg, color, minRatio: 4.8);
+    final titleColor = _widgetReadableColor(
+      cardBg,
+      cs.onSurface,
+      minRatio: 5.0,
+    );
+    final subtitleColor = _widgetReadableColor(
+      cardBg,
+      cs.onSurface.withValues(alpha: 0.72),
+      minRatio: 4.8,
+    );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4777,13 +4936,16 @@ class _WidgetCatalogTile extends StatelessWidget {
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.10),
+            color: color.withValues(alpha: isDark ? 0.16 : 0.10),
             borderRadius: BorderRadius.circular(
-              appSurfaceStyleOf(context)?.smallTileRadius ??
-                  DesignTokens.radiusControl,
+              surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
+            ),
+            border: Border.all(
+              color: color.withValues(alpha: isDark ? 0.24 : 0.16),
+              width: 0.5,
             ),
           ),
-          child: Icon(icon, size: 18, color: color),
+          child: Icon(icon, size: 18, color: iconFg),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -4797,7 +4959,7 @@ class _WidgetCatalogTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: DesignTokens.fontSizeBody,
                     fontWeight: FontWeight.normal,
-                    color: cs.onSurface,
+                    color: titleColor,
                   ),
                 ),
               ),
@@ -4808,7 +4970,7 @@ class _WidgetCatalogTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.normal,
-                    color: cs.onSurfaceVariant,
+                    color: subtitleColor,
                   ),
                 ),
               ],

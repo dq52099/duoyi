@@ -296,20 +296,25 @@ class _RecommendedGoalsPickerState extends State<RecommendedGoalsPicker> {
     final canUse = _canUse(revision);
     final items = RecommendedGoalsLibrary.byCategory(_selected);
     final cs = Theme.of(context).colorScheme;
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
     final hasBrandSurface =
+        context.findAncestorWidgetOfExactType<BrandBackground>() != null ||
         context.findAncestorWidgetOfExactType<BrandRouteSurface>() != null;
-    return ScaffoldMessenger(
+    final scaffold = ScaffoldMessenger(
       key: _messenger,
       child: Scaffold(
-        backgroundColor:
-            hasBrandSurface ? Colors.transparent : routeBackground,
+        backgroundColor: (hasBrandSurface || isLiquidGlass)
+            ? Colors.transparent
+            : routeBackground,
         appBar: AppBar(
           title: Text(RecommendedGoalsUiCopy.title),
           titleTextStyle: appSecondaryRouteTitleTextStyle(context),
-          backgroundColor: routeBackground.withValues(alpha: 0.96),
+          backgroundColor: isLiquidGlass
+              ? Colors.transparent
+              : routeBackground.withValues(alpha: 0.96),
           surfaceTintColor: Colors.transparent,
         ),
         body: AppSecondaryControlTheme(
@@ -362,11 +367,12 @@ class _RecommendedGoalsPickerState extends State<RecommendedGoalsPicker> {
                         key: PageStorageKey(
                           'recommended-goal-list-${_selected.name}',
                         ),
-                        padding: const EdgeInsets.fromLTRB(
+                        padding: EdgeInsets.fromLTRB(
                           DesignTokens.spaceLg,
                           DesignTokens.spaceSm,
                           DesignTokens.spaceLg,
-                          DesignTokens.spaceXxl,
+                          DesignTokens.spaceXxl +
+                              MediaQuery.paddingOf(context).bottom,
                         ),
                         itemCount: items.length,
                         separatorBuilder: (context, _) =>
@@ -385,7 +391,79 @@ class _RecommendedGoalsPickerState extends State<RecommendedGoalsPicker> {
         ),
       ),
     );
+    if (!isLiquidGlass || hasBrandSurface) {
+      return scaffold;
+    }
+    return Material(
+      color: routeBackground,
+      child: BrandBackground(child: scaffold),
+    );
   }
+}
+
+Color _recommendedReadable(
+  Color background,
+  Color preferred, {
+  double minContrast = 4.85,
+}) {
+  final effective = Color.alphaBlend(preferred, background);
+  if (appContrastRatio(background, effective) >= minContrast) {
+    return appReadableForeground(background, preferred);
+  }
+  final bgLum = background.computeLuminance();
+  var hsl = HSLColor.fromColor(preferred);
+  var candidate = preferred;
+  final shouldLighten = bgLum < 0.5;
+  for (var i = 0; i < 32; i++) {
+    final nextL = shouldLighten
+        ? (hsl.lightness + 0.02).clamp(0.0, 1.0)
+        : (hsl.lightness - 0.02).clamp(0.0, 1.0);
+    if ((nextL - hsl.lightness).abs() < 0.001 ||
+        nextL <= 0.02 ||
+        nextL >= 0.98) {
+      break;
+    }
+    hsl = hsl.withLightness(nextL);
+    candidate = hsl.toColor();
+    if (appContrastRatio(background, candidate) >= minContrast) {
+      return appReadableForeground(background, candidate);
+    }
+  }
+  return appReadableForeground(background, candidate);
+}
+
+Color _recommendedCardBg(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final backdrop = Color.alphaBlend(
+    theme.scaffoldBackgroundColor,
+    isDark ? const Color(0xFF121212) : Colors.white,
+  );
+  return Color.alphaBlend(surfaceStyle?.cardFillColor ?? cs.surface, backdrop);
+}
+
+Border _recommendedCardBorder(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
+  final hasEmptyStyleBorder =
+      styleBorder != null &&
+      styleBorder.top == BorderSide.none &&
+      styleBorder.right == BorderSide.none &&
+      styleBorder.bottom == BorderSide.none &&
+      styleBorder.left == BorderSide.none;
+  final hairlineColor = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.22)
+      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                DesignTokens.defaultBorder)
+            .withValues(alpha: 0.72);
+  if (styleBorder == null || hasEmptyStyleBorder) {
+    return Border.all(color: hairlineColor, width: 0.5);
+  }
+  return styleBorder;
 }
 
 /// 类别分段随字体高度自然展开，超出宽度时水平滚动。
@@ -402,6 +480,21 @@ class _CategoryChipRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _recommendedCardBg(context);
+    final selectedBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+      cardBg,
+    );
+    final unselectedBg = cardBg;
+    final selectedFg = _recommendedReadable(selectedBg, cs.primary);
+    final unselectedFg = _recommendedReadable(
+      unselectedBg,
+      cs.onSurfaceVariant,
+    );
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(
@@ -415,8 +508,31 @@ class _CategoryChipRow extends StatelessWidget {
               const SizedBox(width: DesignTokens.spaceSm),
             ChoiceChip(
               key: ValueKey('recommended-category-${category.name}'),
-              label: Text(RecommendedGoalsUiCopy.category(category)),
+              label: Text(
+                RecommendedGoalsUiCopy.category(category),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.normal,
+                  color: selected == category ? selectedFg : unselectedFg,
+                ),
+              ),
               selected: selected == category,
+              showCheckmark: false,
+              backgroundColor: unselectedBg,
+              selectedColor: selectedBg,
+              side: BorderSide(
+                color: selected == category
+                    ? cs.primary.withValues(alpha: isDark ? 0.42 : 0.30)
+                    : cs.outlineVariant.withValues(
+                        alpha: isDark ? 0.24 : 0.34,
+                      ),
+                width: 0.5,
+              ),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+              visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
               onSelected: (_) => onSelect(category),
             ),
           ],
@@ -426,7 +542,7 @@ class _CategoryChipRow extends StatelessWidget {
   }
 }
 
-/// 推荐目标卡片：主图标 + 标题/描述 + 元信息徽章 + 加号按钮。
+/// 推荐目标卡片：细线描边 + 图标方圆 + 标题/描述 + 统一中性元信息 + 选用胶囊按钮。
 class _RecommendedGoalCard extends StatelessWidget {
   final RecommendedGoal goal;
   final VoidCallback? onApply;
@@ -440,34 +556,56 @@ class _RecommendedGoalCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isEn = I18n.current == AppLocale.en;
     final color = Color(goal.colorValue);
     final icon = goalIconFromName(goal.icon);
+    final cardBg = _recommendedCardBg(context);
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final squircleBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.18 : 0.11),
+      cardBg,
+    );
+    final squircleIconColor = _recommendedReadable(squircleBg, color);
+
+    final actionPillBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.11),
+      cardBg,
+    );
+    final actionPillFg = _recommendedReadable(actionPillBg, cs.primary);
 
     return AppSurfaceCard(
       key: ValueKey('recommended-goal-${goal.id}'),
       onTap: onApply,
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.all(DesignTokens.spaceLg),
+      elevation: 0,
+      boxShadow: const [],
+      border: _recommendedCardBorder(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final scaler = MediaQuery.textScalerOf(context);
           final titleScale =
               scaler.scale(DesignTokens.fontSizeMd) / DesignTokens.fontSizeMd;
-          final isStacked = (constraints.maxWidth - 112) < 160 * titleScale;
+          final isStacked = (constraints.maxWidth - 152) < 160 * titleScale;
 
-          final surfaceStyle = appSurfaceStyleOf(context);
           final iconBox = Container(
-            width: 44,
-            height: 44,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
+              color: squircleBg,
               borderRadius: BorderRadius.circular(
                 surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
               ),
+              border: Border.all(
+                color: color.withValues(alpha: isDark ? 0.28 : 0.18),
+                width: 0.45,
+              ),
             ),
             alignment: Alignment.center,
-            child: Icon(icon, color: color, size: 22),
+            child: Icon(icon, color: squircleIconColor, size: 19),
           );
 
           final addButton = IconButton(
@@ -475,38 +613,66 @@ class _RecommendedGoalCard extends StatelessWidget {
             tooltip: pending
                 ? RecommendedGoalsUiCopy.adding
                 : RecommendedGoalsUiCopy.add,
+            onPressed: onApply,
+            style: IconButton.styleFrom(
+              backgroundColor: actionPillBg,
+              foregroundColor: actionPillFg,
+              disabledBackgroundColor: actionPillBg.withValues(alpha: 0.6),
+              shape: const StadiumBorder(),
+              side: BorderSide(
+                color: cs.primary.withValues(alpha: isDark ? 0.36 : 0.24),
+                width: 0.5,
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              minimumSize: const Size(44, 34),
+              tapTargetSize: MaterialTapTargetSize.padded,
+            ),
             icon: pending
                 ? SizedBox(
-                    width: 24,
-                    height: 24,
+                    width: 18,
+                    height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: color,
+                      color: actionPillFg,
                       semanticsLabel: RecommendedGoalsUiCopy.adding,
                     ),
                   )
-                : Icon(Icons.add_circle_outline, color: color),
-            onPressed: onApply,
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.add_rounded, size: 15, color: actionPillFg),
+                      const SizedBox(width: 4),
+                      Text(
+                        isEn ? 'Use' : '选用',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: actionPillFg,
+                          fontWeight: FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
           );
 
-          final details = Column(
+          final titleText = Text(
+            goal.localizedTitle,
+            style: TextStyle(
+              fontSize: DesignTokens.fontSizeMd,
+              fontWeight: FontWeight.normal,
+              color: cs.onSurface,
+            ),
+          );
+
+          final descriptionAndMeta = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                goal.localizedTitle,
-                style: TextStyle(
-                  fontSize: DesignTokens.fontSizeMd,
-                  fontWeight: DesignTokens.fontWeightRegular,
-                  color: cs.onSurface,
-                ),
-              ),
-              const SizedBox(height: DesignTokens.spaceXxs),
               Text(
                 goal.localizedDescription,
                 style: TextStyle(
                   fontSize: DesignTokens.fontSizeSm,
                   color: appSecondaryDescriptionColor(context),
-                  height: 1.35,
+                  fontWeight: FontWeight.normal,
+                  height: 1.38,
                 ),
               ),
               const SizedBox(height: DesignTokens.spaceSm),
@@ -524,19 +690,28 @@ class _RecommendedGoalCard extends StatelessWidget {
                   children: [iconBox, addButton],
                 ),
                 const SizedBox(height: DesignTokens.spaceMd),
-                details,
+                titleText,
+                const SizedBox(height: DesignTokens.spaceXs),
+                descriptionAndMeta,
               ],
             );
           }
 
-          return Row(
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              iconBox,
-              const SizedBox(width: DesignTokens.spaceMd),
-              Expanded(child: details),
-              const SizedBox(width: DesignTokens.spaceSm),
-              addButton,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  iconBox,
+                  const SizedBox(width: DesignTokens.spaceMd),
+                  Expanded(child: titleText),
+                  const SizedBox(width: DesignTokens.spaceSm),
+                  addButton,
+                ],
+              ),
+              const SizedBox(height: DesignTokens.spaceSm),
+              descriptionAndMeta,
             ],
           );
         },
@@ -545,7 +720,7 @@ class _RecommendedGoalCard extends StatelessWidget {
   }
 }
 
-/// 第二行元信息：重复规则、节假日跳过、专注/闹钟/次数/目标时长。
+/// 第二行元信息：克制的中性细线胶囊，保持高可读性与视觉秩序。
 class _MetaBadges extends StatelessWidget {
   final RecommendedGoal goal;
   final Color baseColor;
@@ -558,54 +733,24 @@ class _MetaBadges extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final badges = <Widget>[];
+    final neutralIcon = cs.onSurfaceVariant;
+    final warmAmber = isDark
+        ? DesignTokens.todoDueSoonDark
+        : DesignTokens.defaultWarning;
 
-    // 重复规则 + 调度模式
+    // 重复规则 + 调度模式（保留轻微语义色标识）
     final recurrenceLabel = RecommendedGoalsUiCopy.recurrence(
       goal.recurrence,
       goal.scheduling,
     );
     badges.add(
-      _Badge(icon: Icons.repeat, label: recurrenceLabel, color: baseColor),
+      _Badge(
+        icon: Icons.repeat,
+        label: recurrenceLabel,
+        accent: baseColor,
+        tinted: true,
+      ),
     );
-
-    // 跳过节假日
-    if (goal.skipHolidays) {
-      badges.add(
-        _Badge(
-          icon: Icons.beach_access,
-          label: RecommendedGoalsUiCopy.skipHolidays,
-          color: cs.secondary,
-        ),
-      );
-    }
-
-    // 专注联动（番茄钟）
-    if (goal.focusLink.enabled) {
-      badges.add(
-        _Badge(
-          icon: Icons.timer,
-          label: RecommendedGoalsUiCopy.focus(goal.focusLink.focusSeconds),
-          color: cs.primary,
-        ),
-      );
-    }
-
-    // 提醒（push / alarm）
-    if (goal.reminder.enabled) {
-      badges.add(
-        _Badge(
-          icon: goal.reminder.kind == ReminderKind.alarm
-              ? Icons.alarm
-              : goal.reminder.kind == ReminderKind.popup
-              ? Icons.open_in_new
-              : Icons.notifications_active,
-          label: RecommendedGoalsUiCopy.reminder(goal.reminder),
-          color: goal.reminder.kind == ReminderKind.alarm
-              ? (isDark ? const Color(0xFFEF9A9A) : DesignTokens.defaultError)
-              : (isDark ? const Color(0xFF90CAF9) : DesignTokens.defaultInfo),
-        ),
-      );
-    }
 
     // 每日次数
     if (goal.dailyTargetCount != null && goal.dailyTargetCount! > 0) {
@@ -613,7 +758,7 @@ class _MetaBadges extends StatelessWidget {
         _Badge(
           icon: Icons.format_list_numbered,
           label: '×${goal.dailyTargetCount}',
-          color: isDark ? const Color(0xFF80CBC4) : DesignTokens.defaultAccent,
+          accent: neutralIcon,
         ),
       );
     }
@@ -624,7 +769,46 @@ class _MetaBadges extends StatelessWidget {
         _Badge(
           icon: Icons.hourglass_bottom,
           label: RecommendedGoalsUiCopy.duration(goal.timeTargetSeconds!),
-          color: isDark ? const Color(0xFFFFCC80) : DesignTokens.defaultWarning,
+          accent: warmAmber,
+        ),
+      );
+    }
+
+    // 专注联动（番茄钟）
+    if (goal.focusLink.enabled) {
+      badges.add(
+        _Badge(
+          icon: Icons.timer_outlined,
+          label: RecommendedGoalsUiCopy.focus(goal.focusLink.focusSeconds),
+          accent: cs.primary,
+        ),
+      );
+    }
+
+    // 提醒（push / alarm / popup）
+    if (goal.reminder.enabled) {
+      badges.add(
+        _Badge(
+          icon: goal.reminder.kind == ReminderKind.alarm
+              ? Icons.alarm
+              : goal.reminder.kind == ReminderKind.popup
+              ? Icons.open_in_new
+              : Icons.notifications_active_outlined,
+          label: RecommendedGoalsUiCopy.reminder(goal.reminder),
+          accent: goal.reminder.kind == ReminderKind.alarm
+              ? cs.error
+              : neutralIcon,
+        ),
+      );
+    }
+
+    // 跳过节假日
+    if (goal.skipHolidays) {
+      badges.add(
+        _Badge(
+          icon: Icons.beach_access_outlined,
+          label: RecommendedGoalsUiCopy.skipHolidays,
+          accent: neutralIcon,
         ),
       );
     }
@@ -641,33 +825,43 @@ class _MetaBadges extends StatelessWidget {
 class _Badge extends StatelessWidget {
   final IconData icon;
   final String label;
-  final Color color;
+  final Color accent;
+  final bool tinted;
 
-  const _Badge({required this.icon, required this.label, required this.color});
+  const _Badge({
+    required this.icon,
+    required this.label,
+    required this.accent,
+    this.tinted = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final surfaceStyle = appSurfaceStyleOf(context);
     final isDark = theme.brightness == Brightness.dark;
-    final routeBackground = isDark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
-    final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
-    final cardBg = Color.alphaBlend(cardFill, routeBackground);
-    final pillBg = Color.alphaBlend(color.withValues(alpha: 0.10), cardBg);
-    final labelColor = appReadableForeground(pillBg, cs.onSurface);
-    final iconColor = appReadableForeground(pillBg, color);
+    final cardBg = _recommendedCardBg(context);
+    final pillTint = tinted
+        ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
+        : cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.32 : 0.48);
+    final pillBg = Color.alphaBlend(pillTint, cardBg);
+    final labelColor = _recommendedReadable(pillBg, cs.onSurface);
+    final iconColor = _recommendedReadable(pillBg, accent);
 
     return Container(
       padding: const EdgeInsets.symmetric(
         horizontal: DesignTokens.spaceSm,
-        vertical: 2,
+        vertical: 3,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
+        color: pillBg,
         borderRadius: DesignTokens.borderRadiusSm,
+        border: Border.all(
+          color: tinted
+              ? accent.withValues(alpha: isDark ? 0.26 : 0.16)
+              : cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+          width: 0.45,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -679,7 +873,7 @@ class _Badge extends StatelessWidget {
               label,
               style: TextStyle(
                 fontSize: DesignTokens.fontSizeXs,
-                fontWeight: DesignTokens.fontWeightRegular,
+                fontWeight: FontWeight.normal,
                 fontFeatures: const [FontFeature.tabularFigures()],
                 color: labelColor,
               ),

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
@@ -19,12 +20,14 @@ import '../core/account_preference_writes.dart';
 import '../core/note_editor_ui_copy.dart';
 import '../providers/auth_provider.dart';
 import '../providers/app_lock_provider.dart';
+import '../providers/todo_provider.dart';
 import '../services/app_update_service.dart';
 import '../services/account_local_data_cleaner.dart';
 import '../services/app_access_route_gate.dart';
 import '../services/note_editor_origin.dart';
 import '../providers/note_provider.dart';
 import '../models/note.dart';
+import '../models/todo.dart' show TodoItem;
 import '../services/note_attachment_picker.dart';
 import '../services/web_file_download.dart';
 import '../widgets/empty_state.dart';
@@ -34,9 +37,230 @@ import '../widgets/surface_components.dart';
 
 enum _NoteLibraryView { active, archived }
 
-enum _NoteCardAction { pin, unpin, archive, restore, exportMarkdown, delete }
+enum _NoteCardAction {
+  pin,
+  unpin,
+  copy,
+  convertToTodo,
+  archive,
+  restore,
+  exportMarkdown,
+  delete,
+}
 
 enum _NoteSortOrder { updatedDesc, createdDesc, titleAsc }
+
+Color _noteOpaqueSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final tint = isDark ? cs.surfaceContainerHigh : cs.surface;
+  return Color.alphaBlend(
+    tint.withValues(alpha: isDark ? 0.94 : 0.96),
+    cs.surface,
+  );
+}
+
+Color _notePillFill(BuildContext context, {required bool selected}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final base = _noteOpaqueSurface(context);
+  if (selected) {
+    return Color.alphaBlend(cs.primary.withValues(alpha: 0.14), base);
+  }
+  final subtleOverlay = theme.brightness == Brightness.dark
+      ? cs.surfaceContainerHighest
+      : cs.surfaceContainerLow;
+  return Color.alphaBlend(subtleOverlay.withValues(alpha: 0.85), base);
+}
+
+Color _noteReadableTint(
+  Color background,
+  Color preferred, {
+  double minRatio = 4.8,
+}) {
+  final baseCandidate = appReadableForeground(background, preferred);
+  if (appContrastRatio(background, baseCandidate) >= minRatio) {
+    return baseCandidate;
+  }
+  final isDarkBg =
+      ThemeData.estimateBrightnessForColor(background) == Brightness.dark;
+  final extreme = isDarkBg ? const Color(0xFFF7F8FA) : const Color(0xFF111318);
+  for (var step = 1; step <= 8; step++) {
+    final lerped = Color.lerp(baseCandidate, extreme, step / 8) ?? extreme;
+    if (appContrastRatio(background, lerped) >= minRatio) {
+      return lerped;
+    }
+  }
+  return extreme;
+}
+
+Border _noteCardBorder(
+  BuildContext context, {
+  bool highlighted = false,
+  bool pinned = false,
+}) {
+  final cs = Theme.of(context).colorScheme;
+  if (highlighted) {
+    return Border.all(color: cs.primary, width: 0.6);
+  }
+  if (pinned) {
+    return Border.all(color: cs.primary.withValues(alpha: 0.28), width: 0.5);
+  }
+  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
+  if (styleBorder != null &&
+      styleBorder.top.style != BorderStyle.none &&
+      styleBorder.top.width <= 0.6) {
+    return styleBorder;
+  }
+  return Border.all(
+    color: cs.outlineVariant.withValues(alpha: 0.36),
+    width: 0.5,
+  );
+}
+
+String _stripLeadingMarkdownHeading(String raw) =>
+    raw.trim().replaceFirst(RegExp(r'^#{1,6}\s+'), '').trim();
+
+Future<void> _copyNoteTextToClipboard(
+  BuildContext context, {
+  required String title,
+  required String content,
+  required List<NoteAttachment> attachments,
+  required bool Function() canShowFeedback,
+}) async {
+  final isEn = I18n.current == AppLocale.en;
+  final trimmedContent = content.trim();
+  final cleanTitle = _stripLeadingMarkdownHeading(title);
+  final buffer = StringBuffer();
+  if (trimmedContent.isNotEmpty) {
+    buffer.write(trimmedContent);
+  } else if (cleanTitle.isNotEmpty) {
+    buffer.write(cleanTitle);
+  } else if (attachments.isNotEmpty) {
+    buffer.write(attachments.map((a) => a.name).join(', '));
+  }
+  final payload = buffer.toString().trim();
+  if (payload.isEmpty) {
+    if (!canShowFeedback()) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(isEn ? 'Nothing to copy' : '暂无可复制的内容'),
+        ),
+      );
+    return;
+  }
+  await Clipboard.setData(ClipboardData(text: payload));
+  if (!context.mounted || !canShowFeedback()) return;
+  ScaffoldMessenger.of(context)
+    ..clearSnackBars()
+    ..showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text(isEn ? 'Copied to clipboard' : '已复制笔记内容'),
+      ),
+    );
+}
+
+Future<void> _convertNotePayloadToTodo(
+  BuildContext context, {
+  required String title,
+  required String content,
+  required List<String> tags,
+  required List<NoteAttachment> attachments,
+  String? folder,
+  required bool Function() canAct,
+}) async {
+  final isEn = I18n.current == AppLocale.en;
+  final todoProvider = context.read<TodoProvider?>();
+  if (todoProvider == null) {
+    if (!canAct()) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            isEn ? 'Todo list unavailable here' : '当前页面暂不支持转为待办',
+          ),
+        ),
+      );
+    return;
+  }
+  final trimmedContent = content.trim();
+  final nonEmptyLines = trimmedContent
+      .split('\n')
+      .map((line) => line.trim())
+      .where((line) => line.isNotEmpty)
+      .toList();
+  var todoTitle = _stripLeadingMarkdownHeading(title);
+  if (todoTitle.isEmpty && nonEmptyLines.isNotEmpty) {
+    todoTitle = _stripLeadingMarkdownHeading(nonEmptyLines.first);
+  }
+  if (todoTitle.isEmpty && attachments.isNotEmpty) {
+    todoTitle = attachments.first.name.trim();
+  }
+  if (todoTitle.isEmpty) {
+    todoTitle = isEn ? 'Note follow-up' : '随手记待办';
+  }
+  var todoNotes = '';
+  if (trimmedContent.isNotEmpty) {
+    final firstLine = nonEmptyLines.isNotEmpty
+        ? _stripLeadingMarkdownHeading(nonEmptyLines.first)
+        : '';
+    if (nonEmptyLines.length > 1 && firstLine == todoTitle) {
+      final firstIdx = trimmedContent.indexOf('\n');
+      if (firstIdx >= 0 && firstIdx + 1 < trimmedContent.length) {
+        todoNotes = trimmedContent.substring(firstIdx + 1).trim();
+      }
+    } else if (firstLine != todoTitle) {
+      todoNotes = trimmedContent;
+    }
+  }
+  if (folder != null && folder.trim().isNotEmpty) {
+    final prefix = isEn ? 'Notebook: ${folder.trim()}' : '笔记本：${folder.trim()}';
+    todoNotes = todoNotes.isEmpty ? prefix : '$prefix\n$todoNotes';
+  }
+  try {
+    await todoProvider.addTodo(
+      TodoItem(
+        title: todoTitle,
+        notes: todoNotes,
+        tags: List<String>.from(tags),
+        attachments: List<NoteAttachment>.from(attachments),
+      ),
+      canWrite: canAct,
+    );
+    if (!context.mounted || !canAct()) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            isEn ? 'Added "$todoTitle" to Todos' : '已转为待办：「$todoTitle」',
+          ),
+        ),
+      );
+  } on AccountPreferenceWriteCanceled {
+    // An expired account or route cannot write to the todo list.
+  } catch (_) {
+    if (!context.mounted || !canAct()) return;
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            isEn ? 'Failed to convert note to Todo' : '转为待办失败，请重试',
+          ),
+        ),
+      );
+  }
+}
 
 class NoteScreen extends StatefulWidget implements LocaleStatePreservingRoute {
   final String? initialNoteId;
@@ -109,12 +333,21 @@ class _NoteScreenState extends State<NoteScreen> {
     final allTags = <String>{
       for (final note in provider.notes) ...note.tags,
     }.toList()..sort();
-    final notes = _filterNotes(
-      _view == _NoteLibraryView.active
-          ? provider.activeNotes
-          : provider.archivedNotes,
-      _searchCtrl.text,
-    );
+    final viewNotes = _view == _NoteLibraryView.active
+        ? provider.activeNotes
+        : provider.archivedNotes;
+    final folderCounts = <String, int>{};
+    final tagCounts = <String, int>{};
+    for (final note in viewNotes) {
+      final f = note.folder?.trim();
+      if (f != null && f.isNotEmpty) {
+        folderCounts[f] = (folderCounts[f] ?? 0) + 1;
+      }
+      for (final tag in note.tags) {
+        tagCounts[tag] = (tagCounts[tag] ?? 0) + 1;
+      }
+    }
+    final notes = _filterNotes(viewNotes, _searchCtrl.text);
     final hasAnyNotes = provider.notes.isNotEmpty;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
@@ -124,6 +357,49 @@ class _NoteScreenState extends State<NoteScreen> {
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final isEn = I18n.current == AppLocale.en;
+    final searchBg = _noteOpaqueSurface(context);
+    final searchBorderColor = cs.outlineVariant.withValues(alpha: 0.42);
+    final searchFg = _noteReadableTint(searchBg, cs.onSurface);
+    final searchMuted = _noteReadableTint(searchBg, cs.onSurfaceVariant);
+    final segSelectedBg = _notePillFill(context, selected: true);
+    final segUnselectedBg = _notePillFill(context, selected: false);
+    final segSelectedFg = _noteReadableTint(segSelectedBg, cs.primary);
+    final segUnselectedFg = _noteReadableTint(
+      segUnselectedBg,
+      cs.onSurfaceVariant,
+    );
+    final segStyle = ButtonStyle(
+      visualDensity: VisualDensity.compact,
+      elevation: const WidgetStatePropertyAll(0.0),
+      surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      ),
+      iconSize: const WidgetStatePropertyAll(17.0),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.normal,
+          color: segUnselectedFg,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? segSelectedBg : segUnselectedBg,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? segSelectedFg : segUnselectedFg,
+      ),
+      iconColor: WidgetStateProperty.resolveWith(
+        (states) =>
+            states.contains(WidgetState.selected) ? segSelectedFg : segUnselectedFg,
+      ),
+      side: WidgetStatePropertyAll(
+        BorderSide(color: cs.outlineVariant.withValues(alpha: 0.45), width: 0.5),
+      ),
+    );
 
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : null,
@@ -211,12 +487,28 @@ class _NoteScreenState extends State<NoteScreen> {
                   child: AppSecondaryControlTheme(
                     child: TextField(
                       controller: _searchCtrl,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.normal,
+                        color: searchFg,
+                      ),
                       decoration: InputDecoration(
-                        prefixIcon: const Icon(Icons.search),
+                        isDense: true,
+                        filled: true,
+                        fillColor: searchBg,
+                        prefixIcon: Icon(
+                          Icons.search,
+                          size: 19,
+                          color: searchMuted,
+                        ),
                         suffixIcon: _searchCtrl.text.trim().isEmpty
                             ? null
                             : IconButton(
-                                icon: const Icon(Icons.close),
+                                icon: Icon(
+                                  Icons.close,
+                                  size: 18,
+                                  color: searchMuted,
+                                ),
                                 tooltip: I18n.tr('note.search.clear'),
                                 onPressed: () {
                                   if (mounted && origin.isCurrent()) {
@@ -225,6 +517,33 @@ class _NoteScreenState extends State<NoteScreen> {
                                 },
                               ),
                         hintText: I18n.tr('note.search.hint'),
+                        hintStyle: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.normal,
+                          color: searchMuted,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: searchBorderColor,
+                            width: 0.5,
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(
+                            color: searchBorderColor,
+                            width: 0.5,
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide: BorderSide(color: cs.primary, width: 0.6),
+                        ),
                       ),
                     ),
                   ),
@@ -237,11 +556,9 @@ class _NoteScreenState extends State<NoteScreen> {
                         '${I18n.tr('note.active')} ${provider.activeNotes.length}',
                         '${I18n.tr('note.archived')} ${provider.archivedNotes.length}',
                       ];
-                      final theme = Theme.of(context);
-                      final style = theme.segmentedButtonTheme.style;
                       const states = <WidgetState>{};
                       final labelStyle =
-                          style?.textStyle?.resolve(states) ??
+                          segStyle.textStyle?.resolve(states) ??
                           theme.textTheme.labelLarge;
                       final textDirection = Directionality.of(context);
                       var widestLabel = 0.0;
@@ -256,18 +573,20 @@ class _NoteScreenState extends State<NoteScreen> {
                         painter.dispose();
                       }
                       final padding =
-                          (style?.padding?.resolve(states) ??
-                                  const EdgeInsets.symmetric(horizontal: 16))
+                          (segStyle.padding?.resolve(states) ??
+                                  const EdgeInsets.symmetric(horizontal: 12))
                               .resolve(textDirection);
-                      final iconSize = style?.iconSize?.resolve(states) ?? 24;
+                      final iconSize = segStyle.iconSize?.resolve(states) ?? 17;
                       // Leave room for the icon, its gap and button padding.
                       final segmentWidth =
-                          widestLabel + iconSize + padding.horizontal + 12;
+                          widestLabel + iconSize + padding.horizontal + 14;
                       final direction =
                           segmentWidth * labels.length > constraints.maxWidth
                           ? Axis.vertical
                           : Axis.horizontal;
                       return SegmentedButton<_NoteLibraryView>(
+                        style: segStyle,
+                        showSelectedIcon: false,
                         direction: direction,
                         segments: [
                           ButtonSegment(
@@ -292,62 +611,191 @@ class _NoteScreenState extends State<NoteScreen> {
                   ),
                 ),
                 if (allFolders.isNotEmpty || allTags.isNotEmpty)
-                  SizedBox(
-                    height: 42,
-                    child: ListView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.fromLTRB(12, 2, 12, 2),
-                      children: [
-                        if (_selectedFolder != null || _selectedTag != null) ...[
-                          ActionChip(
-                            key: const ValueKey('note_filter_clear'),
-                            avatar: const Icon(Icons.clear_all, size: 16),
-                            label: Text(isEn ? 'All' : '全部'),
-                            onPressed: () {
-                              if (mounted && origin.isCurrent()) {
-                                setState(() {
-                                  _selectedFolder = null;
-                                  _selectedTag = null;
-                                });
-                              }
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        for (final folder in allFolders) ...[
-                          FilterChip(
-                            key: ValueKey('note_folder_filter_$folder'),
-                            avatar: const Icon(Icons.folder_outlined, size: 15),
-                            selected: _selectedFolder == folder,
-                            label: Text(folder),
-                            onSelected: (selected) {
-                              if (mounted && origin.isCurrent()) {
-                                setState(
-                                  () => _selectedFolder =
-                                      selected ? folder : null,
-                                );
-                              }
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                        for (final tag in allTags) ...[
-                          FilterChip(
-                            key: ValueKey('note_tag_filter_$tag'),
-                            avatar: const Icon(Icons.label_outline, size: 15),
-                            selected: _selectedTag == tag,
-                            label: Text('#$tag'),
-                            onSelected: (selected) {
-                              if (mounted && origin.isCurrent()) {
-                                setState(
-                                  () => _selectedTag = selected ? tag : null,
-                                );
-                              }
-                            },
-                          ),
-                          const SizedBox(width: 8),
-                        ],
-                      ],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            if (_selectedFolder != null ||
+                                _selectedTag != null) ...[
+                              ActionChip(
+                                key: const ValueKey('note_filter_clear'),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: segUnselectedBg,
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: 0.45,
+                                    ),
+                                    width: 0.5,
+                                  ),
+                                ),
+                                avatar: Icon(
+                                  Icons.clear_all,
+                                  size: 15,
+                                  color: segUnselectedFg,
+                                ),
+                                label: Text(
+                                  isEn ? 'All' : '全部',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.normal,
+                                    color: segUnselectedFg,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  if (mounted && origin.isCurrent()) {
+                                    setState(() {
+                                      _selectedFolder = null;
+                                      _selectedTag = null;
+                                    });
+                                  }
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            for (final folder in allFolders) ...[
+                              Builder(
+                                builder: (context) {
+                                  final selected = _selectedFolder == folder;
+                                  final fill = _notePillFill(
+                                    context,
+                                    selected: selected,
+                                  );
+                                  final fg = _noteReadableTint(
+                                    fill,
+                                    selected ? cs.primary : cs.onSurfaceVariant,
+                                  );
+                                  final count = folderCounts[folder] ?? 0;
+                                  final text = count > 0
+                                      ? '$folder · $count'
+                                      : folder;
+                                  return FilterChip(
+                                    key: ValueKey('note_folder_filter_$folder'),
+                                    showCheckmark: false,
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: fill,
+                                    selectedColor: fill,
+                                    shape: StadiumBorder(
+                                      side: BorderSide(
+                                        color:
+                                            (selected
+                                                    ? cs.primary
+                                                    : cs.outlineVariant)
+                                                .withValues(
+                                                  alpha: selected ? 0.42 : 0.38,
+                                                ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    avatar: Icon(
+                                      Icons.folder_outlined,
+                                      size: 14,
+                                      color: fg,
+                                    ),
+                                    selected: selected,
+                                    label: Text(
+                                      text,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: fg,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    onSelected: (isSelected) {
+                                      if (mounted && origin.isCurrent()) {
+                                        setState(
+                                          () => _selectedFolder = isSelected
+                                              ? folder
+                                              : null,
+                                        );
+                                      }
+                                    },
+                                  );
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                            for (final tag in allTags) ...[
+                              Builder(
+                                builder: (context) {
+                                  final selected = _selectedTag == tag;
+                                  final fill = _notePillFill(
+                                    context,
+                                    selected: selected,
+                                  );
+                                  final fg = _noteReadableTint(
+                                    fill,
+                                    selected ? cs.primary : cs.onSurfaceVariant,
+                                  );
+                                  final count = tagCounts[tag] ?? 0;
+                                  final text = count > 0
+                                      ? '#$tag · $count'
+                                      : '#$tag';
+                                  return FilterChip(
+                                    key: ValueKey('note_tag_filter_$tag'),
+                                    showCheckmark: false,
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: fill,
+                                    selectedColor: fill,
+                                    shape: StadiumBorder(
+                                      side: BorderSide(
+                                        color:
+                                            (selected
+                                                    ? cs.primary
+                                                    : cs.outlineVariant)
+                                                .withValues(
+                                                  alpha: selected ? 0.42 : 0.38,
+                                                ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    avatar: Icon(
+                                      Icons.label_outline,
+                                      size: 14,
+                                      color: fg,
+                                    ),
+                                    selected: selected,
+                                    label: Text(
+                                      text,
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: fg,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    onSelected: (isSelected) {
+                                      if (mounted && origin.isCurrent()) {
+                                        setState(
+                                          () => _selectedTag = isSelected
+                                              ? tag
+                                              : null,
+                                        );
+                                      }
+                                    },
+                                  );
+                                },
+                              ),
+                              const SizedBox(width: 8),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 Expanded(
@@ -355,71 +803,165 @@ class _NoteScreenState extends State<NoteScreen> {
                       ? _FilteredNotesEmptyState(
                           archived: _view == _NoteLibraryView.archived,
                         )
-                      : ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 88),
-                          itemCount: notes.length,
-                          itemBuilder: (context, index) {
-                            final note = notes[index];
-                            return Dismissible(
-                              key: ValueKey('${_view.name}-${note.id}'),
-                              direction: _pendingActions.containsKey(note.id)
-                                  ? DismissDirection.none
-                                  : DismissDirection.endToStart,
-                              background: Container(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                decoration: BoxDecoration(
-                                  color: _view == _NoteLibraryView.active
-                                      ? cs.tertiary
-                                      : cs.primary,
-                                  borderRadius: BorderRadius.circular(
-                                    appSurfaceStyleOf(context)?.cardRadius ??
-                                        DesignTokens.radiusCard,
-                                  ),
-                                ),
-                                alignment: Alignment.centerRight,
-                                padding: const EdgeInsets.only(right: 20),
-                                child: Icon(
-                                  _view == _NoteLibraryView.active
-                                      ? Icons.archive_outlined
-                                      : Icons.unarchive_outlined,
-                                  color: appReadableForeground(
-                                    _view == _NoteLibraryView.active
-                                        ? cs.tertiary
-                                        : cs.primary,
-                                    _view == _NoteLibraryView.active
-                                        ? cs.onTertiary
-                                        : cs.onPrimary,
-                                  ),
-                                ),
+                      : Builder(
+                          builder: (context) {
+                            final pinnedCount = _view == _NoteLibraryView.active
+                                ? notes.where((n) => n.pinned).length
+                                : 0;
+                            final splitSections =
+                                pinnedCount > 0 && pinnedCount < notes.length;
+                            final headerFg = _noteReadableTint(
+                              routeBackground,
+                              cs.onSurface.withValues(alpha: 0.8),
+                              minRatio: 5.5,
+                            );
+                            final bottomClearance =
+                                108 + MediaQuery.paddingOf(context).bottom;
+                            return ListView.builder(
+                              padding: EdgeInsets.fromLTRB(
+                                12,
+                                8,
+                                12,
+                                bottomClearance,
                               ),
-                              confirmDismiss: (_) async {
-                                if (!mounted ||
-                                    _pendingActions.containsKey(note.id) ||
-                                    !origin.isCurrent()) {
-                                  return false;
+                              itemCount: notes.length,
+                              itemBuilder: (context, index) {
+                                final note = notes[index];
+                                final String? sectionLabel;
+                                final IconData? sectionIcon;
+                                if (splitSections && index == 0) {
+                                  sectionLabel = isEn
+                                      ? 'Pinned · $pinnedCount'
+                                      : '置顶 · $pinnedCount';
+                                  sectionIcon = Icons.push_pin_outlined;
+                                } else if (splitSections &&
+                                    index == pinnedCount) {
+                                  final otherCount = notes.length - pinnedCount;
+                                  sectionLabel = isEn
+                                      ? 'Notes · $otherCount'
+                                      : '全部笔记 · $otherCount';
+                                  sectionIcon = Icons.notes_outlined;
+                                } else {
+                                  sectionLabel = null;
+                                  sectionIcon = null;
                                 }
-                                await _runNoteAction(
-                                  origin,
-                                  note.id,
-                                  _view == _NoteLibraryView.active
-                                      ? _NoteCardAction.archive
-                                      : _NoteCardAction.restore,
+                                final dismissible = Dismissible(
+                                  key: ValueKey('${_view.name}-${note.id}'),
+                                  direction:
+                                      _pendingActions.containsKey(note.id)
+                                      ? DismissDirection.none
+                                      : DismissDirection.endToStart,
+                                  background: Container(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    decoration: BoxDecoration(
+                                      color: _view == _NoteLibraryView.active
+                                          ? cs.tertiary
+                                          : cs.primary,
+                                      borderRadius: BorderRadius.circular(
+                                        appSurfaceStyleOf(
+                                              context,
+                                            )?.cardRadius ??
+                                            DesignTokens.radiusCard,
+                                      ),
+                                    ),
+                                    alignment: Alignment.centerRight,
+                                    padding: const EdgeInsets.only(right: 20),
+                                    child: Icon(
+                                      _view == _NoteLibraryView.active
+                                          ? Icons.archive_outlined
+                                          : Icons.unarchive_outlined,
+                                      color: appReadableForeground(
+                                        _view == _NoteLibraryView.active
+                                            ? cs.tertiary
+                                            : cs.primary,
+                                        _view == _NoteLibraryView.active
+                                            ? cs.onTertiary
+                                            : cs.onPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  confirmDismiss: (_) async {
+                                    if (!mounted ||
+                                        _pendingActions.containsKey(note.id) ||
+                                        !origin.isCurrent()) {
+                                      return false;
+                                    }
+                                    await _runNoteAction(
+                                      origin,
+                                      note.id,
+                                      _view == _NoteLibraryView.active
+                                          ? _NoteCardAction.archive
+                                          : _NoteCardAction.restore,
+                                    );
+                                    // The provider owns removal; never retain a
+                                    // dismissed widget when the source expires.
+                                    return false;
+                                  },
+                                  child: _NoteListCard(
+                                    note: note,
+                                    archived:
+                                        _view == _NoteLibraryView.archived,
+                                    busy: _pendingActions.containsKey(note.id),
+                                    highlighted:
+                                        widget.initialNoteId == note.id,
+                                    failure: _failureFor(note.id, origin),
+                                    onOpen: () => _openEditor(origin, note),
+                                    onRetry: () =>
+                                        _retryNoteAction(origin, note),
+                                    onAction: (action) =>
+                                        _runNoteAction(origin, note.id, action),
+                                  ),
                                 );
-                                // The provider owns removal; never retain a
-                                // dismissed widget when the source expires.
-                                return false;
+                                if (sectionLabel == null) {
+                                  return dismissible;
+                                }
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Padding(
+                                      padding: EdgeInsets.fromLTRB(
+                                        4,
+                                        index == 0 ? 2 : 8,
+                                        4,
+                                        8,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            sectionIcon,
+                                            size: 13,
+                                            color: headerFg,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            sectionLabel,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.normal,
+                                              color: headerFg,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Divider(
+                                              height: 1,
+                                              thickness: 0.5,
+                                              color: cs.outlineVariant
+                                                  .withValues(alpha: 0.36),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    dismissible,
+                                  ],
+                                );
                               },
-                              child: _NoteListCard(
-                                note: note,
-                                archived: _view == _NoteLibraryView.archived,
-                                busy: _pendingActions.containsKey(note.id),
-                                highlighted: widget.initialNoteId == note.id,
-                                failure: _failureFor(note.id, origin),
-                                onOpen: () => _openEditor(origin, note),
-                                onRetry: () => _retryNoteAction(origin, note),
-                                onAction: (action) =>
-                                    _runNoteAction(origin, note.id, action),
-                              ),
                             );
                           },
                         ),
@@ -558,6 +1100,38 @@ class _NoteScreenState extends State<NoteScreen> {
       }
       return;
     }
+    if (action == _NoteCardAction.copy) {
+      final target = origin.provider.notes
+          .where((note) => note.id == id)
+          .firstOrNull;
+      if (target != null) {
+        await _copyNoteTextToClipboard(
+          context,
+          title: target.titleFor(I18n.current),
+          content: target.content,
+          attachments: target.attachments,
+          canShowFeedback: () => mounted && origin.isCurrent(),
+        );
+      }
+      return;
+    }
+    if (action == _NoteCardAction.convertToTodo) {
+      final target = origin.provider.notes
+          .where((note) => note.id == id)
+          .firstOrNull;
+      if (target != null) {
+        await _convertNotePayloadToTodo(
+          context,
+          title: target.titleFor(I18n.current),
+          content: target.content,
+          tags: target.tags,
+          attachments: target.attachments,
+          folder: target.folder,
+          canAct: () => mounted && origin.isCurrent(),
+        );
+      }
+      return;
+    }
     if (_pendingActions.containsKey(id)) {
       return;
     }
@@ -574,7 +1148,10 @@ class _NoteScreenState extends State<NoteScreen> {
       final value = switch (action) {
         _NoteCardAction.pin || _NoteCardAction.archive => true,
         _NoteCardAction.unpin || _NoteCardAction.restore => false,
-        _NoteCardAction.exportMarkdown || _NoteCardAction.delete => null,
+        _NoteCardAction.exportMarkdown ||
+        _NoteCardAction.copy ||
+        _NoteCardAction.convertToTodo ||
+        _NoteCardAction.delete => null,
       };
       await _persistNoteAction(operation, id, action, value);
     } finally {
@@ -705,254 +1282,399 @@ class _NoteListCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final surfaceStyle = appSurfaceStyleOf(context);
-    return AppSurfaceCard(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(16),
-      borderRadius: BorderRadius.circular(
-        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-      ),
-      border: highlighted
-          ? Border.all(color: cs.primary, width: 0.6)
-          : note.pinned
-          ? Border.all(
-              color: cs.primary.withValues(alpha: 0.28),
-              width: 0.5,
-            )
-          : null,
-      onTap: busy ? null : onOpen,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (note.pinned) ...[
-                Icon(Icons.push_pin, size: 18, color: cs.primary),
-                const SizedBox(width: 6),
-              ],
-              Expanded(
-                child: Text(
-                  note.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.normal,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+    final isEn = I18n.current == AppLocale.en;
+    final cardBg = _noteOpaqueSurface(context);
+    final cardFg = _noteReadableTint(cardBg, cs.onSurface);
+    final cardMuted = _noteReadableTint(cardBg, cs.onSurfaceVariant);
+    final primaryFg = _noteReadableTint(cardBg, cs.primary);
+    final secondaryFg = _noteReadableTint(cardBg, cs.secondary);
+    final visibleAttachments = note.attachments.take(3).toList(growable: false);
+    final imageAttachments = visibleAttachments
+        .where((attachment) => attachment.isImage)
+        .toList(growable: false);
+    final fileAttachments = visibleAttachments
+        .where((attachment) => !attachment.isImage)
+        .toList(growable: false);
+    final checklistPreview = note.content.contains('- [')
+        ? NoteBlock.fromMarkdown(note.content)
+              .where((block) => block.type == NoteBlockType.checklist)
+              .take(2)
+              .toList(growable: false)
+        : const <NoteBlock>[];
+
+    final cardContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (note.pinned) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Icon(Icons.push_pin, size: 16, color: primaryFg),
               ),
-              if (busy)
-                Padding(
-                  padding: EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: NoteEditorUiCopy.saving,
-                    ),
-                  ),
-                )
-              else
-                PopupMenuButton<_NoteCardAction>(
-                  tooltip: I18n.tr('note.more'),
-                  position: PopupMenuPosition.under,
-                  offset: const Offset(0, 4),
-                  onSelected: onAction,
-                  itemBuilder: (context) => [
-                    if (!archived)
-                      PopupMenuItem(
-                        value: note.pinned
-                            ? _NoteCardAction.unpin
-                            : _NoteCardAction.pin,
-                        child: Row(
-                          children: [
-                            Icon(
-                              note.pinned
-                                  ? Icons.push_pin_outlined
-                                  : Icons.push_pin,
-                              size: 18,
-                              color: cs.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: AppSecondaryMenuText(
-                                note.pinned
-                                    ? I18n.tr('note.unpin')
-                                    : I18n.tr('note.pin'),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    PopupMenuItem(
-                      value: archived
-                          ? _NoteCardAction.restore
-                          : _NoteCardAction.archive,
-                      child: Row(
-                        children: [
-                          Icon(
-                            archived
-                                ? Icons.unarchive_outlined
-                                : Icons.archive_outlined,
-                            size: 18,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AppSecondaryMenuText(
-                              archived
-                                  ? I18n.tr('note.restore')
-                                  : I18n.tr('note.archive'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _NoteCardAction.exportMarkdown,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.download_outlined,
-                            size: 18,
-                            color: cs.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AppSecondaryMenuText(
-                              I18n.current == AppLocale.en
-                                  ? 'Export .md'
-                                  : '导出 .md 文件',
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: _NoteCardAction.delete,
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, size: 18, color: cs.error),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: AppSecondaryMenuText(
-                              I18n.tr('action.delete'),
-                              color: cs.error,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              const SizedBox(width: 6),
             ],
-          ),
-          if (note.preview.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              note.preview,
-              style: TextStyle(fontSize: 14.5, color: cs.onSurfaceVariant),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-          if (failure != null) ...[
-            const SizedBox(height: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  I18n.tr('note.action.failed'),
-                  style: TextStyle(color: cs.error, fontSize: 13.5),
-                ),
-                const SizedBox(height: 4),
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: TextButton.icon(
-                    onPressed: onRetry,
-                    icon: const Icon(Icons.refresh, size: 16),
-                    label: Text(I18n.tr('action.retry')),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (note.attachments.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final attachment in note.attachments.take(3))
-                  _AttachmentChip(attachment: attachment, compact: true),
-              ],
-            ),
-          ],
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 10,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              if (note.folder != null)
-                Wrap(
-                  spacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.folder_outlined,
-                      size: 14,
-                      color: cs.primary,
-                    ),
-                    Text(
-                      note.folder!,
-                      style: TextStyle(fontSize: 13, color: cs.primary),
-                    ),
-                  ],
-                ),
-              for (final tag in note.tags.take(3))
-                Text(
-                  '#$tag',
-                  style: TextStyle(fontSize: 13, color: cs.secondary),
-                ),
-              if (note.tags.length > 3)
-                Text(
-                  '+${note.tags.length - 3}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: cs.onSurfaceVariant,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              if (archived)
-                Wrap(
-                  spacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.inventory_2_outlined,
-                      size: 14,
-                      color: cs.primary,
-                    ),
-                    Text(
-                      I18n.tr('note.archived'),
-                      style: TextStyle(fontSize: 13, color: cs.primary),
-                    ),
-                  ],
-                ),
-              Text(
-                AppDateFormat.fullDateTime(context, note.updatedAt),
+            Expanded(
+              child: Text(
+                note.title,
                 style: TextStyle(
-                  fontSize: 11,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.72),
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                  fontSize: 16,
+                  height: 1.35,
+                  fontWeight: FontWeight.normal,
+                  color: cardFg,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (busy)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    semanticsLabel: NoteEditorUiCopy.saving,
+                  ),
+                ),
+              )
+            else
+              PopupMenuButton<_NoteCardAction>(
+                tooltip: I18n.tr('note.more'),
+                position: PopupMenuPosition.under,
+                offset: const Offset(0, 4),
+                iconColor: cardMuted,
+                onSelected: onAction,
+                itemBuilder: (context) => [
+                  if (!archived)
+                    PopupMenuItem(
+                      value: note.pinned
+                          ? _NoteCardAction.unpin
+                          : _NoteCardAction.pin,
+                      child: Row(
+                        children: [
+                          Icon(
+                            note.pinned
+                                ? Icons.push_pin_outlined
+                                : Icons.push_pin,
+                            size: 18,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: AppSecondaryMenuText(
+                              note.pinned
+                                  ? I18n.tr('note.unpin')
+                                  : I18n.tr('note.pin'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  PopupMenuItem(
+                    value: _NoteCardAction.copy,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.content_copy_outlined,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppSecondaryMenuText(isEn ? 'Copy' : '复制内容'),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: _NoteCardAction.convertToTodo,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle_outline,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppSecondaryMenuText(
+                            isEn ? 'Convert to Todo' : '转为待办',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: archived
+                        ? _NoteCardAction.restore
+                        : _NoteCardAction.archive,
+                    child: Row(
+                      children: [
+                        Icon(
+                          archived
+                              ? Icons.unarchive_outlined
+                              : Icons.archive_outlined,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppSecondaryMenuText(
+                            archived
+                                ? I18n.tr('note.restore')
+                                : I18n.tr('note.archive'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: _NoteCardAction.exportMarkdown,
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.download_outlined,
+                          size: 18,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppSecondaryMenuText(
+                            isEn ? 'Export .md' : '导出 .md 文件',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
+                    value: _NoteCardAction.delete,
+                    child: Row(
+                      children: [
+                        Icon(Icons.delete_outline, size: 18, color: cs.error),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: AppSecondaryMenuText(
+                            I18n.tr('action.delete'),
+                            color: cs.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+        if (checklistPreview.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          for (final item in checklistPreview)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Icon(
+                      item.checked
+                          ? Icons.check_box_outlined
+                          : Icons.check_box_outline_blank,
+                      size: 14,
+                      color: item.checked ? primaryFg : cardMuted,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      item.text,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        fontWeight: FontWeight.normal,
+                        color: cardMuted,
+                        decoration: item.checked
+                            ? TextDecoration.lineThrough
+                            : null,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ] else if (note.preview.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            note.preview,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.5,
+              fontWeight: FontWeight.normal,
+              color: cardMuted,
+            ),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+        if (failure != null) ...[
+          const SizedBox(height: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                I18n.tr('note.action.failed'),
+                style: TextStyle(color: cs.error, fontSize: 13.5),
+              ),
+              const SizedBox(height: 4),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh, size: 16),
+                  label: Text(I18n.tr('action.retry')),
                 ),
               ),
             ],
           ),
         ],
+        if (imageAttachments.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final image in imageAttachments)
+                _PreviewImageAttachment(
+                  attachment: image,
+                  colorScheme: cs,
+                  compactSize: 48,
+                ),
+            ],
+          ),
+        ],
+        if (fileAttachments.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final attachment in fileAttachments)
+                _AttachmentChip(attachment: attachment, compact: true),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 10,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (note.folder != null)
+              Wrap(
+                spacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Icon(Icons.folder_outlined, size: 14, color: primaryFg),
+                  Text(
+                    note.folder!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.normal,
+                      color: primaryFg,
+                    ),
+                  ),
+                ],
+              ),
+            for (final tag in note.tags.take(3))
+              Text(
+                '#$tag',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.normal,
+                  color: secondaryFg,
+                ),
+              ),
+            if (note.tags.length > 3)
+              Text(
+                '+${note.tags.length - 3}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.normal,
+                  color: cardMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            if (archived)
+              Wrap(
+                spacing: 4,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Icon(Icons.inventory_2_outlined, size: 14, color: primaryFg),
+                  Text(
+                    I18n.tr('note.archived'),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.normal,
+                      color: primaryFg,
+                    ),
+                  ),
+                ],
+              ),
+            Text(
+              AppDateFormat.fullDateTime(context, note.updatedAt),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.normal,
+                color: cardMuted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    return AppSurfaceCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+      elevation: 0,
+      boxShadow: const [],
+      color: cardBg,
+      borderRadius: BorderRadius.circular(
+        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
       ),
+      border: _noteCardBorder(
+        context,
+        highlighted: highlighted,
+        pinned: note.pinned,
+      ),
+      onTap: busy ? null : onOpen,
+      child: note.pinned
+          ? Stack(
+              children: [
+                Positioned(
+                  left: 0,
+                  top: 2,
+                  bottom: 2,
+                  child: Container(
+                    width: 3,
+                    decoration: BoxDecoration(
+                      color: primaryFg.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(left: 11),
+                  child: cardContent,
+                ),
+              ],
+            )
+          : cardContent,
     );
   }
 }
@@ -971,6 +1693,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
   late List<NoteAttachment> _attachments;
   late List<String> _tags;
   String? _folder;
+  late bool _pinned;
   late final String _draftId;
   late final DateTime _draftCreatedAt;
   bool _hasCommitted = false;
@@ -983,6 +1706,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
     _attachments = [...?widget.note?.attachments];
     _tags = [...?widget.note?.tags];
     _folder = widget.note?.folder;
+    _pinned = widget.note?.pinned ?? false;
     _draftId = widget.note?.id ?? const Uuid().v4();
     _draftCreatedAt = widget.note?.createdAt ?? DateTime.now();
   }
@@ -1108,7 +1832,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
             attachments: List.unmodifiable(_attachments),
             tags: List.unmodifiable(_tags),
             folder: _folder,
-            pinned: widget.note?.pinned ?? false,
+            pinned: _pinned,
             archived: widget.note?.archived ?? false,
             createdAt: _draftCreatedAt,
             updatedAt: now,
@@ -1298,57 +2022,224 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
                   ),
                 ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: AbsorbPointer(
                     absorbing: !enabled,
                     child: Align(
                       alignment: Alignment.centerLeft,
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          ActionChip(
-                            key: const ValueKey('note-editor-folder-chip'),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            avatar: const Icon(Icons.folder_outlined, size: 15),
-                            label: Text(
-                              _folder ??
-                                  (I18n.current == AppLocale.en
-                                      ? 'Notebook'
-                                      : '笔记本'),
+                      child: Builder(
+                        builder: (context) {
+                          final isEn = I18n.current == AppLocale.en;
+                          final chipFill = _notePillFill(
+                            context,
+                            selected: false,
+                          );
+                          final chipFg = _noteReadableTint(
+                            chipFill,
+                            cs.onSurfaceVariant,
+                          );
+                          final chipShape = StadiumBorder(
+                            side: BorderSide(
+                              color: cs.outlineVariant.withValues(alpha: 0.4),
+                              width: 0.5,
                             ),
-                            onPressed: () => _editFolderDialog(revision),
-                          ),
-                          for (final tag in _tags)
-                            InputChip(
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              label: Text('#$tag'),
-                              onDeleted: enabled
-                                  ? () {
-                                      if (_canAct(revision) &&
-                                          _operation == null) {
-                                        setState(() => _tags.remove(tag));
-                                      }
-                                    }
-                                  : null,
-                            ),
-                          ActionChip(
-                            key: const ValueKey('note-editor-add-tag-chip'),
-                            visualDensity: VisualDensity.compact,
-                            materialTapTargetSize:
-                                MaterialTapTargetSize.shrinkWrap,
-                            avatar: const Icon(Icons.label_outline, size: 15),
-                            label: Text(
-                              I18n.current == AppLocale.en ? '+ Tag' : '+ 标签',
-                            ),
-                            onPressed: () => _addTagDialog(revision),
-                          ),
-                        ],
+                          );
+                          final pinFill = _notePillFill(
+                            context,
+                            selected: _pinned,
+                          );
+                          final pinFg = _noteReadableTint(
+                            pinFill,
+                            _pinned ? cs.primary : cs.onSurfaceVariant,
+                          );
+                          return Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              ActionChip(
+                                key: const ValueKey('note-editor-folder-chip'),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: chipFill,
+                                shape: chipShape,
+                                avatar: Icon(
+                                  Icons.folder_outlined,
+                                  size: 14,
+                                  color: chipFg,
+                                ),
+                                label: Text(
+                                  _folder ?? (isEn ? 'Notebook' : '笔记本'),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.normal,
+                                    color: chipFg,
+                                  ),
+                                ),
+                                onPressed: () => _editFolderDialog(revision),
+                              ),
+                              for (final tag in _tags)
+                                InputChip(
+                                  visualDensity: VisualDensity.compact,
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                  backgroundColor: chipFill,
+                                  shape: chipShape,
+                                  label: Text(
+                                    '#$tag',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.normal,
+                                      color: chipFg,
+                                    ),
+                                  ),
+                                  onDeleted: enabled
+                                      ? () {
+                                          if (_canAct(revision) &&
+                                              _operation == null) {
+                                            setState(() => _tags.remove(tag));
+                                          }
+                                        }
+                                      : null,
+                                ),
+                              ActionChip(
+                                key: const ValueKey('note-editor-add-tag-chip'),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: chipFill,
+                                shape: chipShape,
+                                avatar: Icon(
+                                  Icons.label_outline,
+                                  size: 14,
+                                  color: chipFg,
+                                ),
+                                label: Text(
+                                  isEn ? '+ Tag' : '+ 标签',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.normal,
+                                    color: chipFg,
+                                  ),
+                                ),
+                                onPressed: () => _addTagDialog(revision),
+                              ),
+                              ActionChip(
+                                key: const ValueKey('note-editor-pin-chip'),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: pinFill,
+                                shape: StadiumBorder(
+                                  side: BorderSide(
+                                    color:
+                                        (_pinned
+                                                ? cs.primary
+                                                : cs.outlineVariant)
+                                            .withValues(
+                                              alpha: _pinned ? 0.42 : 0.4,
+                                            ),
+                                    width: 0.5,
+                                  ),
+                                ),
+                                avatar: Icon(
+                                  _pinned
+                                      ? Icons.push_pin
+                                      : Icons.push_pin_outlined,
+                                  size: 14,
+                                  color: pinFg,
+                                ),
+                                label: Text(
+                                  _pinned
+                                      ? I18n.tr('note.unpin')
+                                      : I18n.tr('note.pin'),
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.normal,
+                                    color: pinFg,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  if (_canAct(revision) && _operation == null) {
+                                    setState(() => _pinned = !_pinned);
+                                  }
+                                },
+                              ),
+                              ActionChip(
+                                key: const ValueKey('note-editor-copy-chip'),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: chipFill,
+                                shape: chipShape,
+                                avatar: Icon(
+                                  Icons.content_copy_outlined,
+                                  size: 14,
+                                  color: chipFg,
+                                ),
+                                label: Text(
+                                  isEn ? 'Copy' : '复制',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.normal,
+                                    color: chipFg,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  if (_canAct(revision) && _operation == null) {
+                                    unawaited(
+                                      _copyNoteTextToClipboard(
+                                        context,
+                                        title: '',
+                                        content: _ctrl.text,
+                                        attachments: _attachments,
+                                        canShowFeedback: () =>
+                                            _canAct(revision),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                              ActionChip(
+                                key: const ValueKey('note-editor-to-todo-chip'),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize:
+                                    MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: chipFill,
+                                shape: chipShape,
+                                avatar: Icon(
+                                  Icons.check_circle_outline,
+                                  size: 14,
+                                  color: chipFg,
+                                ),
+                                label: Text(
+                                  isEn ? 'To Todo' : '转待办',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.normal,
+                                    color: chipFg,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  if (_canAct(revision) && _operation == null) {
+                                    unawaited(
+                                      _convertNotePayloadToTodo(
+                                        context,
+                                        title: '',
+                                        content: _ctrl.text,
+                                        tags: _tags,
+                                        attachments: _attachments,
+                                        folder: _folder,
+                                        canAct: () => _canAct(revision),
+                                      ),
+                                    );
+                                  }
+                                },
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
@@ -1400,24 +2291,47 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
                   ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: _preview
-                        ? _MarkdownPreview(
-                            content: _ctrl.text,
-                            blocks: NoteBlock.fromMarkdown(_ctrl.text),
-                            attachments: _attachments,
-                            onToggleChecklist: enabled
-                                ? (index) {
-                                    _toggleChecklistOnController(_ctrl, index);
-                                    if (mounted) setState(() {});
-                                  }
-                                : null,
-                          )
-                        : _NoteEditorPane(
-                            controller: _ctrl,
-                            attachments: _attachments,
-                            readOnly: !enabled,
-                          ),
+                    padding: EdgeInsets.fromLTRB(
+                      12,
+                      10,
+                      12,
+                      12 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: _noteOpaqueSurface(context),
+                        borderRadius: BorderRadius.circular(
+                          surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+                        ),
+                        border: Border.all(
+                          color: cs.outlineVariant.withValues(alpha: 0.32),
+                          width: 0.5,
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                        child: _preview
+                            ? _MarkdownPreview(
+                                content: _ctrl.text,
+                                blocks: NoteBlock.fromMarkdown(_ctrl.text),
+                                attachments: _attachments,
+                                onToggleChecklist: enabled
+                                    ? (index) {
+                                        _toggleChecklistOnController(
+                                          _ctrl,
+                                          index,
+                                        );
+                                        if (mounted) setState(() {});
+                                      }
+                                    : null,
+                              )
+                            : _NoteEditorPane(
+                                controller: _ctrl,
+                                attachments: _attachments,
+                                readOnly: !enabled,
+                              ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -1976,7 +2890,7 @@ class _NoteEditorPane extends StatelessWidget {
         return Row(
           children: [
             Expanded(child: editor),
-            const VerticalDivider(width: 28),
+            const VerticalDivider(width: 28, thickness: 0.5),
             Expanded(
               child: ValueListenableBuilder<TextEditingValue>(
                 valueListenable: controller,
@@ -2007,20 +2921,38 @@ class _NoteTextEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final editorBg = _noteOpaqueSurface(context);
+    final editorFg = _noteReadableTint(editorBg, cs.onSurface);
+    final editorMuted = _noteReadableTint(editorBg, cs.onSurfaceVariant);
     return TextField(
       controller: controller,
       readOnly: readOnly,
       maxLines: null,
       expands: true,
       autofocus: true,
+      scrollPadding: EdgeInsets.only(
+        bottom: 32 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: InputDecoration(
         hintText: I18n.tr('note.editor.hint'),
+        hintStyle: TextStyle(
+          fontSize: 15.5,
+          height: 1.55,
+          fontWeight: FontWeight.normal,
+          color: editorMuted,
+        ),
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
         filled: false,
       ),
-      style: const TextStyle(fontSize: 16, height: 1.5),
+      style: TextStyle(
+        fontSize: 16,
+        height: 1.55,
+        fontWeight: FontWeight.normal,
+        color: editorFg,
+      ),
     );
   }
 }
@@ -2271,13 +3203,18 @@ class _NoteFormatToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final toolbarBg = _noteOpaqueSurface(context);
+    final toolbarMuted = _noteReadableTint(toolbarBg, cs.onSurfaceVariant);
     return Container(
       height: 46,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
-        color: cs.surface,
+        color: toolbarBg,
         border: Border(
-          bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.7)),
+          bottom: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: 0.36),
+            width: 0.5,
+          ),
         ),
       ),
       child: SingleChildScrollView(
@@ -2334,7 +3271,7 @@ class _NoteFormatToolbar extends StatelessWidget {
               'Markdown',
               style: Theme.of(
                 context,
-              ).textTheme.labelSmall?.copyWith(color: cs.onSurfaceVariant),
+              ).textTheme.labelSmall?.copyWith(color: toolbarMuted),
             ),
           ],
         ),
@@ -2483,10 +3420,12 @@ class _MarkdownPreview extends StatelessWidget {
 class _PreviewImageAttachment extends StatelessWidget {
   final NoteAttachment attachment;
   final ColorScheme colorScheme;
+  final double? compactSize;
 
   const _PreviewImageAttachment({
     required this.attachment,
     required this.colorScheme,
+    this.compactSize,
   });
 
   @override
@@ -2494,13 +3433,14 @@ class _PreviewImageAttachment extends StatelessWidget {
     final uri = Uri.tryParse(attachment.uri);
     final dataBytes = ImageDecodeCache.decodeBase64Image(attachment.uri);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final maxLogicalWidth = math.min(
-      MediaQuery.sizeOf(context).width,
-      DesktopTokens.secondaryMaxContentWidth,
-    );
+    final maxLogicalWidth = compactSize ??
+        math.min(
+          MediaQuery.sizeOf(context).width,
+          DesktopTokens.secondaryMaxContentWidth,
+        );
     final cacheWidth = ImageDecodeCache.boundedCachePixels(maxLogicalWidth, dpr);
     final cacheHeight = ImageDecodeCache.boundedCachePixels(
-      maxLogicalWidth * 9 / 16,
+      compactSize ?? (maxLogicalWidth * 9 / 16),
       dpr,
     );
     Widget image;
@@ -2547,6 +3487,24 @@ class _PreviewImageAttachment extends StatelessWidget {
       image = _imageFallback();
     }
 
+    if (compactSize != null) {
+      return SizedBox.square(
+        dimension: compactSize,
+        child: Container(
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+            borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+            border: Border.all(
+              color: colorScheme.outlineVariant.withValues(alpha: 0.36),
+              width: 0.5,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: image,
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: ClipRRect(
@@ -2569,6 +3527,7 @@ class _PreviewImageAttachment extends StatelessWidget {
     return Center(
       child: Icon(
         Icons.image_not_supported_outlined,
+        size: compactSize != null ? 18 : null,
         color: colorScheme.onSurfaceVariant,
       ),
     );
@@ -2602,22 +3561,39 @@ class _PreviewBlock extends StatelessWidget {
       );
     }
     if (block.type == NoteBlockType.quote) {
-      return Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(color: colorScheme.primary, width: 3),
-          ),
-          color: colorScheme.primary.withValues(alpha: 0.06),
-        ),
-        child: _InlineMarkdownText(
-          text: block.text,
-          style: TextStyle(
-            fontSize: 15,
-            height: 1.45,
-            color: colorScheme.onSurfaceVariant,
-          ),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Stack(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(13, 8, 10, 8),
+              decoration: BoxDecoration(
+                color: colorScheme.primary.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
+              ),
+              child: _InlineMarkdownText(
+                text: block.text,
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.45,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              top: 2,
+              bottom: 2,
+              child: Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: colorScheme.primary,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          ],
         ),
       );
     }
@@ -2702,7 +3678,10 @@ class _PreviewBlock extends StatelessWidget {
     if (block.type == NoteBlockType.divider) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Divider(color: colorScheme.outlineVariant),
+        child: Divider(
+          thickness: 0.5,
+          color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+        ),
       );
     }
     return Padding(

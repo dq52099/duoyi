@@ -1919,7 +1919,7 @@ class _HabitTodaySummaryCard extends StatelessWidget {
             final textDirection =
                 Directionality.maybeOf(context) ?? TextDirection.ltr;
             final textScaler = MediaQuery.textScalerOf(context);
-            final percentLabel = '${(progress * 100).toInt()}%';
+            final percentLabel = '${(progress * 100).round()}%';
             // Size from at least 3 digits ('100%') so ring geometry remains
             // stable from 0% to 100% and accounts for stroke + AA clearance.
             final sizingSample =

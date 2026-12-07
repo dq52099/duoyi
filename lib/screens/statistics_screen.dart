@@ -203,20 +203,37 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final auditTotalMinutes =
         timeAuditProv.totalSecondsInRange(start, end) ~/ 60;
     final auditCategorySeconds = timeAuditProv.secondsByCategory(start, end);
-    bool inRange(DateTime d) =>
-        !d.isBefore(DateTime(start.year, start.month, start.day)) &&
-        !d.isAfter(DateTime(end.year, end.month, end.day, 23, 59, 59));
+    bool inRangeBounds(DateTime d, DateTime rangeStart, DateTime rangeEnd) =>
+        !d.isBefore(DateTime(rangeStart.year, rangeStart.month, rangeStart.day)) &&
+        !d.isAfter(
+          DateTime(rangeEnd.year, rangeEnd.month, rangeEnd.day, 23, 59, 59),
+        );
+    bool inRange(DateTime d) => inRangeBounds(d, start, end);
+    bool inPreviousRange(DateTime d) =>
+        inRangeBounds(d, previousStart, previousEnd);
 
     final completedTodos = todoProv.completedTodos.where((t) {
       final ts = t.completedAt ?? t.updatedAt;
       return inRange(ts);
     }).toList();
+    final previousCompletedTodosCount = todoProv.completedTodos.where((t) {
+      final ts = t.completedAt ?? t.updatedAt;
+      return inPreviousRange(ts);
+    }).length;
 
     final focusSessions = pomoProv.sessions
         .where((s) => s.type == PomodoroType.focus && inRange(s.startTime))
         .toList();
     final focusMinutes =
         focusSessions.fold<int>(0, (sum, s) => sum + s.durationSeconds) ~/ 60;
+    final previousFocusMinutes =
+        pomoProv.sessions
+            .where(
+              (s) =>
+                  s.type == PomodoroType.focus && inPreviousRange(s.startTime),
+            )
+            .fold<int>(0, (sum, s) => sum + s.durationSeconds) ~/
+        60;
     final focusTagStats = FocusTagStats.build(sessions: focusSessions);
     final focusTagTrend = FocusTagStats.buildTrend(
       sessions: focusSessions,
@@ -231,6 +248,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       for (final habit in habitProv.habits)
         ...habit.completionDatesInRange(start, end),
     ];
+    final previousHabitDoneInRange = habitProv.habits.fold<int>(
+      0,
+      (sum, habit) =>
+          sum + habit.completionDatesInRange(previousStart, previousEnd).length,
+    );
     final crossAnalysis = ReportCrossAnalysis.build(
       start: start,
       end: end,
@@ -271,8 +293,19 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     );
 
     final diaryInRange = diaryProv.entries.where((d) => inRange(d.date)).length;
+    final previousDiaryInRange = diaryProv.entries
+        .where((d) => inPreviousRange(d.date))
+        .length;
 
     final habitDoneInRange = habitCompletionDates.length;
+    final previousAuditTotalMinutes =
+        timeAuditProv.totalSecondsInRange(previousStart, previousEnd) ~/ 60;
+    final isPeriodEmpty =
+        completedTodos.isEmpty &&
+        focusMinutes == 0 &&
+        habitDoneInRange == 0 &&
+        diaryInRange == 0 &&
+        auditEntries.isEmpty;
 
     final now = DateTime.now();
     final quadrantStats = _buildQuadrantStats(
@@ -323,6 +356,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       return true;
     }
 
+    final viewportWidth = MediaQuery.widthOf(context);
+    final isCompactRangeBar = viewportWidth <= 360;
     final textScaler = MediaQuery.textScalerOf(context);
     final selectorPreferredHeight = math.max(
       48.0,
@@ -335,7 +370,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         const TextStyle(fontSize: 16.0);
     final availableTitleWidth = math.max(
       0.0,
-      MediaQuery.sizeOf(context).width - 184.0,
+      viewportWidth - 184.0,
     );
     final titlePainter = TextPainter(
       text: TextSpan(text: copy.pageTitle, style: titleStyle),
@@ -413,48 +448,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         bottom: PreferredSize(
           preferredSize: Size.fromHeight(selectorPreferredHeight),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: SegmentedButton<_Range>(
-              showSelectedIcon: false,
-              style: SegmentedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                visualDensity: VisualDensity.compact,
-              ),
-              segments: [
-                ButtonSegment(
-                  value: _Range.week,
-                  label: Text(
-                    copy.rangeWeek,
-                    textAlign: TextAlign.center,
-                    softWrap: true,
-                  ),
-                ),
-                ButtonSegment(
-                  value: _Range.month,
-                  label: Text(
-                    copy.rangeMonth,
-                    textAlign: TextAlign.center,
-                    softWrap: true,
-                  ),
-                ),
-                ButtonSegment(
-                  value: _Range.year,
-                  label: Text(
-                    copy.rangeYear,
-                    textAlign: TextAlign.center,
-                    softWrap: true,
-                  ),
-                ),
-              ],
-              selected: {_range},
-              onSelectionChanged: (s) => setState(() {
-                _range = s.first;
-                _aiReportRequestSeq++;
-                _aiReportBusy = false;
-                _aiReportReview = null;
-                _aiReportError = null;
-              }),
+            padding: EdgeInsets.fromLTRB(
+              isCompactRangeBar ? 8 : 12,
+              0,
+              isCompactRangeBar ? 8 : 12,
+              8,
             ),
+            child: _buildRangeSelector(context, copy),
           ),
         ),
       ),
@@ -462,7 +462,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         isWidescreen:
             MediaQuery.widthOf(context) >= DesktopTokens.breakpointTwoColumn,
         child: ListView(
-          padding: const EdgeInsets.all(12),
+          padding: EdgeInsets.fromLTRB(
+            12,
+            10,
+            12,
+            40 + MediaQuery.paddingOf(context).bottom,
+          ),
           children: [
             LayoutBuilder(
               builder: (context, constraints) {
@@ -482,8 +487,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 final textScaler = MediaQuery.textScalerOf(context);
                 final textDirection = Directionality.of(context);
 
-                final surfaceStyle = appSurfaceStyleOf(context);
+                final flatBorder = _flatCardBorder(context);
                 final borderDimensions =
+                    flatBorder?.dimensions ??
                     surfaceStyle?.cardBorder?.dimensions ??
                     (surfaceStyle == null
                         ? const EdgeInsets.all(0.55)
@@ -491,8 +497,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 final cardBorderInsets = borderDimensions.resolve(
                   textDirection,
                 );
-                final cardHorizontalInsets = 20.0 + cardBorderInsets.horizontal;
-                final cardVerticalInsets = 20.0 + cardBorderInsets.vertical;
+                final cardHorizontalInsets = 24.0 + cardBorderInsets.horizontal;
+                final cardVerticalInsets = 22.0 + cardBorderInsets.vertical;
 
                 final bodyMedium =
                     Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
@@ -505,37 +511,62 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   fontWeight: FontWeight.normal,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 );
+                final deltaStyle = bodyMedium.copyWith(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.normal,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                );
 
                 final kpiItems = [
                   (
-                    icon: Icons.check_circle,
+                    icon: Icons.check_circle_outline,
                     color: cs.primary,
                     title: copy.kpiCompletedTodos,
                     value: '${completedTodos.length}',
+                    deltaPercent: _kpiDeltaPercent(
+                      completedTodos.length,
+                      previousCompletedTodosCount,
+                    ),
                   ),
                   (
-                    icon: Icons.timer,
+                    icon: Icons.timer_outlined,
                     color: cs.primary,
                     title: copy.kpiDeepFocus,
                     value: copy.minutesCount(focusMinutes),
+                    deltaPercent: _kpiDeltaPercent(
+                      focusMinutes,
+                      previousFocusMinutes,
+                    ),
                   ),
                   (
                     icon: Icons.repeat,
                     color: DesignTokens.defaultSuccess,
                     title: copy.kpiHabitCheckIns,
                     value: copy.timesCount(habitDoneInRange),
+                    deltaPercent: _kpiDeltaPercent(
+                      habitDoneInRange,
+                      previousHabitDoneInRange,
+                    ),
                   ),
                   (
                     icon: Icons.book_outlined,
                     color: DesignTokens.defaultAccent,
                     title: copy.kpiDiary,
                     value: copy.diaryEntriesCount(diaryInRange),
+                    deltaPercent: _kpiDeltaPercent(
+                      diaryInRange,
+                      previousDiaryInRange,
+                    ),
                   ),
                   (
                     icon: Icons.timelapse_outlined,
                     color: cs.onSurfaceVariant,
                     title: copy.kpiTimeFootprint,
                     value: copy.minutesCount(auditTotalMinutes),
+                    deltaPercent: _kpiDeltaPercent(
+                      auditTotalMinutes,
+                      previousAuditTotalMinutes,
+                    ),
                   ),
                 ];
 
@@ -551,6 +582,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 var maxMeasuredExtent = 0.0;
 
                 for (final item in kpiItems) {
+                  final deltaLabel = item.deltaPercent == null
+                      ? null
+                      : _formatKpiDelta(item.deltaPercent!);
                   final titleToken = _Kpi.maxTokenWidth(
                     item.title,
                     titleStyle,
@@ -563,10 +597,20 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     textScaler,
                     textDirection,
                   );
+                  final deltaToken = deltaLabel == null
+                      ? 0.0
+                      : _Kpi.maxTokenWidth(
+                              deltaLabel,
+                              deltaStyle,
+                              textScaler,
+                              textDirection,
+                            ) +
+                            14.0;
                   final needsReflow =
                       crossAxisCount == 2 &&
                       (titleToken > sideTextWidth ||
-                          valueToken > sideTextWidth);
+                          valueToken > sideTextWidth ||
+                          deltaToken > sideTextWidth);
                   reflowFlags.add(needsReflow);
 
                   final textWidth = needsReflow
@@ -582,10 +626,36 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     textScaler: textScaler,
                     textDirection: textDirection,
                   )..layout(maxWidth: textWidth);
+                  var deltaExtraHeight = 0.0;
+                  var topRowDeltaHeight = 0.0;
+                  if (deltaLabel != null) {
+                    final tpDelta = TextPainter(
+                      text: TextSpan(text: deltaLabel, style: deltaStyle),
+                      textScaler: textScaler,
+                      textDirection: textDirection,
+                    )..layout(maxWidth: textWidth);
+                    final pillW = tpDelta.width + 14.0;
+                    final pillH = tpDelta.height + 6.0;
+                    if (needsReflow) {
+                      topRowDeltaHeight = pillH;
+                    } else if (tpValue.width + 6.0 + pillW > textWidth) {
+                      deltaExtraHeight = 4.0 + pillH;
+                    } else if (pillH > tpValue.height) {
+                      deltaExtraHeight = pillH - tpValue.height;
+                    }
+                    tpDelta.dispose();
+                  }
 
                   final contentHeight = needsReflow
-                      ? 34.0 + 6.0 + tpTitle.height + 2.0 + tpValue.height
-                      : math.max(34.0, tpTitle.height + 2.0 + tpValue.height);
+                      ? math.max(34.0, topRowDeltaHeight) +
+                            6.0 +
+                            tpTitle.height +
+                            2.0 +
+                            tpValue.height
+                      : math.max(
+                          34.0,
+                          tpTitle.height + 2.0 + tpValue.height + deltaExtraHeight,
+                        );
                   final itemHeight = contentHeight + cardVerticalInsets;
                   tpTitle.dispose();
                   tpValue.dispose();
@@ -609,46 +679,20 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
                   children: [
-                    _Kpi(
-                      icon: Icons.check_circle,
-                      color: cs.primary,
-                      title: copy.kpiCompletedTodos,
-                      value: '${completedTodos.length}',
-                      reflow: reflowFlags[0],
-                    ),
-                    _Kpi(
-                      icon: Icons.timer,
-                      color: cs.primary,
-                      title: copy.kpiDeepFocus,
-                      value: copy.minutesCount(focusMinutes),
-                      reflow: reflowFlags[1],
-                    ),
-                    _Kpi(
-                      icon: Icons.repeat,
-                      color: DesignTokens.defaultSuccess,
-                      title: copy.kpiHabitCheckIns,
-                      value: copy.timesCount(habitDoneInRange),
-                      reflow: reflowFlags[2],
-                    ),
-                    _Kpi(
-                      icon: Icons.book_outlined,
-                      color: DesignTokens.defaultAccent,
-                      title: copy.kpiDiary,
-                      value: copy.diaryEntriesCount(diaryInRange),
-                      reflow: reflowFlags[3],
-                    ),
-                    _Kpi(
-                      icon: Icons.timelapse_outlined,
-                      color: cs.onSurfaceVariant,
-                      title: copy.kpiTimeFootprint,
-                      value: copy.minutesCount(auditTotalMinutes),
-                      reflow: reflowFlags[4],
-                    ),
+                    for (var i = 0; i < kpiItems.length; i++)
+                      _Kpi(
+                        icon: kpiItems[i].icon,
+                        color: kpiItems[i].color,
+                        title: kpiItems[i].title,
+                        value: kpiItems[i].value,
+                        deltaPercent: kpiItems[i].deltaPercent,
+                        reflow: reflowFlags[i],
+                      ),
                   ],
                 );
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             _PeriodReportDigestCard(
               digest: digest,
               cs: cs,
@@ -700,14 +744,29 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               },
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            if (isPeriodEmpty) ...[
+              const SizedBox(height: 12),
+              _buildEmptyPeriodBanner(
+                context,
+                cs: cs,
+                copy: copy,
+                onLogTime: () {
+                  if (!isBuildOriginValid()) return;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const TimeAuditScreen()),
+                  );
+                },
+              ),
+            ],
+            const SizedBox(height: 12),
             _ProductivityComparisonCard(
               comparison: comparison,
               range: _range,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _ProductivityTrendCard(
               points: productivityTrend,
               range: _range,
@@ -725,45 +784,45 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 );
               },
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildFocusTodoCorrelationCard(
               correlation: crossAnalysis.focusTodo,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildHabitTodoCorrelationCard(
               correlation: crossAnalysis.habitTodo,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildDiaryFocusCorrelationCard(
               correlation: crossAnalysis.diaryFocus,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildTimeCategoryShareTrendCard(
               trend: crossAnalysis.timeCategoryTrend,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildTimeOutputEfficiencyCard(
               trend: crossAnalysis.timeOutputEfficiency,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildProjectEfficiencyCard(
               breakdown: projectEfficiency,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             ActivityHeatmapCard(heatmapData: activityHeatmap),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _WeeklyTimeOverview(
               weekTotalSeconds: weekTotalSeconds,
               sourceSeconds: weekSourceSeconds,
@@ -772,7 +831,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _chartCard(
               copy.timeDistribution,
               SizedBox(
@@ -783,8 +842,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   copy: copy,
                 ),
               ),
+              subtitle: copy.pick('按时间记录分类分布', 'Breakdown by tracked category'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _chartCard(
               copy.timeline,
               _buildAuditTimeline(
@@ -799,8 +859,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   );
                 },
               ),
+              subtitle: copy.pick('近期时间足迹明细', 'Recent tracked entries'),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _chartCard(
               _range == _Range.year
                   ? copy.monthlyFocusMinutes
@@ -816,17 +877,18 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   copy: copy,
                 ),
               ),
+              subtitle: _range == _Range.year ? copy.byMonth : copy.byDay,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildFocusTagRankingCard(stats: focusTagStats, cs: cs, copy: copy),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _buildFocusTagTrendCard(
               series: focusTagTrend,
               range: _range,
               cs: cs,
               copy: copy,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             _QuadrantDistributionCard(stats: quadrantStats, cs: cs, copy: copy),
           ],
         ),
@@ -1128,19 +1190,257 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   DateTime? _parseDateKey(String key) =>
       HeatmapCalendarWindow.tryParseDateKey(key);
 
-  Widget _chartCard(String title, Widget child) {
-    return AppSurfaceCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
+  static int? _kpiDeltaPercent(int current, int previous) {
+    if (previous <= 0) return null;
+    return (((current - previous) / previous) * 100).round();
+  }
+
+  static String _formatKpiDelta(int deltaPercent) {
+    if (deltaPercent > 0) return '↗ +$deltaPercent%';
+    if (deltaPercent < 0) return '↘ $deltaPercent%';
+    return '→ 0%';
+  }
+
+  Widget _buildRangeSelector(BuildContext context, StatisticsUiCopy copy) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final containerSurface = _opaqueCardSurface(context);
+    final selectedBackground = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.20 : 0.12),
+      containerSurface,
+    );
+    final unselectedBackground = containerSurface;
+    final selectedForeground = _resolveStatsForeground(
+      selectedBackground,
+      cs.primary,
+      cs.onSurface,
+      minContrast: 5.5,
+    );
+    final unselectedForeground = _resolveStatsForeground(
+      unselectedBackground,
+      cs.onSurfaceVariant,
+      cs.onSurface,
+      minContrast: 5.0,
+    );
+    final segmentForeground = WidgetStateProperty.resolveWith<Color?>((states) {
+      if (states.contains(WidgetState.disabled)) {
+        return unselectedForeground.withValues(alpha: 0.45);
+      }
+      return states.contains(WidgetState.selected)
+          ? selectedForeground
+          : unselectedForeground;
+    });
+    final viewportWidth = MediaQuery.widthOf(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final isCompactRangeBar = viewportWidth <= 360;
+    final horizontalPadding = isCompactRangeBar ? 4.5 : 6.0;
+    final segmentFontSize =
+        (viewportWidth < 380 && textScaler.scale(13.5) >= 24.0) ? 12.5 : 13.5;
+    final labelStyle = (theme.textTheme.labelLarge ?? const TextStyle())
+        .copyWith(fontSize: segmentFontSize, fontWeight: FontWeight.normal);
+    return SegmentedButton<_Range>(
+      showSelectedIcon: false,
+      style: ButtonStyle(
+        textStyle: WidgetStatePropertyAll(labelStyle),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
+        padding: WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 4),
+        ),
+        visualDensity: VisualDensity.compact,
+        elevation: const WidgetStatePropertyAll<double?>(0.0),
+        surfaceTintColor: const WidgetStatePropertyAll<Color?>(
+          Colors.transparent,
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(
+              surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
+            ),
           ),
-          const SizedBox(height: 10),
-          child,
-        ],
+        ),
+        side: WidgetStatePropertyAll(
+          BorderSide(
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.44),
+            width: 0.5,
+          ),
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? selectedBackground
+              : unselectedBackground,
+        ),
+        foregroundColor: segmentForeground,
+        iconColor: segmentForeground,
+      ),
+      segments: [
+        ButtonSegment(
+          value: _Range.week,
+          label: Text(
+            copy.rangeWeek,
+            textAlign: TextAlign.center,
+            softWrap: true,
+          ),
+        ),
+        ButtonSegment(
+          value: _Range.month,
+          label: Text(
+            copy.rangeMonth,
+            textAlign: TextAlign.center,
+            softWrap: true,
+          ),
+        ),
+        ButtonSegment(
+          value: _Range.year,
+          label: Text(
+            copy.rangeYear,
+            textAlign: TextAlign.center,
+            softWrap: true,
+          ),
+        ),
+      ],
+      selected: {_range},
+      onSelectionChanged: (s) => setState(() {
+        _range = s.first;
+        _aiReportRequestSeq++;
+        _aiReportBusy = false;
+        _aiReportReview = null;
+        _aiReportError = null;
+      }),
+    );
+  }
+
+  Widget _buildEmptyPeriodBanner(
+    BuildContext context, {
+    required ColorScheme cs,
+    required StatisticsUiCopy copy,
+    required VoidCallback onLogTime,
+  }) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _opaqueCardSurface(context);
+    final tileTint = cs.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.36 : 0.55,
+    );
+    final iconFg = appReadableForeground(
+      Color.alphaBlend(tileTint, cardBg),
+      cs.primary,
+    );
+    return AppSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      elevation: 0,
+      boxShadow: const [],
+      border: _flatCardBorder(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 360;
+          final header = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox.square(
+                dimension: 34,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tileTint,
+                    borderRadius: BorderRadius.circular(
+                      DesignTokens.radiusControl,
+                    ),
+                  ),
+                  child: Icon(Icons.insights_outlined, color: iconFg, size: 18),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      copy.pick(
+                        '当前周期暂无活动记录',
+                        'No activity recorded in this period',
+                      ),
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      copy.pick(
+                        '完成待办、专注计时或记录时间足迹后，这里会自动呈现趋势与对比。',
+                        'Complete tasks, focus sessions, or log time to unlock trends and comparisons.',
+                      ),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: appSecondaryDescriptionColor(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+          final action = OutlinedButton.icon(
+            onPressed: onLogTime,
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              minimumSize: const Size(0, 38),
+              side: BorderSide(
+                color: cs.outlineVariant.withValues(alpha: 0.45),
+                width: 0.5,
+              ),
+            ),
+            icon: const Icon(Icons.schedule_outlined, size: 16),
+            label: Text(copy.pick('记录时间足迹', 'Log time entry')),
+          );
+          if (isNarrow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                const SizedBox(height: 10),
+                action,
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: header),
+              const SizedBox(width: 12),
+              action,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chartCard(
+    String title,
+    Widget child, {
+    String? subtitle,
+    Widget? trailing,
+  }) {
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: title,
+              subtitle: subtitle,
+              trailing: trailing,
+            ),
+            const SizedBox(height: 12),
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -1233,33 +1533,42 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     StatisticsUiCopy? copy,
   }) {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            effectiveCopy.focusTagRanking,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
-          ),
-          const SizedBox(height: 8),
-          if (stats.isEmpty)
-            EmptyHint(
-              icon: Icons.timer_outlined,
-              message: effectiveCopy.noFocusTagData,
-            )
-          else
-            for (final (index, stat) in stats.indexed)
-              Padding(
-                padding: EdgeInsets.only(top: index == 0 ? 0 : 10),
-                child: Row(
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.focusTagRanking,
+              subtitle: effectiveCopy.pick('按累计专注时长排序', 'Ranked by focus minutes'),
+            ),
+            const SizedBox(height: 12),
+            if (stats.isEmpty)
+              EmptyHint(
+                icon: Icons.timer_outlined,
+                message: effectiveCopy.noFocusTagData,
+              )
+            else
+              for (final (index, stat) in stats.indexed) ...[
+                if (index > 0) _statsHairlineDivider(context, vertical: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     SizedBox(
                       width: 28,
                       child: Text(
                         '#${index + 1}',
                         style: TextStyle(
-                          color: cs.primary,
+                          color: _resolveStatsForeground(
+                            _opaqueCardSurface(context),
+                            cs.primary,
+                            cs.onSurface,
+                            minContrast: 5.0,
+                          ),
                           fontWeight: FontWeight.normal,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -1269,15 +1578,13 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 2,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  stat.tag,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
+                              Text(stat.tag),
                               Text(
                                 effectiveCopy.minutesCount(stat.totalMinutes),
                                 style: const TextStyle(
@@ -1296,8 +1603,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                               stat.averageMinutes,
                             ),
                             style: TextStyle(
-                              fontSize: 13,
-                              color: cs.onSurfaceVariant,
+                              fontSize: 12.5,
+                              color: appSecondaryDescriptionColor(context),
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],
@@ -1308,8 +1615,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     ),
                   ],
                 ),
-              ),
-        ],
+              ],
+          ],
+        ),
       ),
     );
   }
@@ -1319,8 +1627,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       borderRadius: BorderRadius.circular(999),
       child: LinearProgressIndicator(
         value: share.clamp(0, 1),
-        minHeight: 6,
-        backgroundColor: cs.surfaceContainerHighest,
+        minHeight: 5,
+        backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.52),
         valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
       ),
     );
@@ -1336,56 +1644,54 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final activeSeries = series
         .where((item) => item.points.any((point) => point.minutes > 0))
         .toList();
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  effectiveCopy.focusTagTrend,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              Text(
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.focusTagTrend,
+              trailing: Text(
                 range == _Range.year
                     ? effectiveCopy.byMonth
                     : effectiveCopy.byDay,
-                style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: 13,
+                  color: appSecondaryDescriptionColor(context),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (activeSeries.isEmpty)
+              EmptyHint(
+                icon: Icons.trending_up,
+                message: effectiveCopy.noFocusTagTrend,
+              )
+            else ...[
+              SizedBox(
+                height: 190,
+                child: _buildFocusTagTrendChart(
+                  activeSeries,
+                  cs,
+                  copy: effectiveCopy,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  for (final (index, item) in activeSeries.indexed)
+                    _legend(_focusTagTrendColor(index, cs), item.tag),
+                ],
               ),
             ],
-          ),
-          const SizedBox(height: 8),
-          if (activeSeries.isEmpty)
-            EmptyHint(
-              icon: Icons.trending_up,
-              message: effectiveCopy.noFocusTagTrend,
-            )
-          else ...[
-            SizedBox(
-              height: 190,
-              child: _buildFocusTagTrendChart(
-                activeSeries,
-                cs,
-                copy: effectiveCopy,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 6,
-              children: [
-                for (final (index, item) in activeSeries.indexed)
-                  _legend(_focusTagTrendColor(index, cs), item.tag),
-              ],
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1523,41 +1829,32 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         ? effectiveCopy.insufficientSamples
         : r.toStringAsFixed(2);
 
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  effectiveCopy.focusTodoCorrelation,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              _CrossMetricBadge(label: 'r', value: rText, cs: cs),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            effectiveCopy.focusTodoAxisLabel,
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 190,
-            child: activePoints.isEmpty
-                ? EmptyHint(
-                    icon: Icons.donut_small,
-                    message: effectiveCopy.noCrossAnalysisData,
-                  )
-                : _buildFocusTodoScatter(correlation, cs, copy: effectiveCopy),
-          ),
-        ],
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.focusTodoCorrelation,
+              subtitle: effectiveCopy.focusTodoAxisLabel,
+              trailing: _CrossMetricBadge(label: 'r', value: rText, cs: cs),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 190,
+              child: activePoints.isEmpty
+                  ? EmptyHint(
+                      icon: Icons.donut_small,
+                      message: effectiveCopy.noCrossAnalysisData,
+                    )
+                  : _buildFocusTodoScatter(correlation, cs, copy: effectiveCopy),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1689,41 +1986,32 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         ? effectiveCopy.insufficientSamples
         : r.toStringAsFixed(2);
 
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  effectiveCopy.habitTodoCorrelation,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              _CrossMetricBadge(label: 'r', value: rText, cs: cs),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            effectiveCopy.habitTodoAxisLabel,
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 190,
-            child: activePoints.isEmpty
-                ? EmptyHint(
-                    icon: Icons.repeat,
-                    message: effectiveCopy.noHabitCrossData,
-                  )
-                : _buildHabitTodoScatter(correlation, cs, copy: effectiveCopy),
-          ),
-        ],
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.habitTodoCorrelation,
+              subtitle: effectiveCopy.habitTodoAxisLabel,
+              trailing: _CrossMetricBadge(label: 'r', value: rText, cs: cs),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 190,
+              child: activePoints.isEmpty
+                  ? EmptyHint(
+                      icon: Icons.repeat,
+                      message: effectiveCopy.noHabitCrossData,
+                    )
+                  : _buildHabitTodoScatter(correlation, cs, copy: effectiveCopy),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1855,41 +2143,32 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         ? effectiveCopy.insufficientSamples
         : r.toStringAsFixed(2);
 
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  effectiveCopy.diaryFocusCorrelation,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              _CrossMetricBadge(label: 'r', value: rText, cs: cs),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            effectiveCopy.diaryFocusAxisLabel,
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 190,
-            child: activePoints.isEmpty
-                ? EmptyHint(
-                    icon: Icons.menu_book,
-                    message: effectiveCopy.noDiaryFocusCrossData,
-                  )
-                : _buildDiaryFocusScatter(correlation, cs, copy: effectiveCopy),
-          ),
-        ],
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.diaryFocusCorrelation,
+              subtitle: effectiveCopy.diaryFocusAxisLabel,
+              trailing: _CrossMetricBadge(label: 'r', value: rText, cs: cs),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 190,
+              child: activePoints.isEmpty
+                  ? EmptyHint(
+                      icon: Icons.menu_book,
+                      message: effectiveCopy.noDiaryFocusCrossData,
+                    )
+                  : _buildDiaryFocusScatter(correlation, cs, copy: effectiveCopy),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2015,45 +2294,45 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     StatisticsUiCopy? copy,
   }) {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            effectiveCopy.timeCategoryShareTrend,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            effectiveCopy.timeCategoryShareTrendSubtitle,
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 200,
-            child: trend.hasData
-                ? _buildTimeCategoryShareChart(trend, cs, copy: effectiveCopy)
-                : EmptyHint(
-                    icon: Icons.pie_chart_outline,
-                    message: effectiveCopy.noTimeCategoryTrend,
-                  ),
-          ),
-          if (trend.hasData) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 6,
-              children: [
-                for (final key in trend.categoryKeys)
-                  _legend(
-                    _crossCategoryColor(key, cs),
-                    _crossCategoryLabel(key, effectiveCopy),
-                  ),
-              ],
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.timeCategoryShareTrend,
+              subtitle: effectiveCopy.timeCategoryShareTrendSubtitle,
             ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 200,
+              child: trend.hasData
+                  ? _buildTimeCategoryShareChart(trend, cs, copy: effectiveCopy)
+                  : EmptyHint(
+                      icon: Icons.pie_chart_outline,
+                      message: effectiveCopy.noTimeCategoryTrend,
+                    ),
+            ),
+            if (trend.hasData) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  for (final key in trend.categoryKeys)
+                    _legend(
+                      _crossCategoryColor(key, cs),
+                      _crossCategoryLabel(key, effectiveCopy),
+                    ),
+                ],
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -2176,46 +2455,42 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final hasData = points.any((point) => point.hasActivity);
     final average = _averageCompletedTodosPerHour(points);
 
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  effectiveCopy.timeOutputEfficiencyTitle,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              _CrossMetricBadge(
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.timeOutputEfficiencyTitle,
+              subtitle: effectiveCopy.timeOutputEfficiencySubtitle,
+              trailing: _CrossMetricBadge(
                 label: effectiveCopy.completedPerHour,
                 value: average <= 0
                     ? effectiveCopy.itemsCount(0)
                     : effectiveCopy.itemsCountDouble(average),
                 cs: cs,
               ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 180,
-            child: hasData
-                ? _buildTimeOutputEfficiencyChart(
-                    trend,
-                    cs,
-                    copy: effectiveCopy,
-                  )
-                : EmptyHint(
-                    icon: Icons.swap_vert,
-                    message: effectiveCopy.noTimeOutputData,
-                  ),
-          ),
-        ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 180,
+              child: hasData
+                  ? _buildTimeOutputEfficiencyChart(
+                      trend,
+                      cs,
+                      copy: effectiveCopy,
+                    )
+                  : EmptyHint(
+                      icon: Icons.swap_vert,
+                      message: effectiveCopy.noTimeOutputData,
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2404,61 +2679,54 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     final items = breakdown.rankedItems.take(6).toList(growable: false);
     final top = breakdown.topItem;
 
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  effectiveCopy.projectEfficiencyTitle,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                  ),
-                ),
-              ),
-              _CrossMetricBadge(
+    return Builder(
+      builder: (context) => AppSurfaceCard(
+        padding: const EdgeInsets.all(16),
+        elevation: 0,
+        boxShadow: const [],
+        border: _flatCardBorder(context),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _StatsCardHeader(
+              title: effectiveCopy.projectEfficiencyTitle,
+              subtitle: effectiveCopy.projectEfficiencySubtitle,
+              trailing: _CrossMetricBadge(
                 label: effectiveCopy.highest,
                 value: top == null
                     ? effectiveCopy.noData
                     : effectiveCopy.itemsPerHour(top.outputPerHour),
                 cs: cs,
               ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            effectiveCopy.projectEfficiencySubtitle,
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
-          if (items.isEmpty)
-            EmptyHint(
-              icon: Icons.speed,
-              message: effectiveCopy.noProjectEfficiencyData,
-            )
-          else ...[
-            SizedBox(
-              height: 190,
-              child: _buildProjectEfficiencyChart(
-                items,
-                cs,
-                copy: effectiveCopy,
-              ),
             ),
-            const SizedBox(height: 10),
-            for (final item in items.take(4))
-              _ProjectEfficiencyRow(
-                item: item,
-                maxOutputPerHour: breakdown.maxOutputPerHour,
-                cs: cs,
-                copy: effectiveCopy,
+            const SizedBox(height: 12),
+            if (items.isEmpty)
+              EmptyHint(
+                icon: Icons.speed,
+                message: effectiveCopy.noProjectEfficiencyData,
+              )
+            else ...[
+              SizedBox(
+                height: 190,
+                child: _buildProjectEfficiencyChart(
+                  items,
+                  cs,
+                  copy: effectiveCopy,
+                ),
               ),
+              const SizedBox(height: 12),
+              for (final (index, item) in items.take(4).indexed) ...[
+                if (index > 0) _statsHairlineDivider(context, vertical: 8),
+                _ProjectEfficiencyRow(
+                  item: item,
+                  maxOutputPerHour: breakdown.maxOutputPerHour,
+                  cs: cs,
+                  copy: effectiveCopy,
+                ),
+              ],
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -2813,15 +3081,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   }
 
   Widget _legend(Color c, String label) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 3),
+    padding: const EdgeInsets.symmetric(vertical: 2),
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 140),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 10,
-            height: 10,
+            width: 8,
+            height: 8,
             decoration: BoxDecoration(color: c, shape: BoxShape.circle),
           ),
           const SizedBox(width: 6),
@@ -2830,7 +3098,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13),
+              style: const TextStyle(fontSize: 12.5),
             ),
           ),
         ],
@@ -2852,58 +3120,107 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       );
     }
     final sorted = [...entries]..sort((a, b) => b.startAt.compareTo(a.startAt));
-    return Column(
-      children: [
-        for (final entry in sorted.take(6))
-          ListTile(
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(
-              radius: 16,
-              backgroundColor: _auditColor(
-                entry.category,
-                cs,
-              ).withValues(alpha: 0.12),
-              child: Icon(
-                _auditIcon(entry.category),
-                color: _auditColor(entry.category, cs),
-                size: 16,
-              ),
-            ),
-            title: Text(
-              entry.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            subtitle: Text(
-              '${entry.category.label} · ${_formatDateTime(entry.startAt)} · '
-              '${_formatDuration(entry.durationSeconds, effectiveCopy)}',
-            ),
-          ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            onPressed:
-                onViewAll ??
-                () {
-                  if (!mounted) return;
-                  final route = ModalRoute.of(context);
-                  if (route != null && !route.isCurrent) return;
-                  if (!AccountLocalDataCleaner.isCurrentAccountDataGeneration(
-                    AccountLocalDataCleaner.accountDataGeneration,
-                  )) {
-                    return;
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const TimeAuditScreen()),
+    return Builder(
+      builder: (context) {
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final cardBg = _opaqueCardSurface(context);
+        final visible = sorted.take(6).toList();
+        return Column(
+          children: [
+            for (final (index, entry) in visible.indexed) ...[
+              if (index > 0) _statsHairlineDivider(context, vertical: 8),
+              Builder(
+                builder: (context) {
+                  final color = _auditColor(entry.category, cs);
+                  final tileTint = color.withValues(alpha: isDark ? 0.16 : 0.10);
+                  final iconFg = appReadableForeground(
+                    Color.alphaBlend(tileTint, cardBg),
+                    color,
+                  );
+                  return Row(
+                    children: [
+                      SizedBox.square(
+                        dimension: 32,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: tileTint,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: Icon(
+                            _auditIcon(entry.category),
+                            color: iconFg,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              entry.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.normal,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${entry.category.label} · ${_formatDateTime(entry.startAt)}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: appSecondaryDescriptionColor(context),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _formatDuration(entry.durationSeconds, effectiveCopy),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: cs.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
                   );
                 },
-            icon: const Icon(Icons.open_in_new, size: 16),
-            label: Text(effectiveCopy.viewAll),
-          ),
-        ),
-      ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed:
+                    onViewAll ??
+                    () {
+                      if (!mounted) return;
+                      final route = ModalRoute.of(context);
+                      if (route != null && !route.isCurrent) return;
+                      if (!AccountLocalDataCleaner.isCurrentAccountDataGeneration(
+                        AccountLocalDataCleaner.accountDataGeneration,
+                      )) {
+                        return;
+                      }
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const TimeAuditScreen(),
+                        ),
+                      );
+                    },
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(effectiveCopy.viewAll),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -4920,37 +5237,25 @@ class _QuadrantDistributionCard extends StatelessWidget {
     );
 
     return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      borderRadius: BorderRadius.circular(16),
+      padding: const EdgeInsets.all(16),
+      elevation: 0,
+      boxShadow: const [],
+      border: _flatCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  effectiveCopy.quadrantTitle,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 15,
-                  ),
-                ),
+          _StatsCardHeader(
+            title: effectiveCopy.quadrantTitle,
+            subtitle: effectiveCopy.quadrantDescription,
+            trailing: Text(
+              effectiveCopy.quadrantSubtitle,
+              style: TextStyle(
+                color: appSecondaryDescriptionColor(context),
+                fontSize: 13,
               ),
-              Text(
-                effectiveCopy.quadrantSubtitle,
-                style: TextStyle(
-                  color: cs.onSurface.withValues(alpha: 0.56),
-                  fontSize: 13,
-                ),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            effectiveCopy.quadrantDescription,
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -4979,20 +5284,22 @@ class _QuadrantDistributionCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           if (total == 0)
-            Text(
-              effectiveCopy.quadrantEmpty,
-              style: TextStyle(color: cs.onSurface.withValues(alpha: 0.58)),
+            EmptyHint(
+              icon: Icons.grid_view_outlined,
+              message: effectiveCopy.quadrantEmpty,
             )
           else
             Column(
               children: [
-                for (final stat in stats)
+                for (final (index, stat) in stats.indexed) ...[
+                  if (index > 0) _statsHairlineDivider(context, vertical: 10),
                   _QuadrantDistributionRow(
                     stat: stat,
                     total: total,
                     cs: cs,
                     copy: effectiveCopy,
                   ),
+                ],
               ],
             ),
         ],
@@ -5014,12 +5321,22 @@ class _QuadrantMetric extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = _opaqueCardSurface(context);
+    final tileBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.34),
+      cardBg,
+    );
     return Container(
       constraints: const BoxConstraints(minWidth: 92),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+        color: tileBg,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.32),
+          width: 0.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5028,14 +5345,18 @@ class _QuadrantMetric extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: cs.onSurface.withValues(alpha: 0.58),
-              fontSize: 13,
+              color: appSecondaryDescriptionColor(context),
+              fontSize: 12.5,
             ),
           ),
           const SizedBox(height: 2),
           Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 16),
+            style: const TextStyle(
+              fontWeight: FontWeight.normal,
+              fontSize: 16,
+              fontFeatures: [FontFeature.tabularFigures()],
+            ),
           ),
         ],
       ),
@@ -5059,103 +5380,110 @@ class _QuadrantDistributionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final ratio = stat.shareOf(total).clamp(0.0, 1.0);
     final percent = (ratio * 100).round();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
+    final cardBg = _opaqueCardSurface(context);
+    final squircleTint = stat.color.withValues(alpha: isDark ? 0.16 : 0.10);
+    final iconFg = appReadableForeground(
+      Color.alphaBlend(squircleTint, cardBg),
+      stat.color,
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox.square(
+          dimension: 34,
+          child: DecoratedBox(
             decoration: BoxDecoration(
-              color: stat.color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+              color: squircleTint,
+              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
             ),
-            child: Icon(stat.icon, color: stat.color, size: 18),
+            child: Icon(stat.icon, color: iconFg, size: 18),
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${stat.label} · ${stat.action}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.normal,
-                          fontSize: 15,
-                        ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${stat.label} · ${stat.action}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.normal,
+                        fontSize: 14.5,
                       ),
                     ),
-                    Text(
-                      '$percent%',
-                      style: TextStyle(
-                        color: cs.onSurface.withValues(alpha: 0.62),
-                        fontSize: 13,
-                      ),
+                  ),
+                  Text(
+                    '$percent%',
+                    style: TextStyle(
+                      color: appSecondaryDescriptionColor(context),
+                      fontSize: 13,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Stack(
-                  children: [
-                    Container(
-                      height: 7,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Stack(
+                children: [
+                  Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: stat.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                  FractionallySizedBox(
+                    widthFactor: ratio,
+                    child: Container(
+                      height: 6,
                       decoration: BoxDecoration(
-                        color: stat.color.withValues(alpha: 0.12),
+                        color: stat.color,
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
-                    FractionallySizedBox(
-                      widthFactor: ratio,
-                      child: Container(
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: stat.color,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  effectiveCopy.quadrantRowSummary(
-                    guidance: stat.guidance,
-                    active: stat.activeCount,
-                    overdue: stat.overdueCount,
-                    dueToday: stat.dueTodayCount,
-                    completed: stat.completedCount,
                   ),
-                  style: TextStyle(
-                    color: cs.onSurface.withValues(alpha: 0.62),
-                    fontSize: 13,
-                    height: 1.25,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          SizedBox(
-            width: 34,
-            child: Text(
-              '${stat.totalCount}',
-              textAlign: TextAlign.end,
-              style: const TextStyle(
-                fontWeight: FontWeight.normal,
-                fontSize: 16,
+                ],
               ),
+              const SizedBox(height: 6),
+              Text(
+                effectiveCopy.quadrantRowSummary(
+                  guidance: stat.guidance,
+                  active: stat.activeCount,
+                  overdue: stat.overdueCount,
+                  dueToday: stat.dueTodayCount,
+                  completed: stat.completedCount,
+                ),
+                style: TextStyle(
+                  color: appSecondaryDescriptionColor(context),
+                  fontSize: 12.5,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 34,
+          child: Text(
+            '${stat.totalCount}',
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontWeight: FontWeight.normal,
+              fontSize: 16,
+              fontFeatures: [FontFeature.tabularFigures()],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -5165,6 +5493,7 @@ class _Kpi extends StatelessWidget {
   final Color color;
   final String title;
   final String value;
+  final int? deltaPercent;
   final bool reflow;
 
   const _Kpi({
@@ -5172,6 +5501,7 @@ class _Kpi extends StatelessWidget {
     required this.color,
     required this.title,
     required this.value,
+    this.deltaPercent,
     this.reflow = false,
   });
 
@@ -5199,10 +5529,12 @@ class _Kpi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final style = appSurfaceStyleOf(context);
     final titleColor = appSecondaryDescriptionColor(context);
-    final bodyMedium =
-        Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
+    final bodyMedium = theme.textTheme.bodyMedium ?? const TextStyle();
     final effectiveTitleStyle = bodyMedium.copyWith(
       fontSize: 13,
       color: titleColor,
@@ -5213,17 +5545,54 @@ class _Kpi extends StatelessWidget {
       fontWeight: FontWeight.normal,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final iconBox = Container(
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(icon, color: color, size: 18),
+    final cardBg = _opaqueCardSurface(context);
+    final isNeutral = color.toARGB32() == cs.onSurfaceVariant.toARGB32();
+    final tileTint = isNeutral
+        ? cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.55)
+        : color.withValues(alpha: isDark ? 0.16 : 0.10);
+    final iconFg = appReadableForeground(
+      Color.alphaBlend(tileTint, cardBg),
+      color,
     );
+    final iconBox = SizedBox.square(
+      dimension: 34,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tileTint,
+          borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+        ),
+        child: Icon(icon, color: iconFg, size: 18),
+      ),
+    );
+    Widget? deltaBadge;
+    if (deltaPercent != null) {
+      final delta = deltaPercent!;
+      final palette = _deltaBadgePalette(context, delta, cardBg: cardBg);
+      final label = _StatisticsScreenState._formatKpiDelta(delta);
+      deltaBadge = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: palette.background,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: palette.border, width: 0.45),
+        ),
+        child: Text(
+          label,
+          style: bodyMedium.copyWith(
+            fontSize: 11.5,
+            fontWeight: FontWeight.normal,
+            color: palette.foreground,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      );
+    }
 
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      elevation: 0,
+      boxShadow: const [],
+      border: _flatCardBorder(context),
       borderRadius: BorderRadius.circular(
         style?.smallTileRadius ?? DesignTokens.radiusCard,
       ),
@@ -5232,7 +5601,15 @@ class _Kpi extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                iconBox,
+                Row(
+                  children: [
+                    iconBox,
+                    if (deltaBadge != null) ...[
+                      const Spacer(),
+                      deltaBadge,
+                    ],
+                  ],
+                ),
                 const SizedBox(height: 6),
                 Text(title, style: effectiveTitleStyle),
                 const SizedBox(height: 2),
@@ -5250,7 +5627,18 @@ class _Kpi extends StatelessWidget {
                     children: [
                       Text(title, style: effectiveTitleStyle),
                       const SizedBox(height: 2),
-                      Text(value, style: effectiveValueStyle),
+                      if (deltaBadge == null)
+                        Text(value, style: effectiveValueStyle)
+                      else
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(value, style: effectiveValueStyle),
+                            deltaBadge,
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -5290,26 +5678,43 @@ class _PeriodReportDigestCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = _opaqueCardSurface(context);
+    final tileTint = cs.primary.withValues(alpha: isDark ? 0.16 : 0.10);
+    final iconFg = appReadableForeground(
+      Color.alphaBlend(tileTint, cardBg),
+      cs.primary,
+    );
     final presentation = PeriodReportPresentation(
       digest,
       isEnglish: effectiveCopy.isEn,
     );
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      elevation: 0,
+      boxShadow: const [],
+      border: _flatCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
+              SizedBox.square(
+                dimension: 38,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tileTint,
+                    borderRadius: BorderRadius.circular(
+                      DesignTokens.radiusControl,
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.summarize_outlined,
+                    color: iconFg,
+                    size: 20,
+                  ),
                 ),
-                child: Icon(Icons.summarize_outlined, color: cs.primary),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -5326,29 +5731,42 @@ class _PeriodReportDigestCard extends StatelessWidget {
                     Text(
                       presentation.subtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: cs.onSurfaceVariant,
+                        color: appSecondaryDescriptionColor(context),
                       ),
                     ),
                   ],
                 ),
               ),
+              const SizedBox(width: 8),
               _ScoreBadge(score: digest.report.productivityScore, cs: cs),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           for (final line in presentation.highlights.take(4))
             Padding(
-              padding: const EdgeInsets.only(bottom: 6),
+              padding: const EdgeInsets.only(bottom: 4),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.check_circle_outline, size: 16, color: cs.primary),
-                  const SizedBox(width: 6),
-                  Expanded(child: Text(line)),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.check_circle_outline,
+                      size: 15,
+                      color: iconFg,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      line,
+                      style: const TextStyle(fontSize: 13.5, height: 1.4),
+                    ),
+                  ),
                 ],
               ),
             ),
-          const SizedBox(height: 8),
+          _statsHairlineDivider(context, vertical: 5),
           Wrap(
             spacing: 8,
             runSpacing: 4,
@@ -5386,9 +5804,9 @@ class _PeriodReportDigestCard extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               effectiveCopy.aiDisabledMessage,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: appSecondaryDescriptionColor(context),
+              ),
             ),
           ],
           if (aiError != null) ...[
@@ -5406,20 +5824,23 @@ class _PeriodReportDigestCard extends StatelessWidget {
               builder: (context) {
                 final reviewTintBg = Color.alphaBlend(
                   cs.primary.withValues(alpha: 0.08),
-                  cs.surface,
+                  cardBg,
                 );
-                final headingColor = appReadableForeground(
+                final headingColor = _resolveStatsForeground(
                   reviewTintBg,
                   cs.primary,
+                  cs.onSurface,
+                  minContrast: 5.0,
                 );
                 return Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.08),
+                    color: reviewTintBg,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: cs.primary.withValues(alpha: 0.18),
+                      width: 0.5,
                     ),
                   ),
                   child: Column(
@@ -5639,17 +6060,20 @@ class _AiReportReviewBody extends StatelessWidget {
           children.add(const SizedBox(height: 4));
         }
         children.add(
-          Container(
-            padding: const EdgeInsets.only(left: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                left: BorderSide(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 2.5,
+                height: 18,
+                margin: const EdgeInsets.only(top: 2, right: 8),
+                decoration: BoxDecoration(
                   color: headingColor.withValues(alpha: 0.45),
-                  width: 2,
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
-            ),
-            child: _buildInlineText(quoteRaw, baseStyle),
+              Expanded(child: _buildInlineText(quoteRaw, baseStyle)),
+            ],
           ),
         );
         previousWasSpacer = false;
@@ -5678,20 +6102,36 @@ class _ScoreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = _opaqueCardSurface(context);
+    final badgeBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+      cardBg,
+    );
+    final scoreFg = _resolveStatsForeground(
+      badgeBg,
+      cs.primary,
+      cs.onSurface,
+      minContrast: 5.5,
+    );
     return Container(
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: cs.primary.withValues(alpha: 0.32)),
-        color: cs.primary.withValues(alpha: 0.08),
+        border: Border.all(
+          color: cs.primary.withValues(alpha: 0.28),
+          width: 0.5,
+        ),
+        color: badgeBg,
       ),
       child: Text(
         '$score',
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
-          color: cs.primary,
+          color: scoreFg,
           fontWeight: FontWeight.normal,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
@@ -5711,19 +6151,35 @@ class _CrossMetricBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = _opaqueCardSurface(context);
+    final badgeBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
+      cardBg,
+    );
+    final badgeFg = _resolveStatsForeground(
+      badgeBg,
+      cs.primary,
+      cs.onSurface,
+      minContrast: 5.2,
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: cs.primary.withValues(alpha: 0.1),
+        color: badgeBg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: cs.primary.withValues(alpha: 0.18)),
+        border: Border.all(
+          color: cs.primary.withValues(alpha: 0.20),
+          width: 0.5,
+        ),
       ),
       child: Text(
         '$label $value',
         style: TextStyle(
-          fontSize: 13,
+          fontSize: 12.5,
           fontWeight: FontWeight.normal,
-          color: cs.primary,
+          color: badgeFg,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
     );
@@ -5749,61 +6205,66 @@ class _ProjectEfficiencyRow extends StatelessWidget {
     final ratio = maxOutputPerHour <= 0
         ? 0.0
         : (item.outputPerHour / maxOutputPerHour).clamp(0.0, 1.0).toDouble();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 9),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  item.projectLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
+    final rateColor = _resolveStatsForeground(
+      _opaqueCardSurface(context),
+      cs.primary,
+      cs.onSurface,
+      minContrast: 5.0,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 2,
+          children: [
+            Text(
+              item.projectLabel,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.normal,
               ),
-              const SizedBox(width: 8),
-              Text(
-                effectiveCopy.itemsPerHour(item.outputPerHour),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: cs.primary,
-                  fontWeight: FontWeight.normal,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 3),
-          Text(
-            effectiveCopy.projectEfficiencyItemSummary(
-              outputCount: item.outputCount,
-              completedTodos: item.completedTodos,
-              completedGoalSteps: item.completedGoalSteps,
-              timeMinutes: item.timeMinutes,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 5,
-              backgroundColor: cs.surfaceContainerHighest.withValues(
-                alpha: 0.64,
+            Text(
+              effectiveCopy.itemsPerHour(item.outputPerHour),
+              style: TextStyle(
+                fontSize: 13,
+                color: rateColor,
+                fontWeight: FontWeight.normal,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-              valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
             ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          effectiveCopy.projectEfficiencyItemSummary(
+            outputCount: item.outputCount,
+            completedTodos: item.completedTodos,
+            completedGoalSteps: item.completedGoalSteps,
+            timeMinutes: item.timeMinutes,
           ),
-        ],
-      ),
+          style: TextStyle(
+            fontSize: 12,
+            color: appSecondaryDescriptionColor(context),
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 5,
+            backgroundColor: cs.surfaceContainerHighest.withValues(
+              alpha: 0.56,
+            ),
+            valueColor: AlwaysStoppedAnimation<Color>(cs.primary),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -5881,7 +6342,10 @@ class _ProductivityTrendCard extends StatelessWidget {
     final secondaryTextColor = appSecondaryDescriptionColor(context);
 
     return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.all(16),
+      elevation: 0,
+      boxShadow: const [],
+      border: _flatCardBorder(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 420;
@@ -6102,7 +6566,7 @@ class _ProductivityTrendCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                _statsHairlineDivider(context, vertical: 10),
                 Text(
                   effectiveCopy.cycleBreakdown,
                   style:
@@ -6366,10 +6830,18 @@ class _ProductivityTrendDetailScreenState
         toolbarHeight: math.max(56.0, textScaler.scale(22.0) + 16.0),
       ),
       body: ListView(
-        padding: const EdgeInsets.all(12),
+        padding: EdgeInsets.fromLTRB(
+          12,
+          12,
+          12,
+          40 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           AppSurfaceCard(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            padding: const EdgeInsets.all(16),
+            elevation: 0,
+            boxShadow: const [],
+            border: _flatCardBorder(context),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 420;
@@ -6612,28 +7084,43 @@ class _TrendDetailTile extends StatelessWidget {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
     final cs = Theme.of(context).colorScheme;
     final secondaryTextColor = appSecondaryDescriptionColor(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = _opaqueCardSurface(context);
+    final tileBg = isLatest
+        ? Color.alphaBlend(
+            cs.primary.withValues(alpha: isDark ? 0.14 : 0.06),
+            cardBg,
+          )
+        : Color.alphaBlend(
+            cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.24 : 0.28),
+            cardBg,
+          );
     final delta = previous == null ? null : point.score - previous!.score;
+    final tileDeltaPalette = delta == null
+        ? null
+        : _deltaBadgePalette(context, delta, cardBg: tileBg);
     final deltaColor = delta == null
         ? secondaryTextColor
-        : _trendDeltaColor(context, delta);
+        : tileDeltaPalette!.foreground;
     final deltaText = delta == null
         ? effectiveCopy.baseline
         : delta == 0
         ? effectiveCopy.flat
         : '${delta > 0 ? '+' : ''}$delta';
-    final scoreColor = isLatest ? _latestScoreColor(context, cs) : cs.onSurface;
+    final scoreColor = isLatest
+        ? _latestScoreColor(context, cs, baseSurface: tileBg)
+        : cs.onSurface;
 
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isLatest
-            ? cs.primary.withValues(alpha: 0.08)
-            : cs.surfaceContainerHighest.withValues(alpha: 0.36),
+        color: tileBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isBest
-              ? DesignTokens.defaultWarning.withValues(alpha: 0.46)
-              : cs.outlineVariant.withValues(alpha: 0.38),
+              ? DesignTokens.defaultWarning.withValues(alpha: 0.45)
+              : cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
+          width: 0.5,
         ),
       ),
       child: LayoutBuilder(
@@ -6728,31 +7215,17 @@ class _TrendDetailTile extends StatelessWidget {
     );
   }
 
-  Color _latestScoreColor(BuildContext context, ColorScheme cs) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final isLiquidGlass =
-        surfaceStyle != null && (surfaceStyle.cardFillColor?.a ?? 1.0) < 0.8;
-
-    final tileBg = cs.primary.withValues(alpha: 0.08);
-    final baseSurface = isLiquidGlass
-        ? Color.alphaBlend(tileBg, theme.scaffoldBackgroundColor)
-        : Color.alphaBlend(tileBg, cs.surface);
-
-    final preferred = cs.primary;
-    final targetContrast = isDark ? 4.5 : 5.2;
-    if (appContrastRatio(baseSurface, preferred) >= targetContrast) {
-      return preferred;
-    }
-    final target = isDark ? Colors.white : const Color(0xFF111827);
-    for (var t = 0.05; t <= 0.60; t += 0.05) {
-      final candidate = Color.lerp(preferred, target, t)!;
-      if (appContrastRatio(baseSurface, candidate) >= targetContrast) {
-        return candidate;
-      }
-    }
-    return appReadableForeground(baseSurface, preferred);
+  Color _latestScoreColor(
+    BuildContext context,
+    ColorScheme cs, {
+    required Color baseSurface,
+  }) {
+    return _resolveStatsForeground(
+      baseSurface,
+      cs.primary,
+      cs.onSurface,
+      minContrast: 5.2,
+    );
   }
 }
 
@@ -6765,12 +7238,21 @@ class _TrendDetailMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final secondaryTextColor = appSecondaryDescriptionColor(context);
+    final pillBg = Color.alphaBlend(
+      cs.surface.withValues(alpha: isDark ? 0.65 : 0.85),
+      _opaqueCardSurface(context),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: cs.surface.withValues(alpha: 0.72),
+        color: pillBg,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+          width: 0.45,
+        ),
       ),
       child: Wrap(
         spacing: 4,
@@ -6811,15 +7293,20 @@ class _TrendSummaryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
-    final color = _trendDeltaColor(context, delta);
+    final palette = _deltaBadgePalette(
+      context,
+      delta,
+      cardBg: _opaqueCardSurface(context),
+    );
     final label = delta == 0
         ? effectiveCopy.flat
         : '${delta > 0 ? '+' : ''}$delta';
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
+        color: palette.background,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: palette.border, width: 0.45),
       ),
       child: Wrap(
         spacing: 6,
@@ -6832,7 +7319,7 @@ class _TrendSummaryBadge extends StatelessWidget {
                 .copyWith(
                   fontSize: 13,
                   fontWeight: FontWeight.normal,
-                  color: color,
+                  color: palette.foreground,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
           ),
@@ -6841,7 +7328,7 @@ class _TrendSummaryBadge extends StatelessWidget {
             style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
                 .copyWith(
                   fontSize: 13,
-                  color: color,
+                  color: palette.foreground,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
           ),
@@ -6860,12 +7347,21 @@ class _TrendHistoryMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final secondaryTextColor = appSecondaryDescriptionColor(context);
+    final tileBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.34),
+      _opaqueCardSurface(context),
+    );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.46),
+        color: tileBg,
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.32),
+          width: 0.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -6910,20 +7406,47 @@ class _ProductivityComparisonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
     final score = comparison.productivityScore;
-    final trendColor = _trendColor(context, score.direction);
     final trendIcon = _trendIcon(score.direction);
     return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.all(16),
+      elevation: 0,
+      boxShadow: const [],
+      border: _flatCardBorder(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
           final textScaler = MediaQuery.textScalerOf(context);
           final textDirection = Directionality.of(context);
 
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final cardBg = _opaqueCardSurface(context);
+          final subTextColor = _resolveStatsForeground(
+            cardBg,
+            appSecondaryDescriptionColor(context),
+            cs.onSurface,
+            minContrast: 4.8,
+          );
+          final scoreBg = Color.alphaBlend(
+            cs.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+            cardBg,
+          );
+          final scoreInk = _resolveStatsForeground(
+            scoreBg,
+            cs.primary,
+            cs.onSurface,
+            minContrast: 5.5,
+          );
+          final scoreSubInk = _resolveStatsForeground(
+            scoreBg,
+            appSecondaryDescriptionColor(context),
+            cs.onSurface,
+            minContrast: 4.8,
+          );
+
           final bodyMedium =
               Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
           final scoreStyle = bodyMedium.copyWith(
-            fontSize: 24,
+            fontSize: 18,
             fontWeight: FontWeight.normal,
             fontFeatures: const [FontFeature.tabularFigures()],
           );
@@ -6941,20 +7464,31 @@ class _ProductivityComparisonCard extends StatelessWidget {
             fontWeight: FontWeight.normal,
             fontFeatures: const [FontFeature.tabularFigures()],
           );
+          final deltaDirectionSign = switch (score.direction) {
+            ReportTrendDirection.up => 1,
+            ReportTrendDirection.down => -1,
+            ReportTrendDirection.flat => 0,
+          };
+          final badgePalette = _deltaBadgePalette(
+            context,
+            deltaDirectionSign,
+            cardBg: cardBg,
+          );
           final badgeStyle = bodyMedium.copyWith(
             fontSize: 13,
             fontWeight: FontWeight.normal,
-            color: trendColor,
+            color: badgePalette.foreground,
             fontFeatures: const [FontFeature.tabularFigures()],
           );
           final titleStyle = bodyMedium.copyWith(
             fontSize: 15,
             fontWeight: FontWeight.normal,
+            color: cs.onSurface,
           );
           final subTitleStyle = bodyMedium.copyWith(
             fontSize: 13,
             fontWeight: FontWeight.normal,
-            color: appSecondaryDescriptionColor(context),
+            color: subTextColor,
           );
 
           final scorePainter = TextPainter(
@@ -6983,7 +7517,7 @@ class _ProductivityComparisonCard extends StatelessWidget {
           );
 
           final actualScoreWidth = math.max(
-            76.0,
+            74.0,
             math.max(
                   scorePainter.width,
                   math.max(effPainter.width, effTokenWidth),
@@ -6991,7 +7525,7 @@ class _ProductivityComparisonCard extends StatelessWidget {
                 24.0,
           );
           final actualScoreHeight = math.max(
-            76.0,
+            74.0,
             scorePainter.height + effPainter.height + 20.0,
           );
           final actualScoreSize = math.max(actualScoreWidth, actualScoreHeight);
@@ -7068,9 +7602,9 @@ class _ProductivityComparisonCard extends StatelessWidget {
             if (mMax > maxMetricToken) maxMetricToken = mMax;
           }
 
-          final minTileWidth = maxMetricToken + 20.0;
+          final minTileWidth = maxMetricToken + 22.0;
           final sideBySideNeeded =
-              actualScoreSize + 12.0 + 2 * minTileWidth + 8.0;
+              actualScoreSize + 12.0 + 2 * minTileWidth + 4.0;
           final isSideBySide = width >= sideBySideNeeded;
           final reflow = !isSideBySide;
 
@@ -7080,22 +7614,25 @@ class _ProductivityComparisonCard extends StatelessWidget {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: isSideBySide ? BoxShape.circle : BoxShape.rectangle,
-              borderRadius: isSideBySide ? null : BorderRadius.circular(16),
-              color: cs.primary.withValues(alpha: 0.1),
-              border: Border.all(color: cs.primary.withValues(alpha: 0.28)),
+              borderRadius: isSideBySide
+                  ? null
+                  : BorderRadius.circular(DesignTokens.radiusControl + 4),
+              color: scoreBg,
+              border: Border.all(
+                color: cs.primary.withValues(alpha: isDark ? 0.34 : 0.24),
+                width: 0.5,
+              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   comparison.current.productivityScore.toString(),
-                  style: scoreStyle.copyWith(color: cs.primary),
+                  style: scoreStyle.copyWith(color: scoreInk),
                 ),
                 Text(
                   effectiveCopy.efficiencyScore,
-                  style: effStyle.copyWith(
-                    color: appSecondaryDescriptionColor(context),
-                  ),
+                  style: effStyle.copyWith(color: scoreSubInk),
                 ),
               ],
             ),
@@ -7105,10 +7642,16 @@ class _ProductivityComparisonCard extends StatelessWidget {
               ? width - actualScoreSize - 12.0
               : width;
           final tileColumns = isSideBySide
-              ? (tileAreaWidth >= 4 * minTileWidth + 24.0 ? 4 : 2)
-              : (tileAreaWidth >= 2 * minTileWidth + 8.0 ? 2 : 1);
-          final tileWidth =
-              (tileAreaWidth - (tileColumns - 1) * 8.0) / tileColumns;
+              ? (tileAreaWidth >= 4 * minTileWidth + 4.0 ? 4 : 2)
+              : (tileAreaWidth >= 2 * minTileWidth + 4.0 ? 2 : 1);
+
+          final metricsBg = Color.alphaBlend(
+            cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.36),
+            cardBg,
+          );
+          final dividerColor = cs.outlineVariant.withValues(
+            alpha: isDark ? 0.28 : 0.42,
+          );
 
           final metricsList = [
             for (final m in metricItems)
@@ -7117,20 +7660,54 @@ class _ProductivityComparisonCard extends StatelessWidget {
                 value: m.value,
                 delta: m.delta,
                 direction: m.direction,
-                width: tileWidth,
+                surfaceBackground: metricsBg,
               ),
           ];
 
-          final badgeWidget = Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          final metricRows = <TableRow>[];
+          for (var i = 0; i < metricsList.length; i += tileColumns) {
+            metricRows.add(
+              TableRow(
+                children: [
+                  for (var j = 0; j < tileColumns; j++)
+                    if (i + j < metricsList.length)
+                      metricsList[i + j]
+                    else
+                      const SizedBox.shrink(),
+                ],
+              ),
+            );
+          }
+
+          final metricsGrid = DecoratedBox(
             decoration: BoxDecoration(
-              color: trendColor.withValues(alpha: 0.12),
+              color: metricsBg,
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: dividerColor, width: 0.5),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Table(
+                defaultVerticalAlignment: TableCellVerticalAlignment.top,
+                border: TableBorder.symmetric(
+                  inside: BorderSide(color: dividerColor, width: 0.5),
+                ),
+                children: metricRows,
+              ),
+            ),
+          );
+
+          final badgeWidget = Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: badgePalette.background,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: badgePalette.border, width: 0.45),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(trendIcon, size: 16, color: trendColor),
+                Icon(trendIcon, size: 15, color: badgePalette.foreground),
                 const SizedBox(width: 4),
                 Text(
                   _signedNumber(
@@ -7162,13 +7739,14 @@ class _ProductivityComparisonCard extends StatelessWidget {
                   children: [
                     titleColumn,
                     const SizedBox(height: 8),
-                    badgeWidget,
+                    Wrap(children: [badgeWidget]),
                   ],
                 ),
               ] else ...[
                 Row(
                   children: [
                     Expanded(child: titleColumn),
+                    const SizedBox(width: 10),
                     badgeWidget,
                   ],
                 ),
@@ -7176,22 +7754,17 @@ class _ProductivityComparisonCard extends StatelessWidget {
               const SizedBox(height: 14),
               if (isSideBySide)
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     scoreWidget,
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: metricsList,
-                      ),
-                    ),
+                    Expanded(child: metricsGrid),
                   ],
                 )
               else ...[
                 Center(child: scoreWidget),
                 const SizedBox(height: 12),
-                Wrap(spacing: 8, runSpacing: 8, children: metricsList),
+                SizedBox(width: width, child: metricsGrid),
               ],
               if (score.hasBaseline) ...[
                 const SizedBox(height: 10),
@@ -7212,13 +7785,6 @@ class _ProductivityComparisonCard extends StatelessWidget {
     _Range.month => copy.rangeCompareLabelCycle,
     _Range.year => copy.rangeCompareLabelCycle,
   };
-
-  Color _trendColor(BuildContext context, ReportTrendDirection direction) =>
-      switch (direction) {
-        ReportTrendDirection.up => _trendDeltaColor(context, 1),
-        ReportTrendDirection.down => _trendDeltaColor(context, -1),
-        ReportTrendDirection.flat => appSecondaryDescriptionColor(context),
-      };
 
   IconData _trendIcon(ReportTrendDirection direction) => switch (direction) {
     ReportTrendDirection.up => Icons.trending_up,
@@ -7260,29 +7826,43 @@ class _ComparisonMetric extends StatelessWidget {
   final String value;
   final String delta;
   final ReportTrendDirection direction;
-  final double? width;
+  final Color? surfaceBackground;
 
   const _ComparisonMetric({
     required this.label,
     required this.value,
     required this.delta,
     required this.direction,
-    this.width,
+    this.surfaceBackground,
   });
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final color = switch (direction) {
+    final cardBg = surfaceBackground ?? _opaqueCardSurface(context);
+    final rawDeltaColor = switch (direction) {
       ReportTrendDirection.up => _trendDeltaColor(context, 1),
       ReportTrendDirection.down => _trendDeltaColor(context, -1),
       ReportTrendDirection.flat => appSecondaryDescriptionColor(context),
     };
+    final deltaColor = _resolveStatsForeground(
+      cardBg,
+      rawDeltaColor,
+      cs.onSurface,
+      minContrast: 5.0,
+    );
+    final labelColor = _resolveStatsForeground(
+      cardBg,
+      appSecondaryDescriptionColor(context),
+      cs.onSurface,
+      minContrast: 4.8,
+    );
     final bodyMedium =
         Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
     final valueStyle = bodyMedium.copyWith(
       fontSize: 15,
       fontWeight: FontWeight.normal,
+      color: cs.onSurface,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final smallStyle = bodyMedium.copyWith(
@@ -7290,33 +7870,20 @@ class _ComparisonMetric extends StatelessWidget {
       fontWeight: FontWeight.normal,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final content = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.46),
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(value, style: valueStyle),
           const SizedBox(height: 2),
-          Text(
-            label,
-            style: smallStyle.copyWith(
-              color: appSecondaryDescriptionColor(context),
-            ),
-          ),
+          Text(label, style: smallStyle.copyWith(color: labelColor)),
           const SizedBox(height: 4),
-          Text(delta, style: smallStyle.copyWith(color: color)),
+          Text(delta, style: smallStyle.copyWith(color: deltaColor)),
         ],
       ),
     );
-    if (width != null) {
-      return SizedBox(width: width, child: content);
-    }
-    return SizedBox(width: 96, child: content);
   }
 }
 
@@ -7344,62 +7911,80 @@ class _WeeklyTimeOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveCopy = copy ?? StatisticsUiCopy.current();
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = _opaqueCardSurface(context);
+    final squircleBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+      cardBg,
+    );
+    final squircleFg = _resolveStatsForeground(
+      squircleBg,
+      cs.primary,
+      cs.onSurface,
+      minContrast: 5.5,
+    );
     return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      padding: const EdgeInsets.all(16),
+      elevation: 0,
+      boxShadow: const [],
+      border: _flatCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            effectiveCopy.weeklyTimeOverview,
-            style: const TextStyle(fontWeight: FontWeight.normal, fontSize: 15),
+          _StatsCardHeader(
+            title: effectiveCopy.weeklyTimeOverview,
+            subtitle: effectiveCopy.weeklyTotalInvested,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           // Headline total
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: squircleBg,
+                  borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
                 ),
+                alignment: Alignment.center,
                 child: Icon(
                   Icons.access_time_filled_outlined,
-                  color: cs.primary,
-                  size: 20,
+                  color: squircleFg,
+                  size: 18,
                 ),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    effectiveCopy.formatDuration(weekTotalSeconds),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.normal,
-                      fontFeatures: [FontFeature.tabularFigures()],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      effectiveCopy.formatDuration(weekTotalSeconds),
+                      style: TextStyle(
+                        fontSize: 18.5,
+                        fontWeight: FontWeight.normal,
+                        color: cs.onSurface,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
-                  ),
-                  Text(
-                    effectiveCopy.weeklyTotalInvested,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: appSecondaryDescriptionColor(context),
+                    Text(
+                      effectiveCopy.weeklyTotalInvested,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.normal,
+                        color: appSecondaryDescriptionColor(context),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
           const SizedBox(height: 14),
           // Source breakdown pie
           if (weekTotalSeconds > 0) ...[
-            SizedBox(
-              height: 160,
-              child: _buildSourcePie(context, effectiveCopy),
-            ),
-            const SizedBox(height: 10),
+            _buildSourcePie(context, effectiveCopy),
+            const SizedBox(height: 12),
           ],
           // Daily bar trend
           SizedBox(height: 120, child: _buildDailyBars(context, effectiveCopy)),
@@ -7412,77 +7997,161 @@ class _WeeklyTimeOverview extends StatelessWidget {
     final nonZero = sourceSeconds.entries.where((e) => e.value > 0).toList()
       ..sort((a, b) => b.value.compareTo(a.value));
     if (nonZero.isEmpty) {
-      return EmptyHint(icon: Icons.inbox_outlined, message: copy.noData);
+      return SizedBox(
+        height: 120,
+        child: EmptyHint(icon: Icons.inbox_outlined, message: copy.noData),
+      );
     }
     final total = nonZero.fold<int>(0, (s, e) => s + e.value);
 
-    return Row(
-      children: [
-        Expanded(
-          child: PieChart(
-            PieChartData(
-              centerSpaceRadius: 28,
-              sectionsSpace: 2,
-              sections: [
-                for (final entry in nonZero)
-                  PieChartSectionData(
-                    value: entry.value.toDouble(),
-                    color: _sourceColor(entry.key, cs),
-                    radius: 40,
-                    title: total == 0
-                        ? ''
-                        : '${((entry.value / total) * 100).toStringAsFixed(0)}%',
-                    titleStyle: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.normal,
-                      fontSize: 12,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-              ],
+    Widget buildPie() {
+      return PieChart(
+        PieChartData(
+          centerSpaceRadius: 28,
+          sectionsSpace: 2,
+          sections: nonZero.map((entry) {
+            final sliceBg = _sourceColor(entry.key, cs);
+            final preferWhite =
+                appContrastRatio(Colors.white, sliceBg) >=
+                appContrastRatio(Colors.black, sliceBg);
+            final preferredInk = preferWhite
+                ? Colors.white
+                : const Color(0xFF0F172A);
+            final fallbackInk = preferWhite ? Colors.white : Colors.black;
+            return PieChartSectionData(
+              value: entry.value.toDouble(),
+              color: sliceBg,
+              radius: 38,
+              title: total == 0
+                  ? ''
+                  : '${((entry.value / total) * 100).toStringAsFixed(0)}%',
+              titleStyle: TextStyle(
+                color: _resolveStatsForeground(
+                  sliceBg,
+                  preferredInk,
+                  fallbackInk,
+                  minContrast: 5.0,
+                ),
+                fontWeight: FontWeight.normal,
+                fontSize: 11.5,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            );
+          }).toList(),
+        ),
+      );
+    }
+
+    Widget buildLegendChip(MapEntry<String, int> entry) {
+      final pct = total == 0 ? 0 : ((entry.value / total) * 100).round();
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: _sourceColor(entry.key, cs),
+              shape: BoxShape.circle,
             ),
           ),
-        ),
-        SizedBox(
-          width: 104,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+          const SizedBox(width: 6),
+          Text(
+            '${copy.sourceLabel(entry.key)} $pct%',
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.normal,
+              color: cs.onSurface,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+        if (constraints.maxWidth < 320 || textScale >= 1.3) {
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final entry in nonZero.take(5))
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(
-                          color: _sourceColor(entry.key, cs),
-                          shape: BoxShape.circle,
+              SizedBox(height: 148, child: buildPie()),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [for (final entry in nonZero.take(5)) buildLegendChip(entry)],
+              ),
+            ],
+          );
+        }
+        return SizedBox(
+          height: 156,
+          child: Row(
+            children: [
+              Expanded(flex: 5, child: buildPie()),
+              const SizedBox(width: 12),
+              Expanded(
+                flex: 4,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final entry in nonZero.take(5))
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                color: _sourceColor(entry.key, cs),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                copy.sourceLabel(entry.key),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.normal,
+                                  color: cs.onSurface,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '${total == 0 ? 0 : ((entry.value / total) * 100).round()}%',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.normal,
+                                color: appSecondaryDescriptionColor(context),
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          copy.sourceLabel(entry.key),
-                          style: const TextStyle(fontSize: 13),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ],
-                  ),
+                  ],
                 ),
+              ),
             ],
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
   Widget _buildDailyBars(BuildContext context, StatisticsUiCopy copy) {
     final dayLabels = copy.weekdayLabels;
+    final subColor = appSecondaryDescriptionColor(context);
     final buckets = <String, int>{};
     for (int i = 0; i < 7; i++) {
       final d = weekMonday.add(Duration(days: i));
@@ -7509,9 +8178,11 @@ class _WeeklyTimeOverview extends StatelessWidget {
               reservedSize: 34,
               getTitlesWidget: (v, _) => Text(
                 v.toInt().toString(),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                  fontWeight: FontWeight.normal,
+                  color: subColor,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -7528,7 +8199,11 @@ class _WeeklyTimeOverview extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     entries[i].key,
-                    style: const TextStyle(fontSize: 11),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.normal,
+                      color: subColor,
+                    ),
                   ),
                 );
               },
@@ -7564,10 +8239,212 @@ class _WeeklyTimeOverview extends StatelessWidget {
     '番茄钟' || 'Pomodoro' => cs.primary,
     '待办' || 'Task' => cs.primary,
     '习惯' || 'Habit' => DesignTokens.defaultSuccess,
-    '目标' || 'Goal' => cs.tertiary,
+    '目标' || 'Goal' => DesignTokens.defaultAccent,
     '手动' || 'Manual' => cs.onSurfaceVariant,
     _ => cs.onSurfaceVariant,
   };
+}
+
+class _StatsCardHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+
+  const _StatsCardHeader({
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final subColor = appSecondaryDescriptionColor(context);
+    final titleColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.normal,
+            color: cs.onSurface,
+          ),
+        ),
+        if (subtitle != null && subtitle!.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            subtitle!,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.normal,
+              color: subColor,
+            ),
+          ),
+        ],
+      ],
+    );
+    final trail = trailing;
+    if (trail == null) {
+      return titleColumn;
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+        if (constraints.maxWidth < 360 || textScale >= 1.3) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              titleColumn,
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [trail],
+              ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: titleColumn),
+            const SizedBox(width: 10),
+            trail,
+          ],
+        );
+      },
+    );
+  }
+}
+
+Color _opaqueCardSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final style = appSurfaceStyleOf(context);
+  final scaffoldBg = theme.scaffoldBackgroundColor;
+  if (style == AppSurfaceStyle.liquidGlass) {
+    final glass = (isDark ? const Color(0xFF1F2736) : Colors.white).withValues(
+      alpha: isDark ? 0.86 : 0.88,
+    );
+    return Color.alphaBlend(glass, scaffoldBg);
+  }
+  return Color.alphaBlend(cs.surface.withValues(alpha: 0.98), scaffoldBg);
+}
+
+Border? _flatCardBorder(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final style = appSurfaceStyleOf(context);
+  if (style == AppSurfaceStyle.liquidGlass) {
+    return Border.all(
+      color: (isDark ? Colors.white : const Color(0xFFCBD5E1)).withValues(
+        alpha: isDark ? 0.16 : 0.55,
+      ),
+      width: 0.5,
+    );
+  }
+  return Border.all(
+    color: isDark
+        ? cs.outlineVariant.withValues(alpha: 0.28)
+        : DesignTokens.defaultBorder,
+    width: 0.5,
+  );
+}
+
+Color _resolveStatsForeground(
+  Color background,
+  Color preferred,
+  Color fallback, {
+  double minContrast = 5.0,
+}) {
+  final effectivePreferred = Color.alphaBlend(preferred, background);
+  if (appContrastRatio(effectivePreferred, background) >= minContrast) {
+    return preferred;
+  }
+  const darkInk = Color(0xFF0F172A);
+  final whiteContrast = appContrastRatio(Colors.white, background);
+  final darkInkContrast = appContrastRatio(darkInk, background);
+  final blackContrast = appContrastRatio(Colors.black, background);
+  final target = whiteContrast >= blackContrast
+      ? Colors.white
+      : (darkInkContrast >= minContrast ? darkInk : Colors.black);
+  for (var step = 1; step <= 16; step++) {
+    final candidate = Color.lerp(preferred, target, step / 16.0)!;
+    final effectiveCandidate = Color.alphaBlend(candidate, background);
+    if (appContrastRatio(effectiveCandidate, background) >= minContrast) {
+      return candidate;
+    }
+  }
+  final effectiveFallback = Color.alphaBlend(fallback, background);
+  if (appContrastRatio(effectiveFallback, background) >= minContrast) {
+    return fallback;
+  }
+  return appReadableForeground(background, target);
+}
+
+Widget _statsHairlineDivider(BuildContext context, {double vertical = 10}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final color = theme.colorScheme.outlineVariant.withValues(
+    alpha: isDark ? 0.24 : 0.42,
+  );
+  return Padding(
+    padding: EdgeInsets.symmetric(vertical: vertical),
+    child: SizedBox(
+      width: double.infinity,
+      height: 0.5,
+      child: ColoredBox(color: color),
+    ),
+  );
+}
+
+({Color background, Color foreground, Color border}) _deltaBadgePalette(
+  BuildContext context,
+  int delta, {
+  required Color cardBg,
+}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  if (delta == 0) {
+    final bg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.34 : 0.45),
+      cardBg,
+    );
+    final fg = _resolveStatsForeground(
+      bg,
+      cs.onSurfaceVariant,
+      cs.onSurface,
+      minContrast: 5.0,
+    );
+    return (
+      background: bg,
+      foreground: fg,
+      border: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.38),
+    );
+  }
+  final base =
+      delta > 0 ? DesignTokens.defaultSuccess : DesignTokens.defaultError;
+  final bg = Color.alphaBlend(
+    base.withValues(alpha: isDark ? 0.22 : 0.12),
+    cardBg,
+  );
+  final fg = _resolveStatsForeground(
+    bg,
+    base,
+    cs.onSurface,
+    minContrast: 5.2,
+  );
+  return (
+    background: bg,
+    foreground: fg,
+    border: base.withValues(alpha: isDark ? 0.34 : 0.28),
+  );
 }
 
 Color _trendDeltaColor(BuildContext context, int delta) {

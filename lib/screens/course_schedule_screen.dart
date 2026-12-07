@@ -29,11 +29,26 @@ const _weekdayKeys = [
   'weekday.sun',
 ];
 
-Future<void> showCourseEditor(BuildContext context, {CourseItem? course}) {
+Future<void> showCourseEditor(
+  BuildContext context, {
+  CourseItem? course,
+  int? initialWeekday,
+  int? initialStartSection,
+}) {
   final provider = context.read<CourseProvider>();
   return showAppModalSheet<void>(
     context: context,
-    builder: (_) => _CourseEditSheet(provider: provider, course: course),
+    builder: (_) {
+      if (initialWeekday == null && initialStartSection == null) {
+        return _CourseEditSheet(provider: provider, course: course);
+      }
+      return _CourseEditSheet(
+        provider: provider,
+        course: course,
+        initialWeekday: initialWeekday,
+        initialStartSection: initialStartSection,
+      );
+    },
   );
 }
 
@@ -54,6 +69,7 @@ class CourseScheduleScreen extends StatefulWidget
 
 class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
   bool _openedInitialCourse = false;
+  bool _showTodayStripDetails = false;
   String? _highlightedCourseId;
 
   @override
@@ -116,45 +132,43 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
     final settings = provider.settings;
     final week = provider.viewingWeek;
     final courses = provider.coursesOfWeek(week);
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final textScaler = MediaQuery.textScalerOf(context);
-
-    final currentTitle = _courseWeekLabel(week);
-    final titleStyle = appSecondaryRouteTitleTextStyle(context);
-    final titlePainter = TextPainter(
-      text: TextSpan(text: currentTitle, style: titleStyle),
-      textDirection: Directionality.of(context),
-      locale: Localizations.maybeLocaleOf(context),
-      textScaler: textScaler,
-      maxLines: 1,
-    )..layout();
-    final titleWidth = titlePainter.width + 26.0;
-    titlePainter.dispose();
-
-    // Five padded IconButtons (5 * 48 = 240) + leading BackButton (56) +
-    // NavigationToolbar spacing (32) + slack (12) = 340.
-    final availableSingleLineWidth = screenWidth - 340.0;
-    final compactToolbar = screenWidth <= 360;
-    final needsStackedToolbar =
-        compactToolbar || (titleWidth > availableSingleLineWidth);
+    final today = DateTime.now();
+    final todayCourses = List<CourseItem>.of(provider.coursesOfDate(today))
+      ..sort((a, b) {
+        final sectionCmp = a.startSection.compareTo(b.startSection);
+        if (sectionCmp != 0) return sectionCmp;
+        return a.endSection.compareTo(b.endSection);
+      });
+    final isEn = I18n.current == AppLocale.en;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final scaffoldBg = theme.scaffoldBackgroundColor;
+    final headerSurface = isLiquidGlass && !isDark
+        ? const Color(0xFFD7E4F8)
+        : scaffoldBg;
+    final headerTextColor = _courseReadableColor(
+      headerSurface,
+      cs.onSurface,
+      minRatio: 4.8,
+    );
+    final headerMutedColor = _courseReadableColor(
+      headerSurface,
+      cs.onSurface.withValues(alpha: 0.72),
+      minRatio: 4.8,
+    );
+    final headerHairline = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.24 : 0.36,
+    );
 
     final toolbarActions = [
       IconButton(
-        icon: const Icon(Icons.chevron_left),
-        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
-        padding: EdgeInsets.zero,
-        onPressed: () => provider.setViewingWeek(week - 1),
-      ),
-      IconButton(
-        icon: const Icon(Icons.chevron_right),
-        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
-        padding: EdgeInsets.zero,
-        onPressed: () => provider.setViewingWeek(week + 1),
-      ),
-      IconButton(
         icon: const Icon(Icons.today),
         tooltip: I18n.tr('course.week.current_tooltip'),
-        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => provider.setViewingWeek(provider.currentWeek),
       ),
@@ -162,98 +176,248 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
         key: const ValueKey('course_import_timetable_btn'),
         icon: const Icon(Icons.file_upload_outlined),
         tooltip: CourseScheduleUiCopy.importTooltip,
-        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => _showImportDialog(context, provider),
       ),
       IconButton(
         icon: const Icon(Icons.settings_outlined),
-        constraints: const BoxConstraints.tightFor(width: 38, height: 40),
+        tooltip: I18n.tr('course.settings.title'),
+        constraints: const BoxConstraints.tightFor(width: 40, height: 40),
         padding: EdgeInsets.zero,
         onPressed: () => _editSettings(context, provider),
       ),
     ];
 
-    final cs = Theme.of(context).colorScheme;
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final currentTitle = _courseWeekLabel(week);
+    final isCurrentWeek = week == provider.currentWeek;
+    final weekSummaryText = todayCourses.isNotEmpty
+        ? (isEn
+              ? '${todayCourses.length} today'
+              : '今日 ${todayCourses.length} 节')
+        : (isCurrentWeek
+              ? (isEn ? '${courses.length} classes' : '本周 ${courses.length} 节')
+              : (isEn
+                    ? 'Current W${provider.currentWeek}'
+                    : '当前第 ${provider.currentWeek} 周'));
+
+    final weekHeaderBar = Container(
+      decoration: BoxDecoration(
+        color: Colors.transparent,
+        border: Border(bottom: BorderSide(color: headerHairline, width: 0.5)),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth.isFinite
+              ? constraints.maxWidth
+              : MediaQuery.sizeOf(context).width;
+          final textScaler = MediaQuery.textScalerOf(context);
+          final textDirection = Directionality.of(context);
+          final locale = Localizations.maybeLocaleOf(context);
+          final baseTextStyle = DefaultTextStyle.of(context).style;
+          final weekLabelStyle = baseTextStyle.merge(
+            appSecondaryRouteTitleTextStyle(
+              context,
+            ).copyWith(color: headerTextColor, fontWeight: FontWeight.normal),
+          );
+          final summaryStyle = baseTextStyle.merge(
+            TextStyle(
+              fontSize: 12,
+              color: headerMutedColor,
+              fontWeight: FontWeight.normal,
+            ),
+          );
+          final weekWidth = _courseMeasureTextWidth(
+            currentTitle,
+            weekLabelStyle,
+            textScaler,
+            textDirection,
+            locale: locale,
+          );
+          final summaryWidth = _courseMeasureTextWidth(
+            weekSummaryText,
+            summaryStyle,
+            textScaler,
+            textDirection,
+            locale: locale,
+          );
+          const stepperSize = 44.0;
+          const pickerHorizontalChrome = 34.0;
+          const singleRowGap = 12.0;
+          const safetySlack = 12.0;
+          final singleRowRequired =
+              stepperSize * 2 +
+              pickerHorizontalChrome +
+              weekWidth +
+              singleRowGap +
+              summaryWidth +
+              safetySlack;
+          final fitsSingleRow = maxWidth >= singleRowRequired;
+
+          Widget buildWeekStepper({
+            required IconData icon,
+            required VoidCallback onPressed,
+          }) {
+            return SizedBox.square(
+              dimension: stepperSize,
+              child: IconButton(
+                icon: Icon(icon),
+                color: headerTextColor,
+                constraints: const BoxConstraints.tightFor(
+                  width: stepperSize,
+                  height: stepperSize,
+                ),
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.standard,
+                style: IconButton.styleFrom(
+                  foregroundColor: headerTextColor,
+                  minimumSize: const Size(stepperSize, stepperSize),
+                  fixedSize: const Size(stepperSize, stepperSize),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: onPressed,
+              ),
+            );
+          }
+
+          final weekPickerButton = Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(
+              surfaceStyle?.smallTileRadius ?? 10,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _pickWeek(context, provider),
+              borderRadius: BorderRadius.circular(
+                surfaceStyle?.smallTileRadius ?? 10,
+              ),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          currentTitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: weekLabelStyle,
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        size: 16,
+                        color: headerMutedColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          // Keep the week selector group in one Expanded slot so Flexible receives
+          // all remaining width rather than sharing 50/50 with a Spacer.
+          final navRow = Row(
+            children: [
+              Expanded(
+                child: Row(
+                  children: [
+                    buildWeekStepper(
+                      icon: Icons.chevron_left,
+                      onPressed: () => provider.setViewingWeek(week - 1),
+                    ),
+                    Flexible(child: weekPickerButton),
+                    buildWeekStepper(
+                      icon: Icons.chevron_right,
+                      onPressed: () => provider.setViewingWeek(week + 1),
+                    ),
+                  ],
+                ),
+              ),
+              if (fitsSingleRow) ...[
+                const SizedBox(width: singleRowGap),
+                Text(
+                  weekSummaryText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: summaryStyle,
+                ),
+              ],
+            ],
+          );
+
+          if (fitsSingleRow) {
+            return navRow;
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              navRow,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 2),
+                child: Text(
+                  weekSummaryText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: summaryStyle,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
 
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : null,
       appBar: AppBar(
-        centerTitle: needsStackedToolbar,
+        title: Text(I18n.tr('mine.tile.courses')),
         titleTextStyle: appSecondaryRouteTitleTextStyle(context),
-        title: Material(
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.36),
-          borderRadius: BorderRadius.circular(999),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _pickWeek(context, provider),
-            borderRadius: BorderRadius.circular(999),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: cs.outlineVariant.withValues(alpha: 0.36),
-                  width: 0.5,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      _courseWeekLabel(week),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: titleStyle,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    size: 16,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        actions: needsStackedToolbar ? null : toolbarActions,
-        bottom: needsStackedToolbar
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(40),
-                child: SizedBox(
-                  height: 40,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      ...toolbarActions,
-                      const SizedBox(width: 4),
-                    ],
-                  ),
-                ),
-              )
-            : null,
+        surfaceTintColor: Colors.transparent,
+        actions: toolbarActions,
       ),
-      body: provider.courses.isEmpty
-          ? EmptyState(
-              icon: Icons.school_outlined,
-              message: I18n.tr('course.empty.message'),
-              actionLabel: I18n.tr('course.add'),
-              onAction: () => _addCourse(context),
-            )
-          : _ScheduleGrid(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          weekHeaderBar,
+          if (provider.courses.isNotEmpty && todayCourses.isNotEmpty)
+            _TodayCourseQuickStrip(
               settings: settings,
-              courses: courses,
-              week: week,
-              highlightedCourseId: _highlightedCourseId,
+              todayCourses: todayCourses,
+              expanded: _showTodayStripDetails,
+              isLiquidGlass: isLiquidGlass,
+              onToggleExpanded: () {
+                setState(() {
+                  _showTodayStripDetails = !_showTodayStripDetails;
+                });
+              },
+              onTapCourse: (course) => showCourseEditor(context, course: course),
             ),
+          Expanded(
+            child: provider.courses.isEmpty
+                ? EmptyState(
+                    icon: Icons.school_outlined,
+                    message: I18n.tr('course.empty.message'),
+                    actionLabel: I18n.tr('course.add'),
+                    onAction: () => _addCourse(context),
+                  )
+                : _ScheduleGrid(
+                    settings: settings,
+                    courses: courses,
+                    week: week,
+                    highlightedCourseId: _highlightedCourseId,
+                  ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         heroTag: 'course_add_fab',
         onPressed: () => _addCourse(context),
@@ -403,6 +567,253 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
   void _addCourse(BuildContext context) => showCourseEditor(context);
 }
 
+double _courseMeasureTextWidth(
+  String text,
+  TextStyle style,
+  TextScaler textScaler,
+  TextDirection textDirection, {
+  Locale? locale,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    textDirection: textDirection,
+    textScaler: textScaler,
+    locale: locale,
+    maxLines: 1,
+  )..layout();
+  final width = painter.width;
+  painter.dispose();
+  return width;
+}
+
+Color _courseReadableColor(
+  Color background,
+  Color preferred, {
+  double minRatio = 4.8,
+}) {
+  final blendedPreferred = Color.alphaBlend(preferred, background);
+  if (appContrastRatio(background, blendedPreferred) >= minRatio) {
+    return blendedPreferred;
+  }
+  final darkContrast = appContrastRatio(background, const Color(0xFF111827));
+  final lightContrast = appContrastRatio(background, Colors.white);
+  final target = darkContrast >= lightContrast
+      ? const Color(0xFF111827)
+      : Colors.white;
+  for (final t in const [0.18, 0.34, 0.50, 0.66, 0.82, 1.0]) {
+    final candidate = Color.lerp(blendedPreferred, target, t) ?? target;
+    if (appContrastRatio(background, candidate) >= minRatio) {
+      return candidate;
+    }
+  }
+  return appReadableForeground(background, preferred);
+}
+
+class _TodayCourseQuickStrip extends StatelessWidget {
+  final ScheduleSettings settings;
+  final List<CourseItem> todayCourses;
+  final bool expanded;
+  final bool isLiquidGlass;
+  final VoidCallback onToggleExpanded;
+  final ValueChanged<CourseItem> onTapCourse;
+
+  const _TodayCourseQuickStrip({
+    required this.settings,
+    required this.todayCourses,
+    required this.expanded,
+    required this.isLiquidGlass,
+    required this.onToggleExpanded,
+    required this.onTapCourse,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final mediaHeight = MediaQuery.sizeOf(context).height;
+    if (mediaHeight <= 320 || todayCourses.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final isEn = I18n.current == AppLocale.en;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final now = DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
+    final upcoming = todayCourses.where(
+      (c) => settings.sectionEnd(todayDate, c.startSection, c.sectionCount).isAfter(now),
+    );
+    final nextCourse = upcoming.isNotEmpty ? upcoming.first : todayCourses.first;
+    final remainingCount = upcoming.isNotEmpty ? upcoming.length : todayCourses.length;
+    final nextTime = settings.sectionTimeRangeLabel(
+      nextCourse.startSection,
+      nextCourse.sectionCount,
+    );
+    final roomPart = nextCourse.location.isEmpty ? '' : ' @${nextCourse.location}';
+    final summaryLine = isEn
+        ? '$remainingCount ${upcoming.isNotEmpty ? 'left' : 'today'} · $nextTime$roomPart'
+        : '${upcoming.isNotEmpty ? '待上' : '今日'} $remainingCount 节 · $nextTime$roomPart';
+
+    final stripBg = isLiquidGlass
+        ? (isDark
+              ? Color.alphaBlend(
+                  cs.primary.withValues(alpha: 0.12),
+                  cs.surface,
+                )
+              : Color.alphaBlend(
+                  cs.primary.withValues(alpha: 0.06),
+                  Color.alphaBlend(
+                    Colors.white.withValues(alpha: 0.45),
+                    const Color(0xFFDFEAF7),
+                  ),
+                ))
+        : Color.alphaBlend(
+            cs.primary.withValues(alpha: isDark ? 0.10 : 0.05),
+            cs.surface,
+          );
+    final titleColor = _courseReadableColor(stripBg, cs.onSurface, minRatio: 5.0);
+    final mutedColor = _courseReadableColor(
+      stripBg,
+      cs.onSurface.withValues(alpha: 0.72),
+      minRatio: 4.8,
+    );
+    final accentColor = _courseReadableColor(stripBg, cs.primary, minRatio: 4.8);
+    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36);
+
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final stripRadius = BorderRadius.circular(
+      surfaceStyle?.smallTileRadius ?? 10,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 2),
+      child: Material(
+        color: stripBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: stripRadius,
+          side: BorderSide(color: hairline, width: 0.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InkWell(
+              key: const ValueKey('course_today_quick_strip'),
+              onTap: onToggleExpanded,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: accentColor,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        summaryLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: titleColor,
+                          fontWeight: FontWeight.normal,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(
+                      expanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 16,
+                      color: mutedColor,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (expanded) ...[
+              Divider(height: 0.5, thickness: 0.5, color: hairline),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 144),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+                  itemCount: todayCourses.length,
+                  separatorBuilder: (_, _) =>
+                      Divider(height: 1, thickness: 0.5, color: hairline),
+                  itemBuilder: (context, index) {
+                    final c = todayCourses[index];
+                    final timeRange = settings.sectionTimeRangeLabel(
+                      c.startSection,
+                      c.sectionCount,
+                    );
+                    return InkWell(
+                      onTap: () => onTapCourse(c),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 3,
+                              height: 16,
+                              decoration: BoxDecoration(
+                                color: Color(c.colorValue),
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                c.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: titleColor,
+                                  fontWeight: FontWeight.normal,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              c.location.isEmpty
+                                  ? timeRange
+                                  : '$timeRange · ${c.location}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: mutedColor,
+                                fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ScheduleGrid extends StatelessWidget {
   final ScheduleSettings settings;
   final List<CourseItem> courses;
@@ -488,7 +899,7 @@ class _ScheduleGrid extends StatelessWidget {
         final dateW = dateP.width;
         dateP.dispose();
 
-        final measuredHeaderH = maxWeekdayH + dateH + 8.0;
+        final measuredHeaderH = maxWeekdayH + dateH + 12.0;
         final headerH = measuredHeaderH > 48.0 ? measuredHeaderH : 48.0;
 
         final periodP = TextPainter(
@@ -560,7 +971,7 @@ class _ScheduleGrid extends StatelessWidget {
         final maxHeaderW = maxWeekdayW > dateW ? maxWeekdayW : dateW;
         final headerRequiredDayW = maxHeaderW + 8.0;
         final maxCardContentW = maxTimeW > maxTitleW ? maxTimeW : maxTitleW;
-        final cardRequiredDayW = maxCardContentW + 18.0;
+        final cardRequiredDayW = maxCardContentW + 22.0;
         final maxContentDayW = cardRequiredDayW > headerRequiredDayW
             ? cardRequiredDayW
             : headerRequiredDayW;
@@ -576,19 +987,52 @@ class _ScheduleGrid extends StatelessWidget {
         final isCompact = (naturalCellW - 4.0) < 76.0;
 
         final isDark = theme.brightness == Brightness.dark;
+        final surfaceStyle = appSurfaceStyleOf(context);
+        final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
         final gridLineColor = cs.outlineVariant.withValues(
-          alpha: isDark ? 0.22 : 0.45,
+          alpha: isDark ? 0.22 : 0.36,
         );
-        final nonTodayDateColor = appReadableForeground(
-          scaffoldBg,
-          cs.onSurfaceVariant,
+        final worstGridBase = isLiquidGlass && !isDark
+            ? const Color(0xFFDFEAF7)
+            : scaffoldBg;
+        final todayHeaderFill = isDark
+            ? Color.alphaBlend(cs.primary.withValues(alpha: 0.16), scaffoldBg)
+            : Color.alphaBlend(
+                cs.primary.withValues(alpha: 0.08),
+                isLiquidGlass ? const Color(0xFFE7EFF8) : cs.surface,
+              );
+        final todayHeaderWorstBg = Color.alphaBlend(
+          cs.primary.withValues(alpha: isDark ? 0.16 : 0.08),
+          worstGridBase,
         );
-        final periodColor = appReadableForeground(
-          scaffoldBg,
-          cs.onSurfaceVariant,
+        final todayHeaderFg = _courseReadableColor(
+          todayHeaderWorstBg,
+          cs.primary,
+          minRatio: 4.8,
+        );
+        final weekdayDefaultColor = _courseReadableColor(
+          worstGridBase,
+          cs.onSurface,
+          minRatio: 4.8,
+        );
+        final nonTodayDateColor = _courseReadableColor(
+          worstGridBase,
+          cs.onSurface.withValues(alpha: 0.72),
+          minRatio: 4.8,
+        );
+        final periodColor = _courseReadableColor(
+          worstGridBase,
+          cs.onSurface.withValues(alpha: 0.72),
+          minRatio: 4.8,
+        );
+        final todayColumnBg = cs.primary.withValues(
+          alpha: isDark ? 0.04 : 0.025,
         );
 
         return SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: 108 + MediaQuery.paddingOf(context).bottom,
+          ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: SizedBox(
@@ -610,35 +1054,53 @@ class _ScheduleGrid extends StatelessWidget {
                           child: Container(
                             height: headerH,
                             alignment: Alignment.center,
-                            color: isToday
-                                ? cs.primary.withValues(alpha: 0.08)
-                                : null,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                            color: isToday ? todayHeaderFill : null,
+                            child: Stack(
+                              alignment: Alignment.center,
                               children: [
-                                Text(
-                                  _weekdayLabel(i + 1),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isToday ? cs.primary : null,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      _weekdayLabel(i + 1),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: isToday
+                                            ? todayHeaderFg
+                                            : weekdayDefaultColor,
+                                        fontWeight: FontWeight.normal,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    Text(
+                                      '${d.month}/${d.day}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isToday
+                                            ? todayHeaderFg
+                                            : nonTodayDateColor,
+                                        fontWeight: FontWeight.normal,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                      maxLines: 1,
+                                    ),
+                                  ],
                                 ),
-                                Text(
-                                  '${d.month}/${d.day}',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: isToday
-                                        ? cs.primary
-                                        : nonTodayDateColor,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                                if (isToday)
+                                  Positioned(
+                                    bottom: 2,
+                                    child: Container(
+                                      width: 16,
+                                      height: 2,
+                                      decoration: BoxDecoration(
+                                        color: todayHeaderFg,
+                                        borderRadius: BorderRadius.circular(1),
+                                      ),
+                                    ),
                                   ),
-                                  maxLines: 1,
-                                ),
                               ],
                             ),
                           ),
@@ -646,7 +1108,7 @@ class _ScheduleGrid extends StatelessWidget {
                       }),
                     ],
                   ),
-                  Divider(height: 1, color: gridLineColor),
+                  Divider(height: 0.5, thickness: 0.5, color: gridLineColor),
                   // 主体：节数 × 星期
                   SizedBox(
                     height: sectionH * settings.sessionsPerDay,
@@ -668,7 +1130,7 @@ class _ScheduleGrid extends StatelessWidget {
                                       border: Border(
                                         bottom: BorderSide(
                                           color: gridLineColor,
-                                          width: 0.6,
+                                          width: 0.5,
                                         ),
                                       ),
                                     ),
@@ -689,21 +1151,37 @@ class _ScheduleGrid extends StatelessWidget {
                             ),
                             // 日格
                             ...List.generate(7, (col) {
+                              final colDate = monday.add(Duration(days: col));
+                              final isTodayCol =
+                                  colDate.year == today.year &&
+                                  colDate.month == today.month &&
+                                  colDate.day == today.day;
                               return Expanded(
                                 child: Column(
                                   children: List.generate(
                                     settings.sessionsPerDay,
-                                    (row) => Container(
-                                      height: sectionH,
-                                      decoration: BoxDecoration(
-                                        border: Border(
-                                          right: BorderSide(
-                                            color: gridLineColor,
-                                            width: 0.6,
-                                          ),
-                                          bottom: BorderSide(
-                                            color: gridLineColor,
-                                            width: 0.6,
+                                    (row) => GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => showCourseEditor(
+                                        context,
+                                        initialWeekday: col + 1,
+                                        initialStartSection: row + 1,
+                                      ),
+                                      child: Container(
+                                        height: sectionH,
+                                        decoration: BoxDecoration(
+                                          color: isTodayCol
+                                              ? todayColumnBg
+                                              : null,
+                                          border: Border(
+                                            right: BorderSide(
+                                              color: gridLineColor,
+                                              width: 0.5,
+                                            ),
+                                            bottom: BorderSide(
+                                              color: gridLineColor,
+                                              width: 0.5,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -769,14 +1247,31 @@ class _CourseBlock extends StatelessWidget {
     final settings = context.read<CourseProvider>().settings;
     final weekPattern = _weekPatternLabel(course.weeks, settings.totalWeeks);
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final scaffoldBg = theme.scaffoldBackgroundColor;
-    final cardBg = Color.alphaBlend(color.withValues(alpha: 0.9), scaffoldBg);
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final baseSurface = isDark
+        ? Color.alphaBlend(
+            const Color(0xFFFFFFFF).withValues(alpha: 0.05),
+            cs.surface,
+          )
+        : (surfaceStyle?.cardFillColor != null
+              ? Color.alphaBlend(surfaceStyle!.cardFillColor!, scaffoldBg)
+              : cs.surface);
+    final cardBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.22 : 0.12),
+      baseSurface,
+    );
+    final accentStripColor = isDark
+        ? (Color.lerp(color, Colors.white, 0.18) ?? color)
+        : color;
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
     final defaultStyle = DefaultTextStyle.of(context).style;
 
-    final titleFg = _resolveTitleForeground(cardBg, 12.0, textScaler);
-    final secondaryFg = _resolveSecondaryForeground(cardBg, titleFg);
+    final titleFg = _resolveTitleForeground(cardBg, cs, isDark, color);
+    final secondaryFg = _resolveSecondaryForeground(cardBg, cs, isDark);
 
     final timeLabel = settings.sectionTimeRangeLabel(
       course.startSection,
@@ -798,8 +1293,8 @@ class _CourseBlock extends StatelessWidget {
               : const EdgeInsets.all(6);
 
           final availableContentW =
-              (constraints.maxWidth - padding.horizontal) > 0.0
-                  ? constraints.maxWidth - padding.horizontal
+              (constraints.maxWidth - 4.0 - padding.horizontal) > 0.0
+                  ? constraints.maxWidth - 4.0 - padding.horizontal
                   : 0.0;
 
           final showTime = constraints.maxHeight >= 42;
@@ -960,38 +1455,63 @@ class _CourseBlock extends StatelessWidget {
             ],
           );
 
-          return Container(
-            clipBehavior: Clip.antiAlias,
-            padding: padding,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(6),
-              border: hasConflict
-                  ? Border.all(color: theme.colorScheme.error, width: 0.6)
-                  : (highlighted
-                        ? Border.all(
-                            color: theme.colorScheme.primary,
-                            width: 0.6,
-                          )
-                        : null),
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: cardBg,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: hasConflict
+                      ? cs.error.withValues(alpha: 0.72)
+                      : (highlighted
+                            ? cs.primary.withValues(alpha: 0.72)
+                            : color.withValues(alpha: isDark ? 0.36 : 0.30)),
+                  width: 0.5,
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: 3,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(color: accentStripColor),
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      color: cardBg,
+                      padding: padding,
+                      alignment: Alignment.topLeft,
+                      child: hasConflict
+                          ? Stack(
+                              children: [
+                                blockBody,
+                                Positioned(
+                                  right: 0,
+                                  top: 0,
+                                  child: Icon(
+                                    Icons.warning_amber_rounded,
+                                    key: ValueKey(
+                                      'course_conflict_badge_${course.id}',
+                                    ),
+                                    size: 12,
+                                    color: _courseReadableColor(
+                                      cardBg,
+                                      cs.error,
+                                      minRatio: 4.8,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            )
+                          : blockBody,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: hasConflict
-                ? Stack(
-                    children: [
-                      blockBody,
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Icon(
-                          Icons.warning_amber_rounded,
-                          key: ValueKey('course_conflict_badge_${course.id}'),
-                          size: 12,
-                          color: titleFg,
-                        ),
-                      ),
-                    ],
-                  )
-                : blockBody,
           );
         },
       ),
@@ -1019,18 +1539,25 @@ class _CourseBlock extends StatelessWidget {
 
   static Color _resolveTitleForeground(
     Color cardBg,
-    double fontSize,
-    TextScaler textScaler,
+    ColorScheme cs,
+    bool isDark,
+    Color courseColor,
   ) {
-    final scaledSize = textScaler.scale(fontSize);
-    if (scaledSize >= 24.0 && appContrastRatio(cardBg, Colors.white) >= 3.0) {
-      return Colors.white;
-    }
-    return appReadableForeground(cardBg, Colors.white);
+    final preferred = isDark
+        ? (Color.lerp(Colors.white, courseColor, 0.10) ?? Colors.white)
+        : (Color.lerp(cs.onSurface, courseColor, 0.14) ?? cs.onSurface);
+    return _courseReadableColor(cardBg, preferred, minRatio: 5.5);
   }
 
-  static Color _resolveSecondaryForeground(Color cardBg, Color titleFg) {
-    return appReadableForeground(cardBg, titleFg.withValues(alpha: 0.85));
+  static Color _resolveSecondaryForeground(
+    Color cardBg,
+    ColorScheme cs,
+    bool isDark,
+  ) {
+    final preferred = isDark
+        ? Colors.white.withValues(alpha: 0.78)
+        : cs.onSurface.withValues(alpha: 0.72);
+    return _courseReadableColor(cardBg, preferred, minRatio: 4.8);
   }
 
   String? _weekPatternLabel(List<int> weeks, int totalWeeks) {
@@ -1146,6 +1673,11 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
               }
             },
           ),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.32),
+          ),
           _sliderRow(
             I18n.tr('course.field.total_weeks'),
             _totalWeeks.toDouble(),
@@ -1175,6 +1707,11 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
             (v) {
               setState(() => _sessionMinutes = v.toInt());
             },
+          ),
+          Divider(
+            height: 1,
+            thickness: 0.5,
+            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.32),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -1210,15 +1747,22 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
             },
           ),
           const SizedBox(height: 8),
-          Text(
-            '${I18n.tr('course.settings.preview_prefix')}1 ${_previewSettings().sectionTimeLabel(1)} · '
-            '2 ${_previewSettings().sectionTimeLabel(2)}',
-            style: TextStyle(
-              fontSize: 12,
-              color: Theme.of(
-                context,
-              ).colorScheme.onSurface.withValues(alpha: 0.62),
-            ),
+          Builder(
+            builder: (context) {
+              final cs = Theme.of(context).colorScheme;
+              return Text(
+                '${I18n.tr('course.settings.preview_prefix')}1 ${_previewSettings().sectionTimeLabel(1)} · '
+                '2 ${_previewSettings().sectionTimeLabel(2)}',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: _courseReadableColor(
+                    cs.surface,
+                    cs.onSurface.withValues(alpha: 0.72),
+                    minRatio: 4.8,
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),
@@ -1301,7 +1845,15 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
 class _CourseEditSheet extends StatefulWidget {
   final CourseProvider provider;
   final CourseItem? course;
-  const _CourseEditSheet({required this.provider, this.course});
+  final int? initialWeekday;
+  final int? initialStartSection;
+
+  const _CourseEditSheet({
+    required this.provider,
+    this.course,
+    this.initialWeekday,
+    this.initialStartSection,
+  });
 
   @override
   State<_CourseEditSheet> createState() => _CourseEditSheetState();
@@ -1336,12 +1888,21 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
     super.initState();
     I18n.localeListenable.addListener(_handleLocaleChanged);
     final c = widget.course;
+    final sessionsPerDay = widget.provider.settings.sessionsPerDay;
     _name = TextEditingController(text: c?.name ?? '');
     _teacher = TextEditingController(text: c?.teacher ?? '');
     _location = TextEditingController(text: c?.location ?? '');
-    _weekday = c?.weekday ?? 1;
-    _startSection = c?.startSection ?? 1;
-    _sectionCount = c?.sectionCount ?? 2;
+    _weekday = (c?.weekday ?? widget.initialWeekday ?? 1).clamp(1, 7);
+    _startSection =
+        (c?.startSection ?? widget.initialStartSection ?? 1).clamp(
+          1,
+          sessionsPerDay,
+        );
+    final maxSectionCount = (sessionsPerDay - _startSection + 1).clamp(
+      1,
+      sessionsPerDay,
+    );
+    _sectionCount = (c?.sectionCount ?? 2).clamp(1, maxSectionCount);
     _weeks = [...?c?.weeks];
     if (_weeks.isEmpty) {
       _weeks = List.generate(widget.provider.settings.totalWeeks, (i) => i + 1);
@@ -1441,62 +2002,80 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (conflicts.isNotEmpty) ...[
-            Container(
-              key: const ValueKey('course_conflict_banner'),
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: cs.errorContainer.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: cs.error.withValues(alpha: 0.55),
-                  width: 0.6,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+            Builder(
+              builder: (context) {
+                final bannerBg = Color.alphaBlend(
+                  cs.errorContainer.withValues(alpha: 0.45),
+                  cs.surface,
+                );
+                final bannerInk = _courseReadableColor(
+                  bannerBg,
+                  cs.onErrorContainer,
+                  minRatio: 4.8,
+                );
+                final bannerIconColor = _courseReadableColor(
+                  bannerBg,
+                  cs.error,
+                  minRatio: 4.8,
+                );
+                return Container(
+                  key: const ValueKey('course_conflict_banner'),
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: cs.errorContainer.withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: cs.error.withValues(alpha: 0.50),
+                      width: 0.5,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
-                        size: 16,
-                        color: cs.error,
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 16,
+                            color: bannerIconColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              CourseScheduleUiCopy.conflictWarningTitle(
+                                conflicts.length,
+                              ),
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: bannerInk,
+                                fontWeight: FontWeight.normal,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          CourseScheduleUiCopy.conflictWarningTitle(
-                            conflicts.length,
+                      const SizedBox(height: 4),
+                      for (final c in conflicts.take(3))
+                        Text(
+                          CourseScheduleUiCopy.conflictLine(
+                            c.name,
+                            _weekdayLabel(c.weekday),
+                            c.startSection,
+                            c.endSection,
+                            draft.overlappingWeeksWith(c),
                           ),
                           style: TextStyle(
-                            fontSize: 12.5,
-                            color: cs.onErrorContainer,
+                            fontSize: 11.5,
+                            color: bannerInk,
                             fontWeight: FontWeight.normal,
                           ),
                         ),
-                      ),
                     ],
                   ),
-                  const SizedBox(height: 4),
-                  for (final c in conflicts.take(3))
-                    Text(
-                      CourseScheduleUiCopy.conflictLine(
-                        c.name,
-                        _weekdayLabel(c.weekday),
-                        c.startSection,
-                        c.endSection,
-                        draft.overlappingWeeksWith(c),
-                      ),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: cs.onErrorContainer,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                ],
-              ),
+                );
+              },
             ),
           ],
           TextField(
@@ -1612,7 +2191,16 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
                 value: _startSection,
                 min: 1,
                 max: settings.sessionsPerDay,
-                onChange: (v) => setState(() => _startSection = v),
+                onChange: (v) => setState(() {
+                  _startSection = v;
+                  final maxCount = (settings.sessionsPerDay - v + 1).clamp(
+                    1,
+                    settings.sessionsPerDay,
+                  );
+                  if (_sectionCount > maxCount) {
+                    _sectionCount = maxCount;
+                  }
+                }),
               );
               final countPick = _numberPick(
                 label: countLabel,
@@ -1678,24 +2266,35 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
           const SizedBox(height: 6),
           Wrap(
             spacing: 10,
+            runSpacing: 8,
             children: _presetColors.map((v) {
+              final selected = v == _colorValue;
+              final dotColor = Color(v);
               return GestureDetector(
                 onTap: () => setState(() => _colorValue = v),
                 child: Container(
                   width: 30,
                   height: 30,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: Color(v),
+                    color: dotColor,
                     shape: BoxShape.circle,
-                    border: v == _colorValue
+                    border: selected
                         ? Border.all(
                             color: Theme.of(
                               context,
                             ).colorScheme.primary.withValues(alpha: 0.42),
-                            width: 0.8,
+                            width: 0.6,
                           )
                         : null,
                   ),
+                  child: selected
+                      ? Icon(
+                          Icons.check,
+                          size: 15,
+                          color: appReadableForeground(dotColor, Colors.white),
+                        )
+                      : null,
                 ),
               );
             }).toList(),
@@ -1848,8 +2447,12 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.55),
+        color: cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.30 : 0.42),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36),
+          width: 0.5,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2044,7 +2647,10 @@ class _CourseImportSheetState extends State<_CourseImportSheet> {
               decoration: BoxDecoration(
                 color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: cs.outlineVariant, width: 0.6),
+                border: Border.all(
+                  color: cs.outlineVariant.withValues(alpha: 0.5),
+                  width: 0.5,
+                ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
