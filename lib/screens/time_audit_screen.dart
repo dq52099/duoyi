@@ -181,6 +181,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
 
   Timer? _stopwatchTimer;
   bool _stopwatchRunning = false;
+  bool _stopwatchSaving = false;
   final ValueNotifier<int> _stopwatchElapsedSeconds = ValueNotifier<int>(0);
   int _stopwatchAccumulatedSeconds = 0;
   DateTime? _stopwatchSegmentStartedAt;
@@ -376,7 +377,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
   }
 
   void _startOrResumeStopwatch() {
-    if (_stopwatchRunning) return;
+    if (_stopwatchRunning || _stopwatchSaving) return;
     _stopwatchTimer?.cancel();
     setState(() {
       _stopwatchRunning = true;
@@ -411,6 +412,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
   }
 
   void _resetStopwatch() {
+    if (_stopwatchSaving) return;
     _stopwatchTimer?.cancel();
     _stopwatchTimer = null;
     _stopwatchElapsedSeconds.value = 0;
@@ -422,6 +424,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
   }
 
   Future<void> _stopAndSaveStopwatch(_TimeAuditOrigin origin) async {
+    if (_stopwatchSaving || !origin.isCurrent(context)) return;
     _stopwatchTimer?.cancel();
     _stopwatchTimer = null;
     final seconds = math.max(1, _stopwatchElapsedSeconds.value);
@@ -430,26 +433,43 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
     final title = customTitle.isEmpty
         ? TimeAuditUiCopy.defaultSessionLabel(category)
         : customTitle;
-    _stopwatchElapsedSeconds.value = 0;
     setState(() {
+      _stopwatchSaving = true;
       _stopwatchRunning = false;
-      _stopwatchAccumulatedSeconds = 0;
+      _stopwatchAccumulatedSeconds = seconds;
       _stopwatchSegmentStartedAt = null;
     });
-    if (!origin.isCurrent(context)) return;
     final endAt = DateTime.now();
     final startAt = endAt.subtract(Duration(seconds: seconds));
-    await origin.provider.add(
-      TimeEntry(
-        title: title,
-        startAt: startAt,
-        endAt: endAt,
-        category: category,
-        source: TimeEntrySource.manual,
-        note: TimeAuditUiCopy.stopwatchRecordedNote,
-      ),
-    );
-    if (!mounted) return;
+    try {
+      await origin.provider.add(
+        TimeEntry(
+          title: title,
+          startAt: startAt,
+          endAt: endAt,
+          category: category,
+          source: TimeEntrySource.manual,
+          note: TimeAuditUiCopy.stopwatchRecordedNote,
+        ),
+      );
+      if (!mounted || !origin.isCurrent(context)) return;
+      _stopwatchElapsedSeconds.value = 0;
+      setState(() => _stopwatchAccumulatedSeconds = 0);
+    } catch (_) {
+      if (mounted && origin.isCurrent(context)) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              '${I18n.tr('profile.save_failed')}, ${I18n.tr('action.retry')}',
+            ),
+          ),
+        );
+      }
+      return;
+    } finally {
+      if (mounted) setState(() => _stopwatchSaving = false);
+    }
+    if (!mounted || !origin.isCurrent(context)) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger
       ?..removeCurrentSnackBar()
@@ -576,8 +596,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
                   final textScale =
                       MediaQuery.textScalerOf(context).scale(14) / 14;
                   final compactDensity = textScale <= 1.25;
-                  final compactSegments =
-                      viewportWidth < 430 && compactDensity;
+                  final compactSegments = viewportWidth < 430 && compactDensity;
                   final containerSurface = _opaqueCardSurface(context);
                   final selectedBackground = Color.alphaBlend(
                     cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
@@ -1320,7 +1339,12 @@ class _StopwatchTrackerCard extends StatelessWidget {
         ? TimeAuditUiCopy.defaultSessionLabel(category)
         : customLabel.trim();
     final accent = running
-        ? _resolveAuditForeground(cardBg, cs.primary, cs.onSurface, minContrast: 5.2)
+        ? _resolveAuditForeground(
+            cardBg,
+            cs.primary,
+            cs.onSurface,
+            minContrast: 5.2,
+          )
         : _resolveAuditForeground(
             cardBg,
             cs.onSurfaceVariant,
@@ -2082,7 +2106,9 @@ class _TrendDayRow extends StatelessWidget {
     final cardBg = _opaqueCardSurface(context);
     final ratio = maxSeconds <= 0 ? 0.0 : totalSeconds / maxSeconds;
     final topCategory = _topCategory(entries);
-    final barColor = topCategory == null ? cs.primary : _colorFor(topCategory, cs);
+    final barColor = topCategory == null
+        ? cs.primary
+        : _colorFor(topCategory, cs);
     final subColor = _resolveAuditForeground(
       cardBg,
       appSecondaryDescriptionColor(context),
@@ -2361,26 +2387,23 @@ class _SummaryCard extends StatelessWidget {
     }
     final categories = byCategory.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    final shareBuckets =
-        <({String label, int seconds, Color color})>[
-              (
-                label: I18n.tr('time_entry.category.focus'),
-                seconds: focusSeconds,
-                color: cs.primary,
-              ),
-              (
-                label: I18n.tr('notification.status_bar.daily_count').trim(),
-                seconds: routineSeconds,
-                color: DesignTokens.defaultSuccess,
-              ),
-              (
-                label: I18n.tr('time_entry.category.life'),
-                seconds: breakSeconds,
-                color: cs.tertiary,
-              ),
-            ]
-            .where((bucket) => bucket.seconds > 0)
-            .toList(growable: false);
+    final shareBuckets = <({String label, int seconds, Color color})>[
+      (
+        label: I18n.tr('time_entry.category.focus'),
+        seconds: focusSeconds,
+        color: cs.primary,
+      ),
+      (
+        label: I18n.tr('notification.status_bar.daily_count').trim(),
+        seconds: routineSeconds,
+        color: DesignTokens.defaultSuccess,
+      ),
+      (
+        label: I18n.tr('time_entry.category.life'),
+        seconds: breakSeconds,
+        color: cs.tertiary,
+      ),
+    ].where((bucket) => bucket.seconds > 0).toList(growable: false);
     final subColor = _resolveAuditForeground(
       cardBg,
       appSecondaryDescriptionColor(context),
@@ -3119,7 +3142,13 @@ class _TimeEntrySheetState extends State<_TimeEntrySheet> {
             decoration: InputDecoration(
               labelText: I18n.tr('time_audit.field.minutes'),
             ),
-            onChanged: (_) => setState(() {}),
+            enabled: !_saving,
+            onChanged: (value) => setState(() {
+              final minutes = int.tryParse(value);
+              if (minutes != null && minutes > 0) {
+                _endAt = _startAt.add(Duration(minutes: minutes));
+              }
+            }),
           ),
           const SizedBox(height: DesignTokens.spaceSm),
           TextField(
@@ -3201,6 +3230,11 @@ class _TimeEntrySheetState extends State<_TimeEntrySheet> {
           time.hour,
           time.minute,
         );
+        final minutes = _endAt.difference(_startAt).inMinutes;
+        _minutesCtrl.text = minutes > 0 ? '$minutes' : '1';
+        if (minutes <= 0) {
+          _endAt = _startAt.add(const Duration(minutes: 1));
+        }
       });
     } finally {
       if (mounted) {
@@ -3345,7 +3379,9 @@ double _measureAuditTextWidth(
   )..layout();
   final width = painter.width;
   painter.dispose();
-  final boldFactor = (MediaQuery.maybeBoldTextOf(context) ?? false) ? 1.15 : 1.0;
+  final boldFactor = (MediaQuery.maybeBoldTextOf(context) ?? false)
+      ? 1.15
+      : 1.0;
   return width * boldFactor;
 }
 

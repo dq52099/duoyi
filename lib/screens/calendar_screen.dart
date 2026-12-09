@@ -1292,7 +1292,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                   activeTypes: _activeTypes,
                   projectKey: effectiveProjectKey,
                   workspaceId: effectiveWorkspaceId,
-                  onQuickAdd: () => _showQuickAddMenu(context),
+                  onQuickAdd: (day) => _showQuickAddMenu(context, date: day),
                 ),
                 // Year
                 _CalendarYearOverview(
@@ -1461,10 +1461,10 @@ class _CalendarScreenState extends State<CalendarScreen>
     }).toList();
   }
 
-  _CalendarOriginScope _createOriginScope() {
+  _CalendarOriginScope _createOriginScope({DateTime? date}) {
     return _CalendarOriginScope(
       accountGeneration: AccountLocalDataCleaner.accountDataGeneration,
-      selectedDay: _selectedDay,
+      selectedDay: date ?? _selectedDay,
       activeWorkspaceId: _activeWorkspaceId,
       isCallerActive: () => mounted && !_callerLifecycleNotifier._isDisposed,
       callerAvailabilityListenable: _callerLifecycleNotifier,
@@ -1484,9 +1484,9 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 
-  void _showQuickAddMenu(BuildContext context) {
+  void _showQuickAddMenu(BuildContext context, {DateTime? date}) {
     final routeContext = context;
-    final origin = _createOriginScope();
+    final origin = _createOriginScope(date: date);
     showAppModalSheet<void>(
       context: context,
       builder: (_) => _QuickAddMenuSheet(
@@ -2920,7 +2920,7 @@ class _CalendarThreeDayView extends StatelessWidget {
   final String? projectKey;
   final String? workspaceId;
   final bool hasActiveFilters;
-  final VoidCallback? onQuickAdd;
+  final ValueChanged<DateTime>? onQuickAdd;
 
   const _CalendarThreeDayView({
     super.key,
@@ -2951,7 +2951,9 @@ class _CalendarThreeDayView extends StatelessWidget {
                     projectKey: projectKey,
                     workspaceId: workspaceId,
                     hasActiveFilters: hasActiveFilters,
-                    onQuickAdd: onQuickAdd,
+                    onQuickAdd: days[i] == null || onQuickAdd == null
+                        ? null
+                        : () => onQuickAdd!(days[i]!),
                   ),
                 ),
                 if (i != days.length - 1)
@@ -2983,7 +2985,9 @@ class _CalendarThreeDayView extends StatelessWidget {
                     projectKey: projectKey,
                     workspaceId: workspaceId,
                     hasActiveFilters: hasActiveFilters,
-                    onQuickAdd: onQuickAdd,
+                    onQuickAdd: day == null || onQuickAdd == null
+                        ? null
+                        : () => onQuickAdd!(day),
                   ),
                 ),
             ],

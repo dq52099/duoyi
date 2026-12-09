@@ -33,6 +33,79 @@ import '../services/ics_exporter.dart';
 import '../services/web_file_download.dart';
 import '../widgets/surface_components.dart';
 
+Color _exportCardFill(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  if (surfaceStyle?.cardFillColor != null) {
+    return surfaceStyle!.cardFillColor!;
+  }
+  if (isDark) {
+    return Color.alphaBlend(
+      Colors.white.withValues(alpha: 0.05),
+      cs.surface,
+    );
+  }
+  return cs.surface;
+}
+
+Color _exportHairlineColor(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final cs = theme.colorScheme;
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.26)
+      : const Color(0xFFD6DDE8);
+  return accent == null ? base : Color.lerp(base, accent, 0.24)!;
+}
+
+Color _exportReadableOn(
+  Color background,
+  Color preferred, {
+  double minContrast = 5.0,
+}) {
+  final opaqueBg = background.a < 1.0
+      ? Color.alphaBlend(
+          background,
+          preferred.computeLuminance() > 0.5
+              ? const Color(0xFF111827)
+              : Colors.white,
+        )
+      : background;
+  final initial = appReadableForeground(opaqueBg, preferred);
+  if (appContrastRatio(opaqueBg, Color.alphaBlend(initial, opaqueBg)) >=
+      minContrast) {
+    return initial;
+  }
+  final bgLum = opaqueBg.computeLuminance();
+  var hsl = HSLColor.fromColor(preferred);
+  for (var i = 0; i < 36; i++) {
+    final nextL = bgLum < 0.5
+        ? (hsl.lightness + 0.025).clamp(0.0, 1.0)
+        : (hsl.lightness - 0.025).clamp(0.0, 1.0);
+    if ((nextL - hsl.lightness).abs() < 0.001) break;
+    hsl = hsl.withLightness(nextL);
+    final candidate = hsl.toColor();
+    if (appContrastRatio(opaqueBg, candidate) >= minContrast) {
+      return appReadableForeground(opaqueBg, candidate);
+    }
+  }
+  final extreme = bgLum < 0.5
+      ? const Color(0xFFF8FAFC)
+      : const Color(0xFF111827);
+  return appReadableForeground(opaqueBg, extreme);
+}
+
+Color _exportMutedInk(BuildContext context, Color background) {
+  final cs = Theme.of(context).colorScheme;
+  final preferred = Color.alphaBlend(
+    cs.onSurface.withValues(alpha: 0.76),
+    background,
+  );
+  return _exportReadableOn(background, preferred, minContrast: 5.8);
+}
+
 /// iCalendar 导出：生成 .ics 文本供复制或订阅。
 class ExportScreen extends StatefulWidget
     implements LocaleStatePreservingRoute {
@@ -221,6 +294,21 @@ class _ExportScreenState extends State<ExportScreen> {
     });
   }
 
+  void _applyScopePreset({
+    required bool anniversaries,
+    required bool calendar,
+  }) {
+    if (_includeAnniversaries == anniversaries &&
+        _includeCalendar == calendar) {
+      return;
+    }
+    setState(() {
+      _includeAnniversaries = anniversaries;
+      _includeCalendar = calendar;
+      _invalidate();
+    });
+  }
+
   void _generate(
     _ExportAccount account,
     SettingsActionOrigin origin,
@@ -378,12 +466,13 @@ class _ExportScreenState extends State<ExportScreen> {
     final revision = _revision;
     final sources = _sources!;
     final copy = ExportUiCopy.current();
+    final isEn = I18n.current == AppLocale.en;
     final text = _ics;
     final ready = !account.changing && !account.blocked;
-    final cs = Theme.of(context).colorScheme;
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
     final calendarSync = context.watch<CalendarSyncProvider>();
     final target = calendarSync.writeTarget;
     final targetRevision = calendarSync.writeTargetRevision;
@@ -393,16 +482,46 @@ class _ExportScreenState extends State<ExportScreen> {
         target?.isConfigured == true;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
+    final cardFill = _exportCardFill(context);
     final cardBackground = Color.alphaBlend(cardFill, routeBackground);
-    final copyForeground = appReadableForeground(
+    final hairline = _exportHairlineColor(context);
+
+    final primarySquircleBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.18 : 0.11),
+      cardBackground,
+    );
+    final primarySquircleFg = _exportReadableOn(primarySquircleBg, cs.primary);
+    final neutralSquircleBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.55),
+      cardBackground,
+    );
+    final neutralSquircleFg = _exportReadableOn(neutralSquircleBg, cs.primary);
+
+    final titleFg = _exportReadableOn(cardBackground, cs.onSurface);
+    final mutedFg = _exportMutedInk(context, cardBackground);
+    final copyForeground = _exportReadableOn(
       cardBackground,
       isLiquidGlass ? cs.onSurface : cs.primary,
+      minContrast: 5.6,
     );
+
+    final unselectedChipBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.44),
+      cardBackground,
+    );
+    final selectedChipBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
+      cardBackground,
+    );
+    final unselectedChipFg = _exportReadableOn(
+      unselectedChipBg,
+      cs.onSurfaceVariant,
+    );
+    final selectedChipFg = _exportReadableOn(selectedChipBg, cs.primary);
 
     final titleStyle = appSecondaryRouteTitleTextStyle(context);
     final textScaler = MediaQuery.textScalerOf(context);
-    final appBarTheme = Theme.of(context).appBarTheme;
+    final appBarTheme = theme.appBarTheme;
     final titleSpacing =
         appBarTheme.titleSpacing ?? NavigationToolbar.kMiddleSpacing;
     final hasLeading =
@@ -430,6 +549,31 @@ class _ExportScreenState extends State<ExportScreen> {
     final effectiveToolbarHeight = titleLineCount > 1
         ? math.max(baseToolbarHeight, titleHeight + 16.0)
         : baseToolbarHeight;
+    final bottomPadding = 36.0 + MediaQuery.paddingOf(context).bottom;
+
+    final scopePresets = <(String, bool, bool)>[
+      (isEn ? 'Full scope' : '全部范围', true, true),
+      (isEn ? 'Schedule only' : '仅日程', false, true),
+      (isEn ? 'Memorials only' : '仅纪念日', true, false),
+    ];
+
+    final calDavConfigured = target?.isConfigured == true;
+    final calDavStatusBg = calDavConfigured
+        ? Color.alphaBlend(
+            DesignTokens.defaultSuccess.withValues(alpha: isDark ? 0.18 : 0.11),
+            cardBackground,
+          )
+        : unselectedChipBg;
+    final calDavStatusFg = _exportReadableOn(
+      calDavStatusBg,
+      calDavConfigured ? DesignTokens.defaultSuccess : cs.onSurfaceVariant,
+    );
+
+    final codeBoxBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.32 : 0.48),
+      cardBackground,
+    );
+    final codeBoxFg = _exportReadableOn(codeBoxBg, cs.onSurface);
 
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
@@ -447,168 +591,512 @@ class _ExportScreenState extends State<ExportScreen> {
       body: AppSecondaryControlTheme(
         child: ListView(
           key: const PageStorageKey('export_list'),
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+          padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
           children: [
             AppSurfaceCard(
-              padding: const EdgeInsets.all(16),
-              gradient: LinearGradient(
-                colors: [cs.primary.withValues(alpha: 0.12), cs.surface],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              child: Row(
+              padding: const EdgeInsets.all(14),
+              color: cardFill,
+              elevation: 0,
+              boxShadow: const [],
+              border: Border.all(color: hairline, width: 0.5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(
-                      Icons.event_note_outlined,
-                      color: cs.primary,
-                      size: 28,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          I18n.tr('export.hero.title'),
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: primarySquircleBg,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: cs.primary.withValues(
+                              alpha: isDark ? 0.30 : 0.22,
+                            ),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.event_note_outlined,
+                          color: primarySquircleFg,
+                          size: 17,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              I18n.tr('export.hero.title'),
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontSize: 15,
                                 fontWeight: FontWeight.normal,
-                                color: cs.onSurface,
+                                color: titleFg,
                               ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              I18n.tr('export.hero.subtitle'),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 12.5,
+                                height: 1.38,
+                                fontWeight: FontWeight.normal,
+                                color: mutedFg,
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          I18n.tr('export.hero.subtitle'),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: appSecondaryDescriptionColor(
-                                  context,
-                                  isHero: true,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 11),
+                  Container(height: 0.5, color: hairline),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: unselectedChipBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: hairline, width: 0.5),
+                        ),
+                        child: Text(
+                          'iCalendar (.ics)',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.normal,
+                            color: unselectedChipFg,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: calDavStatusBg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: calDavConfigured
+                                ? DesignTokens.defaultSuccess.withValues(
+                                    alpha: isDark ? 0.34 : 0.24,
+                                  )
+                                : hairline,
+                            width: 0.5,
+                          ),
+                        ),
+                        child: Text(
+                          calDavConfigured
+                              ? (isEn ? 'CalDAV ready' : 'CalDAV 已就绪')
+                              : (isEn ? 'Local snapshot' : '本机快照导出'),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.normal,
+                            color: calDavStatusFg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            AppSurfaceCard(
+              padding: const EdgeInsets.all(14),
+              color: cardFill,
+              elevation: 0,
+              boxShadow: const [],
+              border: Border.all(color: hairline, width: 0.5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: neutralSquircleBg,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: hairline, width: 0.5),
+                        ),
+                        child: Icon(
+                          Icons.tune_rounded,
+                          color: neutralSquircleFg,
+                          size: 17,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              I18n.tr('export.range.title'),
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 15,
+                                fontWeight: FontWeight.normal,
+                                color: titleFg,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              I18n.tr('export.range.subtitle'),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 12.5,
+                                height: 1.34,
+                                fontWeight: FontWeight.normal,
+                                color: mutedFg,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final preset in scopePresets)
+                        ChoiceChip(
+                          selected:
+                              _includeAnniversaries == preset.$2 &&
+                              _includeCalendar == preset.$3,
+                          showCheckmark: false,
+                          onSelected: ready
+                              ? (_) {
+                                  if (_mayExport(
+                                    account,
+                                    origin,
+                                    revision,
+                                    sources,
+                                  )) {
+                                    _applyScopePreset(
+                                      anniversaries: preset.$2,
+                                      calendar: preset.$3,
+                                    );
+                                  }
+                                }
+                              : null,
+                          backgroundColor: unselectedChipBg,
+                          selectedColor: selectedChipBg,
+                          disabledColor: unselectedChipBg.withValues(
+                            alpha: 0.6,
+                          ),
+                          shape: const StadiumBorder(),
+                          side: BorderSide(
+                            color:
+                                _includeAnniversaries == preset.$2 &&
+                                    _includeCalendar == preset.$3
+                                ? cs.primary.withValues(
+                                    alpha: isDark ? 0.44 : 0.32,
+                                  )
+                                : hairline,
+                            width: 0.5,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          labelPadding: const EdgeInsets.symmetric(
+                            horizontal: 2,
+                          ),
+                          label: Text(
+                            preset.$1,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.normal,
+                              color:
+                                  _includeAnniversaries == preset.$2 &&
+                                      _includeCalendar == preset.$3
+                                  ? selectedChipFg
+                                  : unselectedChipFg,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Container(height: 0.5, color: hairline),
+                  const SizedBox(height: 2),
+                  AppSwitchTile(
+                    icon: Icons.cake_outlined,
+                    color: DesignTokens.defaultAccent,
+                    title: I18n.tr('export.include_anniversaries'),
+                    subtitle: copy.anniversaryRangeHint,
+                    value: _includeAnniversaries,
+                    onChanged: ready
+                        ? (v) {
+                            if (_mayExport(
+                              account,
+                              origin,
+                              revision,
+                              sources,
+                            )) {
+                              _changeRange(v, anniversaries: true);
+                            }
+                          }
+                        : null,
+                  ),
+                  Divider(
+                    height: 1,
+                    thickness: 0.5,
+                    indent: 46,
+                    color: hairline,
+                  ),
+                  AppSwitchTile(
+                    icon: Icons.calendar_month_outlined,
+                    color: cs.primary,
+                    title: I18n.tr('export.include_calendar'),
+                    subtitle: I18n.tr('export.include_calendar.subtitle'),
+                    value: _includeCalendar,
+                    onChanged: ready
+                        ? (v) {
+                            if (_mayExport(
+                              account,
+                              origin,
+                              revision,
+                              sources,
+                            )) {
+                              _changeRange(v, anniversaries: false);
+                            }
+                          }
+                        : null,
+                  ),
+                  if (!ready ||
+                      (!_includeAnniversaries && !_includeCalendar)) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: unselectedChipBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: hairline, width: 0.5),
+                      ),
+                      child: Text(
+                        ready ? copy.chooseRange : copy.accountChanging,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.35,
+                          fontWeight: FontWeight.normal,
+                          color: unselectedChipFg,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  Container(height: 0.5, color: hairline),
+                  const SizedBox(height: 12),
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final stackActions =
+                          constraints.maxWidth < 340 ||
+                          textScaler.scale(14) > 16.5;
+                      final pushBtn = OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(0, 46),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          side: BorderSide(color: hairline, width: 0.5),
+                          foregroundColor: _exportReadableOn(
+                            cardBackground,
+                            cs.onSurface,
+                          ),
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        onPressed: canPushCalDav && !_pushingCalDav
+                            ? () => _pushCalDav(
+                                account,
+                                origin,
+                                calendarSync,
+                                target!,
+                                targetRevision,
+                              )
+                            : null,
+                        icon: _pushingCalDav
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
                                 ),
-                              ),
+                              )
+                            : const Icon(Icons.cloud_upload_outlined, size: 18),
+                        label: Text(
+                          I18n.tr('export.push_caldav'),
+                          textAlign: TextAlign.center,
                         ),
-                      ],
+                      );
+                      final generateBtn = FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(0, 46),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          visualDensity: VisualDensity.standard,
+                        ),
+                        key: const ValueKey('export_generate'),
+                        onPressed:
+                            ready &&
+                                (_includeAnniversaries || _includeCalendar)
+                            ? () => _generate(
+                                account,
+                                origin,
+                                revision,
+                                sources,
+                              )
+                            : null,
+                        icon: const Icon(
+                          Icons.file_download_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          I18n.tr('export.generate_ics'),
+                          textAlign: TextAlign.center,
+                        ),
+                      );
+
+                      if (stackActions) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            generateBtn,
+                            const SizedBox(height: 8),
+                            pushBtn,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: pushBtn),
+                          const SizedBox(width: 8),
+                          Expanded(child: generateBtn),
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    copy.calDavScope,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12,
+                      height: 1.36,
+                      fontWeight: FontWeight.normal,
+                      color: mutedFg,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 12),
-            AppSettingsSection(
-              title: I18n.tr('export.range.title'),
-              subtitle: I18n.tr('export.range.subtitle'),
-              children: [
-                AppSwitchTile(
-                  icon: Icons.cake_outlined,
-                  color: DesignTokens.defaultAccent,
-                  title: I18n.tr('export.include_anniversaries'),
-                  subtitle: copy.anniversaryRangeHint,
-                  value: _includeAnniversaries,
-                  onChanged: ready
-                      ? (v) {
-                          if (_mayExport(account, origin, revision, sources)) {
-                            _changeRange(v, anniversaries: true);
-                          }
-                        }
-                      : null,
-                ),
-                AppSwitchTile(
-                  icon: Icons.calendar_month_outlined,
-                  color: Theme.of(context).colorScheme.primary,
-                  title: I18n.tr('export.include_calendar'),
-                  subtitle: I18n.tr('export.include_calendar.subtitle'),
-                  value: _includeCalendar,
-                  onChanged: ready
-                      ? (v) {
-                          if (_mayExport(account, origin, revision, sources)) {
-                            _changeRange(v, anniversaries: false);
-                          }
-                        }
-                      : null,
-                ),
-                if (!ready || (!_includeAnniversaries && !_includeCalendar))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      ready ? copy.chooseRange : copy.accountChanging,
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  alignment: WrapAlignment.end,
-                  children: [
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        visualDensity: VisualDensity.standard,
-                      ),
-                      onPressed: canPushCalDav && !_pushingCalDav
-                          ? () => _pushCalDav(
-                              account,
-                              origin,
-                              calendarSync,
-                              target!,
-                              targetRevision,
-                            )
-                          : null,
-                      icon: _pushingCalDav
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.cloud_upload_outlined),
-                      label: Text(I18n.tr('export.push_caldav')),
-                    ),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 44),
-                        visualDensity: VisualDensity.standard,
-                      ),
-                      key: const ValueKey('export_generate'),
-                      onPressed:
-                          ready && (_includeAnniversaries || _includeCalendar)
-                          ? () => _generate(account, origin, revision, sources)
-                          : null,
-                      icon: const Icon(Icons.file_download_outlined),
-                      label: Text(I18n.tr('export.generate_ics')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  copy.calDavScope,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
             if (_ics != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               AppSurfaceCard(
                 padding: const EdgeInsets.all(14),
+                color: cardFill,
+                elevation: 0,
+                boxShadow: const [],
+                border: Border.all(color: hairline, width: 0.5),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      I18n.tr('export.content.title'),
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.normal,
-                        color: cs.onSurface,
-                      ),
+                    Builder(
+                      builder: (context) {
+                        final stackPreviewPill =
+                            MediaQuery.sizeOf(context).width < 360 ||
+                            textScaler.scale(14) > 16.5;
+                        final linesPill = Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: unselectedChipBg,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(color: hairline, width: 0.5),
+                          ),
+                          child: Text(
+                            '${_ics!.trim().split('\n').length} ${isEn ? 'lines' : '行'}',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.normal,
+                              color: unselectedChipFg,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        );
+                        final previewTitle = Text(
+                          I18n.tr('export.content.title'),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.normal,
+                            color: titleFg,
+                          ),
+                        );
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: neutralSquircleBg,
+                                borderRadius: BorderRadius.circular(9),
+                                border: Border.all(color: hairline, width: 0.5),
+                              ),
+                              child: Icon(
+                                Icons.description_outlined,
+                                color: neutralSquircleFg,
+                                size: 17,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: stackPreviewPill
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        previewTitle,
+                                        const SizedBox(height: 5),
+                                        linesPill,
+                                      ],
+                                    )
+                                  : Row(
+                                      children: [
+                                        Expanded(child: previewTitle),
+                                        const SizedBox(width: 8),
+                                        linesPill,
+                                      ],
+                                    ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 4,
@@ -650,35 +1138,40 @@ class _ExportScreenState extends State<ExportScreen> {
                                 ),
                           icon: const Icon(Icons.download_outlined, size: 14),
                           label: Text(
-                            I18n.current == AppLocale.en
-                                ? 'Download .ics'
-                                : '下载 .ics 文件',
+                            isEn ? 'Download .ics' : '下载 .ics 文件',
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Text(
                       copy.snapshotHint,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: 12,
+                        height: 1.36,
+                        fontWeight: FontWeight.normal,
+                        color: mutedFg,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Container(
                       height: 220,
                       width: double.infinity,
-                      padding: const EdgeInsets.all(10),
+                      padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: cs.surfaceContainerHighest.withValues(
-                          alpha: 0.5,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
+                        color: codeBoxBg,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: hairline, width: 0.5),
                       ),
                       child: SingleChildScrollView(
                         child: SelectableText(
                           _ics!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'monospace',
                             fontSize: 11,
+                            height: 1.42,
+                            fontWeight: FontWeight.normal,
+                            color: codeBoxFg,
                           ),
                         ),
                       ),

@@ -10,6 +10,7 @@ import '../core/desktop_tokens.dart';
 import '../core/global_search.dart';
 import '../core/i18n.dart';
 import '../providers/anniversary_provider.dart';
+import '../providers/auth_provider.dart';
 import '../providers/calendar_provider.dart';
 import '../providers/countdown_provider.dart';
 import '../providers/course_provider.dart';
@@ -131,7 +132,7 @@ Border _searchCardBorder(BuildContext context) {
 
 class SearchScreen extends StatefulWidget
     implements LocaleStatePreservingRoute {
-  static const String recentHistoryPrefsKey = 'search_recent_queries_v1';
+  static const String recentHistoryPrefsKey = 'search_recent_queries_v1_guest';
   static const int maxRecentQueries = 8;
 
   const SearchScreen({super.key});
@@ -146,22 +147,67 @@ class _SearchScreenState extends State<SearchScreen> {
   String _query = '';
   SearchKind? _selectedKind;
   List<String> _recentQueries = const [];
+  String? _historyKey;
+  int _historyRevision = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final auth = context.watch<AuthProvider?>();
+    final state = auth?.state;
+    final accountId = state?.isLoggedIn == true
+        ? (state?.userId ?? state?.username)
+        : null;
+    final key = accountId == null
+        ? SearchScreen.recentHistoryPrefsKey
+        : 'search_recent_queries_v1_account_${Uri.encodeComponent(accountId)}';
+    if (_historyKey == key) return;
+    final hadAccount = _historyKey != null;
+    _historyKey = key;
+    _historyRevision++;
+    _recentQueries = const [];
+    if (hadAccount) {
+      _debounce?.cancel();
+      _hits = [];
+      _query = '';
+      _selectedKind = null;
+      _ctrl.clear();
+    }
+    unawaited(_loadRecentQueries());
+  }
 
   @override
   void initState() {
     super.initState();
     _ctrl.addListener(_syncControllerState);
     I18n.localeListenable.addListener(_onLocaleChanged);
-    unawaited(_loadRecentQueries());
+    AccountLocalDataCleaner.accountDataGenerationListenable.addListener(
+      _onAccountDataInvalidated,
+    );
   }
 
   @override
   void dispose() {
     I18n.localeListenable.removeListener(_onLocaleChanged);
+    AccountLocalDataCleaner.accountDataGenerationListenable.removeListener(
+      _onAccountDataInvalidated,
+    );
     _ctrl.removeListener(_syncControllerState);
     _ctrl.dispose();
     _debounce?.cancel();
     super.dispose();
+  }
+
+  void _onAccountDataInvalidated() {
+    if (!mounted) return;
+    _historyRevision++;
+    _debounce?.cancel();
+    _recentQueries = const [];
+    _hits = [];
+    _query = '';
+    _selectedKind = null;
+    _ctrl.clear();
+    setState(() {});
   }
 
   void _onLocaleChanged() {
@@ -173,13 +219,21 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   Future<void> _loadRecentQueries() async {
+    final key = _historyKey;
+    final revision = _historyRevision;
+    final generation = AccountLocalDataCleaner.accountDataGeneration;
     try {
       final prefs = await SharedPreferences.getInstance();
       final saved =
-          prefs.getStringList(SearchScreen.recentHistoryPrefsKey) ??
+          prefs.getStringList(key ?? SearchScreen.recentHistoryPrefsKey) ??
           const <String>[];
       final cleaned = _sanitizeHistory(saved);
-      if (!mounted) return;
+      if (!mounted ||
+          key != _historyKey ||
+          revision != _historyRevision ||
+          generation != AccountLocalDataCleaner.accountDataGeneration) {
+        return;
+      }
       if (!_listEquals(cleaned, _recentQueries)) {
         setState(() => _recentQueries = cleaned);
       }
@@ -191,6 +245,9 @@ class _SearchScreenState extends State<SearchScreen> {
   Future<void> _recordRecentQuery(String raw) async {
     final q = raw.trim();
     if (q.isEmpty) return;
+    final key = _historyKey;
+    final generation = AccountLocalDataCleaner.accountDataGeneration;
+    final revision = ++_historyRevision;
     final next = <String>[
       q,
       ..._recentQueries.where((item) => item != q),
@@ -201,7 +258,16 @@ class _SearchScreenState extends State<SearchScreen> {
     }
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setStringList(SearchScreen.recentHistoryPrefsKey, next);
+      if (!mounted ||
+          key != _historyKey ||
+          generation != AccountLocalDataCleaner.accountDataGeneration) {
+        return;
+      }
+      if (revision != _historyRevision) return;
+      await prefs.setStringList(
+        key ?? SearchScreen.recentHistoryPrefsKey,
+        next,
+      );
     } catch (_) {
       // Ignore storage errors cleanly.
     }
@@ -209,12 +275,21 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _clearRecentQueries() async {
     if (_recentQueries.isEmpty) return;
+    final key = _historyKey;
+    final generation = AccountLocalDataCleaner.accountDataGeneration;
+    final revision = ++_historyRevision;
     if (mounted) {
       setState(() => _recentQueries = const []);
     }
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(SearchScreen.recentHistoryPrefsKey);
+      if (!mounted ||
+          key != _historyKey ||
+          generation != AccountLocalDataCleaner.accountDataGeneration) {
+        return;
+      }
+      if (revision != _historyRevision) return;
+      await prefs.remove(key ?? SearchScreen.recentHistoryPrefsKey);
     } catch (_) {
       // Ignore storage errors cleanly.
     }
@@ -264,8 +339,7 @@ class _SearchScreenState extends State<SearchScreen> {
       courses: context.read<CourseProvider>().courses,
       calendarEvents: context.read<CalendarProvider>().events,
       timeEntries: context.read<TimeAuditProvider>().entries,
-      pomodoroSessions:
-          context.read<PomodoroProvider?>()?.sessions ?? const [],
+      pomodoroSessions: context.read<PomodoroProvider?>()?.sessions ?? const [],
     );
     setState(() {
       _hits = hits;
@@ -825,11 +899,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.history_rounded,
-                          size: 16,
-                          color: primaryFg,
-                        ),
+                        Icon(Icons.history_rounded, size: 16, color: primaryFg),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -1080,9 +1150,7 @@ class _SearchScreenState extends State<SearchScreen> {
         context.findAncestorWidgetOfExactType<BrandBackground>() != null;
     final visibleHits = _selectedKind == null
         ? _hits
-        : _hits
-              .where((h) => h.kind == _selectedKind)
-              .toList(growable: false);
+        : _hits.where((h) => h.kind == _selectedKind).toList(growable: false);
     const transparentBackground = Colors.transparent;
     final hasQuery = _query.trim().isNotEmpty;
 
@@ -1268,13 +1336,14 @@ class _SearchScreenState extends State<SearchScreen> {
                                 children: [
                                   Text(
                                     I18n.tr('search.results.title'),
-                                    style: appSecondaryMenuItemTextStyle(
-                                      context,
-                                    ).copyWith(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.normal,
-                                      color: summaryTitleFg,
-                                    ),
+                                    style:
+                                        appSecondaryMenuItemTextStyle(
+                                          context,
+                                        ).copyWith(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.normal,
+                                          color: summaryTitleFg,
+                                        ),
                                   ),
                                   const SizedBox(height: 3),
                                   Text(

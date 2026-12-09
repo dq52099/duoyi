@@ -269,11 +269,11 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
   /// 这里只关心"UI 可编辑"的字段，不包括 `createdAt / id / sortOrder` 等
   /// 由系统维护的元字段，也不包括 `subtasks` 的完成状态（子任务勾选会直接
   /// 调 provider，不走本页的 save 路径）。
-  String _snapshot(TodoItem t) {
+  String _snapshot(TodoItem t, {bool fromModel = false}) {
     final tags = [...t.tags]..sort();
     return <String, dynamic>{
-      'title': _titleCtrl.text.trim(),
-      'notes': _notesCtrl.text.trim(),
+      'title': fromModel ? t.title.trim() : _titleCtrl.text.trim(),
+      'notes': fromModel ? t.notes.trim() : _notesCtrl.text.trim(),
       'quadrant': t.quadrant.index,
       'priority': t.priority.index,
       'listGroupId': t.listGroupId,
@@ -499,6 +499,13 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
       notes: _notesCtrl.text.trim(),
     );
     final nextTodo = _mergeEditableDraftIntoLatest(savedTodo, draftTodo);
+    final submittedSnapshot = _snapshot(_todo);
+    final submittedTitle = _titleCtrl.text;
+    final submittedNotes = _notesCtrl.text;
+    bool draftUnchanged() =>
+        _snapshot(_todo) == submittedSnapshot &&
+        _titleCtrl.text == submittedTitle &&
+        _notesCtrl.text == submittedNotes;
     final seq = ++_saveSeq;
     setState(() => _state = _EditState.saving);
 
@@ -561,14 +568,18 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
           ? saveResult.reminderSync?.issue
           : null;
 
-      // 刷新本地 _todo 引用与基线，便于继续编辑。
-      _todo = provider.todos.firstWhere(
+      // Only the submitted draft was saved; retain edits made while awaiting it.
+      final noNewerEdits = draftUnchanged();
+      final persistedTodo = provider.todos.firstWhere(
         (t) => t.id == widget.todoId,
-        orElse: () => _todo,
+        orElse: () => nextTodo,
       );
-      _baselineTodo = _cloneTodo(_todo);
-      _baseline = _snapshot(_todo);
-      setState(() => _state = _EditState.clean);
+      _baselineTodo = _cloneTodo(persistedTodo);
+      _baseline = _snapshot(persistedTodo, fromModel: true);
+      if (noNewerEdits) _syncDraftFromProvider(persistedTodo);
+      setState(
+        () => _state = noNewerEdits ? _EditState.clean : _EditState.editing,
+      );
 
       if (reminderSyncIssue != null) {
         messenger.showSnackBar(
@@ -587,12 +598,19 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
         return;
       }
 
+      if (!noNewerEdits) return;
+      final savedSnapshot = _snapshot(_todo);
+      final savedTitle = _titleCtrl.text;
+      final savedNotes = _notesCtrl.text;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted ||
             !AccountLocalDataCleaner.isCurrentAccountDataGeneration(
               _originAccountGeneration,
             ) ||
-            _saveSeq != seq) {
+            _saveSeq != seq ||
+            _snapshot(_todo) != savedSnapshot ||
+            _titleCtrl.text != savedTitle ||
+            _notesCtrl.text != savedNotes) {
           return;
         }
         Navigator.of(context).pop(true);
@@ -924,7 +942,8 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
     if (picked != null) {
       final existingDue = _todo.dueDate;
       final nextDue =
-          existingDue != null && !CompletionVisibilityPolicy.isDateOnly(existingDue)
+          existingDue != null &&
+              !CompletionVisibilityPolicy.isDateOnly(existingDue)
           ? DateTime(
               picked.year,
               picked.month,
@@ -1069,11 +1088,29 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
     final activeTitle = _titleCtrl.text.trim().isNotEmpty
         ? _titleCtrl.text.trim()
         : _todo.title;
-    pomodoro.setTaskName(activeTitle);
-    if (_todo.tags.isNotEmpty) {
-      pomodoro.setTag(_todo.tags.first);
+    final prepared = pomodoro.prepareFocusTask(
+      taskName: activeTitle,
+      todoId: _todo.id,
+      tag: _todo.tags.isNotEmpty ? _todo.tags.first : null,
+      startIfIdle: true,
+    );
+    if (!prepared) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(
+          content: ValueListenableBuilder<AppLocale>(
+            valueListenable: I18n.localeListenable,
+            builder: (_, locale, _) => Text(
+              locale == AppLocale.en
+                  ? 'Finish the current focus or break first.'
+                  : '请先结束当前专注或休息。',
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
     }
-    pomodoro.startIfIdle();
     final canOpenScreen =
         context.read<FocusRoomProvider?>() != null &&
         context.read<CustomFocusSoundProvider?>() != null &&
@@ -1109,9 +1146,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
             Icons.delete_outline,
             color: Theme.of(context).colorScheme.error,
           ),
-          title: Text(
-            locale == AppLocale.en ? 'Delete task?' : '删除任务？',
-          ),
+          title: Text(locale == AppLocale.en ? 'Delete task?' : '删除任务？'),
           content: Text(
             locale == AppLocale.en
                 ? 'Delete "${_todo.title}"? This cannot be undone.'
@@ -1156,9 +1191,8 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
         SnackBar(
           content: ValueListenableBuilder<AppLocale>(
             valueListenable: I18n.localeListenable,
-            builder: (context, loc, _) => Text(
-              loc == AppLocale.en ? 'Task deleted' : '已删除待办',
-            ),
+            builder: (context, loc, _) =>
+                Text(loc == AppLocale.en ? 'Task deleted' : '已删除待办'),
           ),
           behavior: SnackBarBehavior.floating,
         ),
@@ -1513,7 +1547,11 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                 final visualState = CompletionVisibilityPolicy.visualState(
                   _todo,
                 );
-                final stateColor = _todoVisualStateColor(visualState, cs, isDark);
+                final stateColor = _todoVisualStateColor(
+                  visualState,
+                  cs,
+                  isDark,
+                );
                 final stateBg = Color.alphaBlend(
                   stateColor.withValues(alpha: isDark ? 0.16 : 0.10),
                   cardBg,
@@ -1580,853 +1618,925 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                       children: [
                         // ---- Hero Card -------------------------------------
                         AppSurfaceCard(
-                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                      border: _todoFlatBorder(context),
-                      elevation: 0,
-                      boxShadow: const [],
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                          border: _todoFlatBorder(context),
+                          elevation: 0,
+                          boxShadow: const [],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Semantics(
-                                button: true,
-                                toggled: _todo.isCompleted,
-                                label: isEn ? 'Toggle completion' : '切换完成状态',
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(22),
-                                  onTap: canEdit
-                                      ? () => _toggleTodoCompleted(provider)
-                                      : null,
-                                  child: SizedBox(
-                                    width: 44,
-                                    height: 44,
-                                    child: Center(
-                                      child: Container(
-                                        width: 22,
-                                        height: 22,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: _todo.isCompleted
-                                              ? DesignTokens.defaultSuccess
-                                              : Colors.transparent,
-                                          border: Border.all(
-                                            color: _todo.isCompleted
-                                                ? DesignTokens.defaultSuccess
-                                                : cs.outline,
-                                            width: 0.6,
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Semantics(
+                                    button: true,
+                                    toggled: _todo.isCompleted,
+                                    label: isEn
+                                        ? 'Toggle completion'
+                                        : '切换完成状态',
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(22),
+                                      onTap: canEdit
+                                          ? () => _toggleTodoCompleted(provider)
+                                          : null,
+                                      child: SizedBox(
+                                        width: 44,
+                                        height: 44,
+                                        child: Center(
+                                          child: Container(
+                                            width: 22,
+                                            height: 22,
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color: _todo.isCompleted
+                                                  ? DesignTokens.defaultSuccess
+                                                  : Colors.transparent,
+                                              border: Border.all(
+                                                color: _todo.isCompleted
+                                                    ? DesignTokens
+                                                          .defaultSuccess
+                                                    : cs.outline,
+                                                width: 0.6,
+                                              ),
+                                            ),
+                                            child: _todo.isCompleted
+                                                ? const Icon(
+                                                    Icons.check,
+                                                    size: 14,
+                                                    color: Colors.white,
+                                                  )
+                                                : null,
                                           ),
                                         ),
-                                        child: _todo.isCompleted
-                                            ? const Icon(
-                                                Icons.check,
-                                                size: 14,
-                                                color: Colors.white,
-                                              )
-                                            : null,
                                       ),
                                     ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: TextField(
-                                  controller: _titleCtrl,
-                                  enabled: canEdit,
-                                  minLines: 1,
-                                  maxLines: 3,
-                                  decoration: InputDecoration(
-                                    labelText: TodoDetailUiCopy.taskTitleLabel,
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 8,
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _titleCtrl,
+                                      enabled: canEdit,
+                                      minLines: 1,
+                                      maxLines: 3,
+                                      decoration: InputDecoration(
+                                        labelText:
+                                            TodoDetailUiCopy.taskTitleLabel,
+                                        isDense: true,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 16.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: _todo.isCompleted
+                                            ? cs.onSurface.withValues(
+                                                alpha: 0.62,
+                                              )
+                                            : cs.onSurface,
+                                        decoration: _todo.isCompleted
+                                            ? TextDecoration.lineThrough
+                                            : null,
+                                      ),
+                                      onChanged: (_) => _markEditing(),
                                     ),
                                   ),
-                                  style: TextStyle(
-                                    fontSize: 16.5,
-                                    fontWeight: FontWeight.normal,
-                                    color: _todo.isCompleted
-                                        ? cs.onSurface.withValues(alpha: 0.62)
-                                        : cs.onSurface,
-                                    decoration: _todo.isCompleted
-                                        ? TextDecoration.lineThrough
-                                        : null,
-                                  ),
-                                  onChanged: (_) => _markEditing(),
-                                ),
+                                ],
                               ),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: stateBg,
-                                  borderRadius: BorderRadius.circular(
-                                    DesignTokens.radiusPill,
-                                  ),
-                                  border: Border.all(
-                                    color: stateColor.withValues(alpha: 0.24),
-                                    width: 0.5,
-                                  ),
-                                ),
-                                child: Text(
-                                  stateLabel,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: stateFg,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: priorityBg,
-                                  borderRadius: BorderRadius.circular(
-                                    DesignTokens.radiusPill,
-                                  ),
-                                  border: Border.all(
-                                    color: pColor.withValues(alpha: 0.24),
-                                    width: 0.5,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _PriorityDot(
-                                      priority: _todo.priority,
-                                      size: 7,
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
                                     ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      _todo.priority.label,
+                                    decoration: BoxDecoration(
+                                      color: stateBg,
+                                      borderRadius: BorderRadius.circular(
+                                        DesignTokens.radiusPill,
+                                      ),
+                                      border: Border.all(
+                                        color: stateColor.withValues(
+                                          alpha: 0.24,
+                                        ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      stateLabel,
                                       style: TextStyle(
                                         fontSize: 12,
-                                        color: priorityFg,
+                                        color: stateFg,
                                         fontWeight: FontWeight.normal,
                                       ),
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: priorityBg,
+                                      borderRadius: BorderRadius.circular(
+                                        DesignTokens.radiusPill,
+                                      ),
+                                      border: Border.all(
+                                        color: pColor.withValues(alpha: 0.24),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _PriorityDot(
+                                          priority: _todo.priority,
+                                          size: 7,
+                                        ),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          _todo.priority.label,
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: priorityFg,
+                                            fontWeight: FontWeight.normal,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: quadrantBg,
+                                      borderRadius: BorderRadius.circular(
+                                        DesignTokens.radiusPill,
+                                      ),
+                                      border: Border.all(
+                                        color: cs.primary.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _todoQuadrantCode(_todo.quadrant),
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: quadrantFg,
+                                        fontWeight: FontWeight.normal,
+                                      ),
+                                    ),
+                                  ),
+                                  if (hasListLabel)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Color.alphaBlend(
+                                          cs.onSurface.withValues(
+                                            alpha: isDark ? 0.08 : 0.045,
+                                          ),
+                                          cardBg,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          DesignTokens.radiusPill,
+                                        ),
+                                        border: Border.all(
+                                          color: cs.outlineVariant.withValues(
+                                            alpha: 0.24,
+                                          ),
+                                          width: 0.5,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        listLabel,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: cs.onSurfaceVariant,
+                                          fontWeight: FontWeight.normal,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: DesignTokens.spaceMd),
+
+                        // ---- Markdown 描述 ------------------------------------
+                        _TodoMarkdownDescriptionEditor(
+                          controller: _notesCtrl,
+                          preview: _notesPreview,
+                          enabled: canEdit,
+                          onPreviewChanged: (value) =>
+                              setState(() => _notesPreview = value),
+                          onChanged: (_) => _markEditing(),
+                          onHeading: () => _insertNotePrefix('## '),
+                          onBold: () => _wrapNoteSelection('**'),
+                          onItalic: () => _wrapNoteSelection('*'),
+                          onQuote: () => _insertNotePrefix('> '),
+                          onBullet: () => _insertNotePrefix('- '),
+                          onChecklist: () => _insertNotePrefix('- [ ] '),
+                          onCode: () => _wrapNoteSelection('`'),
+                          onLink: _insertNoteLink,
+                        ),
+
+                        const SizedBox(height: DesignTokens.spaceMd),
+                        _TodoAttachmentPanel(
+                          attachments: _todo.attachments,
+                          enabled: canEdit,
+                          onPickFile: _addAttachment,
+                          onAddManual: _showManualAttachmentDialog,
+                          onRemove: _removeAttachment,
+                        ),
+
+                        // ---- 1-Tap 开始专注 ------------------------------------
+                        if (pomodoro != null) ...[
+                          const SizedBox(height: DesignTokens.spaceMd),
+                          AppSurfaceCard(
+                            color: focusAccentBg,
+                            border: _todoFlatBorder(
+                              context,
+                              accent: cs.primary,
+                            ),
+                            elevation: 0,
+                            boxShadow: const [],
+                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                            onTap: () => _startFocusForTodo(pomodoro),
+                            child: Row(
+                              children: [
+                                _todoIconSquircle(
+                                  context,
+                                  Icons.play_arrow_rounded,
+                                  tint: cs.primary,
+                                  active: true,
                                 ),
-                                decoration: BoxDecoration(
-                                  color: quadrantBg,
-                                  borderRadius: BorderRadius.circular(
-                                    DesignTokens.radiusPill,
-                                  ),
-                                  border: Border.all(
-                                    color: cs.primary.withValues(alpha: 0.22),
-                                    width: 0.5,
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isEn ? 'Start focus' : '开始专注',
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          color: cs.onSurface,
+                                          fontWeight: FontWeight.normal,
+                                        ),
+                                      ),
+                                      if (_todo.timeTargetSeconds != null &&
+                                          _todo.timeTargetSeconds! > 0)
+                                        Text(
+                                          '${_todo.timeTargetSeconds! ~/ 60} ${TodoDetailUiCopy.minutesSuffix}',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            color: cs.onSurfaceVariant,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                    ],
                                   ),
                                 ),
-                                child: Text(
-                                  _todoQuadrantCode(_todo.quadrant),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: quadrantFg,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                              ),
-                              if (hasListLabel)
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
+                                    horizontal: 10,
+                                    vertical: 5,
                                   ),
                                   decoration: BoxDecoration(
                                     color: Color.alphaBlend(
-                                      cs.onSurface.withValues(
-                                        alpha: isDark ? 0.08 : 0.045,
+                                      cs.primary.withValues(
+                                        alpha: isDark ? 0.22 : 0.14,
                                       ),
-                                      cardBg,
+                                      focusAccentBg,
                                     ),
                                     borderRadius: BorderRadius.circular(
                                       DesignTokens.radiusPill,
                                     ),
                                     border: Border.all(
-                                      color: cs.outlineVariant.withValues(
-                                        alpha: 0.24,
-                                      ),
+                                      color: cs.primary.withValues(alpha: 0.26),
                                       width: 0.5,
                                     ),
                                   ),
-                                  child: Text(
-                                    listLabel,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: cs.onSurfaceVariant,
-                                      fontWeight: FontWeight.normal,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.timer_outlined,
+                                        size: 14,
+                                        color: focusFg,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        isEn ? 'Focus' : '专注',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: focusFg,
+                                          fontWeight: FontWeight.normal,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+
+                        // ---- 分组元数据卡 ---------------------------------------
+                        const SizedBox(height: DesignTokens.spaceMd),
+                        AppSurfaceCard(
+                          padding: EdgeInsets.zero,
+                          border: _todoFlatBorder(context),
+                          elevation: 0,
+                          boxShadow: const [],
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 2,
+                                ),
+                                leading: _todoIconSquircle(
+                                  context,
+                                  Icons.event_outlined,
+                                  active: _todo.dueDate != null,
+                                ),
+                                title: Text(TodoDetailUiCopy.dueDateTileTitle),
+                                subtitle: Text(dueText),
+                                trailing: _todo.dueDate == null
+                                    ? const Icon(Icons.chevron_right)
+                                    : Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: isEn ? 'Due time' : '截止时间',
+                                            icon: const Icon(
+                                              Icons.schedule_outlined,
+                                              size: 18,
+                                            ),
+                                            onPressed: canEdit
+                                                ? _pickDueTime
+                                                : null,
+                                          ),
+                                          IconButton(
+                                            icon: const Icon(
+                                              Icons.close,
+                                              size: 18,
+                                            ),
+                                            onPressed: canEdit
+                                                ? () {
+                                                    setState(
+                                                      () => _todo = _todo
+                                                          .copyWith(
+                                                            dueDate: null,
+                                                          ),
+                                                    );
+                                                    _markEditing();
+                                                  }
+                                                : null,
+                                          ),
+                                        ],
+                                      ),
+                                onTap: canEdit ? _pickDueDate : null,
+                              ),
+                              _todoHairlineDivider(context, indent: 52),
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 2,
+                                ),
+                                leading: _todoIconSquircle(
+                                  context,
+                                  Icons.repeat,
+                                  active: _todo.recurrence.isActive,
+                                ),
+                                title: Text(TodoDetailUiCopy.repeatTileTitle),
+                                subtitle: Text(
+                                  _todo.recurrence.displayLabel(
+                                    datePattern: AppDateFormat.patternOf(
+                                      context,
                                     ),
                                   ),
                                 ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: canEdit ? _pickRecurrence : null,
+                              ),
+                              _todoHairlineDivider(context, indent: 52),
+                              ListTile(
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 2,
+                                ),
+                                leading: _todoIconSquircle(
+                                  context,
+                                  Icons.folder_outlined,
+                                  active: hasListLabel,
+                                ),
+                                title: Text(isEn ? 'List' : '列表'),
+                                subtitle: Text(
+                                  hasListLabel
+                                      ? listLabel
+                                      : (isEn ? 'Inbox' : '未分组'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                trailing: const Icon(Icons.chevron_right),
+                                onTap: canEdit
+                                    ? () => _pickListGroup(provider)
+                                    : null,
+                              ),
+                              _todoHairlineDivider(context, indent: 12),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  10,
+                                  12,
+                                  10,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    _todoIconSquircle(
+                                      context,
+                                      Icons.grid_view_outlined,
+                                      active: true,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child:
+                                          AppDropdownField<EisenhowerQuadrant>(
+                                            initialValue: _todo.quadrant,
+                                            wrapSelectedText: true,
+                                            labelText:
+                                                TodoDetailUiCopy.quadrantLabel,
+                                            enabled: canEdit,
+                                            items: [
+                                              DropdownMenuItem(
+                                                value: EisenhowerQuadrant
+                                                    .urgentImportant,
+                                                child: Text(
+                                                  TodoDetailUiCopy.quadrantQ1,
+                                                ),
+                                              ),
+                                              DropdownMenuItem(
+                                                value: EisenhowerQuadrant
+                                                    .notUrgentImportant,
+                                                child: Text(
+                                                  TodoDetailUiCopy.quadrantQ2,
+                                                ),
+                                              ),
+                                              DropdownMenuItem(
+                                                value: EisenhowerQuadrant
+                                                    .urgentNotImportant,
+                                                child: Text(
+                                                  TodoDetailUiCopy.quadrantQ3,
+                                                ),
+                                              ),
+                                              DropdownMenuItem(
+                                                value: EisenhowerQuadrant
+                                                    .notUrgentNotImportant,
+                                                child: Text(
+                                                  TodoDetailUiCopy.quadrantQ4,
+                                                ),
+                                              ),
+                                            ],
+                                            onChanged: (v) {
+                                              if (!canEdit || v == null) return;
+                                              setState(
+                                                () => _todo = _todo.copyWith(
+                                                  quadrant: v,
+                                                ),
+                                              );
+                                              _markEditing();
+                                            },
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _todoHairlineDivider(context, indent: 12),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  10,
+                                  12,
+                                  10,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        _todoIconSquircle(
+                                          context,
+                                          Icons.flag_outlined,
+                                          tint:
+                                              _todo.priority ==
+                                                  TodoPriority.none
+                                              ? null
+                                              : pColor,
+                                          active:
+                                              _todo.priority !=
+                                              TodoPriority.none,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: _SectionLabel(
+                                            text: TodoDetailUiCopy
+                                                .prioritySection,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _PriorityChipRow(
+                                      selected: _todo.priority,
+                                      enabled: canEdit,
+                                      onSelected: _pickPriority,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _todoHairlineDivider(context, indent: 12),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  10,
+                                  12,
+                                  10,
+                                ),
+                                child: _TimeTargetEditor(
+                                  controller: _timeTargetCtrl,
+                                  minutes: _todo.timeTargetSeconds == null
+                                      ? null
+                                      : (_todo.timeTargetSeconds! ~/ 60),
+                                  enabled: canEdit,
+                                  onPreset: _applyTimeTargetMinutes,
+                                  onChanged: (s) => _applyTimeTargetMinutes(
+                                    int.tryParse(s.trim()),
+                                  ),
+                                  onClear: () => _applyTimeTargetMinutes(null),
+                                ),
+                              ),
+                              _todoHairlineDivider(context, indent: 12),
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  12,
+                                  10,
+                                  12,
+                                  12,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        _todoIconSquircle(
+                                          context,
+                                          Icons.label_outline,
+                                          active: _todo.tags.isNotEmpty,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: _SectionLabel(
+                                            text: TodoDetailUiCopy.tagsSection,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    _TagsEditor(
+                                      tags: _todo.tags,
+                                      controller: _tagCtrl,
+                                      enabled: canEdit,
+                                      onAdd: _addTag,
+                                      onRemove: _removeTag,
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: DesignTokens.spaceMd),
+                        ),
 
-                    // ---- Markdown 描述 ------------------------------------
-                    _TodoMarkdownDescriptionEditor(
-                      controller: _notesCtrl,
-                      preview: _notesPreview,
-                      enabled: canEdit,
-                      onPreviewChanged: (value) =>
-                          setState(() => _notesPreview = value),
-                      onChanged: (_) => _markEditing(),
-                      onHeading: () => _insertNotePrefix('## '),
-                      onBold: () => _wrapNoteSelection('**'),
-                      onItalic: () => _wrapNoteSelection('*'),
-                      onQuote: () => _insertNotePrefix('> '),
-                      onBullet: () => _insertNotePrefix('- '),
-                      onChecklist: () => _insertNotePrefix('- [ ] '),
-                      onCode: () => _wrapNoteSelection('`'),
-                      onLink: _insertNoteLink,
-                    ),
-
-                    const SizedBox(height: DesignTokens.spaceMd),
-                    _TodoAttachmentPanel(
-                      attachments: _todo.attachments,
-                      enabled: canEdit,
-                      onPickFile: _addAttachment,
-                      onAddManual: _showManualAttachmentDialog,
-                      onRemove: _removeAttachment,
-                    ),
-
-                    // ---- 1-Tap 开始专注 ------------------------------------
-                    if (pomodoro != null) ...[
-                      const SizedBox(height: DesignTokens.spaceMd),
-                      AppSurfaceCard(
-                        color: focusAccentBg,
-                        border: _todoFlatBorder(context, accent: cs.primary),
-                        elevation: 0,
-                        boxShadow: const [],
-                        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                        onTap: () => _startFocusForTodo(pomodoro),
-                        child: Row(
-                          children: [
-                            _todoIconSquircle(
-                              context,
-                              Icons.play_arrow_rounded,
-                              tint: cs.primary,
-                              active: true,
+                        // ---- 共享负责人与评论 ------------------------------------
+                        const SizedBox(height: DesignTokens.spaceMd),
+                        _AssignmentEditor(
+                          workspace: workspace,
+                          assigneeId: _todo.assigneeId,
+                          enabled: canEdit,
+                          onChanged: (value) {
+                            if (!canEdit) return;
+                            setState(
+                              () => _todo = _todo.copyWith(assigneeId: value),
+                            );
+                            _markEditing();
+                          },
+                        ),
+                        if (workspace != null && shareProvider != null) ...[
+                          const SizedBox(height: DesignTokens.spaceMd),
+                          _TaskCommentsPanel(
+                            workspace: workspace,
+                            todoId: _todo.id,
+                            comments: shareProvider.commentsForTarget(
+                              workspace.id,
+                              _todo.id,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            accountGeneration: _originAccountGeneration,
+                            enabled: canEdit,
+                          ),
+                        ],
+
+                        // ---- 提醒与位置提醒 --------------------------------------
+                        const SizedBox(height: DesignTokens.spaceMd),
+                        AppSurfaceCard(
+                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+                          border: _todoFlatBorder(context),
+                          elevation: 0,
+                          boxShadow: const [],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              IgnorePointer(
+                                ignoring: !canEdit,
+                                child: ReminderPlanEditor(
+                                  plan: _todo.reminderPlan,
+                                  onChanged: (p) {
+                                    if (!canEdit) return;
+                                    _applyReminderPlan(p);
+                                  },
+                                  title: TodoDetailUiCopy.reminderTitle,
+                                  allowAlarm: true,
+                                  allowRelativeToDue: true,
+                                  allowWeekly: true,
+                                  hasAnchorDate: _todo.dueDate != null,
+                                  defaultKind: ReminderKind.push,
+                                ),
+                              ),
+                              Builder(
+                                builder: (context) {
+                                  final notif = context
+                                      .watch<NotificationService?>();
+                                  if (notif == null) {
+                                    return const SizedBox.shrink();
+                                  }
+                                  final kind =
+                                      _todo.reminderPlan.primaryRule?.kind ??
+                                      _todo.reminder.kind;
+                                  return ReminderHealthHint(
+                                    reminderKind: kind,
+                                    onOpenSystemSettings: () =>
+                                        _openSystemSettings(context),
+                                    onRequestNotificationPermission: () async {
+                                      await context
+                                          .read<NotificationService>()
+                                          .requestPermission();
+                                    },
+                                    onRequestExactAlarmPermission: () async {
+                                      await AlarmService.instance
+                                          .requestExactAlarmPermission();
+                                    },
+                                    onRequestFullScreenIntentPermission: () async {
+                                      await AlarmService.instance
+                                          .requestFullScreenIntentPermission();
+                                    },
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (locationReminderProvider != null) ...[
+                          const SizedBox(height: DesignTokens.spaceMd),
+                          _TodoLocationReminderCard(
+                            reminders: linkedLocationReminders,
+                            enabled: canEdit,
+                            onAdd: canEdit
+                                ? () => _addLinkedLocationReminder(
+                                    context,
+                                    locationReminderProvider,
+                                  )
+                                : null,
+                            onRemove: canEdit
+                                ? (id) => locationReminderProvider.remove(id)
+                                : null,
+                          ),
+                        ],
+
+                        // ---- 子任务 ----------------------------------------------
+                        const SizedBox(height: DesignTokens.spaceMd),
+                        AppSurfaceCard(
+                          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                          border: _todoFlatBorder(context),
+                          elevation: 0,
+                          boxShadow: const [],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 children: [
-                                  Text(
-                                    isEn ? 'Start focus' : '开始专注',
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      color: cs.onSurface,
-                                      fontWeight: FontWeight.normal,
+                                  _todoIconSquircle(
+                                    context,
+                                    Icons.checklist_outlined,
+                                    active: _todo.subtasks.isNotEmpty,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      TodoDetailUiCopy.subtasksSection,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.normal,
+                                        fontSize: DesignTokens.fontSizeMd,
+                                      ),
                                     ),
                                   ),
-                                  if (_todo.timeTargetSeconds != null &&
-                                      _todo.timeTargetSeconds! > 0)
-                                    Text(
-                                      '${_todo.timeTargetSeconds! ~/ 60} ${TodoDetailUiCopy.minutesSuffix}',
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: subtaskBadgeBg,
+                                      borderRadius: BorderRadius.circular(
+                                        DesignTokens.radiusPill,
+                                      ),
+                                      border: Border.all(
+                                        color: cs.primary.withValues(
+                                          alpha: 0.22,
+                                        ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '$doneSubtasks/${_todo.subtasks.length}',
                                       style: TextStyle(
                                         fontSize: 12.5,
-                                        color: cs.onSurfaceVariant,
+                                        color: subtaskBadgeFg,
+                                        fontWeight: FontWeight.normal,
                                         fontFeatures: const [
                                           FontFeature.tabularFigures(),
                                         ],
                                       ),
                                     ),
+                                  ),
                                 ],
                               ),
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Color.alphaBlend(
-                                  cs.primary.withValues(
-                                    alpha: isDark ? 0.22 : 0.14,
-                                  ),
-                                  focusAccentBg,
-                                ),
-                                borderRadius: BorderRadius.circular(
-                                  DesignTokens.radiusPill,
-                                ),
-                                border: Border.all(
-                                  color: cs.primary.withValues(alpha: 0.26),
-                                  width: 0.5,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                              const SizedBox(height: DesignTokens.spaceSm),
+                              Row(
                                 children: [
-                                  Icon(
-                                    Icons.timer_outlined,
-                                    size: 14,
-                                    color: focusFg,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    isEn ? 'Focus' : '专注',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: focusFg,
-                                      fontWeight: FontWeight.normal,
+                                  Expanded(
+                                    child: TextField(
+                                      controller: _subtaskCtrl,
+                                      enabled: canEdit && !_subtaskAdding,
+                                      decoration: InputDecoration(
+                                        labelText:
+                                            TodoDetailUiCopy.addSubtaskLabel,
+                                        isDense: true,
+                                      ),
+                                      onSubmitted: (_) {
+                                        _addSubtask();
+                                      },
                                     ),
+                                  ),
+                                  IconButton(
+                                    onPressed: canEdit && !_subtaskAdding
+                                        ? _addSubtask
+                                        : null,
+                                    icon: _subtaskAdding
+                                        ? SizedBox.square(
+                                            dimension: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: cs.primary,
+                                            ),
+                                          )
+                                        : Icon(
+                                            Icons.add_circle,
+                                            color: cs.primary,
+                                          ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-
-                    // ---- 分组元数据卡 ---------------------------------------
-                    const SizedBox(height: DesignTokens.spaceMd),
-                    AppSurfaceCard(
-                      padding: EdgeInsets.zero,
-                      border: _todoFlatBorder(context),
-                      elevation: 0,
-                      boxShadow: const [],
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 2,
-                            ),
-                            leading: _todoIconSquircle(
-                              context,
-                              Icons.event_outlined,
-                              active: _todo.dueDate != null,
-                            ),
-                            title: Text(TodoDetailUiCopy.dueDateTileTitle),
-                            subtitle: Text(dueText),
-                            trailing: _todo.dueDate == null
-                                ? const Icon(Icons.chevron_right)
-                                : Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip: isEn ? 'Due time' : '截止时间',
-                                        icon: const Icon(
-                                          Icons.schedule_outlined,
-                                          size: 18,
-                                        ),
-                                        onPressed: canEdit
-                                            ? _pickDueTime
-                                            : null,
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.close, size: 18),
-                                        onPressed: canEdit
-                                            ? () {
-                                                setState(
-                                                  () => _todo = _todo.copyWith(
-                                                    dueDate: null,
+                              if (_todo.subtasks.isNotEmpty)
+                                const SizedBox(height: 4),
+                              ReorderableListView(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                // ignore: deprecated_member_use
+                                onReorder: (oldI, newI) {
+                                  if (!canEdit || !_isCurrentAccount) return;
+                                  if (newI > oldI) newI -= 1;
+                                  final ids = _todo.subtasks
+                                      .map((e) => e.id)
+                                      .toList();
+                                  final id = ids.removeAt(oldI);
+                                  ids.insert(newI, id);
+                                  context.read<TodoProvider>().reorderSubtasks(
+                                    widget.todoId,
+                                    ids,
+                                    expectedAccountDataGeneration:
+                                        _originAccountGeneration,
+                                  );
+                                },
+                                children: [
+                                  for (final s in _todo.subtasks)
+                                    Builder(
+                                      key: ValueKey('subtask-${s.id}'),
+                                      builder: (context) {
+                                        final busy = _busySubtaskIds.contains(
+                                          s.id,
+                                        );
+                                        return ListTile(
+                                          dense: true,
+                                          contentPadding: EdgeInsets.zero,
+                                          leading: Checkbox(
+                                            value: s.isCompleted,
+                                            onChanged: canEdit && !busy
+                                                ? (_) {
+                                                    _toggleSubtask(s.id);
+                                                  }
+                                                : null,
+                                          ),
+                                          title: Text(
+                                            s.title,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize:
+                                                  DesignTokens.fontSizeBase,
+                                              decoration: s.isCompleted
+                                                  ? TextDecoration.lineThrough
+                                                  : null,
+                                            ),
+                                          ),
+                                          trailing: IconButton(
+                                            icon: busy
+                                                ? const SizedBox.square(
+                                                    dimension: 16,
+                                                    child:
+                                                        CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                        ),
+                                                  )
+                                                : const Icon(
+                                                    Icons.close,
+                                                    size: 16,
                                                   ),
-                                                );
-                                                _markEditing();
-                                              }
-                                            : null,
-                                      ),
-                                    ],
-                                  ),
-                            onTap: canEdit ? _pickDueDate : null,
-                          ),
-                          _todoHairlineDivider(context, indent: 52),
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 2,
-                            ),
-                            leading: _todoIconSquircle(
-                              context,
-                              Icons.repeat,
-                              active: _todo.recurrence.isActive,
-                            ),
-                            title: Text(TodoDetailUiCopy.repeatTileTitle),
-                            subtitle: Text(
-                              _todo.recurrence.displayLabel(
-                                datePattern: AppDateFormat.patternOf(context),
-                              ),
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: canEdit ? _pickRecurrence : null,
-                          ),
-                          _todoHairlineDivider(context, indent: 52),
-                          ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 2,
-                            ),
-                            leading: _todoIconSquircle(
-                              context,
-                              Icons.folder_outlined,
-                              active: hasListLabel,
-                            ),
-                            title: Text(isEn ? 'List' : '列表'),
-                            subtitle: Text(
-                              hasListLabel
-                                  ? listLabel
-                                  : (isEn ? 'Inbox' : '未分组'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: canEdit
-                                ? () => _pickListGroup(provider)
-                                : null,
-                          ),
-                          _todoHairlineDivider(context, indent: 12),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                _todoIconSquircle(
-                                  context,
-                                  Icons.grid_view_outlined,
-                                  active: true,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: AppDropdownField<EisenhowerQuadrant>(
-                                    initialValue: _todo.quadrant,
-                                    wrapSelectedText: true,
-                                    labelText: TodoDetailUiCopy.quadrantLabel,
-                                    enabled: canEdit,
-                                    items: [
-                                      DropdownMenuItem(
-                                        value:
-                                            EisenhowerQuadrant.urgentImportant,
-                                        child: Text(TodoDetailUiCopy.quadrantQ1),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: EisenhowerQuadrant
-                                            .notUrgentImportant,
-                                        child: Text(TodoDetailUiCopy.quadrantQ2),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: EisenhowerQuadrant
-                                            .urgentNotImportant,
-                                        child: Text(TodoDetailUiCopy.quadrantQ3),
-                                      ),
-                                      DropdownMenuItem(
-                                        value: EisenhowerQuadrant
-                                            .notUrgentNotImportant,
-                                        child: Text(TodoDetailUiCopy.quadrantQ4),
-                                      ),
-                                    ],
-                                    onChanged: (v) {
-                                      if (!canEdit || v == null) return;
-                                      setState(
-                                        () => _todo = _todo.copyWith(
-                                          quadrant: v,
-                                        ),
-                                      );
-                                      _markEditing();
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          _todoHairlineDivider(context, indent: 12),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    _todoIconSquircle(
-                                      context,
-                                      Icons.flag_outlined,
-                                      tint: _todo.priority == TodoPriority.none
-                                          ? null
-                                          : pColor,
-                                      active:
-                                          _todo.priority != TodoPriority.none,
+                                            onPressed: canEdit && !busy
+                                                ? () {
+                                                    _deleteSubtask(s.id);
+                                                  }
+                                                : null,
+                                          ),
+                                        );
+                                      },
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: _SectionLabel(
-                                        text: TodoDetailUiCopy.prioritySection,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                _PriorityChipRow(
-                                  selected: _todo.priority,
-                                  enabled: canEdit,
-                                  onSelected: _pickPriority,
-                                ),
-                              ],
-                            ),
-                          ),
-                          _todoHairlineDivider(context, indent: 12),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                            child: _TimeTargetEditor(
-                              controller: _timeTargetCtrl,
-                              minutes: _todo.timeTargetSeconds == null
-                                  ? null
-                                  : (_todo.timeTargetSeconds! ~/ 60),
-                              enabled: canEdit,
-                              onPreset: _applyTimeTargetMinutes,
-                              onChanged: (s) => _applyTimeTargetMinutes(
-                                int.tryParse(s.trim()),
-                              ),
-                              onClear: () => _applyTimeTargetMinutes(null),
-                            ),
-                          ),
-                          _todoHairlineDivider(context, indent: 12),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    _todoIconSquircle(
-                                      context,
-                                      Icons.label_outline,
-                                      active: _todo.tags.isNotEmpty,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: _SectionLabel(
-                                        text: TodoDetailUiCopy.tagsSection,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                _TagsEditor(
-                                  tags: _todo.tags,
-                                  controller: _tagCtrl,
-                                  enabled: canEdit,
-                                  onAdd: _addTag,
-                                  onRemove: _removeTag,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // ---- 共享负责人与评论 ------------------------------------
-                    const SizedBox(height: DesignTokens.spaceMd),
-                    _AssignmentEditor(
-                      workspace: workspace,
-                      assigneeId: _todo.assigneeId,
-                      enabled: canEdit,
-                      onChanged: (value) {
-                        if (!canEdit) return;
-                        setState(() => _todo = _todo.copyWith(assigneeId: value));
-                        _markEditing();
-                      },
-                    ),
-                    if (workspace != null && shareProvider != null) ...[
-                      const SizedBox(height: DesignTokens.spaceMd),
-                      _TaskCommentsPanel(
-                        workspace: workspace,
-                        todoId: _todo.id,
-                        comments: shareProvider.commentsForTarget(
-                          workspace.id,
-                          _todo.id,
-                        ),
-                        accountGeneration: _originAccountGeneration,
-                        enabled: canEdit,
-                      ),
-                    ],
-
-                    // ---- 提醒与位置提醒 --------------------------------------
-                    const SizedBox(height: DesignTokens.spaceMd),
-                    AppSurfaceCard(
-                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
-                      border: _todoFlatBorder(context),
-                      elevation: 0,
-                      boxShadow: const [],
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          IgnorePointer(
-                            ignoring: !canEdit,
-                            child: ReminderPlanEditor(
-                              plan: _todo.reminderPlan,
-                              onChanged: (p) {
-                                if (!canEdit) return;
-                                _applyReminderPlan(p);
-                              },
-                              title: TodoDetailUiCopy.reminderTitle,
-                              allowAlarm: true,
-                              allowRelativeToDue: true,
-                              allowWeekly: true,
-                              hasAnchorDate: _todo.dueDate != null,
-                              defaultKind: ReminderKind.push,
-                            ),
-                          ),
-                          Builder(
-                            builder: (context) {
-                              final notif = context.watch<NotificationService?>();
-                              if (notif == null) return const SizedBox.shrink();
-                              final kind =
-                                  _todo.reminderPlan.primaryRule?.kind ??
-                                  _todo.reminder.kind;
-                              return ReminderHealthHint(
-                                reminderKind: kind,
-                                onOpenSystemSettings: () =>
-                                    _openSystemSettings(context),
-                                onRequestNotificationPermission: () async {
-                                  await context
-                                      .read<NotificationService>()
-                                      .requestPermission();
-                                },
-                                onRequestExactAlarmPermission: () async {
-                                  await AlarmService.instance
-                                      .requestExactAlarmPermission();
-                                },
-                                onRequestFullScreenIntentPermission: () async {
-                                  await AlarmService.instance
-                                      .requestFullScreenIntentPermission();
-                                },
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (locationReminderProvider != null) ...[
-                      const SizedBox(height: DesignTokens.spaceMd),
-                      _TodoLocationReminderCard(
-                        reminders: linkedLocationReminders,
-                        enabled: canEdit,
-                        onAdd: canEdit
-                            ? () => _addLinkedLocationReminder(
-                                context,
-                                locationReminderProvider,
-                              )
-                            : null,
-                        onRemove: canEdit
-                            ? (id) => locationReminderProvider.remove(id)
-                            : null,
-                      ),
-                    ],
-
-                    // ---- 子任务 ----------------------------------------------
-                    const SizedBox(height: DesignTokens.spaceMd),
-                    AppSurfaceCard(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                      border: _todoFlatBorder(context),
-                      elevation: 0,
-                      boxShadow: const [],
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              _todoIconSquircle(
-                                context,
-                                Icons.checklist_outlined,
-                                active: _todo.subtasks.isNotEmpty,
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  TodoDetailUiCopy.subtasksSection,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.normal,
-                                    fontSize: DesignTokens.fontSizeMd,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: subtaskBadgeBg,
-                                  borderRadius: BorderRadius.circular(
-                                    DesignTokens.radiusPill,
-                                  ),
-                                  border: Border.all(
-                                    color: cs.primary.withValues(alpha: 0.22),
-                                    width: 0.5,
-                                  ),
-                                ),
-                                child: Text(
-                                  '$doneSubtasks/${_todo.subtasks.length}',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    color: subtaskBadgeFg,
-                                    fontWeight: FontWeight.normal,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
+                                ],
                               ),
                             ],
-                          ),
-                          const SizedBox(height: DesignTokens.spaceSm),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _subtaskCtrl,
-                                  enabled: canEdit && !_subtaskAdding,
-                                  decoration: InputDecoration(
-                                    labelText: TodoDetailUiCopy.addSubtaskLabel,
-                                    isDense: true,
-                                  ),
-                                  onSubmitted: (_) {
-                                    _addSubtask();
-                                  },
-                                ),
-                              ),
-                              IconButton(
-                                onPressed: canEdit && !_subtaskAdding
-                                    ? _addSubtask
-                                    : null,
-                                icon: _subtaskAdding
-                                    ? SizedBox.square(
-                                        dimension: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: cs.primary,
-                                        ),
-                                      )
-                                    : Icon(Icons.add_circle, color: cs.primary),
-                              ),
-                            ],
-                          ),
-                          if (_todo.subtasks.isNotEmpty)
-                            const SizedBox(height: 4),
-                          ReorderableListView(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            // ignore: deprecated_member_use
-                            onReorder: (oldI, newI) {
-                              if (!canEdit || !_isCurrentAccount) return;
-                              if (newI > oldI) newI -= 1;
-                              final ids = _todo.subtasks
-                                  .map((e) => e.id)
-                                  .toList();
-                              final id = ids.removeAt(oldI);
-                              ids.insert(newI, id);
-                              context.read<TodoProvider>().reorderSubtasks(
-                                widget.todoId,
-                                ids,
-                                expectedAccountDataGeneration:
-                                    _originAccountGeneration,
-                              );
-                            },
-                            children: [
-                              for (final s in _todo.subtasks)
-                                Builder(
-                                  key: ValueKey('subtask-${s.id}'),
-                                  builder: (context) {
-                                    final busy = _busySubtaskIds.contains(s.id);
-                                    return ListTile(
-                                      dense: true,
-                                      contentPadding: EdgeInsets.zero,
-                                      leading: Checkbox(
-                                        value: s.isCompleted,
-                                        onChanged: canEdit && !busy
-                                            ? (_) {
-                                                _toggleSubtask(s.id);
-                                              }
-                                            : null,
-                                      ),
-                                      title: Text(
-                                        s.title,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: DesignTokens.fontSizeBase,
-                                          decoration: s.isCompleted
-                                              ? TextDecoration.lineThrough
-                                              : null,
-                                        ),
-                                      ),
-                                      trailing: IconButton(
-                                        icon: busy
-                                            ? const SizedBox.square(
-                                                dimension: 16,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                      strokeWidth: 2,
-                                                    ),
-                                              )
-                                            : const Icon(Icons.close, size: 16),
-                                        onPressed: canEdit && !busy
-                                            ? () {
-                                                _deleteSubtask(s.id);
-                                              }
-                                            : null,
-                                      ),
-                                    );
-                                  },
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (canEdit) ...[
-                      const SizedBox(height: DesignTokens.spaceLg),
-                      OutlinedButton.icon(
-                        onPressed: _state == _EditState.saving
-                            ? null
-                            : () => _confirmAndDeleteTodo(provider),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: deleteFg,
-                          side: BorderSide(
-                            color: cs.error.withValues(alpha: 0.42),
-                            width: 0.5,
-                          ),
-                          minimumSize: const Size.fromHeight(44),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        icon: const Icon(Icons.delete_outline, size: 18),
-                        label: Text(I18n.tr('action.delete')),
-                      ),
-                    ],
+
+                        if (canEdit) ...[
+                          const SizedBox(height: DesignTokens.spaceLg),
+                          OutlinedButton.icon(
+                            onPressed: _state == _EditState.saving
+                                ? null
+                                : () => _confirmAndDeleteTodo(provider),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: deleteFg,
+                              side: BorderSide(
+                                color: cs.error.withValues(alpha: 0.42),
+                                width: 0.5,
+                              ),
+                              minimumSize: const Size.fromHeight(44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            label: Text(I18n.tr('action.delete')),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -2581,67 +2691,71 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                    TextField(
-                      controller: titleCtrl,
-                      decoration: InputDecoration(
-                        labelText: TodoDetailUiCopy.locationReminderTitleLabel,
+                      TextField(
+                        controller: titleCtrl,
+                        decoration: InputDecoration(
+                          labelText:
+                              TodoDetailUiCopy.locationReminderTitleLabel,
+                        ),
+                        autofocus: true,
                       ),
-                      autofocus: true,
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: noteCtrl,
-                      decoration: InputDecoration(
-                        labelText: TodoDetailUiCopy.locationReminderNotesLabel,
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: noteCtrl,
+                        decoration: InputDecoration(
+                          labelText:
+                              TodoDetailUiCopy.locationReminderNotesLabel,
+                        ),
+                        maxLines: 2,
                       ),
-                      maxLines: 2,
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: latCtrl,
-                            decoration: InputDecoration(
-                              labelText: TodoDetailUiCopy.latitudeLabel,
-                            ),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              signed: true,
-                              decimal: true,
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: latCtrl,
+                              decoration: InputDecoration(
+                                labelText: TodoDetailUiCopy.latitudeLabel,
+                              ),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    signed: true,
+                                    decimal: true,
+                                  ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: lngCtrl,
-                            decoration: InputDecoration(
-                              labelText: TodoDetailUiCopy.longitudeLabel,
-                            ),
-                            keyboardType: const TextInputType.numberWithOptions(
-                              signed: true,
-                              decimal: true,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: lngCtrl,
+                              decoration: InputDecoration(
+                                labelText: TodoDetailUiCopy.longitudeLabel,
+                              ),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    signed: true,
+                                    decimal: true,
+                                  ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: radiusCtrl,
-                      decoration: InputDecoration(
-                        labelText: TodoDetailUiCopy.radiusLabel,
+                        ],
                       ),
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(height: 8),
-                    triggerControl,
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: oneShot,
-                      onChanged: (value) => setSt(() => oneShot = value),
-                      title: Text(TodoDetailUiCopy.autoCloseAfterTrigger),
-                    ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: radiusCtrl,
+                        decoration: InputDecoration(
+                          labelText: TodoDetailUiCopy.radiusLabel,
+                        ),
+                        keyboardType: TextInputType.number,
+                      ),
+                      const SizedBox(height: 8),
+                      triggerControl,
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: oneShot,
+                        onChanged: (value) => setSt(() => oneShot = value),
+                        title: Text(TodoDetailUiCopy.autoCloseAfterTrigger),
+                      ),
                     ],
                   ),
                 ),
@@ -3494,11 +3608,7 @@ class _TodoInlineMarkdownText extends StatelessWidget {
     );
   }
 
-  List<InlineSpan> _parseInline(
-    String source,
-    TextStyle base,
-    ColorScheme cs,
-  ) {
+  List<InlineSpan> _parseInline(String source, TextStyle base, ColorScheme cs) {
     final spans = <InlineSpan>[];
     var i = 0;
     while (i < source.length) {
@@ -3953,7 +4063,9 @@ class _TimeTargetEditor extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _SectionLabel(text: TodoDetailUiCopy.targetDurationSection),
+              child: _SectionLabel(
+                text: TodoDetailUiCopy.targetDurationSection,
+              ),
             ),
           ],
         ),
@@ -4218,7 +4330,10 @@ class _TodoAttachmentImagePreview extends StatelessWidget {
     final dataBytes = ImageDecodeCache.decodeBase64Image(attachment.uri);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final maxLogicalWidth = MediaQuery.sizeOf(context).width;
-    final cacheWidth = ImageDecodeCache.boundedCachePixels(maxLogicalWidth, dpr);
+    final cacheWidth = ImageDecodeCache.boundedCachePixels(
+      maxLogicalWidth,
+      dpr,
+    );
     final cacheHeight = ImageDecodeCache.boundedCachePixels(
       maxLogicalWidth * 9 / 16,
       dpr,
@@ -4422,9 +4537,7 @@ Color _todoVisualStateColor(
     case TodoVisualState.dueSoon:
       return isDark ? DesignTokens.todoDueSoonDark : DesignTokens.todoDueSoon;
     case TodoVisualState.archived:
-      return isDark
-          ? DesignTokens.todoArchivedDark
-          : DesignTokens.todoArchived;
+      return isDark ? DesignTokens.todoArchivedDark : DesignTokens.todoArchived;
     case TodoVisualState.normal:
       return cs.primary;
   }

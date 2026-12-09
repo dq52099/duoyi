@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -88,25 +90,13 @@ class HabitWeeklyCard extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(10, 4, 10, 4),
       padding: const EdgeInsets.fromLTRB(8, 6, 8, 7),
       borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [
-          Color.alphaBlend(
-            primaryColor.withValues(alpha: isDark ? 0.16 : 0.08),
-            cs.surface,
-          ),
-          Color.alphaBlend(
-            cs.tertiary.withValues(alpha: isDark ? 0.10 : 0.045),
-            cs.surface,
-          ),
-        ],
-      ),
+      color: cs.surface,
       border: Border.all(
         color: primaryColor.withValues(alpha: isDark ? 0.22 : 0.16),
-        width: 0.55,
+        width: 0.5,
       ),
-      elevation: 1,
+      elevation: 0,
+      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -231,37 +221,16 @@ class HabitWeeklyCard extends StatelessWidget {
               final allCompletedOnDay =
                   !hasNoHabits &&
                   activeOnDay.every((h) => h.isCompletedForDate(dayDate));
-              Color bg;
-              Color textColor = cs.onSurface;
-              Color borderColor = Colors.transparent;
-
-              if (hasNoHabits) {
-                bg = cs.surfaceContainerHighest.withValues(
-                  alpha: isDark ? 0.12 : 0.28,
-                );
-                textColor = cs.onSurface.withValues(alpha: 0.38);
-                borderColor = cs.outlineVariant.withValues(alpha: 0.14);
-              } else if (isFuture) {
-                bg = cs.surfaceContainerHighest.withValues(
-                  alpha: isDark ? 0.15 : 0.34,
-                );
-                textColor = cs.onSurface.withValues(alpha: 0.36);
-                borderColor = cs.outlineVariant.withValues(alpha: 0.12);
-              } else if (val >= 1.0 || allCompletedOnDay) {
-                bg = isDark
-                    ? DesignTokens.todoCompletedDark
-                    : DesignTokens.defaultSuccess;
-                textColor = isDark ? const Color(0xFF0B2917) : Colors.white;
-              } else if (val > 0) {
-                bg = isDark
-                    ? DesignTokens.todoDueSoonDark
-                    : DesignTokens.todoDueSoon;
-                textColor = isDark ? const Color(0xFF2D1F0F) : Colors.white;
-              } else {
-                bg = cs.surface.withValues(alpha: isDark ? 0.28 : 0.70);
-                textColor = cs.onSurface.withValues(alpha: 0.52);
-                borderColor = cs.outlineVariant.withValues(alpha: 0.18);
-              }
+              final ringColor = val >= 1.0 || allCompletedOnDay
+                  ? DesignTokens.defaultSuccess
+                  : cs.primary;
+              final textColor = appReadableForeground(cs.surface, cs.onSurface);
+              final ringProgress = hasNoHabits || isFuture
+                  ? 0.0
+                  : allCompletedOnDay ? 1.0 : val.clamp(0.0, 1.0).toDouble();
+              final trackColor = isDark
+                  ? Color.alphaBlend(cs.onSurface.withValues(alpha: 0.20), cs.surface)
+                  : const Color(0xFFE6ECF5);
 
               final weekdayKey = switch (i) {
                 0 => 'mon',
@@ -366,27 +335,16 @@ class HabitWeeklyCard extends StatelessWidget {
                             width: 25,
                             height: 25,
                             decoration: BoxDecoration(
-                              color: bg,
+                              color: cs.surface,
                               shape: BoxShape.circle,
-                              border: Border.all(
-                                color: isToday
-                                    ? primaryColor.withValues(alpha: 0.46)
-                                    : borderColor,
-                                width: isToday ? 0.6 : 0.55,
-                              ),
-                              boxShadow: isToday && val > 0
-                                  ? [
-                                      BoxShadow(
-                                        color: bg.withValues(
-                                          alpha: isDark ? 0.20 : 0.26,
-                                        ),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
                             ),
-                            child: Center(
+                            child: CustomPaint(
+                              painter: _WeeklyProgressRing(
+                                progress: ringProgress,
+                                track: trackColor,
+                                color: ringColor,
+                              ),
+                              child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Padding(
@@ -406,6 +364,18 @@ class HabitWeeklyCard extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Container(
+                            width: 4,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: !hasNoHabits && !isFuture &&
+                                      (isToday || val > 0 || allCompletedOnDay)
+                                  ? ringColor : Colors.transparent,
+                            ),
                           ),
                         ],
                       ),
@@ -419,6 +389,38 @@ class HabitWeeklyCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _WeeklyProgressRing extends CustomPainter {
+  final double progress;
+  final Color track;
+  final Color color;
+
+  const _WeeklyProgressRing({
+    required this.progress,
+    required this.track,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(0.6);
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 0.6
+      ..strokeCap = StrokeCap.round
+      ..color = track;
+    canvas.drawOval(rect, paint);
+    if (progress > 0) {
+      canvas.drawArc(rect, -math.pi / 2, math.pi * 2 * progress, false,
+          paint..color = color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WeeklyProgressRing oldDelegate) =>
+      progress != oldDelegate.progress ||
+      track != oldDelegate.track || color != oldDelegate.color;
 }
 
 class _HabitWeeklyDayDetailSheet extends StatefulWidget {

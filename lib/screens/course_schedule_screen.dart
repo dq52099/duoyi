@@ -399,7 +399,8 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
                   _showTodayStripDetails = !_showTodayStripDetails;
                 });
               },
-              onTapCourse: (course) => showCourseEditor(context, course: course),
+              onTapCourse: (course) =>
+                  showCourseEditor(context, course: course),
             ),
           Expanded(
             child: provider.courses.isEmpty
@@ -455,9 +456,9 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
               final textScaler = MediaQuery.textScalerOf(context);
               final locale = Localizations.maybeLocaleOf(context);
               final btnTextStyle =
-                  OutlinedButtonTheme.of(context).style?.textStyle?.resolve(
-                    const <WidgetState>{},
-                  ) ??
+                  OutlinedButtonTheme.of(
+                    context,
+                  ).style?.textStyle?.resolve(const <WidgetState>{}) ??
                   appSecondaryControlTextStyle(context);
               final textDirection = Directionality.of(context);
 
@@ -484,12 +485,14 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
               final minItemWidth = maxBtnWidth + 16.0;
               const spacing = 8.0;
               final crossAxisCount =
-                  ((width + spacing) / (minItemWidth + spacing))
-                      .floor()
-                      .clamp(1, 5);
+                  ((width + spacing) / (minItemWidth + spacing)).floor().clamp(
+                    1,
+                    5,
+                  );
               final calculatedHeight = maxBtnHeight + 18.0;
-              final itemHeight =
-                  calculatedHeight > 36.0 ? calculatedHeight : 36.0;
+              final itemHeight = calculatedHeight > 36.0
+                  ? calculatedHeight
+                  : 36.0;
               return GridView.builder(
                 key: const ValueKey('course_week_picker_adaptive_grid'),
                 shrinkWrap: true,
@@ -525,7 +528,9 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
                       visualDensity: VisualDensity.compact,
                       backgroundColor: selected
                           ? selectedBackground
-                          : (current ? cs.primary.withValues(alpha: 0.1) : null),
+                          : (current
+                                ? cs.primary.withValues(alpha: 0.1)
+                                : null),
                       foregroundColor: selected ? cs.onSurface : null,
                       side: BorderSide(
                         color: selected
@@ -639,25 +644,30 @@ class _TodayCourseQuickStrip extends StatelessWidget {
     final now = DateTime.now();
     final todayDate = DateTime(now.year, now.month, now.day);
     final upcoming = todayCourses.where(
-      (c) => settings.sectionEnd(todayDate, c.startSection, c.sectionCount).isAfter(now),
+      (c) => settings
+          .sectionEnd(todayDate, c.startSection, c.sectionCount)
+          .isAfter(now),
     );
-    final nextCourse = upcoming.isNotEmpty ? upcoming.first : todayCourses.first;
-    final remainingCount = upcoming.isNotEmpty ? upcoming.length : todayCourses.length;
+    final nextCourse = upcoming.isNotEmpty
+        ? upcoming.first
+        : todayCourses.first;
+    final remainingCount = upcoming.isNotEmpty
+        ? upcoming.length
+        : todayCourses.length;
     final nextTime = settings.sectionTimeRangeLabel(
       nextCourse.startSection,
       nextCourse.sectionCount,
     );
-    final roomPart = nextCourse.location.isEmpty ? '' : ' @${nextCourse.location}';
+    final roomPart = nextCourse.location.isEmpty
+        ? ''
+        : ' @${nextCourse.location}';
     final summaryLine = isEn
         ? '$remainingCount ${upcoming.isNotEmpty ? 'left' : 'today'} · $nextTime$roomPart'
         : '${upcoming.isNotEmpty ? '待上' : '今日'} $remainingCount 节 · $nextTime$roomPart';
 
     final stripBg = isLiquidGlass
         ? (isDark
-              ? Color.alphaBlend(
-                  cs.primary.withValues(alpha: 0.12),
-                  cs.surface,
-                )
+              ? Color.alphaBlend(cs.primary.withValues(alpha: 0.12), cs.surface)
               : Color.alphaBlend(
                   cs.primary.withValues(alpha: 0.06),
                   Color.alphaBlend(
@@ -669,13 +679,21 @@ class _TodayCourseQuickStrip extends StatelessWidget {
             cs.primary.withValues(alpha: isDark ? 0.10 : 0.05),
             cs.surface,
           );
-    final titleColor = _courseReadableColor(stripBg, cs.onSurface, minRatio: 5.0);
+    final titleColor = _courseReadableColor(
+      stripBg,
+      cs.onSurface,
+      minRatio: 5.0,
+    );
     final mutedColor = _courseReadableColor(
       stripBg,
       cs.onSurface.withValues(alpha: 0.72),
       minRatio: 4.8,
     );
-    final accentColor = _courseReadableColor(stripBg, cs.primary, minRatio: 4.8);
+    final accentColor = _courseReadableColor(
+      stripBg,
+      cs.primary,
+      minRatio: 4.8,
+    );
     final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36);
 
     final surfaceStyle = appSurfaceStyleOf(context);
@@ -975,8 +993,9 @@ class _ScheduleGrid extends StatelessWidget {
         final maxContentDayW = cardRequiredDayW > headerRequiredDayW
             ? cardRequiredDayW
             : headerRequiredDayW;
-        final minDayW =
-            maxContentDayW > baseMinDayW ? maxContentDayW : baseMinDayW;
+        final minDayW = maxContentDayW > baseMinDayW
+            ? maxContentDayW
+            : baseMinDayW;
 
         final minGridW = timeW + minDayW * 7;
         final gridW = availableW > minGridW ? availableW : minGridW;
@@ -1200,7 +1219,8 @@ class _ScheduleGrid extends StatelessWidget {
                             return const SizedBox.shrink();
                           }
                           final hasConflict = courses.any(
-                            (other) => other.id != c.id && c.overlapsWith(other),
+                            (other) =>
+                                other.id != c.id && c.overlapsWith(other),
                           );
                           return Positioned(
                             left: timeW + col * cellW + 2,
@@ -1283,7 +1303,8 @@ class _CourseBlock extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compactWidth = isCompact ?? (constraints.maxWidth < 76);
-          final inferredSectionH = (constraints.maxHeight + 4.0) /
+          final inferredSectionH =
+              (constraints.maxHeight + 4.0) /
               (course.sectionCount > 0 ? course.sectionCount : 1);
           final scaleFactor = inferredSectionH / 56.0;
 
@@ -1294,15 +1315,17 @@ class _CourseBlock extends StatelessWidget {
 
           final availableContentW =
               (constraints.maxWidth - 4.0 - padding.horizontal) > 0.0
-                  ? constraints.maxWidth - 4.0 - padding.horizontal
-                  : 0.0;
+              ? constraints.maxWidth - 4.0 - padding.horizontal
+              : 0.0;
 
           final showTime = constraints.maxHeight >= 42;
           final timeStyle = defaultStyle.merge(
             TextStyle(fontSize: 9, height: 1.05, color: secondaryFg),
           );
           final titleMaxLines =
-              constraints.maxHeight >= 82 * scaleFactor && !compactWidth ? 2 : 1;
+              constraints.maxHeight >= 82 * scaleFactor && !compactWidth
+              ? 2
+              : 1;
           final titleStyle = defaultStyle.merge(
             TextStyle(
               fontSize: 12,
@@ -1323,12 +1346,13 @@ class _CourseBlock extends StatelessWidget {
 
           final timeH = showTime
               ? _measureTextHeight(
-                  timeLabel,
-                  timeStyle,
-                  textScaler,
-                  textDirection,
-                  maxWidth: availableContentW,
-                ) + 2.0
+                      timeLabel,
+                      timeStyle,
+                      textScaler,
+                      textDirection,
+                      maxWidth: availableContentW,
+                    ) +
+                    2.0
               : 0.0;
           final titleH = _measureTextHeight(
             course.name,
@@ -1340,12 +1364,13 @@ class _CourseBlock extends StatelessWidget {
           );
           final locH = course.location.isNotEmpty
               ? _measureTextHeight(
-                  '@${course.location}',
-                  locStyle,
-                  textScaler,
-                  textDirection,
-                  maxWidth: availableContentW,
-                ) + 2.0
+                      '@${course.location}',
+                      locStyle,
+                      textScaler,
+                      textDirection,
+                      maxWidth: availableContentW,
+                    ) +
+                    2.0
               : 0.0;
           final teachH = course.teacher.isNotEmpty
               ? _measureTextHeight(
@@ -1358,29 +1383,34 @@ class _CourseBlock extends StatelessWidget {
               : 0.0;
           final weekH = weekPattern != null
               ? _measureTextHeight(
-                  weekPattern,
-                  weekStyle,
-                  textScaler,
-                  textDirection,
-                  maxWidth: availableContentW,
-                ) + 2.0
+                      weekPattern,
+                      weekStyle,
+                      textScaler,
+                      textDirection,
+                      maxWidth: availableContentW,
+                    ) +
+                    2.0
               : 0.0;
 
           final baseH = padding.vertical + timeH + titleH;
           final canFitDetails = (baseH + locH) <= constraints.maxHeight;
-          final canFitTeacher = (baseH + locH + teachH) <= constraints.maxHeight;
+          final canFitTeacher =
+              (baseH + locH + teachH) <= constraints.maxHeight;
           final canFitWeek =
               (baseH + locH + teachH + weekH) <= constraints.maxHeight;
 
-          final showDetails = !compactWidth &&
+          final showDetails =
+              !compactWidth &&
               constraints.maxHeight >= 96 * scaleFactor &&
               !compactHeight &&
               canFitDetails;
-          final showTeacher = showDetails &&
+          final showTeacher =
+              showDetails &&
               constraints.maxHeight >= 112 * scaleFactor &&
               course.teacher.isNotEmpty &&
               canFitTeacher;
-          final showWeek = showDetails &&
+          final showWeek =
+              showDetails &&
               constraints.maxHeight >= 128 * scaleFactor &&
               weekPattern != null &&
               canFitWeek;
@@ -1597,6 +1627,7 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
   late int _sessionMinutes;
   late TimeOfDay _firstSessionTime;
   late int _breakMinutes;
+  bool _saving = false;
 
   @override
   void initState() {
@@ -1630,141 +1661,158 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
       title: I18n.tr('course.settings.title'),
       actions: [
         FilledButton(
-          onPressed: () {
-            widget.provider.updateSettings(
-              ScheduleSettings(
-                termStart: _termStart,
-                totalWeeks: _totalWeeks,
-                sessionsPerDay: _sessionsPerDay,
-                sessionMinutes: _sessionMinutes,
-                firstSessionHour: _firstSessionTime.hour,
-                firstSessionMinute: _firstSessionTime.minute,
-                breakMinutes: _breakMinutes,
-              ),
-            );
-            Navigator.pop(context);
-          },
+          onPressed: _saving
+              ? null
+              : () async {
+                  setState(() => _saving = true);
+                  try {
+                    await widget.provider.updateSettings(
+                      ScheduleSettings(
+                        termStart: _termStart,
+                        totalWeeks: _totalWeeks,
+                        sessionsPerDay: _sessionsPerDay,
+                        sessionMinutes: _sessionMinutes,
+                        firstSessionHour: _firstSessionTime.hour,
+                        firstSessionMinute: _firstSessionTime.minute,
+                        breakMinutes: _breakMinutes,
+                      ),
+                    );
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                  } catch (_) {
+                    if (context.mounted) _showCourseSaveError(context);
+                  } finally {
+                    if (mounted) setState(() => _saving = false);
+                  }
+                },
           child: Text(I18n.tr('action.save')),
         ),
       ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(I18n.tr('course.field.term_start')),
-            subtitle: Text(AppDateFormat.date(context, _termStart)),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () async {
-              final picked = await AppDatePicker.pickSolar(
-                context,
-                initialDate: _termStart,
-                firstDate: DateTime(2020),
-                lastDate: DateTime(2099, 12, 31),
-                titleKey: 'course.field.term_start_picker',
-              );
-              if (!mounted) return;
-              if (picked != null) {
-                final monday = picked.subtract(
-                  Duration(days: picked.weekday - 1),
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(I18n.tr('course.field.term_start')),
+              subtitle: Text(AppDateFormat.date(context, _termStart)),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () async {
+                final picked = await AppDatePicker.pickSolar(
+                  context,
+                  initialDate: _termStart,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime(2099, 12, 31),
+                  titleKey: 'course.field.term_start_picker',
                 );
-                setState(() => _termStart = monday);
-              }
-            },
-          ),
-          Divider(
-            height: 1,
-            thickness: 0.5,
-            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.32),
-          ),
-          _sliderRow(
-            I18n.tr('course.field.total_weeks'),
-            _totalWeeks.toDouble(),
-            8,
-            30,
-            1,
-            (v) {
-              setState(() => _totalWeeks = v.toInt());
-            },
-          ),
-          _sliderRow(
-            I18n.tr('course.field.sessions_per_day'),
-            _sessionsPerDay.toDouble(),
-            4,
-            14,
-            1,
-            (v) {
-              setState(() => _sessionsPerDay = v.toInt());
-            },
-          ),
-          _sliderRow(
-            I18n.tr('course.field.session_minutes'),
-            _sessionMinutes.toDouble(),
-            30,
-            90,
-            5,
-            (v) {
-              setState(() => _sessionMinutes = v.toInt());
-            },
-          ),
-          Divider(
-            height: 1,
-            thickness: 0.5,
-            color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.32),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(I18n.tr('course.field.first_session_time')),
-            subtitle: Text(
-              I18nDateFormat.timeOfDay(
-                hour: _firstSessionTime.hour,
-                minute: _firstSessionTime.minute,
-              ),
+                if (!mounted) return;
+                if (picked != null) {
+                  final monday = picked.subtract(
+                    Duration(days: picked.weekday - 1),
+                  );
+                  setState(() => _termStart = monday);
+                }
+              },
             ),
-            trailing: const Icon(Icons.schedule),
-            onTap: () async {
-              final picked = await AppTimePicker.show(
+            Divider(
+              height: 1,
+              thickness: 0.5,
+              color: Theme.of(
                 context,
-                initialTime: _firstSessionTime,
-                titleKey: 'course.field.first_session_time',
-                minuteStep: 5,
-              );
-              if (!mounted) return;
-              if (picked != null) {
-                setState(() => _firstSessionTime = picked);
-              }
-            },
-          ),
-          _sliderRow(
-            I18n.tr('course.field.break_minutes'),
-            _breakMinutes.toDouble(),
-            0,
-            30,
-            5,
-            (v) {
-              setState(() => _breakMinutes = v.toInt());
-            },
-          ),
-          const SizedBox(height: 8),
-          Builder(
-            builder: (context) {
-              final cs = Theme.of(context).colorScheme;
-              return Text(
-                '${I18n.tr('course.settings.preview_prefix')}1 ${_previewSettings().sectionTimeLabel(1)} · '
-                '2 ${_previewSettings().sectionTimeLabel(2)}',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: _courseReadableColor(
-                    cs.surface,
-                    cs.onSurface.withValues(alpha: 0.72),
-                    minRatio: 4.8,
-                  ),
+              ).colorScheme.outlineVariant.withValues(alpha: 0.32),
+            ),
+            _sliderRow(
+              I18n.tr('course.field.total_weeks'),
+              _totalWeeks.toDouble(),
+              8,
+              30,
+              1,
+              (v) {
+                setState(() => _totalWeeks = v.toInt());
+              },
+            ),
+            _sliderRow(
+              I18n.tr('course.field.sessions_per_day'),
+              _sessionsPerDay.toDouble(),
+              4,
+              14,
+              1,
+              (v) {
+                setState(() => _sessionsPerDay = v.toInt());
+              },
+            ),
+            _sliderRow(
+              I18n.tr('course.field.session_minutes'),
+              _sessionMinutes.toDouble(),
+              30,
+              90,
+              5,
+              (v) {
+                setState(() => _sessionMinutes = v.toInt());
+              },
+            ),
+            Divider(
+              height: 1,
+              thickness: 0.5,
+              color: Theme.of(
+                context,
+              ).colorScheme.outlineVariant.withValues(alpha: 0.32),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(I18n.tr('course.field.first_session_time')),
+              subtitle: Text(
+                I18nDateFormat.timeOfDay(
+                  hour: _firstSessionTime.hour,
+                  minute: _firstSessionTime.minute,
                 ),
-              );
-            },
-          ),
-        ],
+              ),
+              trailing: const Icon(Icons.schedule),
+              onTap: () async {
+                final picked = await AppTimePicker.show(
+                  context,
+                  initialTime: _firstSessionTime,
+                  titleKey: 'course.field.first_session_time',
+                  minuteStep: 5,
+                );
+                if (!mounted) return;
+                if (picked != null) {
+                  setState(() => _firstSessionTime = picked);
+                }
+              },
+            ),
+            _sliderRow(
+              I18n.tr('course.field.break_minutes'),
+              _breakMinutes.toDouble(),
+              0,
+              30,
+              5,
+              (v) {
+                setState(() => _breakMinutes = v.toInt());
+              },
+            ),
+            const SizedBox(height: 8),
+            Builder(
+              builder: (context) {
+                final cs = Theme.of(context).colorScheme;
+                return Text(
+                  '${I18n.tr('course.settings.preview_prefix')}1 ${_previewSettings().sectionTimeLabel(1)} · '
+                  '2 ${_previewSettings().sectionTimeLabel(2)}',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: _courseReadableColor(
+                      cs.surface,
+                      cs.onSurface.withValues(alpha: 0.72),
+                      minRatio: 4.8,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1863,12 +1911,14 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
   late TextEditingController _name;
   late TextEditingController _teacher;
   late TextEditingController _location;
+  late final String _draftId;
   int _weekday = 1;
   int _startSection = 1;
   int _sectionCount = 2;
   List<int> _weeks = [];
   int _colorValue = 0xFF42A5F5;
   int _reminderMinutes = CourseItem.defaultReminderMinutes;
+  bool _saving = false;
 
   static const _presetColors = [
     0xFF42A5F5,
@@ -1888,16 +1938,16 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
     super.initState();
     I18n.localeListenable.addListener(_handleLocaleChanged);
     final c = widget.course;
+    _draftId = c?.id ?? CourseItem(name: '', weekday: 1, startSection: 1).id;
     final sessionsPerDay = widget.provider.settings.sessionsPerDay;
     _name = TextEditingController(text: c?.name ?? '');
     _teacher = TextEditingController(text: c?.teacher ?? '');
     _location = TextEditingController(text: c?.location ?? '');
     _weekday = (c?.weekday ?? widget.initialWeekday ?? 1).clamp(1, 7);
-    _startSection =
-        (c?.startSection ?? widget.initialStartSection ?? 1).clamp(
-          1,
-          sessionsPerDay,
-        );
+    _startSection = (c?.startSection ?? widget.initialStartSection ?? 1).clamp(
+      1,
+      sessionsPerDay,
+    );
     final maxSectionCount = (sessionsPerDay - _startSection + 1).clamp(
       1,
       sessionsPerDay,
@@ -1908,8 +1958,7 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
       _weeks = List.generate(widget.provider.settings.totalWeeks, (i) => i + 1);
     }
     _colorValue = c?.colorValue ?? 0xFF42A5F5;
-    _reminderMinutes =
-        c?.reminderMinutes ?? CourseItem.defaultReminderMinutes;
+    _reminderMinutes = c?.reminderMinutes ?? CourseItem.defaultReminderMinutes;
   }
 
   @override
@@ -1930,7 +1979,7 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
     final settings = widget.provider.settings;
     final cs = Theme.of(context).colorScheme;
     final draft = CourseItem(
-      id: widget.course?.id,
+      id: _draftId,
       name: _name.text.trim(),
       teacher: _teacher.text.trim(),
       location: _location.text.trim(),
@@ -1940,6 +1989,7 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
       weeks: _weeks,
       colorValue: _colorValue,
       reminderMinutes: _reminderMinutes,
+      note: widget.course?.note,
     );
     final conflicts = widget.provider.findConflicts(
       draft,
@@ -1953,10 +2003,20 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
           ? const []
           : [
               TextButton(
-                onPressed: () {
-                  widget.provider.delete(widget.course!.id);
-                  Navigator.pop(context);
-                },
+                onPressed: _saving
+                    ? null
+                    : () async {
+                        setState(() => _saving = true);
+                        try {
+                          await widget.provider.delete(widget.course!.id);
+                          if (!context.mounted) return;
+                          Navigator.pop(context);
+                        } catch (_) {
+                          if (context.mounted) _showCourseSaveError(context);
+                        } finally {
+                          if (mounted) setState(() => _saving = false);
+                        }
+                      },
                 style: TextButton.styleFrom(
                   foregroundColor: Theme.of(context).colorScheme.error,
                 ),
@@ -1965,31 +2025,42 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
             ],
       actions: [
         TextButton(
-          onPressed: () => Navigator.pop(context),
+          onPressed: _saving ? null : () => Navigator.pop(context),
           child: Text(I18n.tr('action.cancel')),
         ),
         FilledButton(
-          onPressed: () {
-            if (_name.text.trim().isEmpty) return;
-            final item = CourseItem(
-              id: widget.course?.id,
-              name: _name.text.trim(),
-              teacher: _teacher.text.trim(),
-              location: _location.text.trim(),
-              weekday: _weekday,
-              startSection: _startSection,
-              sectionCount: _sectionCount,
-              weeks: _weeks..sort(),
-              colorValue: _colorValue,
-              reminderMinutes: _reminderMinutes,
-            );
-            if (widget.course == null) {
-              widget.provider.add(item);
-            } else {
-              widget.provider.update(item);
-            }
-            Navigator.pop(context);
-          },
+          onPressed: _saving
+              ? null
+              : () async {
+                  if (_name.text.trim().isEmpty) return;
+                  final item = CourseItem(
+                    id: _draftId,
+                    name: _name.text.trim(),
+                    teacher: _teacher.text.trim(),
+                    location: _location.text.trim(),
+                    weekday: _weekday,
+                    startSection: _startSection,
+                    sectionCount: _sectionCount,
+                    weeks: List<int>.from(_weeks)..sort(),
+                    colorValue: _colorValue,
+                    reminderMinutes: _reminderMinutes,
+                    note: widget.course?.note,
+                  );
+                  setState(() => _saving = true);
+                  try {
+                    if (widget.provider.courses.any((c) => c.id == _draftId)) {
+                      await widget.provider.update(item);
+                    } else {
+                      await widget.provider.add(item);
+                    }
+                    if (!context.mounted) return;
+                    Navigator.pop(context);
+                  } catch (_) {
+                    if (context.mounted) _showCourseSaveError(context);
+                  } finally {
+                    if (mounted) setState(() => _saving = false);
+                  }
+                },
           child: Text(
             widget.course == null
                 ? I18n.tr('action.add')
@@ -1997,338 +2068,348 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
           ),
         ),
       ],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (conflicts.isNotEmpty) ...[
-            Builder(
-              builder: (context) {
-                final bannerBg = Color.alphaBlend(
-                  cs.errorContainer.withValues(alpha: 0.45),
-                  cs.surface,
-                );
-                final bannerInk = _courseReadableColor(
-                  bannerBg,
-                  cs.onErrorContainer,
-                  minRatio: 4.8,
-                );
-                final bannerIconColor = _courseReadableColor(
-                  bannerBg,
-                  cs.error,
-                  minRatio: 4.8,
-                );
-                return Container(
-                  key: const ValueKey('course_conflict_banner'),
-                  width: double.infinity,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: cs.errorContainer.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: cs.error.withValues(alpha: 0.50),
-                      width: 0.5,
+      child: AbsorbPointer(
+        absorbing: _saving,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (conflicts.isNotEmpty) ...[
+              Builder(
+                builder: (context) {
+                  final bannerBg = Color.alphaBlend(
+                    cs.errorContainer.withValues(alpha: 0.45),
+                    cs.surface,
+                  );
+                  final bannerInk = _courseReadableColor(
+                    bannerBg,
+                    cs.onErrorContainer,
+                    minRatio: 4.8,
+                  );
+                  final bannerIconColor = _courseReadableColor(
+                    bannerBg,
+                    cs.error,
+                    minRatio: 4.8,
+                  );
+                  return Container(
+                    key: const ValueKey('course_conflict_banner'),
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: cs.errorContainer.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: cs.error.withValues(alpha: 0.50),
+                        width: 0.5,
+                      ),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 16,
-                            color: bannerIconColor,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              CourseScheduleUiCopy.conflictWarningTitle(
-                                conflicts.length,
-                              ),
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: bannerInk,
-                                fontWeight: FontWeight.normal,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 16,
+                              color: bannerIconColor,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                CourseScheduleUiCopy.conflictWarningTitle(
+                                  conflicts.length,
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  color: bannerInk,
+                                  fontWeight: FontWeight.normal,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      for (final c in conflicts.take(3))
-                        Text(
-                          CourseScheduleUiCopy.conflictLine(
-                            c.name,
-                            _weekdayLabel(c.weekday),
-                            c.startSection,
-                            c.endSection,
-                            draft.overlappingWeeksWith(c),
-                          ),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: bannerInk,
-                            fontWeight: FontWeight.normal,
-                          ),
+                          ],
                         ),
-                    ],
+                        const SizedBox(height: 4),
+                        for (final c in conflicts.take(3))
+                          Text(
+                            CourseScheduleUiCopy.conflictLine(
+                              c.name,
+                              _weekdayLabel(c.weekday),
+                              c.startSection,
+                              c.endSection,
+                              draft.overlappingWeeksWith(c),
+                            ),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: bannerInk,
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ],
+            TextField(
+              controller: _name,
+              autofocus: widget.course == null,
+              decoration: InputDecoration(
+                labelText: I18n.tr('course.field.name'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _teacher,
+              decoration: InputDecoration(
+                labelText: I18n.tr('course.field.teacher'),
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _location,
+              decoration: InputDecoration(
+                labelText: I18n.tr('course.field.location'),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              I18n.tr('course.field.weekday'),
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              children: List.generate(7, (i) {
+                final w = i + 1;
+                return ChoiceChip(
+                  label: Text(_weekdayLabel(w)),
+                  selected: _weekday == w,
+                  onSelected: (_) => setState(() => _weekday = w),
+                );
+              }),
+            ),
+            const SizedBox(height: 14),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final textScaler = MediaQuery.textScalerOf(context);
+                final startLabel = I18n.tr('course.field.start_section');
+                final countLabel = I18n.tr('course.field.section_count');
+                final helper1 = settings.sectionTimeLabel(_startSection);
+                final helper2 = settings.sectionTimeRangeLabel(
+                  _startSection,
+                  _sectionCount,
+                );
+                final textDirection = Directionality.of(context);
+                final defaultStyle = DefaultTextStyle.of(context).style;
+
+                double measureText(String text, TextStyle style) {
+                  final mergedStyle = defaultStyle.merge(style);
+                  final painter = TextPainter(
+                    text: TextSpan(text: text, style: mergedStyle),
+                    textDirection: textDirection,
+                    textScaler: textScaler,
+                    maxLines: 1,
+                  )..layout();
+                  final w = painter.width;
+                  painter.dispose();
+                  return w;
+                }
+
+                final mutedColor = Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant;
+                final w1 = measureText(
+                  startLabel,
+                  TextStyle(fontSize: 11, color: mutedColor),
+                );
+                final w2 = measureText(
+                  countLabel,
+                  TextStyle(fontSize: 11, color: mutedColor),
+                );
+                final h1 = measureText(
+                  helper1,
+                  TextStyle(fontSize: 10, color: mutedColor),
+                );
+                final h2 = measureText(
+                  helper2,
+                  TextStyle(fontSize: 10, color: mutedColor),
+                );
+                final stepperWidth =
+                    measureText(
+                      '${settings.sessionsPerDay}',
+                      const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.normal,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ) +
+                    56.0;
+                final maxContentWidth = [
+                  w1,
+                  w2,
+                  h1,
+                  h2,
+                  stepperWidth,
+                ].reduce((a, b) => a > b ? a : b);
+
+                final halfWidth = (constraints.maxWidth - 10.0) / 2.0;
+                final usableWidth = halfWidth - 24.0;
+                final isNarrowOrLarge =
+                    usableWidth < (maxContentWidth + 4.0) ||
+                    constraints.maxWidth < 300.0;
+
+                final startPick = _numberPick(
+                  label: startLabel,
+                  helper: helper1,
+                  value: _startSection,
+                  min: 1,
+                  max: settings.sessionsPerDay,
+                  onChange: (v) => setState(() {
+                    _startSection = v;
+                    final maxCount = (settings.sessionsPerDay - v + 1).clamp(
+                      1,
+                      settings.sessionsPerDay,
+                    );
+                    if (_sectionCount > maxCount) {
+                      _sectionCount = maxCount;
+                    }
+                  }),
+                );
+                final countPick = _numberPick(
+                  label: countLabel,
+                  helper: helper2,
+                  value: _sectionCount,
+                  min: 1,
+                  max: (settings.sessionsPerDay - _startSection + 1).clamp(
+                    1,
+                    settings.sessionsPerDay,
                   ),
+                  onChange: (v) => setState(() => _sectionCount = v),
+                );
+
+                if (isNarrowOrLarge) {
+                  return Column(
+                    children: [
+                      startPick,
+                      const SizedBox(height: 10),
+                      countPick,
+                    ],
+                  );
+                }
+
+                return Row(
+                  children: [
+                    Expanded(child: startPick),
+                    const SizedBox(width: 10),
+                    Expanded(child: countPick),
+                  ],
                 );
               },
             ),
-          ],
-          TextField(
-            controller: _name,
-            autofocus: widget.course == null,
-            decoration: InputDecoration(
-              labelText: I18n.tr('course.field.name'),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _teacher,
-            decoration: InputDecoration(
-              labelText: I18n.tr('course.field.teacher'),
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _location,
-            decoration: InputDecoration(
-              labelText: I18n.tr('course.field.location'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            I18n.tr('course.field.weekday'),
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            children: List.generate(7, (i) {
-              final w = i + 1;
-              return ChoiceChip(
-                label: Text(_weekdayLabel(w)),
-                selected: _weekday == w,
-                onSelected: (_) => setState(() => _weekday = w),
-              );
-            }),
-          ),
-          const SizedBox(height: 14),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final textScaler = MediaQuery.textScalerOf(context);
-              final startLabel = I18n.tr('course.field.start_section');
-              final countLabel = I18n.tr('course.field.section_count');
-              final helper1 = settings.sectionTimeLabel(_startSection);
-              final helper2 = settings.sectionTimeRangeLabel(
-                _startSection,
-                _sectionCount,
-              );
-              final textDirection = Directionality.of(context);
-              final defaultStyle = DefaultTextStyle.of(context).style;
-
-              double measureText(String text, TextStyle style) {
-                final mergedStyle = defaultStyle.merge(style);
-                final painter = TextPainter(
-                  text: TextSpan(
-                    text: text,
-                    style: mergedStyle,
-                  ),
-                  textDirection: textDirection,
-                  textScaler: textScaler,
-                  maxLines: 1,
-                )..layout();
-                final w = painter.width;
-                painter.dispose();
-                return w;
-              }
-
-              final mutedColor = Theme.of(context).colorScheme.onSurfaceVariant;
-              final w1 = measureText(
-                startLabel,
-                TextStyle(fontSize: 11, color: mutedColor),
-              );
-              final w2 = measureText(
-                countLabel,
-                TextStyle(fontSize: 11, color: mutedColor),
-              );
-              final h1 = measureText(
-                helper1,
-                TextStyle(fontSize: 10, color: mutedColor),
-              );
-              final h2 = measureText(
-                helper2,
-                TextStyle(fontSize: 10, color: mutedColor),
-              );
-              final stepperWidth = measureText(
-                    '${settings.sessionsPerDay}',
-                    const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.normal,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ) +
-                  56.0;
-              final maxContentWidth = [w1, w2, h1, h2, stepperWidth].reduce(
-                (a, b) => a > b ? a : b,
-              );
-
-              final halfWidth = (constraints.maxWidth - 10.0) / 2.0;
-              final usableWidth = halfWidth - 24.0;
-              final isNarrowOrLarge =
-                  usableWidth < (maxContentWidth + 4.0) ||
-                  constraints.maxWidth < 300.0;
-
-              final startPick = _numberPick(
-                label: startLabel,
-                helper: helper1,
-                value: _startSection,
-                min: 1,
-                max: settings.sessionsPerDay,
-                onChange: (v) => setState(() {
-                  _startSection = v;
-                  final maxCount = (settings.sessionsPerDay - v + 1).clamp(
-                    1,
-                    settings.sessionsPerDay,
-                  );
-                  if (_sectionCount > maxCount) {
-                    _sectionCount = maxCount;
-                  }
-                }),
-              );
-              final countPick = _numberPick(
-                label: countLabel,
-                helper: helper2,
-                value: _sectionCount,
-                min: 1,
-                max: (settings.sessionsPerDay - _startSection + 1).clamp(
-                  1,
-                  settings.sessionsPerDay,
-                ),
-                onChange: (v) => setState(() => _sectionCount = v),
-              );
-
-              if (isNarrowOrLarge) {
-                return Column(
-                  children: [
-                    startPick,
-                    const SizedBox(height: 10),
-                    countPick,
-                  ],
+            const SizedBox(height: 16),
+            _classWeeksHeader(settings),
+            Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              children: List.generate(settings.totalWeeks, (i) {
+                final w = i + 1;
+                final selected = _weeks.contains(w);
+                return FilterChip(
+                  label: Text('$w'),
+                  selected: selected,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() {
+                    if (selected) {
+                      _weeks.remove(w);
+                    } else {
+                      _weeks.add(w);
+                    }
+                  }),
                 );
-              }
-
-              return Row(
-                children: [
-                  Expanded(child: startPick),
-                  const SizedBox(width: 10),
-                  Expanded(child: countPick),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 16),
-          _classWeeksHeader(settings),
-          Wrap(
-            spacing: 4,
-            runSpacing: 4,
-            children: List.generate(settings.totalWeeks, (i) {
-              final w = i + 1;
-              final selected = _weeks.contains(w);
-              return FilterChip(
-                label: Text('$w'),
-                selected: selected,
-                showCheckmark: false,
-                onSelected: (_) => setState(() {
-                  if (selected) {
-                    _weeks.remove(w);
-                  } else {
-                    _weeks.add(w);
-                  }
-                }),
-              );
-            }),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            I18n.tr('course.field.color'),
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+              }),
             ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: _presetColors.map((v) {
-              final selected = v == _colorValue;
-              final dotColor = Color(v);
-              return GestureDetector(
-                onTap: () => setState(() => _colorValue = v),
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                    border: selected
-                        ? Border.all(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.primary.withValues(alpha: 0.42),
-                            width: 0.6,
+            const SizedBox(height: 14),
+            Text(
+              I18n.tr('course.field.color'),
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: _presetColors.map((v) {
+                final selected = v == _colorValue;
+                final dotColor = Color(v);
+                return GestureDetector(
+                  onTap: () => setState(() => _colorValue = v),
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: dotColor,
+                      shape: BoxShape.circle,
+                      border: selected
+                          ? Border.all(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primary.withValues(alpha: 0.42),
+                              width: 0.6,
+                            )
+                          : null,
+                    ),
+                    child: selected
+                        ? Icon(
+                            Icons.check,
+                            size: 15,
+                            color: appReadableForeground(
+                              dotColor,
+                              Colors.white,
+                            ),
                           )
                         : null,
                   ),
-                  child: selected
-                      ? Icon(
-                          Icons.check,
-                          size: 15,
-                          color: appReadableForeground(dotColor, Colors.white),
-                        )
-                      : null,
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            CourseScheduleUiCopy.reminderFieldLabel,
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
+                );
+              }).toList(),
             ),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: _reminderOptions.map((mins) {
-              return ChoiceChip(
-                key: ValueKey('course_reminder_chip_$mins'),
-                label: Text(
-                  CourseScheduleUiCopy.reminderOptionLabel(mins),
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.normal,
+            const SizedBox(height: 14),
+            Text(
+              CourseScheduleUiCopy.reminderFieldLabel,
+              style: TextStyle(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _reminderOptions.map((mins) {
+                return ChoiceChip(
+                  key: ValueKey('course_reminder_chip_$mins'),
+                  label: Text(
+                    CourseScheduleUiCopy.reminderOptionLabel(mins),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.normal,
+                    ),
                   ),
-                ),
-                selected: _reminderMinutes == mins,
-                onSelected: (_) => setState(() => _reminderMinutes = mins),
-                visualDensity: VisualDensity.compact,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              );
-            }).toList(),
-          ),
-        ],
+                  selected: _reminderMinutes == mins,
+                  onSelected: (_) => setState(() => _reminderMinutes = mins),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                );
+              }).toList(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2447,7 +2528,9 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.30 : 0.42),
+        color: cs.surfaceContainerHighest.withValues(
+          alpha: isDark ? 0.30 : 0.42,
+        ),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
           color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36),
@@ -2499,6 +2582,16 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
       ),
     );
   }
+}
+
+void _showCourseSaveError(BuildContext context) {
+  ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+    SnackBar(
+      content: Text(
+        '${I18n.tr('profile.save_failed')}, ${I18n.tr('action.retry')}',
+      ),
+    ),
+  );
 }
 
 String _courseWeekLabel(int week) {

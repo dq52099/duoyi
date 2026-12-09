@@ -2821,7 +2821,11 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
         .where((t) => _inRange(t.completedAt ?? t.updatedAt, range))
         .length;
     final total = widget.todoProvider.todos
-        .where((t) => _inRange(t.date, range))
+        .where(
+          (t) =>
+              _inRange(t.date, range) ||
+              (t.isCompleted && _inRange(t.completedAt ?? t.updatedAt, range)),
+        )
         .length;
     final focus =
         widget.pomodoroProvider.sessions

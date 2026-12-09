@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import '../providers/app_lock_provider.dart';
 import '../providers/auth_provider.dart';
+import '../providers/cloud_sync_provider.dart';
 import '../services/app_access_route_gate.dart';
 import '../services/app_update_service.dart';
 import '../services/date_item_action_origin.dart';
@@ -41,6 +44,79 @@ import 'package:duoyi/desktop_web/desktop_embedded_scope.dart';
 
 import '../widgets/brand_background.dart'
     show BrandBackground, BrandRouteSurface, LocaleStatePreservingRoute;
+
+Color _backupCardFill(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  if (surfaceStyle?.cardFillColor != null) {
+    return surfaceStyle!.cardFillColor!;
+  }
+  if (isDark) {
+    return Color.alphaBlend(
+      Colors.white.withValues(alpha: 0.05),
+      cs.surface,
+    );
+  }
+  return cs.surface;
+}
+
+Color _backupHairlineColor(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final cs = theme.colorScheme;
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.26)
+      : const Color(0xFFD6DDE8);
+  return accent == null ? base : Color.lerp(base, accent, 0.24)!;
+}
+
+Color _backupReadableOn(
+  Color background,
+  Color preferred, {
+  double minContrast = 5.0,
+}) {
+  final opaqueBg = background.a < 1.0
+      ? Color.alphaBlend(
+          background,
+          preferred.computeLuminance() > 0.5
+              ? const Color(0xFF111827)
+              : Colors.white,
+        )
+      : background;
+  final initial = appReadableForeground(opaqueBg, preferred);
+  if (appContrastRatio(opaqueBg, Color.alphaBlend(initial, opaqueBg)) >=
+      minContrast) {
+    return initial;
+  }
+  final bgLum = opaqueBg.computeLuminance();
+  var hsl = HSLColor.fromColor(preferred);
+  for (var i = 0; i < 36; i++) {
+    final nextL = bgLum < 0.5
+        ? (hsl.lightness + 0.025).clamp(0.0, 1.0)
+        : (hsl.lightness - 0.025).clamp(0.0, 1.0);
+    if ((nextL - hsl.lightness).abs() < 0.001) break;
+    hsl = hsl.withLightness(nextL);
+    final candidate = hsl.toColor();
+    if (appContrastRatio(opaqueBg, candidate) >= minContrast) {
+      return appReadableForeground(opaqueBg, candidate);
+    }
+  }
+  final extreme = bgLum < 0.5
+      ? const Color(0xFFF8FAFC)
+      : const Color(0xFF111827);
+  return appReadableForeground(opaqueBg, extreme);
+}
+
+Color _backupMutedInk(BuildContext context, Color background) {
+  final cs = Theme.of(context).colorScheme;
+  final preferred = Color.alphaBlend(
+    cs.onSurface.withValues(alpha: 0.76),
+    background,
+  );
+  return _backupReadableOn(background, preferred, minContrast: 5.8);
+}
 
 enum BackupEntryMode { backup, restore }
 
@@ -2360,6 +2436,7 @@ class _BackupScreenState extends State<BackupScreen> {
         color: count > 0
             ? cs.primary.withValues(alpha: 0.28)
             : cs.outlineVariant,
+        width: 0.5,
       ),
     );
   }
@@ -2876,213 +2953,656 @@ class _BackupScreenState extends State<BackupScreen> {
     ]);
   }
 
+  double _effectiveToolbarHeight(BuildContext context, String titleText) {
+    final titleStyle = appSecondaryRouteTitleTextStyle(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final appBarTheme = Theme.of(context).appBarTheme;
+    final titleSpacing =
+        appBarTheme.titleSpacing ?? NavigationToolbar.kMiddleSpacing;
+    final hasLeading =
+        ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final leadingWidth =
+        hasLeading ? (appBarTheme.leadingWidth ?? kToolbarHeight) : 0.0;
+    final availableTitleWidth = math.max(
+      0.0,
+      MediaQuery.sizeOf(context).width -
+          leadingWidth -
+          (titleSpacing * 2.0),
+    );
+    final titlePainter = TextPainter(
+      text: TextSpan(text: titleText, style: titleStyle),
+      textDirection: Directionality.of(context),
+      textScaler: textScaler.clamp(maxScaleFactor: 1.34),
+    )..layout(maxWidth: availableTitleWidth);
+    final titleLineCount = titlePainter.computeLineMetrics().length;
+    final titleHeight = titlePainter.height;
+    titlePainter.dispose();
+
+    final baseToolbarHeight = appBarTheme.toolbarHeight ?? kToolbarHeight;
+    return titleLineCount > 1
+        ? math.max(baseToolbarHeight, titleHeight + 16.0)
+        : baseToolbarHeight;
+  }
+
+  Widget _buildSquircleIcon(
+    BuildContext context, {
+    required IconData icon,
+    required Color cardBackground,
+    Color? accent,
+    bool primaryTinted = false,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final hairline = _backupHairlineColor(context);
+    final effectiveAccent = accent ?? cs.primary;
+    final bg = primaryTinted || accent != null
+        ? Color.alphaBlend(
+            effectiveAccent.withValues(alpha: isDark ? 0.18 : 0.11),
+            cardBackground,
+          )
+        : Color.alphaBlend(
+            cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.55),
+            cardBackground,
+          );
+    final borderColor = primaryTinted || accent != null
+        ? effectiveAccent.withValues(alpha: isDark ? 0.30 : 0.22)
+        : hairline;
+    final fg = _backupReadableOn(bg, effectiveAccent);
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: borderColor, width: 0.5),
+      ),
+      child: Icon(icon, color: fg, size: 17),
+    );
+  }
+
+  Widget _buildQuietStatusPill(
+    BuildContext context, {
+    required String label,
+    required Color cardBackground,
+    Color? accent,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final hairline = _backupHairlineColor(context);
+    final bg = accent != null
+        ? Color.alphaBlend(
+            accent.withValues(alpha: isDark ? 0.18 : 0.11),
+            cardBackground,
+          )
+        : Color.alphaBlend(
+            cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.30 : 0.46),
+            cardBackground,
+          );
+    final borderColor = accent != null
+        ? accent.withValues(alpha: isDark ? 0.32 : 0.24)
+        : hairline;
+    final fg = _backupReadableOn(bg, accent ?? cs.onSurfaceVariant);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: borderColor, width: 0.5),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.normal,
+          color: fg,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? pill,
+    required Color cardBackground,
+    Color? accent,
+    bool primaryTinted = false,
+  }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final titleFg = _backupReadableOn(cardBackground, cs.onSurface);
+    final mutedFg = _backupMutedInk(context, cardBackground);
+    final stackPill =
+        pill != null &&
+        (MediaQuery.sizeOf(context).width < 360 ||
+            MediaQuery.textScalerOf(context).scale(14) > 16.5);
+    final titleWidget = Text(
+      title,
+      softWrap: true,
+      style: theme.textTheme.titleSmall?.copyWith(
+        fontSize: 15,
+        height: 1.25,
+        fontWeight: FontWeight.normal,
+        color: titleFg,
+      ),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSquircleIcon(
+          context,
+          icon: icon,
+          cardBackground: cardBackground,
+          accent: accent,
+          primaryTinted: primaryTinted,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (stackPill) ...[
+                titleWidget,
+                const SizedBox(height: 5),
+                pill,
+              ] else
+                Row(
+                  children: [
+                    Expanded(child: titleWidget),
+                    if (pill != null) ...[
+                      const SizedBox(width: 8),
+                      pill,
+                    ],
+                  ],
+                ),
+              if (subtitle != null && subtitle.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  subtitle,
+                  softWrap: true,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontSize: 12.5,
+                    height: 1.36,
+                    fontWeight: FontWeight.normal,
+                    color: mutedFg,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatusSummaryCard(
+    BuildContext context, {
+    required bool restoreFirst,
+    required String pageTitle,
+    required Color routeBackground,
+  }) {
+    final isEn = DataSettingsUiCopy.isEn;
+    final cs = Theme.of(context).colorScheme;
+    final cardFill = _backupCardFill(context);
+    final cardBg = Color.alphaBlend(cardFill, routeBackground);
+    final hairline = _backupHairlineColor(context);
+    final titleFg = _backupReadableOn(cardBg, cs.onSurface);
+    final mutedFg = _backupMutedInk(context, cardBg);
+
+    final todos = context.watch<TodoProvider?>();
+    final habits = context.watch<HabitProvider?>();
+    final notes = context.watch<NoteProvider?>();
+    final diaries = context.watch<DiaryProvider?>();
+    final goals = context.watch<GoalProvider?>();
+    final anniversaries = context.watch<AnniversaryProvider?>();
+    final countdowns = context.watch<CountdownProvider?>();
+    final cloudSync = context.watch<CloudSyncProvider?>();
+
+    final hasDataProviders =
+        todos != null ||
+        habits != null ||
+        notes != null ||
+        diaries != null ||
+        goals != null ||
+        anniversaries != null ||
+        countdowns != null;
+    final localRecords =
+        (todos?.todos.length ?? 0) +
+        (habits?.habits.length ?? 0) +
+        (notes?.notes.length ?? 0) +
+        (diaries?.entries.length ?? 0) +
+        (goals?.goals.length ?? 0) +
+        (anniversaries?.items.length ?? 0) +
+        (countdowns?.items.length ?? 0);
+
+    final webDavConfigured = _webDavConfig.isConfigured;
+    final cloudAutoSync = cloudSync?.config.autoSync ?? false;
+    final cloudActive = webDavConfigured || cloudAutoSync;
+
+    final localValue = hasDataProviders
+        ? DataSettingsUiCopy.itemCount(localRecords)
+        : (isEn ? 'On-device' : '本机就绪');
+    final cloudValue = webDavConfigured
+        ? _webDavConfig.filename
+        : cloudAutoSync
+        ? (isEn ? 'Auto-sync on' : '云同步已开启')
+        : (isEn ? 'Not set' : '未配置云盘');
+
+    final headerPill = _buildQuietStatusPill(
+      context,
+      label: _busy
+          ? (isEn ? 'Working' : '处理中')
+          : (cloudActive
+                ? (isEn ? 'Cloud ready' : '云端已连')
+                : (isEn ? 'Local mode' : '本机备份')),
+      cardBackground: cardBg,
+      accent: cloudActive ? DesignTokens.defaultSuccess : null,
+    );
+
+    Widget buildMetricCell({
+      required IconData icon,
+      required String label,
+      required String value,
+      Color? accent,
+    }) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          _buildSquircleIcon(
+            context,
+            icon: icon,
+            cardBackground: cardBg,
+            accent: accent,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  softWrap: true,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.normal,
+                    color: mutedFg,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.25,
+                    fontWeight: FontWeight.normal,
+                    color: titleFg,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(14),
+      color: cardFill,
+      elevation: 0,
+      boxShadow: const [],
+      border: Border.all(color: hairline, width: 0.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader(
+            context,
+            icon: restoreFirst
+                ? Icons.settings_backup_restore_outlined
+                : Icons.backup_outlined,
+            title: pageTitle,
+            subtitle: DataSettingsUiCopy.backupHeroSubtitle(restoreFirst),
+            pill: headerPill,
+            cardBackground: cardBg,
+            primaryTinted: true,
+          ),
+          const SizedBox(height: 12),
+          Container(height: 0.5, color: hairline),
+          const SizedBox(height: 11),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackCells =
+                  constraints.maxWidth < 300 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 16.5;
+              final localCell = buildMetricCell(
+                icon: Icons.inventory_2_outlined,
+                label: isEn ? 'Local snapshot' : '本机数据快照',
+                value: localValue,
+              );
+              final cloudCell = buildMetricCell(
+                icon: cloudActive
+                    ? Icons.cloud_done_outlined
+                    : Icons.cloud_queue_outlined,
+                label: isEn ? 'Cloud & WebDAV' : '云端与自动备份',
+                value: cloudValue,
+                accent: cloudActive ? DesignTokens.defaultSuccess : null,
+              );
+              if (stackCells) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    localCell,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      child: Container(height: 0.5, color: hairline),
+                    ),
+                    cloudCell,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: localCell),
+                  Container(
+                    width: 0.5,
+                    height: 34,
+                    margin: const EdgeInsets.symmetric(horizontal: 10),
+                    color: hairline,
+                  ),
+                  Expanded(child: cloudCell),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
       builder: (context, locale, _) {
-        final cs = Theme.of(context).colorScheme;
-        final routeBackground = Theme.of(context).brightness == Brightness.dark
-            ? cs.surface
-            : cs.surfaceContainerLowest;
+        final theme = Theme.of(context);
+        final cs = theme.colorScheme;
+        final isDark = theme.brightness == Brightness.dark;
+        final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
         final surfaceStyle = appSurfaceStyleOf(context);
         final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
         final restoreFirst = widget.initialMode == BackupEntryMode.restore;
         final pageTitle = DataSettingsUiCopy.backupHeroTitle(restoreFirst);
+        final toolbarHeight = _effectiveToolbarHeight(context, pageTitle);
+        final bottomPadding = 36.0 + MediaQuery.paddingOf(context).bottom;
+
+        final cardFill = _backupCardFill(context);
+        final cardBg = Color.alphaBlend(cardFill, routeBackground);
+        final hairline = _backupHairlineColor(context);
+        final actionFg = _backupReadableOn(
+          cardBg,
+          isLiquidGlass ? cs.onSurface : cs.primary,
+          minContrast: 5.4,
+        );
+        final codeBoxBg = Color.alphaBlend(
+          cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.32 : 0.48),
+          cardBg,
+        );
+        final codeBoxFg = _backupReadableOn(codeBoxBg, cs.onSurface);
+        final dangerHairline = cs.error.withValues(alpha: isDark ? 0.30 : 0.22);
+        final dangerFg = _backupReadableOn(cardBg, cs.error);
+
         final scaffold = Scaffold(
           backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
           appBar: AppBar(
-            title: Text(pageTitle),
+            title: Text(
+              pageTitle,
+              softWrap: true,
+              overflow: TextOverflow.visible,
+            ),
+            toolbarHeight: toolbarHeight,
             titleTextStyle: appSecondaryRouteTitleTextStyle(context),
             backgroundColor: routeBackground.withValues(alpha: 0.96),
             surfaceTintColor: Colors.transparent,
           ),
           body: AppSecondaryControlTheme(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+              padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
               children: [
+                _buildStatusSummaryCard(
+                  context,
+                  restoreFirst: restoreFirst,
+                  pageTitle: pageTitle,
+                  routeBackground: routeBackground,
+                ),
+                const SizedBox(height: 10),
+                if (restoreFirst) ...[
+                  _restoreSection(routeBackground),
+                  const SizedBox(height: 10),
+                  _backupSection(routeBackground),
+                ] else ...[
+                  _backupSection(routeBackground),
+                  const SizedBox(height: 10),
+                  _restoreSection(routeBackground),
+                ],
+                const SizedBox(height: 10),
+                _webDavBackupSection(routeBackground),
+                const SizedBox(height: 10),
                 AppSurfaceCard(
-                  padding: const EdgeInsets.all(16),
-                  gradient: LinearGradient(
-                    colors: [cs.primary.withValues(alpha: 0.07), cs.surface],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  child: Row(
+                  padding: const EdgeInsets.all(14),
+                  color: cardFill,
+                  elevation: 0,
+                  boxShadow: const [],
+                  border: Border.all(color: hairline, width: 0.5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.11),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Icon(
-                          Icons.backup_outlined,
-                          color: cs.primary,
-                          size: 24,
-                        ),
+                      _buildSectionHeader(
+                        context,
+                        icon: Icons.table_view_outlined,
+                        title: DataSettingsUiCopy.singleModuleExportTitle,
+                        subtitle: DataSettingsUiCopy.singleModuleExportSubtitle,
+                        cardBackground: cardBg,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              pageTitle,
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.normal,
-                                    color: cs.onSurface,
-                                  ),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: 11),
+                      Container(height: 0.5, color: hairline),
+                      const SizedBox(height: 11),
+                      Wrap(
+                        spacing: 7,
+                        runSpacing: 7,
+                        children: [
+                          _chip(
+                            DataSettingsUiCopy.exportChipTodoCsv,
+                            cardBg,
+                            () {
+                              final todos = context.read<TodoProvider>().todos;
+                              _showExport(
+                                _ExportKind.todosCsv,
+                                ModuleExporter.todosCsv(todos),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipTodoMd,
+                            cardBg,
+                            () {
+                              final todos = context.read<TodoProvider>().todos;
+                              _showExport(
+                                _ExportKind.todosMd,
+                                ModuleExporter.todosMarkdown(todos),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipHabitCsv,
+                            cardBg,
+                            () {
+                              final hs = context.read<HabitProvider>().habits;
+                              _showExport(
+                                _ExportKind.habitsCsv,
+                                ModuleExporter.habitsCsv(hs),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipTimeEntryCsv,
+                            cardBg,
+                            () {
+                              final entries = context
+                                  .read<TimeAuditProvider>()
+                                  .entries;
+                              _showExport(
+                                _ExportKind.timeEntriesCsv,
+                                ModuleExporter.timeEntriesCsv(entries),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipNoteCsv,
+                            cardBg,
+                            () {
+                              final ns = context.read<NoteProvider>().notes;
+                              _showExport(
+                                _ExportKind.notesCsv,
+                                ModuleExporter.notesCsv(ns),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipNoteMd,
+                            cardBg,
+                            () {
+                              final ns = context.read<NoteProvider>().notes;
+                              _showExport(
+                                _ExportKind.notesMd,
+                                ModuleExporter.notesMarkdown(ns),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipDiaryMd,
+                            cardBg,
+                            () {
+                              final ds = context.read<DiaryProvider>().entries;
+                              _showExport(
+                                _ExportKind.diaryMd,
+                                ModuleExporter.diaryMarkdown(ds),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipDiaryCsv,
+                            cardBg,
+                            () {
+                              final ds = context.read<DiaryProvider>().entries;
+                              _showExport(
+                                _ExportKind.diaryCsv,
+                                ModuleExporter.diaryCsv(ds),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipAnniversaryCsv,
+                            cardBg,
+                            () {
+                              final list = context
+                                  .read<AnniversaryProvider>()
+                                  .items;
+                              _showExport(
+                                _ExportKind.anniversariesCsv,
+                                ModuleExporter.anniversariesCsv(list),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipAnniversaryMd,
+                            cardBg,
+                            () {
+                              final list = context
+                                  .read<AnniversaryProvider>()
+                                  .items;
+                              _showExport(
+                                _ExportKind.anniversariesMd,
+                                ModuleExporter.anniversariesMarkdown(list),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipGoalCsv,
+                            cardBg,
+                            () {
+                              final list = context.read<GoalProvider>().goals;
+                              _showExport(
+                                _ExportKind.goalsCsv,
+                                ModuleExporter.goalsCsv(list),
+                              );
+                            },
+                          ),
+                          _chip(
+                            DataSettingsUiCopy.exportChipGoalMd,
+                            cardBg,
+                            () {
+                              final list = context.read<GoalProvider>().goals;
+                              _showExport(
+                                _ExportKind.goalsMd,
+                                ModuleExporter.goalsMarkdown(list),
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
-                if (restoreFirst) ...[
-                  _restoreSection(),
-                  const SizedBox(height: 12),
-                  _backupSection(),
-                ] else ...[
-                  _backupSection(),
-                  const SizedBox(height: 12),
-                  _restoreSection(),
-                ],
-                const SizedBox(height: 12),
-                _webDavBackupSection(),
-                const SizedBox(height: 12),
-                AppSettingsSection(
-                  title: DataSettingsUiCopy.singleModuleExportTitle,
-                  subtitle: DataSettingsUiCopy.singleModuleExportSubtitle,
-                  children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _chip(DataSettingsUiCopy.exportChipTodoCsv, () {
-                          final todos = context.read<TodoProvider>().todos;
-                          _showExport(
-                            _ExportKind.todosCsv,
-                            ModuleExporter.todosCsv(todos),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipTodoMd, () {
-                          final todos = context.read<TodoProvider>().todos;
-                          _showExport(
-                            _ExportKind.todosMd,
-                            ModuleExporter.todosMarkdown(todos),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipHabitCsv, () {
-                          final hs = context.read<HabitProvider>().habits;
-                          _showExport(
-                            _ExportKind.habitsCsv,
-                            ModuleExporter.habitsCsv(hs),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipTimeEntryCsv, () {
-                          final entries = context
-                              .read<TimeAuditProvider>()
-                              .entries;
-                          _showExport(
-                            _ExportKind.timeEntriesCsv,
-                            ModuleExporter.timeEntriesCsv(entries),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipNoteCsv, () {
-                          final ns = context.read<NoteProvider>().notes;
-                          _showExport(
-                            _ExportKind.notesCsv,
-                            ModuleExporter.notesCsv(ns),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipNoteMd, () {
-                          final ns = context.read<NoteProvider>().notes;
-                          _showExport(
-                            _ExportKind.notesMd,
-                            ModuleExporter.notesMarkdown(ns),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipDiaryMd, () {
-                          final ds = context.read<DiaryProvider>().entries;
-                          _showExport(
-                            _ExportKind.diaryMd,
-                            ModuleExporter.diaryMarkdown(ds),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipDiaryCsv, () {
-                          final ds = context.read<DiaryProvider>().entries;
-                          _showExport(
-                            _ExportKind.diaryCsv,
-                            ModuleExporter.diaryCsv(ds),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipAnniversaryCsv, () {
-                          final list = context
-                              .read<AnniversaryProvider>()
-                              .items;
-                          _showExport(
-                            _ExportKind.anniversariesCsv,
-                            ModuleExporter.anniversariesCsv(list),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipAnniversaryMd, () {
-                          final list = context
-                              .read<AnniversaryProvider>()
-                              .items;
-                          _showExport(
-                            _ExportKind.anniversariesMd,
-                            ModuleExporter.anniversariesMarkdown(list),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipGoalCsv, () {
-                          final list = context.read<GoalProvider>().goals;
-                          _showExport(
-                            _ExportKind.goalsCsv,
-                            ModuleExporter.goalsCsv(list),
-                          );
-                        }),
-                        _chip(DataSettingsUiCopy.exportChipGoalMd, () {
-                          final list = context.read<GoalProvider>().goals;
-                          _showExport(
-                            _ExportKind.goalsMd,
-                            ModuleExporter.goalsMarkdown(list),
-                          );
-                        }),
-                      ],
-                    ),
-                  ],
-                ),
                 if (_exported != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   AppSurfaceCard(
                     padding: const EdgeInsets.all(14),
+                    color: cardFill,
+                    elevation: 0,
+                    boxShadow: const [],
+                    border: Border.all(color: hairline, width: 0.5),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          _activeExportedTitle(),
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.normal,
-                                color: cs.onSurface,
-                              ),
+                        _buildSectionHeader(
+                          context,
+                          icon: Icons.description_outlined,
+                          title: _activeExportedTitle(),
+                          pill: _buildQuietStatusPill(
+                            context,
+                            label:
+                                '${_exported!.trim().split('\n').length} ${locale == AppLocale.en ? 'lines' : '行'}',
+                            cardBackground: cardBg,
+                          ),
+                          cardBackground: cardBg,
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
                           runSpacing: 4,
                           children: [
                             TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: actionFg,
+                                minimumSize: const Size(44, 44),
+                              ),
                               onPressed: _busy ? null : _copy,
                               icon: const Icon(Icons.copy, size: 14),
                               label: Text(DataSettingsUiCopy.copyButton),
                             ),
                             TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: actionFg,
+                                minimumSize: const Size(44, 44),
+                              ),
                               key: const ValueKey('backup_download_exported'),
                               onPressed: _busy ? null : _downloadExported,
                               icon: const Icon(
@@ -3097,23 +3617,25 @@ class _BackupScreenState extends State<BackupScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         Container(
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: cs.surfaceContainerHighest.withValues(
-                              alpha: 0.5,
-                            ),
-                            borderRadius: BorderRadius.circular(12),
+                            color: codeBoxBg,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: hairline, width: 0.5),
                           ),
                           height: 200,
                           width: double.infinity,
                           child: SingleChildScrollView(
                             child: SelectableText(
                               _exported!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'monospace',
                                 fontSize: 11,
+                                height: 1.42,
+                                fontWeight: FontWeight.normal,
+                                color: codeBoxFg,
                               ),
                             ),
                           ),
@@ -3122,24 +3644,55 @@ class _BackupScreenState extends State<BackupScreen> {
                     ),
                   ),
                 ],
-                const SizedBox(height: 12),
-                AppSettingsSection(
-                  title: DataSettingsUiCopy.dangerZoneTitle,
-                  children: [
-                    OutlinedButton.icon(
-                      onPressed: _busy ? null : _wipe,
-                      icon: Icon(Icons.delete_forever, color: cs.error),
-                      label: Text(
-                        DataSettingsUiCopy.wipeButton,
-                        style: TextStyle(color: cs.error),
+                const SizedBox(height: 10),
+                AppSurfaceCard(
+                  padding: const EdgeInsets.all(14),
+                  color: cardFill,
+                  elevation: 0,
+                  boxShadow: const [],
+                  border: Border.all(color: dangerHairline, width: 0.5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildSectionHeader(
+                        context,
+                        icon: Icons.delete_forever_outlined,
+                        title: DataSettingsUiCopy.dangerZoneTitle,
+                        subtitle: DataSettingsUiCopy.dangerZoneSubtitle,
+                        cardBackground: cardBg,
+                        accent: cs.error,
                       ),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                          color: cs.error.withValues(alpha: 0.45),
+                      const SizedBox(height: 11),
+                      Container(height: 0.5, color: dangerHairline),
+                      const SizedBox(height: 11),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _wipe,
+                          icon: Icon(
+                            Icons.delete_forever,
+                            size: 18,
+                            color: dangerFg,
+                          ),
+                          label: Text(
+                            DataSettingsUiCopy.wipeButton,
+                            style: TextStyle(
+                              color: dangerFg,
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 46),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            side: BorderSide(color: dangerHairline, width: 0.5),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -3165,207 +3718,310 @@ class _BackupScreenState extends State<BackupScreen> {
     );
   }
 
-  Widget _chip(String label, VoidCallback onTap) {
+  Widget _chip(String label, Color cardBackground, VoidCallback onTap) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final hairline = _backupHairlineColor(context);
+    final bg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.44),
+      cardBackground,
+    );
+    final fg = _backupReadableOn(bg, cs.onSurface);
+    final iconFg = _backupReadableOn(bg, cs.primary);
     return ActionChip(
-      avatar: const Icon(Icons.download, size: 14),
-      label: Text(label, style: const TextStyle(fontSize: 12)),
+      avatar: Icon(Icons.download_outlined, size: 14, color: iconFg),
+      label: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.normal,
+          color: fg,
+        ),
+      ),
+      backgroundColor: bg,
+      shape: const StadiumBorder(),
+      side: BorderSide(color: hairline, width: 0.5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       onPressed: _busy ? null : onTap,
     );
   }
 
-  Widget _backupSection() {
-    return AppSettingsSection(
-      title: DataSettingsUiCopy.backupSectionTitle,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow =
-                constraints.maxWidth < 280 ||
-                MediaQuery.textScalerOf(context).scale(14) > 17;
-            final generateBtn = FilledButton.icon(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
+  Widget _backupSection(Color routeBackground) {
+    final cs = Theme.of(context).colorScheme;
+    final cardFill = _backupCardFill(context);
+    final cardBg = Color.alphaBlend(cardFill, routeBackground);
+    final hairline = _backupHairlineColor(context);
+    final outlineFg = _backupReadableOn(cardBg, cs.onSurface);
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(14),
+      color: cardFill,
+      elevation: 0,
+      boxShadow: const [],
+      border: Border.all(color: hairline, width: 0.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader(
+            context,
+            icon: Icons.save_alt_rounded,
+            title: DataSettingsUiCopy.backupSectionTitle,
+            subtitle: DataSettingsUiCopy.backupSectionSubtitle,
+            pill: _buildQuietStatusPill(
+              context,
+              label: 'JSON',
+              cardBackground: cardBg,
+            ),
+            cardBackground: cardBg,
+            primaryTinted: true,
+          ),
+          const SizedBox(height: 11),
+          Container(height: 0.5, color: hairline),
+          const SizedBox(height: 11),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow =
+                  constraints.maxWidth < 330 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 16.5;
+              final generateBtn = FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                 ),
-              ),
-              onPressed: _busy ? null : _exportAll,
-              icon: const Icon(Icons.download_outlined, size: 18),
-              label: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
+                onPressed: _busy ? null : _exportAll,
+                icon: const Icon(Icons.download_outlined, size: 18),
+                label: Text(
                   DataSettingsUiCopy.generateJsonButton,
-                  maxLines: 1,
-                  softWrap: false,
                   textAlign: TextAlign.center,
                 ),
-              ),
-            );
-            final downloadBtn = OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 44),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 10,
+              );
+              final downloadBtn = OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 46),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  side: BorderSide(color: hairline, width: 0.5),
+                  foregroundColor: outlineFg,
                 ),
-              ),
-              key: const ValueKey('backup_download_json'),
-              onPressed: _busy ? null : _exportAndDownloadAllJson,
-              icon: const Icon(Icons.file_download_outlined, size: 18),
-              label: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
+                key: const ValueKey('backup_download_json'),
+                onPressed: _busy ? null : _exportAndDownloadAllJson,
+                icon: const Icon(Icons.file_download_outlined, size: 18),
+                label: Text(
                   I18n.current == AppLocale.en
                       ? 'Export & download .json file'
                       : '导出并下载 .json 文件',
-                  maxLines: 1,
-                  softWrap: false,
                   textAlign: TextAlign.center,
                 ),
-              ),
-            );
-            if (isNarrow) {
-              return Column(
-                children: [
-                  SizedBox(width: double.infinity, child: generateBtn),
-                  const SizedBox(height: 8),
-                  SizedBox(width: double.infinity, child: downloadBtn),
-                ],
               );
-            }
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: 2, child: generateBtn),
-                  const SizedBox(width: 8),
-                  Expanded(flex: 3, child: downloadBtn),
-                ],
-              ),
-            );
-          },
-        ),
-      ],
+              if (isNarrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    generateBtn,
+                    const SizedBox(height: 8),
+                    downloadBtn,
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 2, child: generateBtn),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 3, child: downloadBtn),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _webDavBackupSection() {
+  Widget _webDavBackupSection(Color routeBackground) {
+    final cs = Theme.of(context).colorScheme;
+    final cardFill = _backupCardFill(context);
+    final cardBg = Color.alphaBlend(cardFill, routeBackground);
+    final hairline = _backupHairlineColor(context);
+    final outlineFg = _backupReadableOn(cardBg, cs.onSurface);
     final configured = _webDavConfig.isConfigured;
     final sanitizedBase = _sanitizeUrlString(_webDavConfig.baseUrl);
     final subtitle = configured
         ? '$sanitizedBase · ${_webDavConfig.remotePath}/${_webDavConfig.filename}'
         : DataSettingsUiCopy.webDavSubtitleNotConfigured;
     final outlineStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 42),
+      minimumSize: const Size(0, 45),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      side: BorderSide(color: hairline, width: 0.5),
+      foregroundColor: outlineFg,
     );
     final filledStyle = FilledButton.styleFrom(
-      minimumSize: const Size(0, 42),
+      minimumSize: const Size(0, 45),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
     );
-    return AppSettingsSection(
-      title: DataSettingsUiCopy.webDavSectionTitle,
-      subtitle: subtitle,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow =
-                constraints.maxWidth < 280 ||
-                MediaQuery.textScalerOf(context).scale(14) > 17;
-            final configBtn = OutlinedButton.icon(
-              style: outlineStyle,
-              onPressed: _busy ? null : _configureWebDavBackup,
-              icon: const Icon(Icons.settings_outlined, size: 18),
-              label: Text(
-                DataSettingsUiCopy.webDavConfigureButton(configured),
-                textAlign: TextAlign.center,
-              ),
-            );
-            final uploadBtn = FilledButton.icon(
-              style: filledStyle,
-              onPressed: _busy ? null : _uploadWebDavBackup,
-              icon: const Icon(Icons.cloud_upload_outlined, size: 18),
-              label: Text(
-                DataSettingsUiCopy.webDavUploadButton,
-                textAlign: TextAlign.center,
-              ),
-            );
-            final mergeBtn = OutlinedButton.icon(
-              style: outlineStyle,
-              onPressed: _busy ? null : () => _restoreFromWebDav(merge: true),
-              icon: const Icon(Icons.cloud_sync_outlined, size: 18),
-              label: Text(
-                DataSettingsUiCopy.webDavMergeButton,
-                textAlign: TextAlign.center,
-              ),
-            );
-            final overwriteBtn = OutlinedButton.icon(
-              style: outlineStyle,
-              onPressed: _busy ? null : () => _restoreFromWebDav(merge: false),
-              icon: const Icon(Icons.cloud_download_outlined, size: 18),
-              label: Text(
-                DataSettingsUiCopy.webDavOverwriteButton,
-                textAlign: TextAlign.center,
-              ),
-            );
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(14),
+      color: cardFill,
+      elevation: 0,
+      boxShadow: const [],
+      border: Border.all(color: hairline, width: 0.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader(
+            context,
+            icon: Icons.cloud_sync_outlined,
+            title: DataSettingsUiCopy.webDavSectionTitle,
+            subtitle: subtitle,
+            pill: _buildQuietStatusPill(
+              context,
+              label: configured
+                  ? (DataSettingsUiCopy.isEn ? 'Connected' : '已配置')
+                  : (DataSettingsUiCopy.isEn ? 'Setup' : '待配置'),
+              cardBackground: cardBg,
+              accent: configured ? DesignTokens.defaultSuccess : null,
+            ),
+            cardBackground: cardBg,
+          ),
+          const SizedBox(height: 11),
+          Container(height: 0.5, color: hairline),
+          const SizedBox(height: 11),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow =
+                  constraints.maxWidth < 310 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 16.5;
+              final configBtn = OutlinedButton.icon(
+                style: outlineStyle,
+                onPressed: _busy ? null : _configureWebDavBackup,
+                icon: const Icon(Icons.settings_outlined, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.webDavConfigureButton(configured),
+                  textAlign: TextAlign.center,
+                ),
+              );
+              final uploadBtn = FilledButton.icon(
+                style: filledStyle,
+                onPressed: _busy ? null : _uploadWebDavBackup,
+                icon: const Icon(Icons.cloud_upload_outlined, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.webDavUploadButton,
+                  textAlign: TextAlign.center,
+                ),
+              );
+              final mergeBtn = OutlinedButton.icon(
+                style: outlineStyle,
+                onPressed: _busy
+                    ? null
+                    : () => _restoreFromWebDav(merge: true),
+                icon: const Icon(Icons.cloud_sync_outlined, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.webDavMergeButton,
+                  textAlign: TextAlign.center,
+                ),
+              );
+              final overwriteBtn = OutlinedButton.icon(
+                style: outlineStyle,
+                onPressed: _busy
+                    ? null
+                    : () => _restoreFromWebDav(merge: false),
+                icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.webDavOverwriteButton,
+                  textAlign: TextAlign.center,
+                ),
+              );
 
-            if (isNarrow) {
+              if (isNarrow) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    uploadBtn,
+                    const SizedBox(height: 8),
+                    configBtn,
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: Container(height: 0.5, color: hairline),
+                    ),
+                    mergeBtn,
+                    const SizedBox(height: 8),
+                    overwriteBtn,
+                  ],
+                );
+              }
               return Column(
                 children: [
-                  SizedBox(width: double.infinity, child: configBtn),
-                  const SizedBox(height: 8),
-                  SizedBox(width: double.infinity, child: uploadBtn),
-                  const SizedBox(height: 8),
-                  SizedBox(width: double.infinity, child: mergeBtn),
-                  const SizedBox(height: 8),
-                  SizedBox(width: double.infinity, child: overwriteBtn),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: configBtn),
+                        const SizedBox(width: 8),
+                        Expanded(child: uploadBtn),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Container(height: 0.5, color: hairline),
+                  ),
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(child: mergeBtn),
+                        const SizedBox(width: 8),
+                        Expanded(child: overwriteBtn),
+                      ],
+                    ),
+                  ),
                 ],
               );
-            }
-            return Column(
-              children: [
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: configBtn),
-                      const SizedBox(width: 8),
-                      Expanded(child: uploadBtn),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: mergeBtn),
-                      const SizedBox(width: 8),
-                      Expanded(child: overwriteBtn),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ],
+            },
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _restoreSection() {
-    final cs = Theme.of(context).colorScheme;
+  Widget _restoreSection(Color routeBackground) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardFill = _backupCardFill(context);
+    final cardBg = Color.alphaBlend(cardFill, routeBackground);
+    final hairline = _backupHairlineColor(context);
+    final outlineFg = _backupReadableOn(cardBg, cs.onSurface);
+    final mutedFg = _backupMutedInk(context, cardBg);
+    final groupBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.22 : 0.34),
+      cardBg,
+    );
+    final groupFg = _backupReadableOn(groupBg, cs.onSurface);
+    final chevronFg = _backupReadableOn(groupBg, cs.onSurfaceVariant);
+
     final gridButtonStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 42),
+      minimumSize: const Size(0, 45),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      side: BorderSide(color: hairline, width: 0.5),
+      foregroundColor: outlineFg,
     );
     final migrationButtonStyle = OutlinedButton.styleFrom(
-      minimumSize: const Size(0, 44),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      minimumSize: const Size(double.infinity, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       alignment: Alignment.centerLeft,
+      side: BorderSide.none,
+      shape: const RoundedRectangleBorder(),
+      foregroundColor: groupFg,
     );
-    Widget buildMigrationTile({
+    Widget buildMigrationRow({
       required IconData icon,
       required String label,
       required VoidCallback onPressed,
@@ -3377,134 +4033,191 @@ class _BackupScreenState extends State<BackupScreen> {
           onPressed: _busy ? null : onPressed,
           child: Row(
             children: [
-              Icon(icon, size: 18),
+              _buildSquircleIcon(
+                context,
+                icon: icon,
+                cardBackground: groupBg,
+              ),
               const SizedBox(width: 10),
-              Expanded(child: Text(label)),
-              Icon(Icons.chevron_right, size: 16, color: cs.onSurfaceVariant),
+              Expanded(
+                child: Text(
+                  label,
+                  softWrap: true,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    height: 1.28,
+                    fontWeight: FontWeight.normal,
+                    color: groupFg,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded, size: 18, color: chevronFg),
             ],
           ),
         ),
       );
     }
 
-    return AppSettingsSection(
-      title: DataSettingsUiCopy.restoreSectionTitle,
-      subtitle: DataSettingsUiCopy.restoreSectionSubtitle,
-      children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final isNarrow =
-                constraints.maxWidth < 280 ||
-                MediaQuery.textScalerOf(context).scale(14) > 17;
-            final mergeBtn = OutlinedButton.icon(
-              style: gridButtonStyle,
-              onPressed: _busy ? null : () => _import(merge: true),
-              icon: const Icon(Icons.merge, size: 18),
-              label: Text(
-                DataSettingsUiCopy.mergeImportButton,
-                textAlign: TextAlign.center,
-              ),
-            );
-            final overwriteBtn = OutlinedButton.icon(
-              style: gridButtonStyle,
-              onPressed: _busy ? null : () => _import(merge: false),
-              icon: const Icon(Icons.upload, size: 18),
-              label: Text(
-                DataSettingsUiCopy.overwriteImportButton,
-                textAlign: TextAlign.center,
-              ),
-            );
-            final fileMergeBtn = OutlinedButton.icon(
-              style: gridButtonStyle,
-              onPressed: _busy ? null : () => _importBackupFile(merge: true),
-              icon: const Icon(Icons.file_open_outlined, size: 18),
-              label: Text(
-                DataSettingsUiCopy.fileMergeButton,
-                textAlign: TextAlign.center,
-              ),
-            );
-            final fileOverwriteBtn = OutlinedButton.icon(
-              style: gridButtonStyle,
-              onPressed: _busy ? null : () => _importBackupFile(merge: false),
-              icon: const Icon(Icons.file_upload_outlined, size: 18),
-              label: Text(
-                DataSettingsUiCopy.fileOverwriteButton,
-                textAlign: TextAlign.center,
-              ),
-            );
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(14),
+      color: cardFill,
+      elevation: 0,
+      boxShadow: const [],
+      border: Border.all(color: hairline, width: 0.5),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionHeader(
+            context,
+            icon: Icons.restore_page_outlined,
+            title: DataSettingsUiCopy.restoreSectionTitle,
+            subtitle: DataSettingsUiCopy.restoreSectionSubtitle,
+            cardBackground: cardBg,
+          ),
+          const SizedBox(height: 11),
+          Container(height: 0.5, color: hairline),
+          const SizedBox(height: 11),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isNarrow =
+                  constraints.maxWidth < 310 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 16.5;
+              final mergeBtn = OutlinedButton.icon(
+                style: gridButtonStyle,
+                onPressed: _busy ? null : () => _import(merge: true),
+                icon: const Icon(Icons.merge, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.mergeImportButton,
+                  textAlign: TextAlign.center,
+                ),
+              );
+              final overwriteBtn = OutlinedButton.icon(
+                style: gridButtonStyle,
+                onPressed: _busy ? null : () => _import(merge: false),
+                icon: const Icon(Icons.upload, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.overwriteImportButton,
+                  textAlign: TextAlign.center,
+                ),
+              );
+              final fileMergeBtn = OutlinedButton.icon(
+                style: gridButtonStyle,
+                onPressed: _busy ? null : () => _importBackupFile(merge: true),
+                icon: const Icon(Icons.file_open_outlined, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.fileMergeButton,
+                  textAlign: TextAlign.center,
+                ),
+              );
+              final fileOverwriteBtn = OutlinedButton.icon(
+                style: gridButtonStyle,
+                onPressed: _busy ? null : () => _importBackupFile(merge: false),
+                icon: const Icon(Icons.file_upload_outlined, size: 18),
+                label: Text(
+                  DataSettingsUiCopy.fileOverwriteButton,
+                  textAlign: TextAlign.center,
+                ),
+              );
 
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (isNarrow) ...[
-                  SizedBox(width: double.infinity, child: mergeBtn),
-                  const SizedBox(height: 8),
-                  SizedBox(width: double.infinity, child: overwriteBtn),
-                  const SizedBox(height: 8),
-                  SizedBox(width: double.infinity, child: fileMergeBtn),
-                  const SizedBox(height: 8),
-                  SizedBox(width: double.infinity, child: fileOverwriteBtn),
-                ] else ...[
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(child: mergeBtn),
-                        const SizedBox(width: 8),
-                        Expanded(child: overwriteBtn),
-                      ],
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (isNarrow) ...[
+                    mergeBtn,
+                    const SizedBox(height: 8),
+                    overwriteBtn,
+                    const SizedBox(height: 8),
+                    fileMergeBtn,
+                    const SizedBox(height: 8),
+                    fileOverwriteBtn,
+                  ] else ...[
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: mergeBtn),
+                          const SizedBox(width: 8),
+                          Expanded(child: overwriteBtn),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: fileMergeBtn),
+                          const SizedBox(width: 8),
+                          Expanded(child: fileOverwriteBtn),
+                        ],
+                      ),
+                    ),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Container(height: 0.5, color: hairline),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      I18n.current == AppLocale.en
+                          ? 'Migrate from other apps'
+                          : '从其他应用迁移',
+                      style: appSecondaryControlLabelStyle(
+                        context,
+                      ).copyWith(color: mutedFg),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  IntrinsicHeight(
-                    child: Row(
+                  Material(
+                    color: groupBg,
+                    clipBehavior: Clip.antiAlias,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                      side: BorderSide(color: hairline, width: 0.5),
+                    ),
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(child: fileMergeBtn),
-                        const SizedBox(width: 8),
-                        Expanded(child: fileOverwriteBtn),
+                        buildMigrationRow(
+                          icon: Icons.move_to_inbox_outlined,
+                          label:
+                              DataSettingsUiCopy.importTasksFromOtherAppsButton,
+                          onPressed: _importTasksFromOtherApps,
+                        ),
+                        Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          indent: 54,
+                          color: hairline,
+                        ),
+                        buildMigrationRow(
+                          icon: Icons.input_outlined,
+                          label: DataSettingsUiCopy
+                              .importProductivityFromOtherAppsButton,
+                          onPressed: _importProductivityDataFromOtherApps,
+                        ),
+                        Divider(
+                          height: 1,
+                          thickness: 0.5,
+                          indent: 54,
+                          color: hairline,
+                        ),
+                        buildMigrationRow(
+                          icon: Icons.upload_file_outlined,
+                          label:
+                              DataSettingsUiCopy.importProductivityFileButton,
+                          onPressed: _importProductivityDataFile,
+                        ),
                       ],
                     ),
                   ),
                 ],
-                Divider(
-                  height: 20,
-                  thickness: 0.5,
-                  color: cs.outlineVariant.withValues(alpha: 0.35),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    I18n.current == AppLocale.en
-                        ? 'Migrate from other apps'
-                        : '从其他应用迁移',
-                    style: appSecondaryControlLabelStyle(
-                      context,
-                    ).copyWith(color: cs.onSurfaceVariant),
-                  ),
-                ),
-                buildMigrationTile(
-                  icon: Icons.move_to_inbox_outlined,
-                  label: DataSettingsUiCopy.importTasksFromOtherAppsButton,
-                  onPressed: _importTasksFromOtherApps,
-                ),
-                const SizedBox(height: 8),
-                buildMigrationTile(
-                  icon: Icons.input_outlined,
-                  label: DataSettingsUiCopy.importProductivityFromOtherAppsButton,
-                  onPressed: _importProductivityDataFromOtherApps,
-                ),
-                const SizedBox(height: 8),
-                buildMigrationTile(
-                  icon: Icons.upload_file_outlined,
-                  label: DataSettingsUiCopy.importProductivityFileButton,
-                  onPressed: _importProductivityDataFile,
-                ),
-              ],
-            );
-          },
-        ),
-      ],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

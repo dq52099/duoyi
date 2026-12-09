@@ -132,6 +132,7 @@ class GoalScreen extends StatefulWidget implements LocaleStatePreservingRoute {
 }
 
 class _GoalScreenState extends State<GoalScreen> {
+  final Set<String> _busyGoalIds = <String>{};
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   _GoalStatusFilter _statusFilter = _GoalStatusFilter.all;
@@ -259,9 +260,7 @@ class _GoalScreenState extends State<GoalScreen> {
       if (query.isEmpty) return true;
       if (goal.title.toLowerCase().contains(query)) return true;
       if (goal.description.toLowerCase().contains(query)) return true;
-      return goal.milestones.any(
-        (m) => m.title.toLowerCase().contains(query),
-      );
+      return goal.milestones.any((m) => m.title.toLowerCase().contains(query));
     }).toList();
 
     switch (_sortOrder) {
@@ -314,14 +313,18 @@ class _GoalScreenState extends State<GoalScreen> {
         context.findAncestorWidgetOfExactType<BrandBackground>() != null ||
         context.findAncestorWidgetOfExactType<BrandRouteSurface>() != null;
 
-    final activeCount =
-        allGoals.where((g) => g.status == GoalStatus.active).length;
-    final achievedCount =
-        allGoals.where((g) => g.status == GoalStatus.achieved).length;
-    final pausedCount =
-        allGoals.where((g) => g.status == GoalStatus.paused).length;
-    final abandonedCount =
-        allGoals.where((g) => g.status == GoalStatus.abandoned).length;
+    final activeCount = allGoals
+        .where((g) => g.status == GoalStatus.active)
+        .length;
+    final achievedCount = allGoals
+        .where((g) => g.status == GoalStatus.achieved)
+        .length;
+    final pausedCount = allGoals
+        .where((g) => g.status == GoalStatus.paused)
+        .length;
+    final abandonedCount = allGoals
+        .where((g) => g.status == GoalStatus.abandoned)
+        .length;
     final avgProgress = allGoals.isEmpty
         ? 0.0
         : allGoals.fold<double>(0.0, (sum, g) => sum + g.computedProgress) /
@@ -349,11 +352,8 @@ class _GoalScreenState extends State<GoalScreen> {
               cacheWidth: ImageDecodeCache.boundedCachePixels(22, dpr),
               cacheHeight: ImageDecodeCache.boundedCachePixels(22, dpr),
               gaplessPlayback: true,
-              errorBuilder: (context, error, stackTrace) => Icon(
-                Icons.flag_circle_outlined,
-                size: 20,
-                color: cs.primary,
-              ),
+              errorBuilder: (context, error, stackTrace) =>
+                  Icon(Icons.flag_circle_outlined, size: 20, color: cs.primary),
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -439,7 +439,9 @@ class _GoalScreenState extends State<GoalScreen> {
                         compactHeight: compactHeight,
                         onToggleMilestone: (milestoneId) =>
                             _toggleMilestone(provider, goal, milestoneId),
-                        onQuickStep: () => _quickProgressStep(provider, goal),
+                        onQuickStep: _busyGoalIds.contains(goal.id)
+                            ? null
+                            : () => _quickProgressStep(provider, goal),
                       );
                     },
                   ),
@@ -630,7 +632,11 @@ class _GoalScreenState extends State<GoalScreen> {
       cardBg,
     );
     final unselectedBg = cardBg;
-    final selectedFg = _ensureContrast(cs.primary, selectedBg, minContrast: 4.85);
+    final selectedFg = _ensureContrast(
+      cs.primary,
+      selectedBg,
+      minContrast: 4.85,
+    );
     final unselectedFg = _ensureContrast(
       cs.onSurfaceVariant,
       unselectedBg,
@@ -677,7 +683,10 @@ class _GoalScreenState extends State<GoalScreen> {
       itemBuilder: (_) {
         final options = [
           (_GoalSortOrder.defaultOrder, isEn ? 'Default order' : '默认排序'),
-          (_GoalSortOrder.deadlineSoonest, isEn ? 'Deadline soonest' : '截止日期最近'),
+          (
+            _GoalSortOrder.deadlineSoonest,
+            isEn ? 'Deadline soonest' : '截止日期最近',
+          ),
           (_GoalSortOrder.progressDesc, isEn ? 'Highest progress' : '进度从高到低'),
           (_GoalSortOrder.progressAsc, isEn ? 'Lowest progress' : '进度从低到高'),
         ];
@@ -745,9 +754,7 @@ class _GoalScreenState extends State<GoalScreen> {
       textInputAction: TextInputAction.search,
       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.normal),
       decoration: InputDecoration(
-        hintText: isEn
-            ? 'Search goals or milestones...'
-            : '搜索目标标题、描述或里程碑...',
+        hintText: isEn ? 'Search goals or milestones...' : '搜索目标标题、描述或里程碑...',
         prefixIcon: const Icon(Icons.search, size: 18),
         suffixIcon: _searchQuery.isEmpty
             ? null
@@ -779,10 +786,7 @@ class _GoalScreenState extends State<GoalScreen> {
                   children: [
                     searchField,
                     SizedBox(height: compactHeight ? 6 : 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: sortControl,
-                    ),
+                    Align(alignment: Alignment.centerRight, child: sortControl),
                   ],
                 );
               }
@@ -974,6 +978,10 @@ class _GoalScreenState extends State<GoalScreen> {
   }
 
   Future<void> _quickProgressStep(GoalProvider provider, GoalItem goal) async {
+    if (!mounted || !_busyGoalIds.add(goal.id)) return;
+    setState(() {});
+    goal =
+        provider.goals.where((item) => item.id == goal.id).firstOrNull ?? goal;
     final isEn = I18n.current == AppLocale.en;
     try {
       if (goal.autoProgress && goal.milestones.isNotEmpty) {
@@ -1040,6 +1048,9 @@ class _GoalScreenState extends State<GoalScreen> {
           ),
         ),
       );
+    } finally {
+      _busyGoalIds.remove(goal.id);
+      if (mounted) setState(() {});
     }
   }
 
@@ -1170,8 +1181,8 @@ class _GoalSummaryStrip extends StatelessWidget {
       ),
     ];
 
-    final labelStyle =
-        (theme.textTheme.bodySmall ?? const TextStyle()).copyWith(
+    final labelStyle = (theme.textTheme.bodySmall ?? const TextStyle())
+        .copyWith(
           fontSize: 12,
           color: _ensureContrast(
             appReadableForeground(cardBg, cs.onSurfaceVariant),
@@ -1181,8 +1192,8 @@ class _GoalSummaryStrip extends StatelessWidget {
           fontWeight: FontWeight.normal,
           height: 1.2,
         );
-    final valueStyle =
-        (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
+    final valueStyle = (theme.textTheme.bodyMedium ?? const TextStyle())
+        .copyWith(
           fontSize: 16,
           color: cs.onSurface,
           fontWeight: FontWeight.normal,
@@ -1205,11 +1216,7 @@ class _GoalSummaryStrip extends StatelessWidget {
                 children: [
                   for (var i = 0; i < metrics.length; i++) ...[
                     if (i > 0)
-                      Container(
-                        width: 0.5,
-                        height: 18,
-                        color: dividerColor,
-                      ),
+                      Container(width: 0.5, height: 18, color: dividerColor),
                     _GoalSummaryCell(
                       label: metrics[i].label,
                       value: metrics[i].value,
@@ -1227,49 +1234,74 @@ class _GoalSummaryStrip extends StatelessWidget {
               ),
             )
           : LayoutBuilder(
-        builder: (context, constraints) {
-          final availableWidth = constraints.maxWidth;
-          const cellPadding = 20.0;
-          const iconReserve = 18.0;
-          var requiredCellWidth = 0.0;
-          for (final item in metrics) {
-            final labelW =
-                iconReserve + _measureWidth(context, item.label, labelStyle);
-            final valueW = _measureWidth(context, item.value, valueStyle);
-            requiredCellWidth = math.max(
-              requiredCellWidth,
-              cellPadding + math.max(labelW, valueW) + 2.0,
-            );
-          }
+              builder: (context, constraints) {
+                final availableWidth = constraints.maxWidth;
+                const cellPadding = 20.0;
+                const iconReserve = 18.0;
+                var requiredCellWidth = 0.0;
+                for (final item in metrics) {
+                  final labelW =
+                      iconReserve +
+                      _measureWidth(context, item.label, labelStyle);
+                  final valueW = _measureWidth(context, item.value, valueStyle);
+                  requiredCellWidth = math.max(
+                    requiredCellWidth,
+                    cellPadding + math.max(labelW, valueW) + 2.0,
+                  );
+                }
 
-          final fitsThree =
-              !availableWidth.isFinite ||
-              availableWidth >= requiredCellWidth * 3 + 2.0;
+                final fitsThree =
+                    !availableWidth.isFinite ||
+                    availableWidth >= requiredCellWidth * 3 + 2.0;
 
-          final verticalDivider = VerticalDivider(
-            width: 0.5,
-            thickness: 0.5,
-            indent: 10,
-            endIndent: 10,
-            color: dividerColor,
-          );
-          final horizontalDivider = Divider(
-            height: 0.5,
-            thickness: 0.5,
-            indent: 12,
-            endIndent: 12,
-            color: dividerColor,
-          );
+                final verticalDivider = VerticalDivider(
+                  width: 0.5,
+                  thickness: 0.5,
+                  indent: 10,
+                  endIndent: 10,
+                  color: dividerColor,
+                );
+                final horizontalDivider = Divider(
+                  height: 0.5,
+                  thickness: 0.5,
+                  indent: 12,
+                  endIndent: 12,
+                  color: dividerColor,
+                );
 
-          if (fitsThree) {
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < metrics.length; i++) ...[
-                    if (i > 0) verticalDivider,
-                    Expanded(
-                      child: _GoalSummaryCell(
+                if (fitsThree) {
+                  return IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var i = 0; i < metrics.length; i++) ...[
+                          if (i > 0) verticalDivider,
+                          Expanded(
+                            child: _GoalSummaryCell(
+                              label: metrics[i].label,
+                              value: metrics[i].value,
+                              icon: metrics[i].icon,
+                              accent: metrics[i].accent,
+                              cardBg: cardBg,
+                              labelStyle: labelStyle,
+                              valueStyle: valueStyle,
+                              onTap: metrics[i].onTap,
+                              compactRow: false,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < metrics.length; i++) ...[
+                      if (i > 0) horizontalDivider,
+                      _GoalSummaryCell(
                         label: metrics[i].label,
                         value: metrics[i].value,
                         icon: metrics[i].icon,
@@ -1278,37 +1310,13 @@ class _GoalSummaryStrip extends StatelessWidget {
                         labelStyle: labelStyle,
                         valueStyle: valueStyle,
                         onTap: metrics[i].onTap,
-                        compactRow: false,
+                        compactRow: true,
                       ),
-                    ),
+                    ],
                   ],
-                ],
-              ),
-            );
-          }
-
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < metrics.length; i++) ...[
-                if (i > 0) horizontalDivider,
-                _GoalSummaryCell(
-                  label: metrics[i].label,
-                  value: metrics[i].value,
-                  icon: metrics[i].icon,
-                  accent: metrics[i].accent,
-                  cardBg: cardBg,
-                  labelStyle: labelStyle,
-                  valueStyle: valueStyle,
-                  onTap: metrics[i].onTap,
-                  compactRow: true,
-                ),
-              ],
-            ],
-          );
-        },
-      ),
+                );
+              },
+            ),
     );
   }
 }
@@ -1340,11 +1348,7 @@ class _GoalSummaryCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconColor = _ensureContrast(
-      accent,
-      cardBg,
-      minContrast: 4.85,
-    );
+    final iconColor = _ensureContrast(accent, cardBg, minContrast: 4.85);
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -1417,12 +1421,10 @@ class _GoalCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return switch (goal.status) {
       GoalStatus.active => cs.primary,
-      GoalStatus.paused => isDark
-          ? const Color(0xFF9CA8BC)
-          : cs.onSurfaceVariant,
-      GoalStatus.achieved => isDark
-          ? DesignTokens.todoCompletedDark
-          : DesignTokens.defaultSuccess,
+      GoalStatus.paused =>
+        isDark ? const Color(0xFF9CA8BC) : cs.onSurfaceVariant,
+      GoalStatus.achieved =>
+        isDark ? DesignTokens.todoCompletedDark : DesignTokens.defaultSuccess,
       GoalStatus.abandoned => cs.error,
     };
   }
@@ -1515,8 +1517,9 @@ class _GoalCard extends StatelessWidget {
       minContrast: 4.85,
     );
 
-    final nextPendingMilestone =
-        goal.milestones.where((m) => !m.isCompleted).firstOrNull;
+    final nextPendingMilestone = goal.milestones
+        .where((m) => !m.isCompleted)
+        .firstOrNull;
     final showQuickStep =
         goal.status == GoalStatus.active &&
         canEdit &&
@@ -2029,11 +2032,7 @@ class _SharedGoalBadge extends StatelessWidget {
       cs.primary.withValues(alpha: isDark ? 0.18 : 0.10),
       cardBg,
     );
-    final badgeColor = _ensureContrast(
-      cs.primary,
-      badgeBg,
-      minContrast: 4.85,
-    );
+    final badgeColor = _ensureContrast(cs.primary, badgeBg, minContrast: 4.85);
     return Container(
       constraints: const BoxConstraints(maxWidth: 220),
       padding: const EdgeInsets.symmetric(

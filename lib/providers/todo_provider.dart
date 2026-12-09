@@ -1632,6 +1632,9 @@ class TodoProvider extends ChangeNotifier {
     final idx = _todos.indexWhere((t) => t.id == id);
     if (idx == -1) return;
     final prev = _todos[idx];
+    if (!(canEditWorkspace?.call(prev.workspaceId) ?? true)) {
+      throw StateError('Shared workspace is read-only');
+    }
     final nowCompleted = !prev.isCompleted;
     _todos[idx] = prev.copyWith(
       isCompleted: nowCompleted,

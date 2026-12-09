@@ -468,12 +468,15 @@ class HabitProvider extends ChangeNotifier {
         final key = habit.dateKey(date);
         final previousCount = habit.completions[key] ?? 0;
         if (habit.kind == HabitKind.positive) {
+          if (previousCount >= habit.targetCount) return;
           if (habit.hasFlexRule) {
             final progress = habit.flexProgressForDate(date);
             if (progress?.isCompleted ?? false) return;
-          } else if (previousCount >= habit.targetCount) {
-            return;
           }
+        }
+        final rawAmount = amount;
+        if (rawAmount != null && habit.hasFlexRule) {
+          amount = rawAmount.clamp(0, habit.targetCount - previousCount).toInt();
         }
         final increment = amount ?? _defaultCheckInAmount(habit, previousCount);
         if (increment <= 0) return;

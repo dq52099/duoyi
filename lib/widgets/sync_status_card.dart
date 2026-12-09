@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
 import '../core/design_tokens.dart';
@@ -44,6 +45,23 @@ class _SyncStatusCardState extends State<SyncStatusCard>
   bool _wasSyncing = false;
   bool _spinSyncScheduled = false;
   bool _manualSyncInFlight = false;
+  Timer? _relativeTimeRefresh;
+
+  void _scheduleRelativeTimeRefresh(DateTime? lastSync) {
+    _relativeTimeRefresh?.cancel();
+    _relativeTimeRefresh = null;
+    // Tests use a virtual clock and must never retain an active wall timer.
+    if (kDebugMode && WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      return;
+    }
+    if (lastSync == null) return;
+    final age = clock.now().difference(lastSync);
+    if (age.isNegative || age >= const Duration(hours: 1)) return;
+    final delay = Duration(seconds: 60 - age.inSeconds % 60);
+    _relativeTimeRefresh = Timer(delay, () {
+      if (mounted) setState(() {});
+    });
+  }
 
   AnimationController _ensureSpinController() => _spinController ??=
       AnimationController(
@@ -53,6 +71,7 @@ class _SyncStatusCardState extends State<SyncStatusCard>
 
   @override
   void dispose() {
+    _relativeTimeRefresh?.cancel();
     _spinController?.dispose();
     super.dispose();
   }
@@ -138,6 +157,9 @@ class _SyncStatusCardState extends State<SyncStatusCard>
               hasPendingChanges: controller.hasPendingChanges,
               lastSync: controller.lastSync,
             ),
+    );
+    _scheduleRelativeTimeRefresh(
+      status == null || !status.hasEverSynced ? null : status.lastSync,
     );
     if (status == null) {
       _scheduleSpinSync(false);

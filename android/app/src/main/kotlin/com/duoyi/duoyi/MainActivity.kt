@@ -10,6 +10,8 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.hardware.display.DisplayManager
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
@@ -57,12 +59,24 @@ class MainActivity : FlutterActivity() {
     private val widgetRestoreExecutor = Executors.newSingleThreadExecutor()
     private var widgetRestoreScheduled = false
     private var lastWidgetRestoreAtMillis = 0L
+    private var refreshDisplayManager: DisplayManager? = null
+    private val refreshDisplayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = applyPreferredHighRefreshRate()
+        override fun onDisplayRemoved(displayId: Int) = applyPreferredHighRefreshRate()
+        override fun onDisplayChanged(displayId: Int) = applyPreferredHighRefreshRate()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // A recreation reuses the launch Intent. Its queued tap already lives
         // in the process bridge; only a new Activity launch receives a new ID.
         if (savedInstanceState == null) DuoyiWidgetLaunchBridge.capture(intent)
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            refreshDisplayManager = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+            refreshDisplayManager?.registerDisplayListener(
+                refreshDisplayListener, widgetRestoreHandler,
+            )
+        }
         applyPreferredHighRefreshRate()
         stopReminderRingtoneIfRequested(intent)
         pendingInitialDeepLink = duoyiDeepLinkFrom(intent)
@@ -79,6 +93,11 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         applyPreferredHighRefreshRate()
         scheduleWidgetRestoreAfterResume()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyPreferredHighRefreshRate()
     }
 
     private fun applyPreferredHighRefreshRate() {
@@ -107,6 +126,10 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            refreshDisplayManager?.unregisterDisplayListener(refreshDisplayListener)
+            refreshDisplayManager = null
+        }
         widgetRestoreHandler.removeCallbacksAndMessages(null)
         widgetRestoreExecutor.shutdownNow()
         super.onDestroy()

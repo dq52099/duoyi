@@ -2,9 +2,10 @@ import 'package:duoyi/desktop_web/desktop_embedded_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../core/app_brand.dart';
 import '../core/account_preference_writes.dart';
+import '../core/app_brand.dart';
 import '../core/data_settings_ui_copy.dart';
+import '../core/design_tokens.dart';
 import '../core/desktop_tokens.dart';
 import '../core/i18n.dart';
 import '../providers/achievement_provider.dart';
@@ -14,6 +15,8 @@ import '../services/account_local_data_cleaner.dart';
 import '../services/api_client.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/surface_components.dart';
+
+const double _kThemeHairlineWidth = 0.5;
 
 class ThemePickerScreen extends StatefulWidget
     implements LocaleStatePreservingRoute {
@@ -30,50 +33,88 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
     return brand.theme.colorScheme.primary;
   }
 
+  Color _hairlineBorderColor(ColorScheme cs, {required bool isDark}) {
+    return isDark
+        ? cs.outlineVariant.withValues(alpha: 0.26)
+        : const Color(0xFFD6DDE8);
+  }
+
   Color _resolveReadableForeground({
     required Iterable<Color> backgrounds,
     required Color preferred,
-    double minContrast = 4.5,
+    double minContrast = 4.85,
   }) {
-    if (backgrounds.isEmpty) {
-      return preferred;
-    }
-    final allMeetPreferred = backgrounds.every((bg) {
-      final effective = Color.alphaBlend(preferred, bg);
-      return appContrastRatio(bg, effective) >= minContrast;
-    });
-    if (allMeetPreferred) {
+    final bgList = backgrounds.toList(growable: false);
+    if (bgList.isEmpty) {
       return preferred;
     }
 
-    const dark = Color(0xFF111827);
-    const white = Colors.white;
+    bool meetsAll(Color fg, double threshold) {
+      for (final bg in bgList) {
+        final effective = Color.alphaBlend(fg, bg);
+        if (appContrastRatio(bg, effective) < threshold) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    if (meetsAll(preferred, minContrast)) {
+      return appReadableForeground(bgList.first, preferred);
+    }
+
+    var lumSum = 0.0;
+    for (final bg in bgList) {
+      lumSum += bg.computeLuminance();
+    }
+    final avgLum = lumSum / bgList.length;
+    var hsl = HSLColor.fromColor(preferred.withValues(alpha: 1.0));
+    for (var step = 0; step < 32; step++) {
+      final nextL = avgLum >= 0.45
+          ? (hsl.lightness - 0.03).clamp(0.0, 1.0)
+          : (hsl.lightness + 0.03).clamp(0.0, 1.0);
+      if ((nextL - hsl.lightness).abs() < 0.001) break;
+      hsl = hsl.withLightness(nextL);
+      final candidate = hsl.toColor();
+      if (meetsAll(candidate, minContrast)) {
+        return appReadableForeground(bgList.first, candidate);
+      }
+    }
 
     double minRatio(Color fg) {
       var min = double.infinity;
-      for (final bg in backgrounds) {
+      for (final bg in bgList) {
         final r = appContrastRatio(bg, fg);
         if (r < min) min = r;
       }
       return min;
     }
 
-    final darkMin = minRatio(dark);
-    final whiteMin = minRatio(white);
+    Color worstBgFor(Color fg) {
+      var worst = bgList.first;
+      var min = double.infinity;
+      for (final bg in bgList) {
+        final r = appContrastRatio(bg, fg);
+        if (r < min) {
+          min = r;
+          worst = bg;
+        }
+      }
+      return worst;
+    }
 
-    if (darkMin >= minContrast && whiteMin >= minContrast) {
-      return darkMin >= whiteMin ? dark : white;
+    const dark = Color(0xFF111827);
+    final candidates = <Color>[dark, Colors.white, Colors.black];
+    Color best = dark;
+    var bestMin = -1.0;
+    for (final c in candidates) {
+      final r = minRatio(c);
+      if (r > bestMin) {
+        bestMin = r;
+        best = c;
+      }
     }
-    if (darkMin >= minContrast) {
-      return dark;
-    }
-    if (whiteMin >= minContrast) {
-      return white;
-    }
-    if (darkMin >= whiteMin) {
-      return darkMin >= minContrast ? dark : Colors.black;
-    }
-    return white;
+    return appReadableForeground(worstBgFor(best), best);
   }
 
   Color _balanceForegroundColor({
@@ -83,145 +124,103 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
     return _resolveReadableForeground(
       backgrounds: surfaces,
       preferred: cs.primary,
-      minContrast: 4.5,
+      minContrast: 4.85,
     );
   }
 
   Color _priceForegroundColor({
     required Iterable<Color> surfaces,
     required Color accent,
+    required bool isDark,
   }) {
+    final alpha = isDark ? 0.16 : 0.10;
     final chipBackgrounds = surfaces.map(
-      (s) => Color.alphaBlend(accent.withValues(alpha: 0.12), s),
+      (s) => Color.alphaBlend(accent.withValues(alpha: alpha), s),
     );
     return _resolveReadableForeground(
       backgrounds: chipBackgrounds,
       preferred: accent,
-      minContrast: 4.5,
+      minContrast: 4.85,
     );
   }
 
   Color _descriptionForegroundColor({
     required Iterable<Color> surfaces,
     required ColorScheme cs,
-    required bool isKnownSurface,
     required bool isDark,
   }) {
-    if (!isKnownSurface || isDark) {
-      return cs.onSurface.withValues(alpha: 0.66);
-    }
+    final preferred = cs.onSurface.withValues(alpha: isDark ? 0.72 : 0.74);
+    final blendedPreferred = surfaces.isEmpty
+        ? preferred
+        : Color.alphaBlend(preferred, surfaces.first);
     return _resolveReadableForeground(
       backgrounds: surfaces,
-      preferred: cs.onSurface,
-      minContrast: 4.5,
+      preferred: blendedPreferred,
+      minContrast: 4.65,
     );
   }
 
   Color _widgetLabelForegroundColor({
     required Iterable<Color> surfaces,
     required ColorScheme cs,
-    required bool isKnownSurface,
     required bool isDark,
   }) {
-    if (!isKnownSurface || isDark) {
-      return cs.onSurface.withValues(alpha: 0.72);
-    }
+    final preferred = cs.onSurface.withValues(alpha: isDark ? 0.78 : 0.78);
+    final blendedPreferred = surfaces.isEmpty
+        ? preferred
+        : Color.alphaBlend(preferred, surfaces.first);
     return _resolveReadableForeground(
       backgrounds: surfaces,
-      preferred: cs.onSurface,
-      minContrast: 4.5,
+      preferred: blendedPreferred,
+      minContrast: 4.85,
     );
   }
 
   Color _inactiveOptionIconColor({
     required Iterable<Color> surfaces,
     required ColorScheme cs,
-    required bool isKnownSurface,
     required bool isDark,
   }) {
-    if (!isKnownSurface || isDark) {
-      return cs.onSurface.withValues(alpha: 0.36);
-    }
+    final preferred = cs.onSurface.withValues(alpha: isDark ? 0.54 : 0.52);
+    final blendedPreferred = surfaces.isEmpty
+        ? preferred
+        : Color.alphaBlend(preferred, surfaces.first);
     return _resolveReadableForeground(
       backgrounds: surfaces,
-      preferred: cs.onSurface,
-      minContrast: 3.0,
+      preferred: blendedPreferred,
+      minContrast: 3.4,
     );
   }
 
   Color _syncNoticeSubtitleForegroundColor({
     required BuildContext context,
-    required Color routeBackground,
+    required Iterable<Color> routeSurfaces,
     required ColorScheme cs,
-    required bool isKnownSurface,
     required bool isDark,
   }) {
-    if (!isKnownSurface || isDark) {
+    if (isDark) {
       return appSecondaryDescriptionColor(context);
     }
+    final preferred = Color.alphaBlend(
+      appSecondaryDescriptionColor(context),
+      routeSurfaces.first,
+    );
     return _resolveReadableForeground(
-      backgrounds: [routeBackground],
-      preferred: cs.onSurface,
-      minContrast: 4.5,
+      backgrounds: routeSurfaces,
+      preferred: preferred,
+      minContrast: 4.65,
     );
-  }
-
-  List<Color> _activeOptionSurfaces({
-    required Color routeBackground,
-    required Color accent,
-    required ColorScheme cs,
-    double gradientStartAlpha = 0.12,
-  }) {
-    final activeStart = Color.alphaBlend(
-      accent.withValues(alpha: gradientStartAlpha),
-      routeBackground,
-    );
-    final activeEnd = Color.alphaBlend(cs.surface, routeBackground);
-    return [activeStart, Color.lerp(activeStart, activeEnd, 0.5)!, activeEnd];
   }
 
   Color _activeOptionCheckmarkColor({
-    required Color routeBackground,
+    required Color activeSurface,
     required Color accent,
     required ColorScheme cs,
-    double gradientStartAlpha = 0.12,
   }) {
-    final surfaces = _activeOptionSurfaces(
-      routeBackground: routeBackground,
-      accent: accent,
-      cs: cs,
-      gradientStartAlpha: gradientStartAlpha,
-    );
-
-    final accentMeets = surfaces.every((bg) {
-      final eff = Color.alphaBlend(accent, bg);
-      return appContrastRatio(bg, eff) >= 3.0;
-    });
-    if (accentMeets) return accent;
-
-    final primaryMeets = surfaces.every((bg) {
-      final eff = Color.alphaBlend(cs.primary, bg);
-      return appContrastRatio(bg, eff) >= 3.0;
-    });
-    if (primaryMeets) return cs.primary;
-
     return _resolveReadableForeground(
-      backgrounds: surfaces,
-      preferred: cs.primary,
-      minContrast: 3.0,
-    );
-  }
-
-  Color _cardSkinActiveCheckmarkColor({
-    required Color routeBackground,
-    required Color accent,
-    required ColorScheme cs,
-  }) {
-    return _activeOptionCheckmarkColor(
-      routeBackground: routeBackground,
-      accent: accent,
-      cs: cs,
-      gradientStartAlpha: 0.18,
+      backgrounds: [activeSurface],
+      preferred: accent == cs.surface ? cs.primary : accent,
+      minContrast: 4.85,
     );
   }
 
@@ -250,13 +249,17 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
 
   String _styleName(AppBrand brand) => brand.localizedName;
 
-  Widget _swatch(Color color) {
+  Widget _swatch(Color color, ColorScheme cs) {
     return Container(
-      width: 12,
-      height: 12,
+      width: 14,
+      height: 14,
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(4),
+        border: Border.all(
+          color: cs.onSurface.withValues(alpha: 0.14),
+          width: _kThemeHairlineWidth,
+        ),
       ),
     );
   }
@@ -764,29 +767,33 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
   Widget _focusBackdropPreview(
     BuildContext context,
     FocusBackdropReward backdrop,
+    ColorScheme cs,
   ) {
+    final radius = appSurfaceStyleOf(context)?.smallTileRadius ?? 12.0;
     return Container(
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: backdrop.colors,
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(
-          appSurfaceStyleOf(context)?.smallTileRadius ?? 16,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: cs.onSurface.withValues(alpha: 0.14),
+          width: _kThemeHairlineWidth,
         ),
       ),
-      child: Icon(backdrop.icon, color: Colors.white, size: 26),
+      child: Icon(backdrop.icon, color: Colors.white, size: 22),
     );
   }
 
   Widget _avatarFramePreview(AvatarFrameReward frame, ColorScheme cs) {
     return Container(
-      width: 52,
-      height: 52,
-      padding: const EdgeInsets.all(3),
+      width: 48,
+      height: 48,
+      padding: const EdgeInsets.all(2.5),
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
@@ -797,7 +804,11 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
       ),
       child: CircleAvatar(
         backgroundColor: cs.surface,
-        child: Icon(frame.icon, color: frame.colors.first, size: 24),
+        child: Icon(
+          frame.icon,
+          color: appReadableForeground(cs.surface, frame.colors.first),
+          size: 20,
+        ),
       ),
     );
   }
@@ -807,9 +818,14 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
     CardSkinReward skin,
     ColorScheme cs,
   ) {
+    final radius = appSurfaceStyleOf(context)?.smallTileRadius ?? 12.0;
+    final previewBg = Color.alphaBlend(
+      skin.colors.first.withValues(alpha: 0.5),
+      cs.surface,
+    );
     return Container(
-      width: 52,
-      height: 52,
+      width: 48,
+      height: 48,
       padding: const EdgeInsets.all(7),
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -817,15 +833,88 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(
-          appSurfaceStyleOf(context)?.smallTileRadius ?? 16,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: 0.36),
+          width: _kThemeHairlineWidth,
         ),
-        border: Border.all(color: cs.outlineVariant.withValues(alpha: 0.45)),
       ),
       child: Align(
         alignment: Alignment.topLeft,
-        child: Icon(skin.icon, color: cs.onSurface.withValues(alpha: 0.7)),
+        child: Icon(
+          skin.icon,
+          size: 18,
+          color: appReadableForeground(
+            previewBg,
+            cs.onSurface.withValues(alpha: 0.72),
+          ),
+        ),
       ),
+    );
+  }
+
+  Widget _buildOptionTrailing({
+    required bool isActive,
+    required bool isUnlocked,
+    required int cost,
+    required Color accent,
+    required Color activeSurface,
+    required Iterable<Color> unselectedCardSurfaces,
+    required ColorScheme cs,
+    required bool isDark,
+  }) {
+    final pillAlpha = isDark ? 0.16 : 0.10;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Icon(
+          isActive
+              ? Icons.check_circle
+              : isUnlocked
+              ? Icons.radio_button_unchecked
+              : Icons.lock_outline,
+          size: 20,
+          color: isActive
+              ? _activeOptionCheckmarkColor(
+                  activeSurface: activeSurface,
+                  accent: accent,
+                  cs: cs,
+                )
+              : _inactiveOptionIconColor(
+                  surfaces: unselectedCardSurfaces,
+                  cs: cs,
+                  isDark: isDark,
+                ),
+        ),
+        if (!isUnlocked) ...[
+          const SizedBox(height: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: pillAlpha),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: accent.withValues(alpha: isDark ? 0.28 : 0.20),
+                width: _kThemeHairlineWidth,
+              ),
+            ),
+            child: Text(
+              DataSettingsUiCopy.coinCost(cost),
+              style: TextStyle(
+                color: _priceForegroundColor(
+                  surfaces: unselectedCardSurfaces,
+                  accent: accent,
+                  isDark: isDark,
+                ),
+                fontSize: 11,
+                fontWeight: FontWeight.normal,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -833,17 +922,32 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
     required BuildContext context,
     required String label,
     required bool selected,
+    required Color baseSurface,
+    required bool isDark,
     required VoidCallback onTap,
   }) {
     final cs = Theme.of(context).colorScheme;
     final selectedBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: 0.14),
-      cs.surface,
+      cs.primary.withValues(alpha: isDark ? 0.18 : 0.12),
+      baseSurface,
     );
-    final selectedForeground = appReadableForeground(selectedBg, cs.primary);
+    final unselectedBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.34 : 0.44),
+      baseSurface,
+    );
+    final selectedForeground = _resolveReadableForeground(
+      backgrounds: [selectedBg],
+      preferred: cs.primary,
+      minContrast: 4.85,
+    );
+    final unselectedForeground = _resolveReadableForeground(
+      backgrounds: [unselectedBg],
+      preferred: cs.onSurfaceVariant,
+      minContrast: 4.85,
+    );
     final labelStyle = appSecondaryMenuItemTextStyle(context).copyWith(
       fontWeight: FontWeight.normal,
-      color: selected ? selectedForeground : cs.onSurfaceVariant,
+      color: selected ? selectedForeground : unselectedForeground,
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -862,11 +966,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
             (textWidth + chipHorizontalPadding > maxAvailable);
 
         // RawChip measures the label height at the full chip width, then lays
-        // the label out again after removing the chip and label padding. Resolve
-        // both paddings here (the same way RawChip's Material 3 defaults do, but
-        // from the merged label font size) and hand them to the chip, so the
-        // wrapping label can be given its real width up front and both passes
-        // agree on the number of lines.
+        // the label out again after removing the chip and label padding.
         final chipTheme = ChipTheme.of(context);
         final chipPadding = (chipTheme.padding ?? const EdgeInsets.all(8.0))
             .resolve(Directionality.maybeOf(context) ?? TextDirection.ltr);
@@ -912,21 +1012,15 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           onSelected: _shopBusy ? null : (_) => onTap(),
           labelStyle: labelStyle,
           selectedColor: selectedBg,
-          backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.42),
+          backgroundColor: unselectedBg,
           side: BorderSide(
             color: selected
-                ? cs.primary.withValues(alpha: 0.38)
-                : cs.outlineVariant.withValues(alpha: 0.16),
-            width: 0.5,
+                ? cs.primary.withValues(alpha: isDark ? 0.44 : 0.36)
+                : _hairlineBorderColor(cs, isDark: isDark),
+            width: _kThemeHairlineWidth,
           ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-          ),
+          shape: const StadiumBorder(),
           showCheckmark: false,
-          // RawChip's padded tap target is kMinInteractiveDimension (48) plus
-          // the density adjustment (4 logical pixels per density step). The
-          // comfortable density (-1) makes the chip's own hit-tested box a
-          // 44x44 minimum while staying tighter than the standard density.
           visualDensity: VisualDensity.comfortable,
           materialTapTargetSize: MaterialTapTargetSize.padded,
         );
@@ -946,7 +1040,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
     BuildContext context,
     ThemeProvider provider, {
     required Iterable<Color> surfaces,
-    required bool isKnownSurface,
+    required Color standardCardBase,
     required bool isDark,
   }) {
     final cs = Theme.of(context).colorScheme;
@@ -975,26 +1069,43 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
       for (final skin in availableSkins)
         (id: skin.id, label: _widgetCardSkinLabel(provider, skin.id)),
     ];
+    final squircleBg = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.55),
+      standardCardBase,
+    );
+    final squircleIconFg = appReadableForeground(squircleBg, cs.primary);
 
     return AppSurfaceCard(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: EdgeInsets.zero,
       padding: const EdgeInsets.all(14),
+      elevation: 0,
+      boxShadow: const [],
+      border: Border.all(
+        color: _hairlineBorderColor(cs, isDark: isDark),
+        width: _kThemeHairlineWidth,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 42,
-                height: 42,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
+                  color: squircleBg,
+                  borderRadius: BorderRadius.circular(
+                    DesignTokens.radiusControl,
+                  ),
+                  border: Border.all(
+                    color: _hairlineBorderColor(cs, isDark: isDark),
+                    width: _kThemeHairlineWidth,
+                  ),
                 ),
                 child: Icon(
                   Icons.widgets_outlined,
-                  color: cs.primary,
-                  size: 22,
+                  color: squircleIconFg,
+                  size: 17,
                 ),
               ),
               const SizedBox(width: 10),
@@ -1008,7 +1119,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                         context,
                       ).copyWith(fontSize: 14, fontWeight: FontWeight.normal),
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
                     Text(
                       DataSettingsUiCopy.widgetThemeSubtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1016,7 +1127,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                         color: _descriptionForegroundColor(
                           surfaces: surfaces,
                           cs: cs,
-                          isKnownSurface: isKnownSurface,
                           isDark: isDark,
                         ),
                       ),
@@ -1027,6 +1137,12 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          Divider(
+            height: 1,
+            thickness: _kThemeHairlineWidth,
+            color: _hairlineBorderColor(cs, isDark: isDark),
+          ),
+          const SizedBox(height: 12),
           Text(
             DataSettingsUiCopy.widgetBackgroundLabel,
             style: appSecondaryControlTextStyle(context).copyWith(
@@ -1034,7 +1150,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
               color: _widgetLabelForegroundColor(
                 surfaces: surfaces,
                 cs: cs,
-                isKnownSurface: isKnownSurface,
                 isDark: isDark,
               ),
             ),
@@ -1049,6 +1164,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                   context: context,
                   label: item.label,
                   selected: provider.activeWidgetBackgroundId == item.id,
+                  baseSurface: standardCardBase,
+                  isDark: isDark,
                   onTap: () =>
                       _handleWidgetBackgroundTap(context, provider, item.id),
                 ),
@@ -1062,7 +1179,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
               color: _widgetLabelForegroundColor(
                 surfaces: surfaces,
                 cs: cs,
-                isKnownSurface: isKnownSurface,
                 isDark: isDark,
               ),
             ),
@@ -1077,6 +1193,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                   context: context,
                   label: item.label,
                   selected: provider.activeWidgetCardSkinId == item.id,
+                  baseSurface: standardCardBase,
+                  isDark: isDark,
                   onTap: () =>
                       _handleWidgetCardSkinTap(context, provider, item.id),
                 ),
@@ -1106,6 +1224,13 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
         final routeBackground = isKnownSurface
             ? Theme.of(context).scaffoldBackgroundColor
             : (isDark ? cs.surface : cs.surfaceContainerLowest);
+        final routeSurfaces = isLiquidGlass
+            ? <Color>[
+                routeBackground,
+                const Color(0xFFDFEAF7),
+                const Color(0xFFF6FAFF),
+              ]
+            : <Color>[routeBackground];
         final standardCardBase = Color.alphaBlend(
           surfaceStyle?.cardFillColor ?? cs.surface,
           routeBackground,
@@ -1142,28 +1267,46 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           ),
           routeBackground,
         );
+        final glassCoolBase = Color.alphaBlend(
+          surfaceStyle?.cardFillColor ?? cs.surface,
+          const Color(0xFFDFEAF7),
+        );
+        final glassLightBase = Color.alphaBlend(
+          surfaceStyle?.cardFillColor ?? cs.surface,
+          Colors.white,
+        );
         final unselectedCardSurfaces = useCardSkin
-            ? [
+            ? <Color>[
                 skinStart,
                 Color.lerp(skinStart, skinMid, 0.5)!,
                 skinMid,
                 Color.lerp(skinMid, skinEnd, 0.5)!,
                 skinEnd,
+                if (isLiquidGlass) glassCoolBase,
+                if (isLiquidGlass) glassLightBase,
               ]
-            : [
+            : <Color>[
                 if (surfaceStyle?.cardFillColor == null) defaultGradStart,
                 standardCardBase,
+                if (isLiquidGlass) glassCoolBase,
+                if (isLiquidGlass) glassLightBase,
               ];
         final topStart = Color.alphaBlend(
-          cs.primary.withValues(alpha: 0.12),
-          routeBackground,
+          cs.primary.withValues(alpha: isDark ? 0.08 : 0.05),
+          cs.surface,
         );
-        final topEnd = Color.alphaBlend(cs.surface, routeBackground);
-        final topCardSurfaces = [
+        final topEnd = cs.surface;
+        final topCardSurfaces = <Color>[
           topStart,
           Color.lerp(topStart, topEnd, 0.5)!,
           topEnd,
         ];
+        final hairlineColor = _hairlineBorderColor(cs, isDark: isDark);
+        final heroSquircleBg = Color.alphaBlend(
+          cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
+          topStart,
+        );
+        final bottomPadding = 36.0 + MediaQuery.paddingOf(context).bottom;
 
         final scaffold = Scaffold(
           backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
@@ -1172,10 +1315,18 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
             titleTextStyle: appSecondaryRouteTitleTextStyle(context),
             backgroundColor: routeBackground.withValues(alpha: 0.96),
             surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
+            elevation: 0,
+            shape: Border(
+              bottom: BorderSide(
+                color: hairlineColor,
+                width: _kThemeHairlineWidth,
+              ),
+            ),
             bottom: _shopBusy
                 ? const PreferredSize(
-                    preferredSize: Size.fromHeight(4),
-                    child: LinearProgressIndicator(),
+                    preferredSize: Size.fromHeight(3),
+                    child: LinearProgressIndicator(minHeight: 2),
                   )
                 : null,
           ),
@@ -1184,619 +1335,492 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
               builder: (context) {
                 final useTwoColumns = MediaQuery.sizeOf(context).width >= 760;
                 return ListView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                  padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
                   children: _wrapDesktopWidth([
-                AppSurfaceCard(
-                  padding: const EdgeInsets.all(16),
-                  gradient: LinearGradient(
-                    colors: [cs.primary.withValues(alpha: 0.12), cs.surface],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 52,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(
-                          Icons.palette_outlined,
-                          color: cs.primary,
-                          size: 28,
-                        ),
+                    // Summary hero card (sole AppSurfaceCard with gradient != null
+                    // to preserve summaryCardFinder() contract).
+                    AppSurfaceCard(
+                      padding: const EdgeInsets.all(14),
+                      elevation: 0,
+                      boxShadow: const [],
+                      border: Border.all(
+                        color: hairlineColor,
+                        width: _kThemeHairlineWidth,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _styleName(currentBrand),
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.normal,
-                                    color: cs.onSurface,
-                                  ),
+                      gradient: LinearGradient(
+                        colors: [topStart, topEnd],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: heroSquircleBg,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: cs.primary.withValues(
+                                  alpha: isDark ? 0.28 : 0.18,
+                                ),
+                                width: _kThemeHairlineWidth,
+                              ),
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              _styleDescription(currentBrand.style),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.normal,
-                                    color: _descriptionForegroundColor(
-                                      surfaces: topCardSurfaces,
-                                      cs: cs,
-                                      isKnownSurface: isKnownSurface,
-                                      isDark: isDark,
+                            child: Icon(
+                              Icons.palette_outlined,
+                              color: appReadableForeground(
+                                heroSquircleBg,
+                                cs.primary,
+                              ),
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _styleName(currentBrand),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.normal,
+                                        color: cs.onSurface,
+                                      ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _styleDescription(currentBrand.style),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.normal,
+                                        color: _descriptionForegroundColor(
+                                          surfaces: topCardSurfaces,
+                                          cs: cs,
+                                          isDark: isDark,
+                                        ),
+                                      ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.toll_outlined,
+                                      size: 14,
+                                      color: _balanceForegroundColor(
+                                        surfaces: topCardSurfaces,
+                                        cs: cs,
+                                      ),
                                     ),
-                                  ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              DataSettingsUiCopy.coinCount(
-                                _visibleCoinBalance(
-                                  authProvider,
-                                  achievementProvider,
-                                ),
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.normal,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                    color: isKnownSurface
-                                        ? _balanceForegroundColor(
-                                            surfaces: topCardSurfaces,
-                                            cs: cs,
-                                          )
-                                        : cs.primary,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                AppSectionHeader(
-                  title: I18n.tr('theme.section.styles'),
-                  subtitle: I18n.tr('theme.section.styles.subtitle'),
-                  padding: EdgeInsets.zero,
-                  wrapText: true,
-                ),
-                const SizedBox(height: 8),
-                ..._buildOptionGridRows(
-                  themeProvider.brands.map((brand) {
-                  final isActive = brand.style == currentBrand.style;
-                  final isUnlocked = themeProvider.isBrandUnlocked(brand.id);
-                  final cost = themeProvider.brandCost(brand.id);
-                  final accent = _accentColor(brand);
-                  return AppSurfaceCard(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    color: isActive ? accent.withValues(alpha: 0.08) : null,
-                    border: Border.all(
-                      color: isActive
-                          ? accent.withValues(alpha: 0.28)
-                          : cs.outlineVariant.withValues(alpha: 0.14),
-                      width: 0.45,
-                    ),
-                    onTap: _shopBusy
-                        ? null
-                        : () => _handleBrandTap(
-                            context,
-                            themeProvider,
-                            achievementProvider,
-                            brand,
-                          ),
-                    child: _ThemeOptionRow(
-                      preview: BrandBackgroundThumbnail(
-                        key: ValueKey('theme_card_bg_${brand.id}'),
-                        brand: brand,
-                        fallback: Icon(
-                          Icons.palette_outlined,
-                          color: accent,
-                          size: 28,
-                        ),
-                      ),
-                      details: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            _styleName(brand),
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: cs.onSurface,
-                                ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _styleDescription(brand.style),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: _descriptionForegroundColor(
-                                    surfaces: isActive
-                                        ? [
-                                            Color.alphaBlend(
-                                              accent.withValues(alpha: 0.08),
-                                              routeBackground,
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        DataSettingsUiCopy.coinCount(
+                                          _visibleCoinBalance(
+                                            authProvider,
+                                            achievementProvider,
+                                          ),
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.normal,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                              color: _balanceForegroundColor(
+                                                surfaces: topCardSurfaces,
+                                                cs: cs,
+                                              ),
                                             ),
-                                            Color.alphaBlend(
-                                              accent.withValues(alpha: 0.08),
-                                              standardCardBase,
-                                            ),
-                                          ]
-                                        : unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
-                                ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              _swatch(brand.theme.colorScheme.primary),
-                              _swatch(brand.theme.colorScheme.secondary),
-                              _swatch(brand.theme.colorScheme.tertiary),
-                            ],
-                          ),
-                        ],
-                      ),
-                      trailing: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Icon(
-                            isActive
-                                ? Icons.check_circle
-                                : isUnlocked
-                                ? Icons.radio_button_unchecked
-                                : Icons.lock_outline,
-                            color: isActive
-                                ? accent
-                                : _inactiveOptionIconColor(
-                                    surfaces: unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
-                          ),
-                          if (!isUnlocked) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                DataSettingsUiCopy.coinCost(cost),
-                                style: TextStyle(
-                                  color: isKnownSurface
-                                      ? _priceForegroundColor(
-                                          surfaces: unselectedCardSurfaces,
-                                          accent: accent,
-                                        )
-                                      : accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.normal,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
+                                      ),
+                                    ),
                                   ],
                                 ),
-                              ),
+                              ],
                             ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(growable: false),
-                  useTwoColumns,
-                ),
-                const SizedBox(height: 6),
-                AppSectionHeader(
-                  title: DataSettingsUiCopy.focusBackdropSectionTitle,
-                  subtitle: DataSettingsUiCopy.focusBackdropSectionSubtitle,
-                  padding: EdgeInsets.zero,
-                  wrapText: true,
-                ),
-                const SizedBox(height: 8),
-                ..._buildOptionGridRows(
-                  themeProvider.focusBackdrops.map((backdrop) {
-                  final isActive =
-                      themeProvider.activeFocusBackdrop.id == backdrop.id;
-                  final isUnlocked = themeProvider.isFocusBackdropUnlocked(
-                    backdrop.id,
-                  );
-                  final accent = backdrop.colors.first;
-                  return AppSurfaceCard(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    gradient: isActive
-                        ? LinearGradient(
-                            colors: [
-                              accent.withValues(alpha: 0.12),
-                              cs.surface,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
-                    border: Border.all(
-                      color: isActive
-                          ? accent.withValues(alpha: 0.28)
-                          : cs.outlineVariant.withValues(alpha: 0.14),
-                      width: 0.45,
-                    ),
-                    onTap: _shopBusy
-                        ? null
-                        : () => _handleFocusBackdropTap(
-                            context,
-                            themeProvider,
-                            achievementProvider,
-                            backdrop,
-                          ),
-                    child: _ThemeOptionRow(
-                      preview: _focusBackdropPreview(context, backdrop),
-                      details: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DataSettingsUiCopy.focusBackdropName(
-                              backdrop.id,
-                              backdrop.name,
-                            ),
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: cs.onSurface,
-                                ),
                           ),
                         ],
                       ),
-                      trailing: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Icon(
-                            isActive
-                                ? Icons.check_circle
-                                : isUnlocked
-                                ? Icons.radio_button_unchecked
-                                : Icons.lock_outline,
-                            color: isActive
-                                ? (isKnownSurface
-                                      ? _activeOptionCheckmarkColor(
-                                          routeBackground: routeBackground,
-                                          accent: accent,
-                                          cs: cs,
-                                          gradientStartAlpha: 0.12,
-                                        )
-                                      : accent)
-                                : _inactiveOptionIconColor(
-                                    surfaces: unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
-                          ),
-                          if (!isUnlocked) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                DataSettingsUiCopy.coinCost(backdrop.cost),
-                                style: TextStyle(
-                                  color: isKnownSurface
-                                      ? _priceForegroundColor(
-                                          surfaces: unselectedCardSurfaces,
-                                          accent: accent,
-                                        )
-                                      : accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.normal,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
                     ),
-                  );
-                }).toList(growable: false),
-                  useTwoColumns,
-                ),
-                const SizedBox(height: 6),
-                AppSectionHeader(
-                  title: DataSettingsUiCopy.avatarFrameSectionTitle,
-                  subtitle: DataSettingsUiCopy.avatarFrameSectionSubtitle,
-                  padding: EdgeInsets.zero,
-                  wrapText: true,
-                ),
-                const SizedBox(height: 8),
-                ..._buildOptionGridRows(
-                  themeProvider.avatarFrames.map((frame) {
-                  final isActive =
-                      themeProvider.activeAvatarFrame.id == frame.id;
-                  final isUnlocked = themeProvider.isAvatarFrameUnlocked(
-                    frame.id,
-                  );
-                  final accent = frame.colors.first;
-                  return AppSurfaceCard(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    gradient: isActive
-                        ? LinearGradient(
-                            colors: [
-                              accent.withValues(alpha: 0.12),
-                              cs.surface,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
-                    border: Border.all(
-                      color: isActive
-                          ? accent.withValues(alpha: 0.44)
-                          : cs.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                    onTap: _shopBusy
-                        ? null
-                        : () => _handleAvatarFrameTap(
-                            context,
-                            themeProvider,
-                            achievementProvider,
-                            frame,
-                          ),
-                    child: _ThemeOptionRow(
-                      preview: _avatarFramePreview(frame, cs),
-                      details: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DataSettingsUiCopy.avatarFrameName(
-                              frame.id,
-                              frame.name,
-                            ),
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: cs.onSurface,
-                                ),
-                          ),
-                        ],
-                      ),
-                      trailing: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Icon(
-                            isActive
-                                ? Icons.check_circle
-                                : isUnlocked
-                                ? Icons.radio_button_unchecked
-                                : Icons.lock_outline,
-                            color: isActive
-                                ? (isKnownSurface
-                                      ? _activeOptionCheckmarkColor(
-                                          routeBackground: routeBackground,
-                                          accent: accent,
-                                          cs: cs,
-                                          gradientStartAlpha: 0.12,
-                                        )
-                                      : accent)
-                                : _inactiveOptionIconColor(
-                                    surfaces: unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
-                          ),
-                          if (!isUnlocked) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                DataSettingsUiCopy.coinCost(frame.cost),
-                                style: TextStyle(
-                                  color: isKnownSurface
-                                      ? _priceForegroundColor(
-                                          surfaces: unselectedCardSurfaces,
-                                          accent: accent,
-                                        )
-                                      : accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.normal,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(growable: false),
-                  useTwoColumns,
-                ),
-                const SizedBox(height: 6),
-                AppSectionHeader(
-                  title: DataSettingsUiCopy.cardSkinSectionTitle,
-                  subtitle: DataSettingsUiCopy.cardSkinSectionSubtitle,
-                  padding: EdgeInsets.zero,
-                  wrapText: true,
-                ),
-                const SizedBox(height: 8),
-                ..._buildOptionGridRows(
-                  themeProvider.cardSkins.map((skin) {
-                  final isActive = themeProvider.activeCardSkin.id == skin.id;
-                  final isUnlocked = themeProvider.isCardSkinUnlocked(skin.id);
-                  final accent = skin.colors.first;
-                  return AppSurfaceCard(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    gradient: isActive
-                        ? LinearGradient(
-                            colors: [
-                              accent.withValues(alpha: 0.18),
-                              cs.surface,
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          )
-                        : null,
-                    border: Border.all(
-                      color: isActive
-                          ? accent.withValues(alpha: 0.5)
-                          : cs.outlineVariant.withValues(alpha: 0.35),
-                    ),
-                    onTap: _shopBusy
-                        ? null
-                        : () => _handleCardSkinTap(
-                            context,
-                            themeProvider,
-                            achievementProvider,
-                            skin,
-                          ),
-                    child: _ThemeOptionRow(
-                      preview: _cardSkinPreview(context, skin, cs),
-                      details: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            DataSettingsUiCopy.cardSkinName(skin.id, skin.name),
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: cs.onSurface,
-                                ),
-                          ),
-                        ],
-                      ),
-                      trailing: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Icon(
-                            isActive
-                                ? Icons.check_circle
-                                : isUnlocked
-                                ? Icons.radio_button_unchecked
-                                : Icons.lock_outline,
-                            color: isActive
-                                ? (isKnownSurface
-                                      ? _cardSkinActiveCheckmarkColor(
-                                          routeBackground: routeBackground,
-                                          accent: accent,
-                                          cs: cs,
-                                        )
-                                      : accent)
-                                : _inactiveOptionIconColor(
-                                    surfaces: unselectedCardSurfaces,
-                                    cs: cs,
-                                    isKnownSurface: isKnownSurface,
-                                    isDark: isDark,
-                                  ),
-                          ),
-                          if (!isUnlocked) ...[
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                DataSettingsUiCopy.coinCost(skin.cost),
-                                style: TextStyle(
-                                  color: isKnownSurface
-                                      ? _priceForegroundColor(
-                                          surfaces: unselectedCardSurfaces,
-                                          accent: accent,
-                                        )
-                                      : accent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.normal,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(growable: false),
-                  useTwoColumns,
-                ),
-                const SizedBox(height: 6),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    const SizedBox(height: 16),
+                    // 外观风格 / 主题色
                     AppSectionHeader(
-                      title: DataSettingsUiCopy.widgetSyncNoticeTitle,
+                      title: I18n.tr('theme.section.styles'),
+                      subtitle: I18n.tr('theme.section.styles.subtitle'),
                       padding: EdgeInsets.zero,
                       wrapText: true,
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      DataSettingsUiCopy.widgetSyncNoticeSubtitle,
-                      style: appSecondaryControlLabelStyle(context).copyWith(
-                        fontWeight: FontWeight.normal,
-                        color: _syncNoticeSubtitleForegroundColor(
-                          context: context,
-                          routeBackground: routeBackground,
-                          cs: cs,
-                          isKnownSurface: isKnownSurface,
-                          isDark: isDark,
-                        ),
-                      ),
+                    const SizedBox(height: 8),
+                    ..._buildOptionGridRows(
+                      themeProvider.brands.map((brand) {
+                        final isActive = brand.style == currentBrand.style;
+                        final isUnlocked = themeProvider.isBrandUnlocked(
+                          brand.id,
+                        );
+                        final cost = themeProvider.brandCost(brand.id);
+                        final accent = _accentColor(brand);
+                        final activeSurface = Color.alphaBlend(
+                          accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                          standardCardBase,
+                        );
+                        return AppSurfaceCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          elevation: 0,
+                          boxShadow: const [],
+                          color: isActive ? activeSurface : null,
+                          border: Border.all(
+                            color: isActive
+                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
+                                : hairlineColor,
+                            width: _kThemeHairlineWidth,
+                          ),
+                          onTap: _shopBusy
+                              ? null
+                              : () => _handleBrandTap(
+                                  context,
+                                  themeProvider,
+                                  achievementProvider,
+                                  brand,
+                                ),
+                          child: _ThemeOptionRow(
+                            preview: BrandBackgroundThumbnail(
+                              key: ValueKey('theme_card_bg_${brand.id}'),
+                              brand: brand,
+                              fallback: Icon(
+                                Icons.palette_outlined,
+                                color: appReadableForeground(
+                                  standardCardBase,
+                                  accent,
+                                ),
+                                size: 24,
+                              ),
+                            ),
+                            details: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _styleName(brand),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.normal,
+                                        color: cs.onSurface,
+                                      ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  _styleDescription(brand.style),
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.normal,
+                                        color: _descriptionForegroundColor(
+                                          surfaces: isActive
+                                              ? [activeSurface]
+                                              : unselectedCardSurfaces,
+                                          cs: cs,
+                                          isDark: isDark,
+                                        ),
+                                      ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    _swatch(
+                                      brand.theme.colorScheme.primary,
+                                      cs,
+                                    ),
+                                    _swatch(
+                                      brand.theme.colorScheme.secondary,
+                                      cs,
+                                    ),
+                                    _swatch(
+                                      brand.theme.colorScheme.tertiary,
+                                      cs,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            trailing: _buildOptionTrailing(
+                              isActive: isActive,
+                              isUnlocked: isUnlocked,
+                              cost: cost,
+                              accent: accent,
+                              activeSurface: activeSurface,
+                              unselectedCardSurfaces: unselectedCardSurfaces,
+                              cs: cs,
+                              isDark: isDark,
+                            ),
+                          ),
+                        );
+                      }).toList(growable: false),
+                      useTwoColumns,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                _widgetThemeSection(
-                  context,
-                  themeProvider,
-                  surfaces: unselectedCardSurfaces,
-                  isKnownSurface: isKnownSurface,
-                  isDark: isDark,
-                ),
+                    const SizedBox(height: 8),
+                    // 专注背景样式
+                    AppSectionHeader(
+                      title: DataSettingsUiCopy.focusBackdropSectionTitle,
+                      subtitle: DataSettingsUiCopy.focusBackdropSectionSubtitle,
+                      padding: EdgeInsets.zero,
+                      wrapText: true,
+                    ),
+                    const SizedBox(height: 8),
+                    ..._buildOptionGridRows(
+                      themeProvider.focusBackdrops.map((backdrop) {
+                        final isActive =
+                            themeProvider.activeFocusBackdrop.id == backdrop.id;
+                        final isUnlocked = themeProvider
+                            .isFocusBackdropUnlocked(backdrop.id);
+                        final accent = backdrop.colors.first;
+                        final activeSurface = Color.alphaBlend(
+                          accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                          standardCardBase,
+                        );
+                        return AppSurfaceCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          elevation: 0,
+                          boxShadow: const [],
+                          color: isActive ? activeSurface : null,
+                          border: Border.all(
+                            color: isActive
+                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
+                                : hairlineColor,
+                            width: _kThemeHairlineWidth,
+                          ),
+                          onTap: _shopBusy
+                              ? null
+                              : () => _handleFocusBackdropTap(
+                                  context,
+                                  themeProvider,
+                                  achievementProvider,
+                                  backdrop,
+                                ),
+                          child: _ThemeOptionRow(
+                            preview: _focusBackdropPreview(
+                              context,
+                              backdrop,
+                              cs,
+                            ),
+                            details: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  DataSettingsUiCopy.focusBackdropName(
+                                    backdrop.id,
+                                    backdrop.name,
+                                  ),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.normal,
+                                        color: cs.onSurface,
+                                      ),
+                                ),
+                              ],
+                            ),
+                            trailing: _buildOptionTrailing(
+                              isActive: isActive,
+                              isUnlocked: isUnlocked,
+                              cost: backdrop.cost,
+                              accent: accent,
+                              activeSurface: activeSurface,
+                              unselectedCardSurfaces: unselectedCardSurfaces,
+                              cs: cs,
+                              isDark: isDark,
+                            ),
+                          ),
+                        );
+                      }).toList(growable: false),
+                      useTwoColumns,
+                    ),
+                    const SizedBox(height: 8),
+                    // 头像装饰
+                    AppSectionHeader(
+                      title: DataSettingsUiCopy.avatarFrameSectionTitle,
+                      subtitle: DataSettingsUiCopy.avatarFrameSectionSubtitle,
+                      padding: EdgeInsets.zero,
+                      wrapText: true,
+                    ),
+                    const SizedBox(height: 8),
+                    ..._buildOptionGridRows(
+                      themeProvider.avatarFrames.map((frame) {
+                        final isActive =
+                            themeProvider.activeAvatarFrame.id == frame.id;
+                        final isUnlocked = themeProvider.isAvatarFrameUnlocked(
+                          frame.id,
+                        );
+                        final accent = frame.colors.first;
+                        final activeSurface = Color.alphaBlend(
+                          accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                          standardCardBase,
+                        );
+                        return AppSurfaceCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          elevation: 0,
+                          boxShadow: const [],
+                          color: isActive ? activeSurface : null,
+                          border: Border.all(
+                            color: isActive
+                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
+                                : hairlineColor,
+                            width: _kThemeHairlineWidth,
+                          ),
+                          onTap: _shopBusy
+                              ? null
+                              : () => _handleAvatarFrameTap(
+                                  context,
+                                  themeProvider,
+                                  achievementProvider,
+                                  frame,
+                                ),
+                          child: _ThemeOptionRow(
+                            preview: _avatarFramePreview(frame, cs),
+                            details: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  DataSettingsUiCopy.avatarFrameName(
+                                    frame.id,
+                                    frame.name,
+                                  ),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.normal,
+                                        color: cs.onSurface,
+                                      ),
+                                ),
+                              ],
+                            ),
+                            trailing: _buildOptionTrailing(
+                              isActive: isActive,
+                              isUnlocked: isUnlocked,
+                              cost: frame.cost,
+                              accent: accent,
+                              activeSurface: activeSurface,
+                              unselectedCardSurfaces: unselectedCardSurfaces,
+                              cs: cs,
+                              isDark: isDark,
+                            ),
+                          ),
+                        );
+                      }).toList(growable: false),
+                      useTwoColumns,
+                    ),
+                    const SizedBox(height: 8),
+                    // 背景与卡片样式
+                    AppSectionHeader(
+                      title: DataSettingsUiCopy.cardSkinSectionTitle,
+                      subtitle: DataSettingsUiCopy.cardSkinSectionSubtitle,
+                      padding: EdgeInsets.zero,
+                      wrapText: true,
+                    ),
+                    const SizedBox(height: 8),
+                    ..._buildOptionGridRows(
+                      themeProvider.cardSkins.map((skin) {
+                        final isActive =
+                            themeProvider.activeCardSkin.id == skin.id;
+                        final isUnlocked = themeProvider.isCardSkinUnlocked(
+                          skin.id,
+                        );
+                        final accent = skin.colors.first;
+                        final activeSurface = Color.alphaBlend(
+                          accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                          standardCardBase,
+                        );
+                        return AppSurfaceCard(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          elevation: 0,
+                          boxShadow: const [],
+                          color: isActive ? activeSurface : null,
+                          border: Border.all(
+                            color: isActive
+                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
+                                : hairlineColor,
+                            width: _kThemeHairlineWidth,
+                          ),
+                          onTap: _shopBusy
+                              ? null
+                              : () => _handleCardSkinTap(
+                                  context,
+                                  themeProvider,
+                                  achievementProvider,
+                                  skin,
+                                ),
+                          child: _ThemeOptionRow(
+                            preview: _cardSkinPreview(context, skin, cs),
+                            details: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  DataSettingsUiCopy.cardSkinName(
+                                    skin.id,
+                                    skin.name,
+                                  ),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.normal,
+                                        color: cs.onSurface,
+                                      ),
+                                ),
+                              ],
+                            ),
+                            trailing: _buildOptionTrailing(
+                              isActive: isActive,
+                              isUnlocked: isUnlocked,
+                              cost: skin.cost,
+                              accent: accent,
+                              activeSurface: activeSurface,
+                              unselectedCardSurfaces: unselectedCardSurfaces,
+                              cs: cs,
+                              isDark: isDark,
+                            ),
+                          ),
+                        );
+                      }).toList(growable: false),
+                      useTwoColumns,
+                    ),
+                    const SizedBox(height: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppSectionHeader(
+                          title: DataSettingsUiCopy.widgetSyncNoticeTitle,
+                          padding: EdgeInsets.zero,
+                          wrapText: true,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          DataSettingsUiCopy.widgetSyncNoticeSubtitle,
+                          style: appSecondaryControlLabelStyle(context)
+                              .copyWith(
+                                fontWeight: FontWeight.normal,
+                                color: _syncNoticeSubtitleForegroundColor(
+                                  context: context,
+                                  routeSurfaces: routeSurfaces,
+                                  cs: cs,
+                                  isDark: isDark,
+                                ),
+                              ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    _widgetThemeSection(
+                      context,
+                      themeProvider,
+                      surfaces: unselectedCardSurfaces,
+                      standardCardBase: standardCardBase,
+                      isDark: isDark,
+                    ),
                   ]),
                 );
               },

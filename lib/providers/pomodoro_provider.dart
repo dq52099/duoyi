@@ -61,6 +61,13 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   int _mineWeeklyFocusMinutes = 0;
   DateTime? _mineWeeklyFocusComputedAt;
   String? _lastDate;
+  String? _currentTodoId;
+  String? get currentTodoId => _currentTodoId;
+  String? _lastCompletedTodoId;
+  String? get lastCompletedTodoId => _lastCompletedTodoId;
+  String? _lastCompletedTaskName;
+  String? get lastCompletedTaskName => _lastCompletedTaskName;
+  bool _taskTimerPaused = false;
   NotificationService? _notifier;
   TimeAuditProvider? _timeAudit;
 
@@ -398,6 +405,10 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void resetLocalState() {
+    _currentTodoId = null;
+    _lastCompletedTodoId = null;
+    _lastCompletedTaskName = null;
+    _taskTimerPaused = false;
     _storageGeneration++;
     _runtimeRevision++;
     _cancelTimer();
@@ -462,12 +473,16 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   String _todayKey([DateTime? now]) {
-    final n = now ?? clock.now();
+    final n = (now ?? clock.now()).toLocal();
     return '${n.year}-${n.month}-${n.day}';
   }
 
-  bool _isSameDay(DateTime a, DateTime b) =>
-      a.year == b.year && a.month == b.month && a.day == b.day;
+  bool _isSameDay(DateTime a, DateTime b) {
+    final localA = a.toLocal();
+    final localB = b.toLocal();
+    return localA.year == localB.year &&
+        localA.month == localB.month && localA.day == localB.day;
+  }
 
   PomodoroSession _normalizeLoadedSession(PomodoroSession session) {
     if (!session.startTime.isUtc &&
@@ -497,7 +512,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   int _countTodayFocusSessions(DateTime now) => _sessions
       .where(
-        (s) => s.type == PomodoroType.focus && _isSameDay(s.startTime, now),
+        (s) => s.type == PomodoroType.focus && _isSameDay(s.endTime, now),
       )
       .length;
 
@@ -1049,7 +1064,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     _recomputeMineWeeklyFocus();
     await CloudSyncProvider.recordDeletedItem('pomodoro_sessions', removed.id);
     if ((removed.type == PomodoroType.focus &&
-            _isSameDay(removed.startTime, clock.now())) ||
+            _isSameDay(removed.endTime, clock.now())) ||
         _lastDate != _todayKey()) {
       await _refreshTodayFocusMeta();
     }
@@ -1101,7 +1116,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   bool _affectsTodayFocusCount(PomodoroSession session) {
     return session.type == PomodoroType.focus &&
-        _isSameDay(session.startTime, clock.now());
+        _isSameDay(session.endTime, clock.now());
   }
 
   void _recomputeMineWeeklyFocus({DateTime? now}) {
@@ -1122,7 +1137,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final now = clock.now();
     _sessionCountToday = _sessions
         .where(
-          (s) => s.type == PomodoroType.focus && _isSameDay(s.startTime, now),
+          (s) => s.type == PomodoroType.focus && _isSameDay(s.endTime, now),
         )
         .length;
     _lastDate = _todayKey();
@@ -1172,6 +1187,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _startTimer() {
+    _taskTimerPaused = false;
     _focusDraftPrepared = false;
     final generation = _storageGeneration;
     final accountGeneration = AccountLocalDataCleaner.accountDataGeneration;
@@ -1261,6 +1277,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     _clearRunningSnapshot();
     _cancelBackgroundEndReminder();
     _state = _state.copyWith(isRunning: false);
+    _taskTimerPaused = true;
     notifyListeners();
     _syncDndToState();
     _syncDistractionMonitorToState();
@@ -1332,6 +1349,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _completeSession() {
+    _taskTimerPaused = false;
     final generation = _storageGeneration;
     final accountGeneration = AccountLocalDataCleaner.accountDataGeneration;
     _runtimeRevision++;
@@ -1343,6 +1361,10 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     _cancelBackgroundEndReminder();
     final completedState = _state;
     final completedType = completedState.type;
+    if (completedType == PomodoroType.focus) {
+      _lastCompletedTodoId = _currentTodoId;
+      _lastCompletedTaskName = completedState.taskName;
+    }
     final durationSeconds = completedState.isCountUp
         ? completedState.remainingSeconds.clamp(1, 24 * 60 * 60).toInt()
         : completedState.totalSeconds;
@@ -1371,10 +1393,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
         _sessionCountToday = 0;
         _lastDate = completedDayKey;
       }
-      final countedFromSessions = _countTodayFocusSessions(completedAt);
-      _sessionCountToday = countedFromSessions > _sessionCountToday
-          ? countedFromSessions
-          : _sessionCountToday + 1;
+      _sessionCountToday = _countTodayFocusSessions(completedAt);
     }
 
     PomodoroType nextType;
@@ -1504,6 +1523,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void skipSession() {
+    _taskTimerPaused = false;
     _runtimeRevision++;
     _runningSnapshotHydrated = true;
     _cancelTimer();
@@ -1535,6 +1555,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void resetTimer() {
+    _taskTimerPaused = false;
     _runtimeRevision++;
     _runningSnapshotHydrated = true;
     _cancelTimer();
@@ -1778,7 +1799,51 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
+  void setCurrentTodoId(String? todoId) {
+    final cleaned = todoId?.trim();
+    _currentTodoId = (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+    notifyListeners();
+  }
+
+  // This model calls phases PomodoroType; preserve that public API.
+  bool prepareFocusTask({
+    required String taskName,
+    String? todoId,
+    String? tag,
+    bool startIfIdle = false,
+  }) {
+    if (_state.isRunning || _taskTimerPaused) return false;
+    if (_state.type != PomodoroType.focus) {
+      _runtimeRevision++;
+      _focusDraftPrepared = !_state.isCountUp;
+      _state = _state.copyWith(
+        type: PomodoroType.focus,
+        remainingSeconds: _state.isCountUp ? 0 : effectiveFocusDuration,
+        totalSeconds: _state.isCountUp ? 0 : effectiveFocusDuration,
+      );
+    }
+    final cleaned = todoId?.trim();
+    final cleanedTag = tag?.trim();
+    _currentTodoId = (cleaned == null || cleaned.isEmpty) ? null : cleaned;
+    _state = _state.copyWith(
+      taskName: taskName,
+      tag: cleanedTag,
+      clearTag: cleanedTag == null || cleanedTag.isEmpty,
+    );
+    if (startIfIdle) {
+      _startTimer();
+    } else {
+      notifyListeners();
+    }
+    return true;
+  }
+
+  void start() => startIfIdle();
+
+  void setTaskTag(String? tag) => setTag(tag);
+
   void setTaskName(String? name) {
+    if (name?.trim() != _state.taskName?.trim()) _currentTodoId = null;
     _state = _state.copyWith(taskName: name, clearTaskName: name == null);
     _syncBackgroundEndReminder();
     notifyListeners();

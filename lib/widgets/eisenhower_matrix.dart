@@ -465,7 +465,7 @@ class _QuadrantCard extends StatelessWidget {
                               onToggleTodo != null &&
                               (canEditTodo?.call(t) ?? true);
                           final rowLeadingWidth =
-                              interactiveCheck ? 22.0 : dotAndGap;
+                              interactiveCheck ? 48.0 : dotAndGap;
                           final visual =
                               CompletionVisibilityPolicy.visualState(t);
                           final stateColor =
@@ -563,7 +563,7 @@ class _QuadrantCard extends StatelessWidget {
                             ).height;
                             contentHeight = math.max(
                               24.0 * fontScale,
-                              math.max(6.0, titleH) + 2.0 + statusH,
+                              math.max(interactiveCheck ? 44.0 : 6.0, titleH) + 2.0 + statusH,
                             );
                           } else {
                             final titleAvail = constraints.maxWidth
@@ -596,7 +596,7 @@ class _QuadrantCard extends StatelessWidget {
 
                           candidateRows.add((
                             item: t,
-                            height: contentHeight + 6.0,
+                            height: math.max(contentHeight, interactiveCheck ? 44.0 : 0.0) + 6.0,
                             stackStatus: stackStatus,
                             indentStatus: indentStatus,
                             isCompleted: isCompleted,
@@ -655,8 +655,8 @@ class _QuadrantCard extends StatelessWidget {
                                         checked: entry.isCompleted,
                                         label: t.title,
                                         child: SizedBox(
-                                          width: 18,
-                                          height: 18,
+                                          width: 44,
+                                          height: 44,
                                           child: Center(
                                             child: Icon(
                                               entry.isCompleted

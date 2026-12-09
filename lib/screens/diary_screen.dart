@@ -146,8 +146,10 @@ class _DiaryScreenState extends State<DiaryScreen> {
       final estimatedHeader = 540.0 + (hasInsights ? 140.0 : 0.0);
       final nextOffset = _highlightScrollAttempts == 0
           ? (estimatedHeader + targetIndex * 220.0).clamp(0.0, maxExtent)
-          : (pos.pixels + math.max(pos.viewportDimension * 0.75, 320.0))
-              .clamp(0.0, maxExtent);
+          : (pos.pixels + math.max(pos.viewportDimension * 0.75, 320.0)).clamp(
+              0.0,
+              maxExtent,
+            );
       _highlightScrollAttempts++;
       if ((nextOffset - pos.pixels).abs() < 1.0 && nextOffset >= maxExtent) {
         _scrolledEntryId = targetId;
@@ -189,9 +191,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
     if (cached != null && _tagsEntriesFingerprint == entriesFp) {
       return cached;
     }
-    final tags = <String>{
-      for (final e in allEntries) ...e.tags,
-    }.toList()..sort();
+    final tags = <String>{for (final e in allEntries) ...e.tags}.toList()
+      ..sort();
     final immutable = List<String>.unmodifiable(tags);
     _tagsEntriesFingerprint = entriesFp;
     _sortedTagsCached = immutable;
@@ -318,11 +319,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
                   itemBuilder: (context, index) {
                     if (index == 0) return _buildSummaryCard(context, provider);
                     if (index == 1) {
-                      return _buildSearchAndFilterPanel(
-                        context,
-                        entries,
-                        isEn,
-                      );
+                      return _buildSearchAndFilterPanel(context, entries, isEn);
                     }
                     if (hasInsights && index == 2) {
                       return Padding(
@@ -425,7 +422,9 @@ class _DiaryScreenState extends State<DiaryScreen> {
                         ? 'Search diary content, location or #tag...'
                         : '搜索日记正文、地点或 #标签...',
                     filled: true,
-                    fillColor: surfaceBase.withValues(alpha: isDark ? 0.82 : 0.92),
+                    fillColor: surfaceBase.withValues(
+                      alpha: isDark ? 0.82 : 0.92,
+                    ),
                     contentPadding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 8,
@@ -714,7 +713,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final surfaceBase = _diaryOpaqueSurface(context);
-    final primaryTone = _diaryReadableTint(surfaceBase, cs.primary, cs.onSurface);
+    final primaryTone = _diaryReadableTint(
+      surfaceBase,
+      cs.primary,
+      cs.onSurface,
+    );
     final secondaryTone = appReadableForeground(
       surfaceBase,
       cs.onSurfaceVariant,
@@ -834,14 +837,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
   bool _fitsCompactSummary({
     required BuildContext context,
     required double availableWidth,
-    required List<
-      ({
-        Color color,
-        IconData icon,
-        String title,
-        String value,
-      })
-    > metrics,
+    required List<({Color color, IconData icon, String title, String value})>
+    metrics,
     required TextStyle? valueStyle,
     required TextStyle? titleStyle,
   }) {
@@ -1005,11 +1002,7 @@ class _DiaryScreenState extends State<DiaryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
-              children: [
-                valueText,
-                const SizedBox(height: 2),
-                titleText,
-              ],
+              children: [valueText, const SizedBox(height: 2), titleText],
             ),
           ),
         ],
@@ -1239,11 +1232,7 @@ Color _diaryOpaqueSurface(BuildContext context) {
       : Color.alphaBlend(cs.surface, opaqueBackdrop);
 }
 
-Color _diaryReadableTint(
-  Color background,
-  Color preferred,
-  Color fallbackInk,
-) {
+Color _diaryReadableTint(Color background, Color preferred, Color fallbackInk) {
   final safeInk = appReadableForeground(background, fallbackInk);
   for (var step = 0; step <= 10; step++) {
     final candidate = Color.lerp(preferred, safeInk, step / 10.0) ?? safeInk;
@@ -1429,10 +1418,7 @@ class _DiaryCard extends StatelessWidget {
     );
 
     final dateBadge = Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
         color: badgeBg,
         borderRadius: BorderRadius.circular(
@@ -1459,10 +1445,7 @@ class _DiaryCard extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             AlmanacLocaleFormat.formatLunarDay(lunar),
-            style: TextStyle(
-              fontSize: 10,
-              color: readableLunarColor,
-            ),
+            style: TextStyle(fontSize: 10, color: readableLunarColor),
           ),
         ],
       ),
@@ -1541,10 +1524,14 @@ class _DiaryCard extends StatelessWidget {
 
                     final dateStr = '${entry.date.month}/${entry.date.day}';
                     final lunarStr = AlmanacLocaleFormat.formatLunarDay(lunar);
-                    final dateWidth =
-                        measureText(dateStr, const TextStyle(fontSize: 15));
-                    final lunarWidth =
-                        measureText(lunarStr, const TextStyle(fontSize: 10));
+                    final dateWidth = measureText(
+                      dateStr,
+                      const TextStyle(fontSize: 15),
+                    );
+                    final lunarWidth = measureText(
+                      lunarStr,
+                      const TextStyle(fontSize: 10),
+                    );
                     final badgeWidth =
                         (dateWidth > lunarWidth ? dateWidth : lunarWidth) +
                         20.0;
@@ -1557,12 +1544,15 @@ class _DiaryCard extends StatelessWidget {
                                 TextStyle(fontSize: titleFontSize))
                             .copyWith(fontSize: titleFontSize);
                     double maxTokenWidth = 0.0;
-                    for (final match in RegExp(r'[A-Za-z0-9%+.,−-]+').allMatches(entry.title)) {
+                    for (final match in RegExp(
+                      r'[A-Za-z0-9%+.,−-]+',
+                    ).allMatches(entry.title)) {
                       final w = measureText(match.group(0)!, titleStyle);
                       if (w > maxTokenWidth) maxTokenWidth = w;
                     }
 
-                    final bool shouldReflow = !availableWidth.isFinite ||
+                    final bool shouldReflow =
+                        !availableWidth.isFinite ||
                         sideColWidth < 200.0 ||
                         maxTokenWidth > sideColWidth;
 
@@ -1747,8 +1737,9 @@ class _DiaryCard extends StatelessWidget {
         final isBold = MediaQuery.boldTextOf(context);
 
         TextStyle resolveEffectiveTextStyle(TextStyle style) {
-          var effective =
-              style.inherit ? defaultTextStyle.style.merge(style) : style;
+          var effective = style.inherit
+              ? defaultTextStyle.style.merge(style)
+              : style;
           if (isBold) {
             effective = effective.merge(
               const TextStyle(fontWeight: FontWeight.bold),
@@ -1884,11 +1875,7 @@ class _DiaryBadge extends StatelessWidget {
   final String? textLabel;
   final Color color;
 
-  const _DiaryBadge({
-    required this.label,
-    this.textLabel,
-    required this.color,
-  });
+  const _DiaryBadge({required this.label, this.textLabel, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -1984,11 +1971,11 @@ String _weatherLabel(Weather weather) => switch (weather) {
 
 class _DiaryEditorOrigin {
   _DiaryEditorOrigin(this.context)
-      : authority = SettingsActionOrigin(context),
-        diary = context.read<DiaryProvider>(),
-        auth = context.read<AuthProvider?>(),
-        accountGeneration = AccountLocalDataCleaner.accountDataGeneration,
-        route = ModalRoute.of(context);
+    : authority = SettingsActionOrigin(context),
+      diary = context.read<DiaryProvider>(),
+      auth = context.read<AuthProvider?>(),
+      accountGeneration = AccountLocalDataCleaner.accountDataGeneration,
+      route = ModalRoute.of(context);
 
   final BuildContext context;
   final SettingsActionOrigin authority;
@@ -2038,6 +2025,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
   bool _showLocationField = false;
   bool _showPrompts = false;
 
+  DiaryEntry? _editingEntry;
   _DiaryEditorOrigin? _origin;
   bool _saving = false;
   bool _rebuildScheduled = false;
@@ -2046,7 +2034,12 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
   void initState() {
     super.initState();
     I18n.localeListenable.addListener(_localeChanged);
-    final e = widget.entry;
+    final e =
+        widget.entry ??
+        context.read<DiaryProvider>().entryForDate(
+          widget.initialDate ?? DateTime.now(),
+        );
+    _editingEntry = e;
     _content = TextEditingController(text: e?.content ?? '');
     _tag = TextEditingController();
     _location = TextEditingController(text: e?.location ?? '');
@@ -2121,6 +2114,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
       return;
     }
     setState(() => _saving = true);
+    var deleting = false;
 
     try {
       final text = _content.text.trim();
@@ -2131,9 +2125,10 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
           _tags.isEmpty &&
           loc.isEmpty &&
           _imagePaths.isEmpty) {
-        if (widget.entry != null) {
+        if (_editingEntry != null) {
           if (!origin.isCurrent(checkRoute: true)) return;
-          await origin.diary.delete(widget.entry!.id);
+          deleting = true;
+          await origin.diary.delete(_editingEntry!.id);
         }
         if (!mounted || !origin.isCurrent(checkRoute: true)) return;
         Navigator.pop(context);
@@ -2141,7 +2136,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
       }
 
       final entry = DiaryEntry(
-        id: widget.entry?.id,
+        id: _editingEntry?.id,
         date: _date,
         content: text,
         mood: _mood,
@@ -2149,14 +2144,26 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
         tags: _tags,
         imagePaths: List<String>.from(_imagePaths),
         location: loc.isEmpty ? null : loc,
-        createdAt: widget.entry?.createdAt,
+        createdAt: _editingEntry?.createdAt,
       );
       if (!origin.isCurrent(checkRoute: true)) return;
       await origin.diary.addOrUpdate(entry);
       if (!mounted || !origin.isCurrent(checkRoute: true)) return;
       Navigator.pop(context);
     } catch (_) {
-      // Save or deletion failed or was rejected.
+      if (mounted && origin.isCurrent(checkRoute: true)) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              deleting
+                  ? (I18n.current == AppLocale.en
+                        ? 'Could not delete diary. Please retry.'
+                        : '删除日记失败，请重试。')
+                  : '${I18n.tr('profile.save_failed')}, ${I18n.tr('action.retry')}',
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) {
         setState(() => _saving = false);
@@ -2213,11 +2220,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
             'What brought me calm today: ',
             'Something I want to remember: ',
           ]
-        : const [
-            '今天最值得记住的一件小事：',
-            '今天让我感到平静或开心的是：',
-            '明天想对自己说的一句话：',
-          ];
+        : const ['今天最值得记住的一件小事：', '今天让我感到平静或开心的是：', '明天想对自己说的一句话：'];
 
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
@@ -2326,10 +2329,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                       ),
                       Text(
                         AlmanacLocaleFormat.formatLunarDate(lunar),
-                        style: TextStyle(
-                          color: dateLunarFg,
-                          fontSize: 13,
-                        ),
+                        style: TextStyle(color: dateLunarFg, fontSize: 13),
                       ),
                     ],
                   ),
@@ -2427,13 +2427,14 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                   final textScaler = MediaQuery.textScalerOf(context);
                   final hintText = I18n.tr('diary.editor.tag_hint');
                   final theme = Theme.of(context);
-                  final hintStyle = (theme.textTheme.titleMedium ??
-                          theme.inputDecorationTheme.hintStyle ??
-                          const TextStyle(fontSize: 16))
-                      .copyWith(
-                        fontWeight: FontWeight.normal,
-                        color: cs.onSurfaceVariant,
-                      );
+                  final hintStyle =
+                      (theme.textTheme.titleMedium ??
+                              theme.inputDecorationTheme.hintStyle ??
+                              const TextStyle(fontSize: 16))
+                          .copyWith(
+                            fontWeight: FontWeight.normal,
+                            color: cs.onSurfaceVariant,
+                          );
                   final painter = TextPainter(
                     text: TextSpan(text: hintText, style: hintStyle),
                     textScaler: textScaler,
@@ -2699,8 +2700,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                         onPressed: enabled
                             ? () {
                                 final current = _content.text;
-                                final sep =
-                                    current.trim().isEmpty ? '' : '\n';
+                                final sep = current.trim().isEmpty ? '' : '\n';
                                 final next = '$current$sep$prompt';
                                 _content.value = TextEditingValue(
                                   text: next,
@@ -2930,9 +2930,7 @@ class _DiaryMarkdownBody extends StatelessWidget {
     return Column(
       key: const ValueKey('diary_markdown_preview_body'),
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final block in blocks) _buildBlock(context, block, cs),
-      ],
+      children: [for (final block in blocks) _buildBlock(context, block, cs)],
     );
   }
 
@@ -2940,11 +2938,7 @@ class _DiaryMarkdownBody extends StatelessWidget {
     return switch (block.type) {
       NoteBlockType.divider => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Divider(
-          height: 1,
-          thickness: 0.45,
-          color: cs.outlineVariant,
-        ),
+        child: Divider(height: 1, thickness: 0.45, color: cs.outlineVariant),
       ),
       NoteBlockType.heading => Padding(
         padding: const EdgeInsets.only(bottom: 4),

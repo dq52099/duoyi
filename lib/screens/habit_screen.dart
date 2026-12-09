@@ -1303,7 +1303,13 @@ class _HabitScreenState extends State<HabitScreen>
             child: _HabitTodaySummaryCard(
               completedCount: completedTodayCount,
               totalCount: activeHabits.length,
-              progress: provider.todayOverallProgress,
+              progress: activeHabits.isEmpty
+                  ? 0
+                  : activeHabits.fold<double>(
+                          0,
+                          (sum, habit) => sum + habit.todayProgress(),
+                        ) /
+                        activeHabits.length,
               longestStreak: provider.longestCurrentStreak,
               doneLabel: s.habitTodayDone,
               streakLabel: s.habitStreakLabel,
@@ -1342,36 +1348,55 @@ class _HabitScreenState extends State<HabitScreen>
         // 宽屏双栏并置时 TabBar 失去切换意义，顶栏不再挂载。
         bottom: isWidescreen
             ? null
-            : TabBar(
-                controller: _tabCtrl,
-                indicatorSize: TabBarIndicatorSize.tab,
-                dividerColor: Colors.transparent,
-                labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                labelStyle: appSecondaryControlLabelStyle(context).copyWith(
-                  fontSize: 13.5,
-                  height: 1.1,
-                  fontWeight: DesignTokens.fontWeightRegular,
-                ),
-                unselectedLabelStyle: appSecondaryControlLabelStyle(context)
-                    .copyWith(
-                      fontSize: 13.5,
-                      height: 1.1,
-                      fontWeight: DesignTokens.fontWeightRegular,
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(56),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? cs.surfaceContainerHighest
+                          : const Color(0xFFECEFF4),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: cs.outlineVariant.withValues(alpha: 0.4),
+                        width: 0.5,
+                      ),
                     ),
-                labelColor: cs.onSurface,
-                unselectedLabelColor: cs.onSurfaceVariant,
-                indicator: BoxDecoration(
-                  color: cs.primary.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: cs.primary.withValues(alpha: 0.16),
-                    width: 0.55,
+                    child: TabBar(
+                      controller: _tabCtrl,
+                      indicatorPadding: const EdgeInsets.all(3),
+                      indicatorSize: TabBarIndicatorSize.tab,
+                      dividerColor: Colors.transparent,
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                      labelStyle: appSecondaryControlLabelStyle(context)
+                          .copyWith(
+                            fontSize: 13.5,
+                            height: 1.1,
+                            fontWeight: DesignTokens.fontWeightRegular,
+                          ),
+                      unselectedLabelStyle: appSecondaryControlLabelStyle(context).copyWith(
+                        fontSize: 13.5,
+                        height: 1.1,
+                        fontWeight: DesignTokens.fontWeightRegular,
+                      ),
+                      labelColor: cs.onSurface,
+                      unselectedLabelColor: cs.onSurfaceVariant,
+                      indicator: BoxDecoration(
+                        color: isDark ? cs.surfaceContainerHigh : Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: cs.outlineVariant.withValues(alpha: 0.4),
+                          width: 0.5,
+                        ),
+                      ),
+                      tabs: [
+                        Tab(text: s.habitTabToday),
+                        Tab(text: s.habitTabHeatmap),
+                      ],
+                    ),
                   ),
                 ),
-                tabs: [
-                  Tab(text: s.habitTabToday),
-                  Tab(text: s.habitTabHeatmap),
-                ],
               ),
       ),
       body: isWidescreen

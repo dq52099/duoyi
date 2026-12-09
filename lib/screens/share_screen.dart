@@ -20,6 +20,92 @@ import '../widgets/brand_background.dart'
     show BrandBackground, BrandRouteSurface, LocaleStatePreservingRoute;
 import 'login_screen.dart';
 
+Color _shareOpaqueBackdrop(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final base = isDark ? cs.surface : cs.surfaceContainerLowest;
+  return Color.alphaBlend(
+    base,
+    isDark ? const Color(0xFF121212) : Colors.white,
+  );
+}
+
+Color _shareCardBackground(BuildContext context, {Color? tint}) {
+  final cs = Theme.of(context).colorScheme;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final baseFill = surfaceStyle?.cardFillColor ?? cs.surface;
+  final cardBg = Color.alphaBlend(baseFill, _shareOpaqueBackdrop(context));
+  return tint == null ? cardBg : Color.alphaBlend(tint, cardBg);
+}
+
+Color _shareWorstLightGlassBackground(BuildContext context, {Color? tint}) {
+  final theme = Theme.of(context);
+  final surfaceStyle = appSurfaceStyleOf(context);
+  if (theme.brightness != Brightness.dark &&
+      surfaceStyle == AppSurfaceStyle.liquidGlass &&
+      surfaceStyle?.cardFillColor != null) {
+    final glassBg = Color.alphaBlend(
+      surfaceStyle!.cardFillColor!,
+      const Color(0xFFD4E3F6),
+    );
+    return tint == null ? glassBg : Color.alphaBlend(tint, glassBg);
+  }
+  return _shareCardBackground(context, tint: tint);
+}
+
+Color _shareReadableInk(
+  Color background,
+  Color preferred, {
+  Color? secondaryBackground,
+  double minContrast = 4.8,
+}) {
+  bool meetsAll(Color candidate) {
+    final p = Color.alphaBlend(candidate, background);
+    if (appContrastRatio(background, p) < minContrast) return false;
+    if (secondaryBackground != null) {
+      final s = Color.alphaBlend(candidate, secondaryBackground);
+      if (appContrastRatio(secondaryBackground, s) < minContrast) return false;
+    }
+    return true;
+  }
+
+  if (meetsAll(preferred)) {
+    return appReadableForeground(background, preferred);
+  }
+  final target = background.computeLuminance() < 0.5
+      ? Colors.white
+      : const Color(0xFF111827);
+  final safe = appReadableForeground(background, target);
+  for (var step = 1; step <= 16; step++) {
+    final candidate = Color.lerp(preferred, safe, step / 16.0) ?? safe;
+    if (meetsAll(candidate)) {
+      return appReadableForeground(background, candidate);
+    }
+  }
+  return safe;
+}
+
+Border _shareCardBorder(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  if (accent == null && surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    final glassBorder = surfaceStyle?.cardBorder;
+    if (glassBorder != null) return glassBorder;
+  }
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.24)
+      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                DesignTokens.defaultBorder)
+            .withValues(alpha: 0.78);
+  final resolved = accent == null
+      ? base
+      : (Color.lerp(base, accent, isDark ? 0.34 : 0.26) ?? base);
+  return Border.all(color: resolved, width: 0.5);
+}
+
 class ShareScreen extends StatefulWidget implements LocaleStatePreservingRoute {
   const ShareScreen({super.key});
 
@@ -224,114 +310,158 @@ class _ShareScreenState extends State<ShareScreen> {
                     12,
                     mediaWidth < 360 ? 8 : 12,
                     12,
-                    16,
+                    20 + MediaQuery.paddingOf(context).bottom,
                   ),
                   children: [
-                    AppSurfaceCard(
-                      padding: EdgeInsets.all(mediaWidth < 360 ? 14 : 16),
-                      gradient: LinearGradient(
-                        colors: [
-                          cs.primary.withValues(alpha: 0.12),
-                          cs.surface,
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final isCompact = constraints.maxWidth < 360;
-                          final content = Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                ShareUiCopy.screenTitle(locale),
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.normal),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                ShareUiCopy.heroDescription(locale),
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: appSecondaryDescriptionColor(
-                                        context,
-                                        isHero: true,
-                                      ),
-                                    ),
-                              ),
-                            ],
-                          );
-                          final createBtn = FilledButton.tonalIcon(
-                            onPressed: () => _createWorkspace(context),
-                            icon: const Icon(Icons.add),
-                            label: Text(ShareUiCopy.actionNew(locale)),
-                          );
-                          if (isCompact) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: cs.primary.withValues(
-                                          alpha: 0.14,
-                                        ),
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Icon(
-                                        Icons.group_outlined,
-                                        color: cs.primary,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(child: content),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Align(
-                                  alignment: Alignment.centerRight,
-                                  child: createBtn,
-                                ),
-                              ],
-                            );
-                          }
-                          return Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
+                    Builder(
+                      builder: (context) {
+                        final isDark = theme.brightness == Brightness.dark;
+                        final cardBg = _shareCardBackground(context);
+                        final worstBg = _shareWorstLightGlassBackground(
+                          context,
+                        );
+                        final squircleTint = cs.primary.withValues(
+                          alpha: isDark ? 0.16 : 0.09,
+                        );
+                        final squircleFg = _shareReadableInk(
+                          Color.alphaBlend(squircleTint, cardBg),
+                          cs.primary,
+                          secondaryBackground: Color.alphaBlend(
+                            squircleTint,
+                            worstBg,
+                          ),
+                        );
+                        final heroTitleFg = _shareReadableInk(
+                          cardBg,
+                          cs.onSurface,
+                          secondaryBackground: worstBg,
+                          minContrast: 5.0,
+                        );
+                        final heroDescFg = _shareReadableInk(
+                          cardBg,
+                          appSecondaryDescriptionColor(context, isHero: true),
+                          secondaryBackground: worstBg,
+                          minContrast: 5.0,
+                        );
+                        return AppSurfaceCard(
+                          padding: EdgeInsets.all(mediaWidth < 360 ? 13 : 15),
+                          elevation: 0,
+                          boxShadow: const [],
+                          border: _shareCardBorder(context),
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final isCompact = constraints.maxWidth < 360;
+                              final leadingSquircle = Container(
+                                width: 28,
+                                height: 28,
                                 decoration: BoxDecoration(
-                                  color: cs.primary.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(16),
+                                  color: squircleTint,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: cs.primary.withValues(
+                                      alpha: isDark ? 0.28 : 0.18,
+                                    ),
+                                    width: 0.5,
+                                  ),
                                 ),
                                 child: Icon(
                                   Icons.group_outlined,
-                                  color: cs.primary,
+                                  size: 15,
+                                  color: squircleFg,
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(child: content),
-                              const SizedBox(width: 8),
-                              createBtn,
-                            ],
-                          );
-                        },
-                      ),
+                              );
+                              final content = Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    ShareUiCopy.screenTitle(locale),
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.normal,
+                                          color: heroTitleFg,
+                                        ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    ShareUiCopy.heroDescription(locale),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: heroDescFg,
+                                      fontWeight: FontWeight.normal,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              );
+                              final createBtn = FilledButton.tonalIcon(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  elevation: 0,
+                                  side: BorderSide(
+                                    color: cs.primary.withValues(alpha: 0.24),
+                                    width: 0.5,
+                                  ),
+                                ),
+                                onPressed: () => _createWorkspace(context),
+                                icon: const Icon(Icons.add, size: 17),
+                                label: Text(ShareUiCopy.actionNew(locale)),
+                              );
+                              if (isCompact) {
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        leadingSquircle,
+                                        const SizedBox(width: 10),
+                                        Expanded(child: content),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: createBtn,
+                                    ),
+                                  ],
+                                );
+                              }
+                              return Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  leadingSquircle,
+                                  const SizedBox(width: 11),
+                                  Expanded(child: content),
+                                  const SizedBox(width: 8),
+                                  createBtn,
+                                ],
+                              );
+                            },
+                          ),
+                        );
+                      },
                     ),
                     if (provider.lastError != null) ...[
                       const SizedBox(height: 12),
                       AppSurfaceCard(
                         padding: const EdgeInsets.all(12),
+                        elevation: 0,
+                        boxShadow: const [],
                         border: Border.all(
                           color: cs.error.withValues(alpha: 0.32),
-                          width: 0.45,
+                          width: 0.5,
                         ),
                         child: Text(
                           provider.lastError!,
-                          style: TextStyle(color: cs.error),
+                          style: TextStyle(
+                            color: _shareReadableInk(
+                              _shareCardBackground(context),
+                              cs.error,
+                              secondaryBackground:
+                                  _shareWorstLightGlassBackground(context),
+                            ),
+                            fontWeight: FontWeight.normal,
+                          ),
                         ),
                       ),
                     ],
@@ -962,8 +1092,33 @@ class _WorkspaceCard extends StatelessWidget {
     final isEn = effectiveLocale == AppLocale.en;
     final auth = context.watch<AuthProvider>();
     final role = workspace.roleFor(auth.state.userId);
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _shareCardBackground(context);
+    final worstBg = _shareWorstLightGlassBackground(context);
     final color = workspace.isPrivate ? cs.onSurfaceVariant : cs.primary;
+    final squircleTint = color.withValues(alpha: isDark ? 0.16 : 0.09);
+    final squircleFg = _shareReadableInk(
+      Color.alphaBlend(squircleTint, cardBg),
+      color,
+      secondaryBackground: Color.alphaBlend(squircleTint, worstBg),
+    );
+    final titleFg = _shareReadableInk(
+      cardBg,
+      cs.onSurface,
+      secondaryBackground: worstBg,
+      minContrast: 5.0,
+    );
+    final subtitleFg = _shareReadableInk(
+      cardBg,
+      appSecondaryDescriptionColor(context),
+      secondaryBackground: worstBg,
+      minContrast: 4.8,
+    );
+    final dividerColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.18 : 0.26,
+    );
     final roleLabel = role.labelFor(effectiveLocale);
     final membersSubtitle = ShareUiCopy.membersCount(
       workspace.members.length,
@@ -979,7 +1134,7 @@ class _WorkspaceCard extends StatelessWidget {
         visualDensity: VisualDensity.standard,
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
         onPressed: () => _openCollaboration(context, workspace),
-        icon: const Icon(Icons.forum_outlined),
+        icon: const Icon(Icons.forum_outlined, size: 20),
       ),
       if (role.canEdit)
         IconButton(
@@ -987,17 +1142,22 @@ class _WorkspaceCard extends StatelessWidget {
           visualDensity: VisualDensity.standard,
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           onPressed: () => _createInvite(context, workspace),
-          icon: const Icon(Icons.person_add_alt_1_outlined),
+          icon: const Icon(Icons.person_add_alt_1_outlined, size: 20),
         ),
     ];
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
-      border: Border.all(color: color.withValues(alpha: 0.18), width: 0.45),
+      elevation: 0,
+      boxShadow: const [],
+      border: _shareCardBorder(
+        context,
+        accent: workspace.isPrivate ? null : color,
+      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final cardWidth = constraints.maxWidth;
-          const leadingWidth = 42.0 + 12.0;
+          const leadingWidth = 28.0 + 10.0;
           final hasActions = !workspace.isPrivate && actionButtons.isNotEmpty;
           final actionCount = actionButtons.length;
           // 标准密度且开启 materialTapTargetSize: padded 时，每个交互按钮实际占用 48px
@@ -1009,15 +1169,18 @@ class _WorkspaceCard extends StatelessWidget {
               cardWidth - leadingWidth - actionsInlineWidth;
 
           final defaultTextStyle = DefaultTextStyle.of(context);
-          final titleBaseStyle = Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.normal);
+          final titleBaseStyle = theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.normal,
+            color: titleFg,
+          );
           final effectiveTitleStyle = defaultTextStyle.style.merge(
             titleBaseStyle,
           );
           final subtitleBaseStyle = TextStyle(
             fontSize: 12,
-            color: appSecondaryDescriptionColor(context),
+            fontWeight: FontWeight.normal,
+            color: subtitleFg,
+            fontFeatures: const [FontFeature.tabularFigures()],
           );
           final effectiveSubtitleStyle = defaultTextStyle.style.merge(
             subtitleBaseStyle,
@@ -1068,17 +1231,22 @@ class _WorkspaceCard extends StatelessWidget {
                   maxSubtitleWordWidth <= availableInlineWidth);
 
           final leadingBadge = Container(
-            width: 42,
-            height: 42,
+            width: 28,
+            height: 28,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(14),
+              color: squircleTint,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: color.withValues(alpha: isDark ? 0.28 : 0.18),
+                width: 0.5,
+              ),
             ),
             child: Icon(
               workspace.isPrivate
                   ? Icons.lock_outline
                   : Icons.groups_2_outlined,
-              color: color,
+              size: 15,
+              color: squircleFg,
             ),
           );
 
@@ -1106,7 +1274,7 @@ class _WorkspaceCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     leadingBadge,
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1121,7 +1289,10 @@ class _WorkspaceCard extends StatelessWidget {
                     ),
                     if (hasActions) ...[
                       const SizedBox(width: 4),
-                      Row(mainAxisSize: MainAxisSize.min, children: actionButtons),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: actionButtons,
+                      ),
                     ],
                   ],
                 )
@@ -1151,20 +1322,24 @@ class _WorkspaceCard extends StatelessWidget {
                   avatarStack,
                 ],
               ],
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: workspace.members
-                    .map(
-                      (member) => _MemberChip(
-                        member: member,
-                        workspace: workspace,
-                        locale: effectiveLocale,
-                      ),
-                    )
-                    .toList(),
-              ),
+              if (workspace.members.isNotEmpty) ...[
+                const SizedBox(height: 11),
+                Container(height: 0.5, color: dividerColor),
+                const SizedBox(height: 11),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: workspace.members
+                      .map(
+                        (member) => _MemberChip(
+                          member: member,
+                          workspace: workspace,
+                          locale: effectiveLocale,
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
             ],
           );
         },
@@ -1475,12 +1650,40 @@ class _WorkspaceCollaborationSheetState
             ? ShareUiCopy.activitiesTitle(locale)
             : '动态流';
 
+        final isDark = Theme.of(context).brightness == Brightness.dark;
+        final sheetBg = _shareCardBackground(context);
+        final outlineBorder = OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.38),
+            width: 0.5,
+          ),
+        );
+        final focusedBorder = OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: BorderSide(
+            color: cs.primary.withValues(alpha: isDark ? 0.52 : 0.42),
+            width: 0.6,
+          ),
+        );
+        final sectionTitleFg = _shareReadableInk(
+          sheetBg,
+          cs.onSurface,
+          minContrast: 5.0,
+        );
+        final dividerColor = cs.outlineVariant.withValues(
+          alpha: isDark ? 0.18 : 0.26,
+        );
+
         return AppModalSheet(
           title: ShareUiCopy.collaborationSheetTitle(
             widget.workspace.name,
             locale,
           ),
           child: SingleChildScrollView(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -1489,7 +1692,18 @@ class _WorkspaceCollaborationSheetState
                   minLines: 1,
                   maxLines: 3,
                   decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.mode_comment_outlined),
+                    isDense: true,
+                    filled: true,
+                    fillColor: cs.surfaceContainerHighest.withValues(
+                      alpha: isDark ? 0.28 : 0.36,
+                    ),
+                    border: outlineBorder,
+                    enabledBorder: outlineBorder,
+                    focusedBorder: focusedBorder,
+                    prefixIcon: const Icon(
+                      Icons.mode_comment_outlined,
+                      size: 18,
+                    ),
                     hintText: commentHint,
                     suffixIcon: IconButton(
                       tooltip: ShareUiCopy.actionSend(locale),
@@ -1499,13 +1713,13 @@ class _WorkspaceCollaborationSheetState
                               height: 18,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.send_outlined),
+                          : const Icon(Icons.send_outlined, size: 18),
                       onPressed: _submitting ? null : () => _send(context),
                     ),
                   ),
                   onSubmitted: _submitting ? null : (_) => _send(context),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 if (hasFocusTarget) ...[
                   _MentionContextBlock(
                     targetId: focusTargetId,
@@ -1513,16 +1727,21 @@ class _WorkspaceCollaborationSheetState
                     comments: focusComments,
                     locale: locale,
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                 ],
                 Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                     leaderboardTitle,
-                    style: Theme.of(context).textTheme.labelLarge,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: sectionTitleFg,
+                      fontWeight: FontWeight.normal,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                Container(height: 0.5, color: dividerColor),
+                const SizedBox(height: 4),
                 if (leaderboard.isEmpty)
                   _EmptyCollaborationLine(
                     icon: Icons.leaderboard_outlined,
@@ -1544,10 +1763,15 @@ class _WorkspaceCollaborationSheetState
                   alignment: Alignment.centerLeft,
                   child: Text(
                     ShareUiCopy.latestCommentsTitle(locale),
-                    style: Theme.of(context).textTheme.labelLarge,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: sectionTitleFg,
+                      fontWeight: FontWeight.normal,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                Container(height: 0.5, color: dividerColor),
+                const SizedBox(height: 4),
                 if (comments.isEmpty)
                   _EmptyCollaborationLine(
                     icon: Icons.forum_outlined,
@@ -1563,10 +1787,15 @@ class _WorkspaceCollaborationSheetState
                   alignment: Alignment.centerLeft,
                   child: Text(
                     activitiesTitle,
-                    style: Theme.of(context).textTheme.labelLarge,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: sectionTitleFg,
+                      fontWeight: FontWeight.normal,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
+                Container(height: 0.5, color: dividerColor),
+                const SizedBox(height: 4),
                 if (activities.isEmpty)
                   _EmptyCollaborationLine(
                     icon: Icons.history,
@@ -1761,17 +1990,24 @@ class _MentionContextBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveLocale = locale ?? I18n.current;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final focused = comments
         .where((comment) => comment.id == commentId)
         .toList();
     final visible = focused.isEmpty ? comments.take(3).toList() : focused;
+    final blockTint = cs.primary.withValues(alpha: isDark ? 0.10 : 0.055);
+    final blockBg = _shareCardBackground(context, tint: blockTint);
+    final headingFg = _shareReadableInk(blockBg, cs.primary);
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
-      color: cs.primary.withValues(alpha: 0.06),
+      elevation: 0,
+      boxShadow: const [],
+      color: blockTint,
       border: Border.all(
-        color: cs.primary.withValues(alpha: 0.22),
-        width: 0.45,
+        color: cs.primary.withValues(alpha: isDark ? 0.30 : 0.22),
+        width: 0.5,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1781,11 +2017,11 @@ class _MentionContextBlock extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Icon(Icons.alternate_email, size: 16, color: cs.primary),
+              Icon(Icons.alternate_email, size: 15, color: headingFg),
               Text(
                 ShareUiCopy.mentionContextTitle(effectiveLocale),
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: cs.primary,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: headingFg,
                   fontWeight: FontWeight.normal,
                 ),
               ),
@@ -1796,8 +2032,9 @@ class _MentionContextBlock extends StatelessWidget {
           if (visible.isEmpty)
             Text(
               ShareUiCopy.mentionContextEmpty(targetId, effectiveLocale),
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: cs.onSurface.withValues(alpha: 0.66),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: _shareReadableInk(blockBg, cs.onSurfaceVariant),
+                fontWeight: FontWeight.normal,
               ),
             )
           else
@@ -1850,9 +2087,10 @@ class _LeaderboardTile extends StatelessWidget {
     final trailingWidget = Text(
       '$percent%',
       style: TextStyle(
-        color: cs.primary,
+        color: _shareReadableInk(_shareCardBackground(context), cs.primary),
         fontWeight: FontWeight.normal,
         fontSize: 13,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
 
@@ -2005,19 +2243,35 @@ class _MemberChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final effectiveLocale = locale ?? I18n.current;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final mediaWidth = MediaQuery.sizeOf(context).width;
     final maxChipWidth = math.max(160.0, mediaWidth - 48.0);
+    final chipTint = cs.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.30 : 0.42,
+    );
+    final chipBg = _shareCardBackground(context, tint: chipTint);
+    final worstChipBg = _shareWorstLightGlassBackground(
+      context,
+      tint: chipTint,
+    );
+    final nameFg = _shareReadableInk(
+      chipBg,
+      cs.onSurface,
+      secondaryBackground: worstChipBg,
+      minContrast: 5.0,
+    );
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxChipWidth),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+        padding: const EdgeInsets.fromLTRB(7, 5.5, 9, 5.5),
         decoration: BoxDecoration(
-          color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-          borderRadius: BorderRadius.circular(14),
+          color: chipTint,
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: 0.16),
-            width: 0.45,
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
+            width: 0.5,
           ),
         ),
         child: Row(
@@ -2026,7 +2280,7 @@ class _MemberChip extends StatelessWidget {
           children: [
             _WorkspaceMemberAvatar(
               member: member,
-              radius: 12,
+              radius: 11.5,
               locale: effectiveLocale,
             ),
             const SizedBox(width: 6),
@@ -2038,12 +2292,18 @@ class _MemberChip extends StatelessWidget {
                 children: [
                   Text(
                     _memberName(member, effectiveLocale),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.normal,
+                      color: nameFg,
                     ),
                   ),
-                  _MemberRoleBadge(role: member.role, locale: effectiveLocale),
+                  _MemberRoleBadge(
+                    role: member.role,
+                    locale: effectiveLocale,
+                    surfaceBackground: chipBg,
+                    worstSurfaceBackground: worstChipBg,
+                  ),
                 ],
               ),
             ),
@@ -2124,26 +2384,25 @@ class _WorkspaceMemberAvatar extends StatelessWidget {
           shape: BoxShape.circle,
           color: cs.surface,
           border: Border.all(
-            color: showRoleRing ? ringColor : cs.surface,
+            color: showRoleRing
+                ? ringColor
+                : cs.outlineVariant.withValues(alpha: 0.24),
             width: 0.5,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 4,
-              offset: const Offset(0, 1),
-            ),
-          ],
+          boxShadow: const [],
         ),
         child: CircleAvatar(
           radius: radius,
-          backgroundColor: color.withValues(alpha: 0.16),
+          backgroundColor: color.withValues(alpha: 0.15),
           child: Text(
             _memberInitial(member, effectiveLocale),
             style: TextStyle(
               fontSize: radius <= 12 ? 10 : 11,
               fontWeight: FontWeight.normal,
-              color: color,
+              color: _shareReadableInk(
+                Color.alphaBlend(color.withValues(alpha: 0.15), cs.surface),
+                color,
+              ),
             ),
           ),
         ),
@@ -2282,13 +2541,22 @@ class _ExtraMemberAvatar extends StatelessWidget {
 class _MemberRoleBadge extends StatelessWidget {
   final WorkspaceRole role;
   final AppLocale? locale;
+  final Color? surfaceBackground;
+  final Color? worstSurfaceBackground;
 
-  const _MemberRoleBadge({required this.role, this.locale});
+  const _MemberRoleBadge({
+    required this.role,
+    this.locale,
+    this.surfaceBackground,
+    this.worstSurfaceBackground,
+  });
 
   @override
   Widget build(BuildContext context) {
     final effectiveLocale = locale ?? I18n.current;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final color = switch (role) {
       WorkspaceRole.owner => cs.primary,
       WorkspaceRole.editor => DesignTokens.defaultAccent,
@@ -2299,20 +2567,38 @@ class _MemberRoleBadge extends StatelessWidget {
       WorkspaceRole.editor => Icons.edit_outlined,
       WorkspaceRole.viewer => Icons.visibility_outlined,
     };
+    final pillTint = color.withValues(alpha: isDark ? 0.16 : 0.10);
+    final baseBg = surfaceBackground ?? _shareCardBackground(context);
+    final baseWorstBg =
+        worstSurfaceBackground ?? _shareWorstLightGlassBackground(context);
+    final fg = _shareReadableInk(
+      Color.alphaBlend(pillTint, baseBg),
+      color,
+      secondaryBackground: Color.alphaBlend(pillTint, baseWorstBg),
+      minContrast: 4.8,
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
+        color: pillTint,
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.26 : 0.18),
+          width: 0.5,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: color),
+          Icon(icon, size: 11, color: fg),
           const SizedBox(width: 3),
           Text(
             role.labelFor(effectiveLocale),
-            style: TextStyle(fontSize: 10.5, color: color),
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.normal,
+              color: fg,
+            ),
           ),
         ],
       ),

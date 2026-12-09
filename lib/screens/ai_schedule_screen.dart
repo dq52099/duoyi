@@ -88,6 +88,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
 
   AiScheduleType? _draftTypeOverride;
   DateTime? _draftStartOverride;
+  bool _draftTimeEdited = false;
   DateTime? _draftEndOverride;
   bool? _draftReminderOverride;
   bool _includeMainDraft = true;
@@ -204,6 +205,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
   void _resetDraftOverrides() {
     _draftTypeOverride = null;
     _draftStartOverride = null;
+    _draftTimeEdited = false;
     _draftEndOverride = null;
     _draftReminderOverride = null;
     _includeMainDraft = true;
@@ -496,6 +498,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
         effectiveStart == raw.startAt &&
         effectiveEnd == raw.endAt &&
         effectiveReminder == raw.reminderEnabled &&
+        !_draftTimeEdited &&
         _excludedSubtaskIndices.isEmpty;
     if (unchanged) return raw;
     return AiScheduleDraft(
@@ -503,7 +506,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
       title: raw.title,
       startAt: effectiveStart,
       endAt: effectiveType == AiScheduleType.calendar ? effectiveEnd : null,
-      allDay: raw.allDay && _draftStartOverride == null,
+      allDay: raw.allDay && !_draftTimeEdited,
       reminderEnabled: effectiveReminder,
       notes: raw.notes,
       subtasks: filteredSubtasks,
@@ -556,6 +559,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
     );
     final duration = current.endAt?.difference(current.startAt);
     setState(() {
+      _draftTimeEdited = true;
       _draftStartOverride = nextStart;
       if (duration != null && !duration.isNegative && duration.inMinutes > 0) {
         _draftEndOverride = nextStart.add(duration);
@@ -566,7 +570,10 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
   }
 
   void _cycleDraftDuration(AiScheduleDraft current) {
-    if (_loading || _saving || _creationOutcome != null || !current.isCalendar) {
+    if (_loading ||
+        _saving ||
+        _creationOutcome != null ||
+        !current.isCalendar) {
       return;
     }
     const durations = <int>[30, 60, 90, 120];
@@ -1169,7 +1176,8 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                       }),
                       onEditDate: () => _editDraftDate(effectiveDraft),
                       onEditTime: () => _editDraftTime(effectiveDraft),
-                      onCycleDuration: () => _cycleDraftDuration(effectiveDraft),
+                      onCycleDuration: () =>
+                          _cycleDraftDuration(effectiveDraft),
                       onToggleSubtask: (index) => setState(() {
                         if (_excludedSubtaskIndices.contains(index)) {
                           _excludedSubtaskIndices.remove(index);
@@ -1349,7 +1357,8 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                     _QuickPresetKind.morning => Icons.wb_sunny_outlined,
                     _QuickPresetKind.noon => Icons.light_mode_outlined,
                     _QuickPresetKind.evening => Icons.nights_stay_outlined,
-                    _QuickPresetKind.focus => Icons.center_focus_strong_outlined,
+                    _QuickPresetKind.focus =>
+                      Icons.center_focus_strong_outlined,
                     _QuickPresetKind.study => Icons.menu_book_outlined,
                     _QuickPresetKind.work => Icons.work_outline,
                   },
@@ -1415,8 +1424,9 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                 compact: compactHeight,
                 onTap: (_loading || _saving)
                     ? null
-                    : () =>
-                          setState(() => _modeChoice = _ScheduleModeChoice.auto),
+                    : () => setState(
+                        () => _modeChoice = _ScheduleModeChoice.auto,
+                      ),
               ),
               _buildHairlineChoicePill(
                 context,
@@ -1440,8 +1450,9 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                 icon: Icons.checklist_rounded,
                 onTap: (_loading || _saving)
                     ? null
-                    : () =>
-                          setState(() => _modeChoice = _ScheduleModeChoice.todo),
+                    : () => setState(
+                        () => _modeChoice = _ScheduleModeChoice.todo,
+                      ),
               ),
               _buildHairlineChoicePill(
                 context,
@@ -1573,11 +1584,17 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                           : const EdgeInsets.fromLTRB(14, 12, 12, 12),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(controlRadius),
-                        borderSide: BorderSide(color: inputHairline, width: 0.5),
+                        borderSide: BorderSide(
+                          color: inputHairline,
+                          width: 0.5,
+                        ),
                       ),
                       enabledBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(controlRadius),
-                        borderSide: BorderSide(color: inputHairline, width: 0.5),
+                        borderSide: BorderSide(
+                          color: inputHairline,
+                          width: 0.5,
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(controlRadius),
@@ -1776,11 +1793,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
         if (scaleRatio >= 1.45 || constraints.maxWidth < 330) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              detailsBtn,
-              const SizedBox(height: 10),
-              doneBtn,
-            ],
+            children: [detailsBtn, const SizedBox(height: 10), doneBtn],
           );
         }
         return Row(
@@ -1802,6 +1815,7 @@ CalendarEvent _toCalendarEvent(AiScheduleDraft draft) {
     sourceId: id,
     title: draft.title,
     date: draft.startAt,
+    time: draft.allDay ? null : TimeOfDay.fromDateTime(draft.startAt),
     endDate: draft.endAt,
     type: CalendarEventType.event,
     color: DesignTokens.defaultPrimary,
@@ -1837,7 +1851,8 @@ Color _aiScheduleCardBackground(BuildContext context) {
   final isDark = theme.brightness == Brightness.dark;
   final surfaceStyle = appSurfaceStyleOf(context);
   final effectiveFill = surfaceStyle?.cardFillColor ?? cs.surface;
-  final backdrop = !isDark &&
+  final backdrop =
+      !isDark &&
           surfaceStyle?.cardFillColor != null &&
           surfaceStyle!.cardFillColor!.a < 1.0
       ? const Color(0xFFCCDFF5)
@@ -1845,10 +1860,7 @@ Color _aiScheduleCardBackground(BuildContext context) {
   return Color.alphaBlend(effectiveFill, backdrop);
 }
 
-Border _aiScheduleCardBorder(
-  BuildContext context, {
-  bool highlighted = false,
-}) {
+Border _aiScheduleCardBorder(BuildContext context, {bool highlighted = false}) {
   final theme = Theme.of(context);
   final cs = theme.colorScheme;
   final isDark = theme.brightness == Brightness.dark;
@@ -2129,7 +2141,8 @@ class _AiScheduleErrorCard extends StatelessWidget {
     final titleFg = _ensureAiScheduleContrast(cs.error, effectiveBg);
     final bodyFg = _ensureAiScheduleContrast(cs.onSurface, effectiveBg);
     final iconRadius =
-        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControl;
 
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
@@ -2275,7 +2288,9 @@ class _AiScheduleDraftCard extends StatelessWidget {
     final cardBg = _aiScheduleCardBackground(context);
     final semanticAccent = draft.isCalendar
         ? cs.primary
-        : (isDark ? DesignTokens.todoCompletedDark : DesignTokens.defaultSuccess);
+        : (isDark
+              ? DesignTokens.todoCompletedDark
+              : DesignTokens.defaultSuccess);
     final titleColor = _ensureAiScheduleContrast(cs.onSurface, cardBg);
     final mutedColor = _ensureAiScheduleContrast(
       appSecondaryDescriptionColor(context),
@@ -2286,7 +2301,10 @@ class _AiScheduleDraftCard extends StatelessWidget {
       semanticAccent.withValues(alpha: isDark ? 0.20 : 0.11),
       cardBg,
     );
-    final accentPillFg = _ensureAiScheduleContrast(semanticAccent, accentPillBg);
+    final accentPillFg = _ensureAiScheduleContrast(
+      semanticAccent,
+      accentPillBg,
+    );
     final reminderBg = Color.alphaBlend(
       (draft.reminderEnabled ? cs.primary : cs.surfaceContainerHighest)
           .withValues(alpha: isDark ? 0.20 : 0.12),
@@ -2296,7 +2314,8 @@ class _AiScheduleDraftCard extends StatelessWidget {
       draft.reminderEnabled ? cs.primary : cs.onSurfaceVariant,
       reminderBg,
     );
-    final durationMinutes = draft.isCalendar && !draft.allDay && draft.endAt != null
+    final durationMinutes =
+        draft.isCalendar && !draft.allDay && draft.endAt != null
         ? draft.endAt!.difference(draft.startAt).inMinutes
         : 0;
     final durationLabel = durationMinutes > 0
@@ -2310,7 +2329,9 @@ class _AiScheduleDraftCard extends StatelessWidget {
 
     final textScaler = MediaQuery.textScalerOf(context);
     final scaleRatio = textScaler.scale(14.0) / 14.0;
-    final dividerColor = cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34);
+    final dividerColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.24 : 0.34,
+    );
 
     return AppSurfaceCard(
       padding: EdgeInsets.zero,
@@ -2388,13 +2409,7 @@ class _AiScheduleDraftCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (stackHeader) ...[
-                      Row(
-                        children: [
-                          squircle,
-                          const Spacer(),
-                          ?includeToggle,
-                        ],
-                      ),
+                      Row(children: [squircle, const Spacer(), ?includeToggle]),
                       const SizedBox(height: 8),
                       confirmTitle,
                     ] else ...[

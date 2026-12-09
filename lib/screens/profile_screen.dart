@@ -15,6 +15,7 @@ import '../providers/theme_provider.dart';
 import '../providers/user_provider.dart';
 import '../services/api_client.dart';
 import '../services/account_local_data_cleaner.dart';
+import '../services/settings_action_origin.dart';
 import '../widgets/account_status_chip.dart';
 import '../widgets/brand_background.dart'
     show BrandBackground, BrandRouteSurface;
@@ -31,6 +32,123 @@ double _profileInlineActionWidth(BuildContext context) {
   return MediaQuery.sizeOf(context).width < 360
       ? _profileActionButtonWidth
       : _profileLongActionButtonWidth;
+}
+
+Color _profileRenderedCardSurface(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final backdrop = Color.alphaBlend(
+    theme.scaffoldBackgroundColor,
+    isDark ? const Color(0xFF121212) : Colors.white,
+  );
+  final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
+  return Color.alphaBlend(cardFill, backdrop);
+}
+
+Border _profileFlatCardBorder(BuildContext context, {Color? accent}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  if (accent != null) {
+    return Border.all(
+      color: accent.withValues(alpha: isDark ? 0.28 : 0.20),
+      width: 0.5,
+    );
+  }
+  final hairlineColor = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.22)
+      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                DesignTokens.defaultBorder)
+            .withValues(alpha: 0.75);
+  return Border.all(color: hairlineColor, width: 0.5);
+}
+
+Widget _profileHairlineDivider(BuildContext context, {double indent = 0}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  return Divider(
+    height: 0.5,
+    thickness: 0.5,
+    indent: indent,
+    color: theme.colorScheme.outlineVariant.withValues(
+      alpha: isDark ? 0.22 : 0.28,
+    ),
+  );
+}
+
+ButtonStyle _profileQuietActionButtonStyle(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final cardBg = _profileRenderedCardSurface(context);
+  final fill = cs.surfaceContainerHighest.withValues(
+    alpha: isDark ? 0.34 : 0.52,
+  );
+  final compositedBg = Color.alphaBlend(fill, cardBg);
+  final fg = appReadableForeground(compositedBg, cs.primary);
+  final radius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+  return TextButton.styleFrom(
+    minimumSize: const Size(44, 44),
+    backgroundColor: fill,
+    foregroundColor: fg,
+    disabledForegroundColor: cs.onSurface.withValues(alpha: 0.38),
+    visualDensity: VisualDensity.standard,
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: BorderSide(
+        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.24),
+        width: 0.5,
+      ),
+    ),
+    textStyle: appSecondaryControlTextStyle(context),
+  );
+}
+
+class _ProfileIconSquircle extends StatelessWidget {
+  final IconData icon;
+  final bool primaryTinted;
+
+  const _ProfileIconSquircle({required this.icon, this.primaryTinted = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardBg = _profileRenderedCardSurface(context);
+    final baseColor = primaryTinted ? cs.primary : cs.onSurface;
+    final fill = primaryTinted
+        ? baseColor.withValues(alpha: isDark ? 0.16 : 0.09)
+        : cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.55);
+    final compositedBg = Color.alphaBlend(fill, cardBg);
+    final preferredIconColor = primaryTinted
+        ? cs.primary
+        : cs.onSurface.withValues(alpha: 0.76);
+    final iconFg = appReadableForeground(compositedBg, preferredIconColor);
+    final radius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    return SizedBox.square(
+      dimension: 28,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
+            color: (primaryTinted ? cs.primary : cs.outlineVariant).withValues(
+              alpha: isDark ? 0.22 : 0.16,
+            ),
+            width: 0.5,
+          ),
+        ),
+        child: Center(child: Icon(icon, size: 15, color: iconFg)),
+      ),
+    );
+  }
 }
 
 ThemeProvider? _readThemeProvider(BuildContext context) {
@@ -995,6 +1113,10 @@ class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
           onPressed: _saving ? null : () => Navigator.pop(context, false),
           child: Text(I18n.tr('action.cancel')),
         ),
@@ -1325,6 +1447,10 @@ class _EmailBindingDialogState extends State<_EmailBindingDialog> {
       ),
       actions: [
         TextButton(
+          style: TextButton.styleFrom(
+            minimumSize: const Size(48, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ),
           onPressed: (_sending || _binding)
               ? null
               : () => Navigator.pop(context, false),
@@ -1435,13 +1561,15 @@ class _ProfileSectionHeader extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Icon(icon, size: 20, color: cs.primary),
-        const SizedBox(width: 8),
+        _ProfileIconSquircle(icon: icon, primaryTinted: true),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(
             title,
+            softWrap: true,
             style: TextStyle(
-              fontSize: 15,
+              fontSize: 14.5,
+              height: 1.24,
               fontWeight: FontWeight.normal,
               color: cs.onSurface,
             ),
@@ -2092,6 +2220,167 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
     }
   }
 
+  static final Expando<Object> _logoutOperations = Expando<Object>();
+
+  Future<void> _confirmLogout() async {
+    if (_busy || _avatarBusy || !mounted || _logoutOperations[context] != null) {
+      return;
+    }
+    final actionOrigin = SettingsActionOrigin(context);
+    if (!actionOrigin.isCurrent() || !_isCurrentEditorFlow()) return;
+    final auth = _originAuth ?? context.read<AuthProvider>();
+    final ownerRoute = ModalRoute.of(context);
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final originSessionGeneration = auth.sessionGeneration;
+    if (!auth.state.isLoggedIn) return;
+
+    AuthSessionLease? sessionLease = _originSessionLease;
+    if (sessionLease == null) {
+      try {
+        sessionLease = auth.captureSessionLease();
+      } catch (e) {
+        if (ownerRoute != null && !ownerRoute.isCurrent) return;
+        messenger?.showSnackBar(
+          SnackBar(
+            content: ValueListenableBuilder<AppLocale>(
+              valueListenable: I18n.localeListenable,
+              builder: (context, _, _) => Text(AccountUiCopy.formatError(e)),
+            ),
+          ),
+        );
+        return;
+      }
+    }
+
+    final hostContext = context;
+    final operation = Object();
+    _logoutOperations[hostContext] = operation;
+    try {
+      ModalRoute<dynamic>? selectedDialog;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => ValueListenableBuilder<AppLocale>(
+          valueListenable: I18n.localeListenable,
+          builder: (dialogCtx, locale, _) => AppDialog(
+            icon: const Icon(Icons.logout_outlined),
+            title: Text(I18n.tr('mine.logout.confirm_title')),
+            content: Text(
+              I18n.tr('mine.logout.confirm_content'),
+              style: TextStyle(
+                fontSize: MediaQuery.sizeOf(dialogCtx).width < 360
+                    ? 13.0
+                    : 14.0,
+              ),
+            ),
+            actions: [
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                ),
+                onPressed: () {
+                  final route = ModalRoute.of(ctx);
+                  if (!ctx.mounted ||
+                      route == null ||
+                      !route.isActive ||
+                      !route.isCurrent) {
+                    return;
+                  }
+                  selectedDialog = route;
+                  Navigator.pop(ctx, false);
+                },
+                child: Text(I18n.tr('action.cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final route = ModalRoute.of(ctx);
+                  if (!ctx.mounted ||
+                      route == null ||
+                      !route.isActive ||
+                      !route.isCurrent ||
+                      !actionOrigin.isCurrent(checkRoute: false)) {
+                    return;
+                  }
+                  selectedDialog = route;
+                  Navigator.pop(ctx, true);
+                },
+                style: appSecondaryFilledButtonStyle(ctx),
+                child: Text(I18n.tr('auth.logout')),
+              ),
+            ],
+          ),
+        ),
+      );
+      await selectedDialog?.completed;
+      if (confirmed != true || !mounted) return;
+      if (!actionOrigin.isCurrent()) return;
+      if (ownerRoute != null && !ownerRoute.isCurrent) return;
+
+      final isCurrentSession =
+          _isCurrentEditorFlow() && auth.isSessionLeaseCurrent(sessionLease);
+      if (!isCurrentSession) {
+        messenger?.showSnackBar(
+          SnackBar(
+            content: ValueListenableBuilder<AppLocale>(
+              valueListenable: I18n.localeListenable,
+              builder: (context, _, _) => Text(AccountUiCopy.accountChanged),
+            ),
+          ),
+        );
+        return;
+      }
+
+      var cleanupFailed = false;
+      try {
+        await auth.logout();
+      } catch (_) {
+        cleanupFailed = true;
+      }
+      if (!mounted || (ownerRoute != null && !ownerRoute.isCurrent)) {
+        return;
+      }
+      if (!identical(context.read<AuthProvider>(), auth) ||
+          !identical(context.read<UserProvider>(), _originUserProvider) ||
+          auth.isAccountTransitionInProgress ||
+          (auth.sessionGeneration != originSessionGeneration &&
+              auth.sessionGeneration != originSessionGeneration + 1)) {
+        return;
+      }
+      if (auth.state.isLoggedIn) {
+        if (auth.state.userId != _originUserId) return;
+        messenger?.showSnackBar(
+          SnackBar(
+            content: ValueListenableBuilder<AppLocale>(
+              valueListenable: I18n.localeListenable,
+              builder: (context, _, _) =>
+                  Text(AccountUiCopy.feedbackLogoutFailed),
+            ),
+          ),
+        );
+        return;
+      }
+      messenger?.showSnackBar(
+        SnackBar(
+          content: ValueListenableBuilder<AppLocale>(
+            valueListenable: I18n.localeListenable,
+            builder: (context, _, _) => Text(
+              cleanupFailed
+                  ? I18n.tr('mine.logout.cleanup_failed')
+                  : I18n.tr('mine.logout.done'),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      if (identical(_logoutOperations[hostContext], operation)) {
+        _logoutOperations[hostContext] = null;
+      }
+    }
+  }
+
   Widget _saveButton(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
@@ -2155,8 +2444,19 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
         ? account.avatar
         : _avatarCtrl.text.trim();
     final avatarCacheKey = _avatarCacheKey(previewAvatar, account.userId);
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _profileRenderedCardSurface(context);
     final routeBackground = Colors.transparent;
+    final bottomSafePadding = MediaQuery.paddingOf(context).bottom;
+    final logoutInk = appReadableForeground(
+      cardBg,
+      cs.onSurface.withValues(alpha: isDark ? 0.80 : 0.76),
+    );
+    final controlRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControl;
 
     return Scaffold(
       backgroundColor: routeBackground,
@@ -2168,10 +2468,13 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
         actions: [_saveButton(context)],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+        padding: EdgeInsets.fromLTRB(12, 8, 12, 32 + bottomSafePadding),
         children: [
           AppSurfaceCard(
             padding: const EdgeInsets.all(16),
+            elevation: 0,
+            boxShadow: const [],
+            border: _profileFlatCardBorder(context),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -2232,7 +2535,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                         softWrap: true,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: cs.onSurface.withValues(alpha: 0.62),
+                          color: appSecondaryDescriptionColor(context),
                         ),
                       ),
                     ),
@@ -2282,8 +2585,19 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
           AppSecondaryControlTheme(
             child: AppSurfaceCard(
               padding: const EdgeInsets.all(16),
+              elevation: 0,
+              boxShadow: const [],
+              border: _profileFlatCardBorder(context),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _ProfileSectionHeader(
+                    icon: Icons.badge_outlined,
+                    title: I18n.tr('profile.title'),
+                  ),
+                  const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
                   _ProfileLabeledField(
                     label: I18n.tr('profile.nickname'),
                     child: TextField(
@@ -2295,7 +2609,9 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
                   _ProfileLabeledField(
                     label: I18n.tr('auth.username'),
                     child: TextField(
@@ -2309,6 +2625,22 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                       ),
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
+                  _ProfileLabeledField(
+                    label: I18n.tr('profile.bio'),
+                    child: TextField(
+                      controller: _bioCtrl,
+                      enabled: !_busy && !_avatarBusy,
+                      minLines: 3,
+                      maxLines: 6,
+                      decoration: InputDecoration(
+                        labelText: I18n.tr('profile.bio'),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -2317,6 +2649,9 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
           AppSecondaryControlTheme(
             child: AppSurfaceCard(
               padding: const EdgeInsets.all(16),
+              elevation: 0,
+              boxShadow: const [],
+              border: _profileFlatCardBorder(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2325,11 +2660,16 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                     title: I18n.tr('profile.email.binding'),
                   ),
                   const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
                   if (account.email?.trim().isEmpty != false)
                     Text(
                       I18n.tr('profile.email.unbound'),
                       softWrap: true,
-                      style: TextStyle(fontSize: 13.5, color: cs.onSurface),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        color: appSecondaryDescriptionColor(context),
+                      ),
                     )
                   else
                     Wrap(
@@ -2352,51 +2692,33 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                         ),
                       ],
                     ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Wrap(
                       spacing: 8,
-                      runSpacing: 6,
+                      runSpacing: 8,
                       children: [
-                        SizedBox(
-                          height: _profileActionButtonHeight,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 44),
                           child: TextButton.icon(
                             onPressed: (_busy || _avatarBusy)
                                 ? null
                                 : _showEmailBindingDialog,
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              textStyle: appSecondaryControlTextStyle(context),
-                            ),
+                            style: _profileQuietActionButtonStyle(context),
                             icon: const Icon(Icons.edit_outlined, size: 16),
                             label: Text(I18n.tr('profile.email.binding')),
                           ),
                         ),
                         if (_pendingProfileMirror?.reason ==
                             _ProfileMirrorReason.email)
-                          SizedBox(
-                            height: _profileActionButtonHeight,
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 44),
                             child: TextButton.icon(
                               onPressed: (_busy || _avatarBusy)
                                   ? null
                                   : _retryProfileMirrorSync,
-                              style: TextButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                textStyle: appSecondaryControlTextStyle(
-                                  context,
-                                ),
-                              ),
+                              style: _profileQuietActionButtonStyle(context),
                               icon: _busy
                                   ? const SizedBox.square(
                                       dimension: 14,
@@ -2418,6 +2740,9 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
           const SizedBox(height: 12),
           AppSurfaceCard(
             padding: const EdgeInsets.all(16),
+            elevation: 0,
+            boxShadow: const [],
+            border: _profileFlatCardBorder(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2426,45 +2751,21 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                   title: I18n.tr('profile.account_security'),
                 ),
                 const SizedBox(height: 12),
+                _profileHairlineDivider(context),
+                const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(
-                      minHeight: _profileActionButtonHeight,
-                    ),
+                    constraints: const BoxConstraints(minHeight: 44),
                     child: TextButton.icon(
                       onPressed: (_busy || _avatarBusy)
                           ? null
                           : _showChangePasswordDialog,
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        textStyle: appSecondaryControlTextStyle(context),
-                      ),
+                      style: _profileQuietActionButtonStyle(context),
                       icon: const Icon(Icons.lock_reset_outlined, size: 16),
                       label: Text(
                         I18n.tr('profile.change_password'),
                         softWrap: true,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                AppSecondaryControlTheme(
-                  child: _ProfileLabeledField(
-                    label: I18n.tr('profile.bio'),
-                    child: TextField(
-                      controller: _bioCtrl,
-                      enabled: !_busy && !_avatarBusy,
-                      minLines: 3,
-                      maxLines: 6,
-                      decoration: InputDecoration(
-                        labelText: I18n.tr('profile.bio'),
-                        floatingLabelBehavior: FloatingLabelBehavior.always,
                       ),
                     ),
                   ),
@@ -2497,18 +2798,27 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
-                child: SizedBox(
-                  height: _profileActionButtonHeight,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
                   child: OutlinedButton.icon(
                     onPressed: (_busy || _avatarBusy)
                         ? null
                         : _retryProfileMirrorSync,
                     style: OutlinedButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(44, 44),
+                      side: BorderSide(
+                        color: cs.outlineVariant.withValues(
+                          alpha: isDark ? 0.24 : 0.28,
+                        ),
+                        width: 0.5,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(controlRadius),
+                      ),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 2,
+                        horizontal: 12,
+                        vertical: 8,
                       ),
                       textStyle: appSecondaryControlTextStyle(context),
                     ),
@@ -2524,6 +2834,54 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
               ),
             ],
           ],
+          const SizedBox(height: 12),
+          AppSurfaceCard(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            elevation: 0,
+            boxShadow: const [],
+            border: _profileFlatCardBorder(context),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('profile_logout_action_row'),
+                borderRadius: BorderRadius.circular(controlRadius),
+                onTap: (_busy || _avatarBusy) ? null : _confirmLogout,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        const _ProfileIconSquircle(icon: Icons.logout_outlined),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            I18n.tr('auth.logout'),
+                            softWrap: true,
+                            style: appSecondaryControlTextStyle(context)
+                                .copyWith(
+                                  color: (_busy || _avatarBusy)
+                                      ? cs.onSurface.withValues(alpha: 0.38)
+                                      : logoutInk,
+                                ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: cs.onSurface.withValues(alpha: 0.34),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -2815,8 +3173,20 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
     final emailText = _emailCtrl.text.trim();
     final bioText = _bioCtrl.text.trim();
     final bioOrHint = bioText;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _profileRenderedCardSurface(context);
     final routeBackground = Colors.transparent;
+    final bottomSafePadding = MediaQuery.paddingOf(context).bottom;
+    final loginFill = cs.primary.withValues(alpha: isDark ? 0.16 : 0.09);
+    final loginFg = appReadableForeground(
+      Color.alphaBlend(loginFill, cardBg),
+      cs.primary,
+    );
+    final controlRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControl;
 
     return Scaffold(
       backgroundColor: routeBackground,
@@ -2828,10 +3198,13 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
         actions: [_saveButton(context)],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+        padding: EdgeInsets.fromLTRB(12, 8, 12, 32 + bottomSafePadding),
         children: [
           AppSurfaceCard(
             padding: const EdgeInsets.all(16),
+            elevation: 0,
+            boxShadow: const [],
+            border: _profileFlatCardBorder(context),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -2859,9 +3232,20 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                   child: TextButton(
                     key: const ValueKey('profile_local_login_button'),
                     style: TextButton.styleFrom(
+                      backgroundColor: loginFill,
+                      foregroundColor: loginFg,
                       visualDensity: VisualDensity.compact,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(controlRadius),
+                        side: BorderSide(
+                          color: cs.primary.withValues(
+                            alpha: isDark ? 0.28 : 0.20,
+                          ),
+                          width: 0.5,
+                        ),
+                      ),
                       textStyle: appSecondaryControlTextStyle(context),
                     ),
                     onPressed: () => Navigator.pushReplacement(
@@ -2912,7 +3296,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                         softWrap: true,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: cs.onSurface.withValues(alpha: 0.62),
+                          color: appSecondaryDescriptionColor(context),
                           height: 1.25,
                         ),
                       ),
@@ -2924,7 +3308,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                         softWrap: true,
                         style: TextStyle(
                           fontSize: 13.5,
-                          color: cs.onSurface.withValues(alpha: 0.62),
+                          color: appSecondaryDescriptionColor(context),
                           height: 1.25,
                         ),
                       ),
@@ -2963,8 +3347,19 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
           AppSecondaryControlTheme(
             child: AppSurfaceCard(
               padding: const EdgeInsets.all(16),
+              elevation: 0,
+              boxShadow: const [],
+              border: _profileFlatCardBorder(context),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  _ProfileSectionHeader(
+                    icon: Icons.badge_outlined,
+                    title: I18n.tr('profile.title'),
+                  ),
+                  const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
                   _ProfileLabeledField(
                     label: I18n.tr('profile.display_name'),
                     child: TextField(
@@ -2975,7 +3370,9 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
                   _ProfileLabeledField(
                     label: I18n.tr('profile.local_nickname'),
                     child: TextField(
@@ -2989,7 +3386,9 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -3021,7 +3420,9 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 12),
+                  _profileHairlineDivider(context),
+                  const SizedBox(height: 12),
                   _ProfileLabeledField(
                     label: I18n.tr('profile.bio'),
                     child: TextField(

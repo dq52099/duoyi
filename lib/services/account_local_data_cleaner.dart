@@ -78,6 +78,8 @@ class AccountLocalDataCleaner {
     'theme_shop_state',
     'duoyi_quick_capture_templates_v1',
     'ai_review_history',
+    'search_recent_queries_v1',
+    'search_history_v1',
     'duoyi_notif_history',
     'duoyi_notif_history_seen_at',
     'duoyi_widget_display_mode',
@@ -177,6 +179,8 @@ class AccountLocalDataCleaner {
 
   static const accountScopedPrefixes = <String>[
     'sync_',
+    'search_history_v1_',
+    'search_recent_queries_v1_',
     'widget_display_mode_',
     'pref_daily_reminder_slot',
     'pref_reminder_ringtone_fallback_channel_sound_',

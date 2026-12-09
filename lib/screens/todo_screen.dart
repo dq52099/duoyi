@@ -63,14 +63,30 @@ Future<void>? _kanbanPreferenceWriteTail;
 
 enum _QuickDuePreset { today, tomorrow, thisWeek, none }
 
+bool _isImportantTodo(TodoItem todo) =>
+    todo.priority == TodoPriority.high || todo.priority == TodoPriority.urgent;
+
 void _startQuickFocus(BuildContext context, TodoItem todo) {
   final pomodoro = context.read<PomodoroProvider?>();
   if (pomodoro != null) {
-    pomodoro.setTaskName(todo.title);
-    if (todo.tags.isNotEmpty) {
-      pomodoro.setTag(todo.tags.first);
+    if (!pomodoro.prepareFocusTask(
+      taskName: todo.title,
+      todoId: todo.id,
+      tag: todo.tags.firstOrNull,
+      startIfIdle: true,
+    )) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(seconds: 2),
+          content: Text(
+            I18n.current == AppLocale.en
+                ? 'A focus session is already active.'
+                : '已有进行中的专注，请先结束当前专注。',
+          ),
+        ),
+      );
+      return;
     }
-    pomodoro.startIfIdle();
   }
   Navigator.push(
     context,
@@ -196,7 +212,8 @@ class _TodoScreenState extends State<TodoScreen> {
         : todoProvider.visibleListTodos;
     final filteredTodos = filterTodos(
       baseTodos,
-      effectiveTodoFilter(_filter, showCompletedTodos: showCompletedTodos),
+      effectiveTodoFilter(_filter, showCompletedTodos: showCompletedTodos)
+          .copyWith(priority: _filter.priority == TodoPriority.high ? null : _filter.priority),
       now: now,
       quadrantOf: (todo) => todo.quadrant,
       priorityOf: (todo) => todo.priority,
@@ -208,7 +225,8 @@ class _TodoScreenState extends State<TodoScreen> {
       isInTodayOverviewOf: CompletionVisibilityPolicy.isInTodayOverview,
       titleOf: (todo) => todo.title,
       notesOf: (todo) => todo.notes,
-    );
+    ).where((todo) => _filter.priority != TodoPriority.high ||
+        _isImportantTodo(todo)).toList();
     final sortedTodos = sortTodos(
       filteredTodos,
       _filter.sortOrder,
@@ -246,8 +264,7 @@ class _TodoScreenState extends State<TodoScreen> {
       if (todo.isCompleted) completedFilterCount++;
       final visibleByCompletion = showCompletedTodos || !todo.isCompleted;
       if (visibleByCompletion &&
-          (todo.priority == TodoPriority.high ||
-              todo.priority == TodoPriority.urgent)) {
+          _isImportantTodo(todo)) {
         importantFilterCount++;
       }
       final due = todo.dueDate;
@@ -1055,7 +1072,9 @@ class _TodoScreenState extends State<TodoScreen> {
                     onChanged: (v) => setSt(() => quadrant = v!),
                   ),
                   const SizedBox(height: 10),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       _QuickOptionPill(
                         icon: showAdvanced
@@ -1066,7 +1085,6 @@ class _TodoScreenState extends State<TodoScreen> {
                         onTap: () => setSt(() => showAdvanced = !showAdvanced),
                       ),
                       if (ai.enabled) ...[
-                        const SizedBox(width: 8),
                         _QuickOptionPill(
                           icon: aiBusy ? Icons.hourglass_top : Icons.auto_awesome,
                           label: TodoBoardUiCopy.aiBreakdown,
@@ -1425,7 +1443,8 @@ class _TodoScreenState extends State<TodoScreen> {
                                   final legacy = plan.toLegacyReminderConfig(
                                     fallback: todo.reminder,
                                   );
-                                  final base = todo.date;
+                                  final base =
+                                      explicitDue ?? todo.dueDate ?? todo.date;
                                   var mirroredAt = DateTime(
                                     base.year,
                                     base.month,
@@ -1433,7 +1452,9 @@ class _TodoScreenState extends State<TodoScreen> {
                                     reminderTime!.hour,
                                     reminderTime!.minute,
                                   );
-                                  if (!mirroredAt.isAfter(now)) {
+                                  if (explicitDue == null &&
+                                      todo.dueDate == null &&
+                                      !mirroredAt.isAfter(now)) {
                                     mirroredAt = mirroredAt.add(
                                       const Duration(days: 1),
                                     );
@@ -2278,8 +2299,8 @@ class _QuickOptionPill extends StatelessWidget {
         onTap: onTap,
         borderRadius: borderRadius,
         child: Container(
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          constraints: const BoxConstraints(minHeight: 32),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: borderRadius,
             border: Border.all(
@@ -2294,11 +2315,8 @@ class _QuickOptionPill extends StatelessWidget {
             children: [
               Icon(icon, size: 14, color: fg),
               const SizedBox(width: 5),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: fg),
+              Flexible(
+                child: Text(label, style: TextStyle(fontSize: 12.5, color: fg)),
               ),
             ],
           ),
@@ -2372,21 +2390,10 @@ class _TodoViewSwitcher extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final opaqueBackdrop = Color.alphaBlend(
-      theme.scaffoldBackgroundColor,
-      isDark ? const Color(0xFF121212) : Colors.white,
-    );
-    // Composite segment fills onto an opaque surface base so translucent
-    // brand backdrops (e.g. liquidGlass ambient glows) cannot lower contrast.
-    final containerSurface = surfaceStyle?.cardFillColor != null
-        ? Color.alphaBlend(surfaceStyle!.cardFillColor!, opaqueBackdrop)
-        : Color.alphaBlend(cs.surface, opaqueBackdrop);
-    final selectedBackground = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.18 : 0.12),
-      containerSurface,
-    );
-    final unselectedBackground = containerSurface;
+    final selectedBackground = isDark ? cs.surfaceContainerHigh : Colors.white;
+    final unselectedBackground = isDark
+        ? cs.surfaceContainerHighest
+        : const Color(0xFFECEFF4);
     final selectedForeground = _resolveSelectedForeground(
       selectedBackground,
       cs.primary,
@@ -2444,6 +2451,11 @@ class _TodoViewSwitcher extends StatelessWidget {
                 minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
                 padding: WidgetStatePropertyAll(
                   EdgeInsets.symmetric(horizontal: horizontalPadding),
+                ),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
                 ),
                 elevation: const WidgetStatePropertyAll<double?>(0.0),
                 surfaceTintColor: const WidgetStatePropertyAll<Color?>(
@@ -7429,7 +7441,7 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
       effectiveTodoFilter(
         filter,
         showCompletedTodos: preferences?.showCompletedTodos ?? true,
-      ),
+      ).copyWith(priority: filter.priority == TodoPriority.high ? null : filter.priority),
       now: DateTime.now(),
       quadrantOf: (todo) => todo.quadrant,
       priorityOf: (todo) => todo.priority,
@@ -7439,7 +7451,8 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
       isCompletedOf: (todo) => todo.isCompleted,
       isArchivedAfterRolloverOf: (todo) => todo.isArchivedAfterRollover,
       isInTodayOverviewOf: CompletionVisibilityPolicy.isInTodayOverview,
-    );
+    ).where((todo) => filter.priority != TodoPriority.high ||
+        _isImportantTodo(todo)).toList();
   }
 
   Set<String> _visibleEditableSelection() {

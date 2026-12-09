@@ -347,15 +347,15 @@ class PomodoroSession {
 
   Map<String, dynamic> toJson() => {
     'id': id,
-    'startTime': startTime.toIso8601String(),
-    'endTime': endTime.toIso8601String(),
+    'startTime': startTime.toUtc().toIso8601String(),
+    'endTime': endTime.toUtc().toIso8601String(),
     'durationSeconds': durationSeconds,
     'type': type.index,
     'taskName': taskName,
     'whiteNoiseSound': whiteNoiseSound,
     'tag': tag,
     'focusRoomId': focusRoomId,
-    'updatedAt': updatedAt.toIso8601String(),
+    'updatedAt': updatedAt.toUtc().toIso8601String(),
   };
 
   factory PomodoroSession.fromJson(Map<String, dynamic> json) {

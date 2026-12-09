@@ -1337,7 +1337,10 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
 
   Future<void> _toggleTodoCompletion(BuildContext context, String todoId) async {
     try {
-      await context.read<TodoProvider>().toggleTodo(todoId);
+      final provider = context.read<TodoProvider>();
+      final todo = widget.todoById[todoId];
+      if (todo == null || !(provider.canEditWorkspace?.call(todo.workspaceId) ?? true)) return;
+      await provider.toggleTodo(todoId);
     } catch (_) {}
   }
 
@@ -1352,7 +1355,13 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
     final habit = _findHabit(provider, habitId);
     final completed = habit?.isCompletedForDate(e.date) ?? e.isCompleted;
     try {
-      if (completed) {
+      if (habit?.kind == HabitKind.negative) {
+        // The checkbox restores an avoidance goal by undoing one violation.
+        // Zero violations is already successful; never add one implicitly.
+        if ((habit?.countForDate(e.date) ?? 0) > 0) {
+          await provider.decrementHabitForDate(habitId, e.date);
+        }
+      } else if (completed) {
         await provider.decrementHabitForDate(habitId, e.date);
       } else {
         await provider.incrementHabitForDate(habitId, e.date);
@@ -1377,21 +1386,28 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
         ? cs.error
         : null;
     if (e.type == CalendarEventType.todo && e.sourceId != null) {
+      final todo = widget.todoById[e.sourceId];
+      final canEdit = todo != null &&
+          (context.read<TodoProvider>().canEditWorkspace?.call(todo.workspaceId) ?? true);
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _toggleTodoCompletion(context, e.sourceId!),
+        onTap: canEdit ? () => _toggleTodoCompletion(context, e.sourceId!) : null,
         child: Semantics(
           button: true,
           toggled: isTodoCompleted,
+          enabled: canEdit,
           label: title,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
             child: Icon(
               isTodoCompleted
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
               size: compact ? 15 : 17,
               color: statusColor ?? eventVisual.color,
+            ),
             ),
           ),
         ),
@@ -1408,14 +1424,17 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
           button: true,
           toggled: habitCompleted,
           label: title,
-          child: Padding(
-            padding: const EdgeInsets.all(2),
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Center(
             child: Icon(
               habitCompleted
                   ? Icons.check_circle_rounded
                   : Icons.radio_button_unchecked_rounded,
               size: compact ? 15 : 17,
               color: habitCompleted ? cs.tertiary : eventVisual.color,
+            ),
             ),
           ),
         ),
@@ -1503,7 +1522,13 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
       onTap: () => showCalendarEventSheet(context, e),
       child: Container(
         padding: compact
-            ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)
+            ? EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: e.sourceId != null &&
+                        (e.type == CalendarEventType.todo ||
+                         e.type == CalendarEventType.habit)
+                    ? 0 : 6,
+              )
             : const EdgeInsets.all(10),
         decoration: BoxDecoration(
           color: statusColor == null

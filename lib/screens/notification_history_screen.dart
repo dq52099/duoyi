@@ -45,6 +45,98 @@ enum _NotificationReadFilter { all, unread, read }
 
 const double _notificationSettingsContentMaxWidth = 760;
 
+Color _notificationHistoryOpaqueBackdrop(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final base = isDark ? cs.surface : cs.surfaceContainerLowest;
+  return Color.alphaBlend(
+    base,
+    isDark ? const Color(0xFF121212) : Colors.white,
+  );
+}
+
+Color _notificationHistoryCardBg(BuildContext context, {Color? tint}) {
+  final cs = Theme.of(context).colorScheme;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  final baseFill = surfaceStyle?.cardFillColor ?? cs.surface;
+  final cardBg = Color.alphaBlend(
+    baseFill,
+    _notificationHistoryOpaqueBackdrop(context),
+  );
+  return tint == null ? cardBg : Color.alphaBlend(tint, cardBg);
+}
+
+Color _notificationHistoryWorstGlassBg(BuildContext context, {Color? tint}) {
+  final theme = Theme.of(context);
+  final surfaceStyle = appSurfaceStyleOf(context);
+  if (theme.brightness != Brightness.dark &&
+      surfaceStyle == AppSurfaceStyle.liquidGlass &&
+      surfaceStyle?.cardFillColor != null) {
+    final glassBg = Color.alphaBlend(
+      surfaceStyle!.cardFillColor!,
+      const Color(0xFFD4E3F6),
+    );
+    return tint == null ? glassBg : Color.alphaBlend(tint, glassBg);
+  }
+  return _notificationHistoryCardBg(context, tint: tint);
+}
+
+Color _notificationHistoryReadableInk(
+  Color background,
+  Color preferred, {
+  Color? secondaryBackground,
+  double minContrast = 4.8,
+}) {
+  bool meetsAll(Color candidate) {
+    final p = Color.alphaBlend(candidate, background);
+    if (appContrastRatio(background, p) < minContrast) return false;
+    if (secondaryBackground != null) {
+      final s = Color.alphaBlend(candidate, secondaryBackground);
+      if (appContrastRatio(secondaryBackground, s) < minContrast) return false;
+    }
+    return true;
+  }
+
+  if (meetsAll(preferred)) {
+    return appReadableForeground(background, preferred);
+  }
+  final target = background.computeLuminance() < 0.5
+      ? Colors.white
+      : const Color(0xFF111827);
+  final safe = appReadableForeground(background, target);
+  for (var step = 1; step <= 16; step++) {
+    final candidate = Color.lerp(preferred, safe, step / 16.0) ?? safe;
+    if (meetsAll(candidate)) {
+      return appReadableForeground(background, candidate);
+    }
+  }
+  return safe;
+}
+
+Border _notificationHistoryHairlineBorder(
+  BuildContext context, {
+  Color? accent,
+}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = appSurfaceStyleOf(context);
+  if (accent == null && surfaceStyle == AppSurfaceStyle.liquidGlass) {
+    final glassBorder = surfaceStyle?.cardBorder;
+    if (glassBorder != null) return glassBorder;
+  }
+  final base = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.24)
+      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                DesignTokens.defaultBorder)
+            .withValues(alpha: 0.78);
+  final resolved = accent == null
+      ? base
+      : (Color.lerp(base, accent, isDark ? 0.36 : 0.30) ?? base);
+  return Border.all(color: resolved, width: 0.5);
+}
+
 // Keep the content in the same Stack slot when switching brands, so scroll
 // positions and held controls survive. Only glass owns an optional backdrop.
 Widget _notificationRouteSurface(
@@ -342,7 +434,28 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
           child: history.isEmpty
               ? LayoutBuilder(
                   builder: (context, constraints) {
-                    final cs = Theme.of(context).colorScheme;
+                    final theme = Theme.of(context);
+                    final cs = theme.colorScheme;
+                    final isDark = theme.brightness == Brightness.dark;
+                    final cardBg = _notificationHistoryCardBg(context);
+                    final worstBg = _notificationHistoryWorstGlassBg(context);
+                    final squircleBg = Color.alphaBlend(
+                      cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
+                      cardBg,
+                    );
+                    final squircleFg = _notificationHistoryReadableInk(
+                      squircleBg,
+                      cs.primary,
+                      secondaryBackground: Color.alphaBlend(
+                        cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
+                        worstBg,
+                      ),
+                    );
+                    final emptyFg = _notificationHistoryReadableInk(
+                      cardBg,
+                      cs.onSurfaceVariant,
+                      secondaryBackground: worstBg,
+                    );
                     final narrow =
                         constraints.maxWidth.isFinite &&
                         constraints.maxWidth < 320;
@@ -362,20 +475,26 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                             vertical: 14,
                           )
                         : const EdgeInsets.symmetric(
-                            horizontal: 32,
-                            vertical: 28,
+                            horizontal: 28,
+                            vertical: 24,
                           );
-                    final iconSize = compact ? 44.0 : 72.0;
-                    final iconGlyphSize = compact ? 24.0 : 36.0;
-                    final gap = compact ? 10.0 : 20.0;
+                    final iconSize = compact ? 36.0 : 48.0;
+                    final iconGlyphSize = compact ? 18.0 : 22.0;
+                    final gap = compact ? 10.0 : 16.0;
                     final cardWidth = constraints.maxWidth.isFinite
                         ? math.max(
                             0.0,
-                            math.min(520.0, constraints.maxWidth - outerPadding * 2),
+                            math.min(
+                              520.0,
+                              constraints.maxWidth - outerPadding * 2,
+                            ),
                           )
                         : 520.0;
                     final maxAvailableHeight = constraints.maxHeight.isFinite
-                        ? math.max(0.0, constraints.maxHeight - outerPadding * 2)
+                        ? math.max(
+                            0.0,
+                            constraints.maxHeight - outerPadding * 2,
+                          )
                         : double.infinity;
                     final minHeight = constraints.maxHeight.isFinite
                         ? math.max(
@@ -397,7 +516,9 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                           ),
                           child: AppSurfaceCard(
                             padding: cardPadding,
-                            border: _notificationCardBorder(context),
+                            elevation: 0,
+                            boxShadow: const [],
+                            border: _notificationHistoryHairlineBorder(context),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -406,27 +527,39 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                                   width: iconSize,
                                   height: iconSize,
                                   decoration: BoxDecoration(
-                                    color: cs.primary.withValues(alpha: 0.1),
+                                    color: cs.primary.withValues(
+                                      alpha: isDark ? 0.16 : 0.09,
+                                    ),
                                     borderRadius: BorderRadius.circular(
-                                      compact ? 14 : 20,
+                                      compact ? 10 : 13,
+                                    ),
+                                    border: Border.all(
+                                      color: cs.primary.withValues(
+                                        alpha: isDark ? 0.28 : 0.18,
+                                      ),
+                                      width: 0.5,
                                     ),
                                   ),
                                   child: Icon(
                                     Icons.notifications_none_outlined,
                                     size: iconGlyphSize,
-                                    color: cs.primary,
+                                    color: squircleFg,
                                   ),
                                 ),
                                 SizedBox(height: gap),
                                 DefaultTextStyle.merge(
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: cs.onSurface.withValues(alpha: 0.72),
-                                    fontSize: compact ? 13 : 15,
-                                    height: compact ? 1.35 : 1.55,
+                                    color: emptyFg,
+                                    fontSize: compact ? 13 : 14,
+                                    height: compact ? 1.35 : 1.5,
                                     fontWeight: FontWeight.normal,
                                   ),
-                                  child: Center(child: Text(NotificationUiCopy.emptyHistory)),
+                                  child: Center(
+                                    child: Text(
+                                      NotificationUiCopy.emptyHistory,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),
@@ -439,7 +572,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
               : Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
                       child: _NotificationHistoryFilters(
                         searchCtrl: _searchCtrl,
                         typeFilter: _typeFilter,
@@ -512,31 +645,64 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                           12,
                           12 + bottomInset,
                         ),
-                        child: Row(
-                          children: [
-                            Text(
-                              '${pageStart + 1}-$pageEnd / ${filteredHistory.length}',
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                            const Spacer(),
-                            IconButton.outlined(
-                              tooltip: NotificationUiCopy.pagerPrevTooltip,
-                              onPressed: currentPage == 0
-                                  ? null
-                                  : () =>
-                                        setState(() => _page = currentPage - 1),
-                              icon: const Icon(Icons.chevron_left),
-                            ),
-                            const SizedBox(width: 8),
-                            IconButton.outlined(
-                              tooltip: NotificationUiCopy.pagerNextTooltip,
-                              onPressed: currentPage >= totalPages - 1
-                                  ? null
-                                  : () =>
-                                        setState(() => _page = currentPage + 1),
-                              icon: const Icon(Icons.chevron_right),
-                            ),
-                          ],
+                        child: AppSurfaceCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          elevation: 0,
+                          boxShadow: const [],
+                          border: _notificationHistoryHairlineBorder(context),
+                          child: Row(
+                            children: [
+                              Text(
+                                '${pageStart + 1}-$pageEnd / ${filteredHistory.length}',
+                                style: Theme.of(context).textTheme.labelMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.normal,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                              const Spacer(),
+                              IconButton.outlined(
+                                tooltip: NotificationUiCopy.pagerPrevTooltip,
+                                style: IconButton.styleFrom(
+                                  side: BorderSide(
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: 0.36,
+                                    ),
+                                    width: 0.5,
+                                  ),
+                                ),
+                                onPressed: currentPage == 0
+                                    ? null
+                                    : () => setState(
+                                        () => _page = currentPage - 1,
+                                      ),
+                                icon: const Icon(Icons.chevron_left),
+                              ),
+                              const SizedBox(width: 8),
+                              IconButton.outlined(
+                                tooltip: NotificationUiCopy.pagerNextTooltip,
+                                style: IconButton.styleFrom(
+                                  side: BorderSide(
+                                    color: cs.outlineVariant.withValues(
+                                      alpha: 0.36,
+                                    ),
+                                    width: 0.5,
+                                  ),
+                                ),
+                                onPressed: currentPage >= totalPages - 1
+                                    ? null
+                                    : () => setState(
+                                        () => _page = currentPage + 1,
+                                      ),
+                                icon: const Icon(Icons.chevron_right),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                   ],
@@ -591,27 +757,108 @@ class _NotificationHistoryFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = _notificationHistoryCardBg(context);
+    final worstBg = _notificationHistoryWorstGlassBg(context);
+    final fieldFill = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.30 : 0.38),
+      cardBg,
+    );
+    final fieldMutedFg = _notificationHistoryReadableInk(
+      fieldFill,
+      cs.onSurfaceVariant,
+      secondaryBackground: Color.alphaBlend(
+        cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.30 : 0.38),
+        worstBg,
+      ),
+    );
+    final summaryFg = _notificationHistoryReadableInk(
+      cardBg,
+      cs.onSurfaceVariant,
+      secondaryBackground: worstBg,
+    );
+    final selectedTint = cs.primary.withValues(alpha: isDark ? 0.20 : 0.12);
+    final selectedChipBg = Color.alphaBlend(selectedTint, cardBg);
+    final worstSelectedChipBg = Color.alphaBlend(selectedTint, worstBg);
+    final selectedChipFg = _notificationHistoryReadableInk(
+      selectedChipBg,
+      cs.primary,
+      secondaryBackground: worstSelectedChipBg,
+      minContrast: 5.0,
+    );
+    final unselectedChipFg = _notificationHistoryReadableInk(
+      cardBg,
+      cs.onSurfaceVariant,
+      secondaryBackground: worstBg,
+    );
+    final hairlineColor = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.24 : 0.34,
+    );
+    final fieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: hairlineColor, width: 0.5),
+    );
+    final focusedFieldBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(
+        color: cs.primary.withValues(alpha: isDark ? 0.52 : 0.42),
+        width: 0.6,
+      ),
+    );
+
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
-      border: _notificationCardBorder(context),
+      elevation: 0,
+      boxShadow: const [],
+      border: _notificationHistoryHairlineBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           TextField(
             controller: searchCtrl,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.normal,
+              color: cs.onSurface,
+            ),
             decoration: InputDecoration(
               hintText:
                   NotificationUiCopy.searchHint, // hintText: '搜索标题、内容或关联 ID'
-              prefixIcon: const Icon(Icons.search),
+              hintStyle: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.normal,
+                color: fieldMutedFg,
+              ),
+              prefixIcon: Icon(
+                Icons.search_rounded,
+                size: 18,
+                color: fieldMutedFg,
+              ),
               suffixIcon: searchCtrl.text.trim().isEmpty
                   ? null
                   : IconButton(
                       tooltip: NotificationUiCopy.clearSearchTooltip,
-                      icon: const Icon(Icons.close),
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 17,
+                        color: fieldMutedFg,
+                      ),
                       onPressed: onClearSearch,
                     ),
+              filled: true,
+              fillColor: cs.surfaceContainerHighest.withValues(
+                alpha: isDark ? 0.30 : 0.38,
+              ),
+              border: fieldBorder,
+              enabledBorder: fieldBorder,
+              focusedBorder: focusedFieldBorder,
               isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 9,
+              ),
             ),
             textInputAction: TextInputAction.search,
             onChanged: onSearchChanged,
@@ -622,26 +869,69 @@ class _NotificationHistoryFilters extends StatelessWidget {
             child: Row(
               children: [
                 _historyTypeChip(
-                  NotificationUiCopy.filterAll,
-                  null,
-                  typeFilter,
-                  onTypeChanged,
+                  context,
+                  label: NotificationUiCopy.filterAll,
+                  type: null,
+                  selected: typeFilter,
+                  onChanged: onTypeChanged,
+                  cardBg: cardBg,
+                  selectedBg: selectedChipBg,
+                  selectedFg: selectedChipFg,
+                  unselectedFg: unselectedChipFg,
+                  isDark: isDark,
                 ),
                 for (final type in NotificationType.values)
                   _historyTypeChip(
-                    _notificationTypeLabel(type),
-                    type,
-                    typeFilter,
-                    onTypeChanged,
+                    context,
+                    label: _notificationTypeLabel(type),
+                    type: type,
+                    selected: typeFilter,
+                    onChanged: onTypeChanged,
+                    cardBg: cardBg,
+                    selectedBg: selectedChipBg,
+                    selectedFg: selectedChipFg,
+                    unselectedFg: unselectedChipFg,
+                    isDark: isDark,
                   ),
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: SegmentedButton<_NotificationReadFilter>(
               showSelectedIcon: false,
+              style: ButtonStyle(
+                visualDensity: const VisualDensity(
+                  horizontal: -1.5,
+                  vertical: -1.5,
+                ),
+                shape: const WidgetStatePropertyAll(StadiumBorder()),
+                side: WidgetStateProperty.resolveWith((states) {
+                  final active = states.contains(WidgetState.selected);
+                  return BorderSide(
+                    color: active
+                        ? cs.primary.withValues(alpha: isDark ? 0.40 : 0.30)
+                        : hairlineColor,
+                    width: 0.5,
+                  );
+                }),
+                backgroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.selected)) {
+                    return selectedChipBg;
+                  }
+                  return cardBg;
+                }),
+                foregroundColor: WidgetStateProperty.resolveWith((states) {
+                  if (states.contains(WidgetState.selected)) {
+                    return selectedChipFg;
+                  }
+                  return unselectedChipFg;
+                }),
+                textStyle: const WidgetStatePropertyAll(
+                  TextStyle(fontSize: 12.5, fontWeight: FontWeight.normal),
+                ),
+              ),
               segments: [
                 ButtonSegment(
                   value: _NotificationReadFilter.all,
@@ -661,6 +951,11 @@ class _NotificationHistoryFilters extends StatelessWidget {
                   onReadFilterChanged(values.single),
             ),
           ),
+          const SizedBox(height: 9),
+          Container(
+            height: 0.5,
+            color: cs.outlineVariant.withValues(alpha: isDark ? 0.18 : 0.26),
+          ),
           const SizedBox(height: 8),
           Text(
             NotificationUiCopy.formatHistorySummary(
@@ -672,7 +967,9 @@ class _NotificationHistoryFilters extends StatelessWidget {
               pageSize: _NotificationHistoryScreenState._pageSize,
             ), // 支持搜索、筛选和分页浏览
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: cs.onSurface.withValues(alpha: 0.58),
+              color: summaryFg,
+              fontWeight: FontWeight.normal,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -681,16 +978,44 @@ class _NotificationHistoryFilters extends StatelessWidget {
   }
 
   Widget _historyTypeChip(
-    String label,
-    NotificationType? type,
-    NotificationType? selected,
-    ValueChanged<NotificationType?> onChanged,
-  ) {
+    BuildContext context, {
+    required String label,
+    required NotificationType? type,
+    required NotificationType? selected,
+    required ValueChanged<NotificationType?> onChanged,
+    required Color cardBg,
+    required Color selectedBg,
+    required Color selectedFg,
+    required Color unselectedFg,
+    required bool isDark,
+  }) {
+    final cs = Theme.of(context).colorScheme;
+    final isSelected = selected == type;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
-        label: Text(label),
-        selected: selected == type,
+        label: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.normal,
+            color: isSelected ? selectedFg : unselectedFg,
+          ),
+        ),
+        selected: isSelected,
+        showCheckmark: false,
+        shape: const StadiumBorder(),
+        backgroundColor: cardBg,
+        selectedColor: selectedBg,
+        side: BorderSide(
+          color: isSelected
+              ? cs.primary.withValues(alpha: isDark ? 0.42 : 0.30)
+              : cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
+          width: 0.5,
+        ),
+        visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        labelPadding: const EdgeInsets.symmetric(horizontal: 3),
         onSelected: (_) => onChanged(type),
       ),
     );
@@ -716,150 +1041,297 @@ class _NotificationRecordCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final color = _notificationColor(item.type, cs);
+    final unreadTint = item.isRead
+        ? null
+        : cs.primary.withValues(alpha: isDark ? 0.08 : 0.038);
+    final cardBg = _notificationHistoryCardBg(context, tint: unreadTint);
+    final worstBg = _notificationHistoryWorstGlassBg(context, tint: unreadTint);
+    final squircleTint = color.withValues(alpha: isDark ? 0.18 : 0.10);
+    final squircleBg = Color.alphaBlend(squircleTint, cardBg);
+    final squircleFg = _notificationHistoryReadableInk(
+      squircleBg,
+      color,
+      secondaryBackground: Color.alphaBlend(squircleTint, worstBg),
+    );
+    final typePillBg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.16 : 0.09),
+      cardBg,
+    );
+    final typePillFg = _notificationHistoryReadableInk(
+      typePillBg,
+      color,
+      secondaryBackground: Color.alphaBlend(
+        color.withValues(alpha: isDark ? 0.16 : 0.09),
+        worstBg,
+      ),
+      minContrast: 5.0,
+    );
+    final stateAccent = item.isRead ? cs.onSurfaceVariant : cs.error;
+    final statePillBg = Color.alphaBlend(
+      stateAccent.withValues(alpha: isDark ? 0.16 : 0.09),
+      cardBg,
+    );
+    final statePillFg = _notificationHistoryReadableInk(
+      statePillBg,
+      stateAccent,
+      secondaryBackground: Color.alphaBlend(
+        stateAccent.withValues(alpha: isDark ? 0.16 : 0.09),
+        worstBg,
+      ),
+      minContrast: 5.0,
+    );
+    final titleFg = _notificationHistoryReadableInk(
+      cardBg,
+      cs.onSurface,
+      secondaryBackground: worstBg,
+      minContrast: 5.0,
+    );
+    final bodyFg = _notificationHistoryReadableInk(
+      cardBg,
+      cs.onSurfaceVariant,
+      secondaryBackground: worstBg,
+    );
+    final metaFg = _notificationHistoryReadableInk(
+      cardBg,
+      cs.onSurfaceVariant,
+      secondaryBackground: worstBg,
+    );
+
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(12),
-      color: item.isRead ? null : cs.primary.withValues(alpha: 0.06),
-      border: _notificationCardBorder(
+      padding: EdgeInsets.zero,
+      elevation: 0,
+      boxShadow: const [],
+      color: unreadTint,
+      border: _notificationHistoryHairlineBorder(
         context,
-        accent: item.isRead ? null : cs.primary,
+        accent: item.isRead ? null : color,
       ),
       onTap: onOpenRelated ?? (item.isRead ? null : onToggleRead),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  _notificationIcon(item.type),
-                  size: 20,
-                  color: color,
-                ),
+          Positioned(
+            left: 5,
+            top: 10,
+            bottom: 10,
+            width: 3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: item.isRead
+                    ? color.withValues(alpha: isDark ? 0.36 : 0.30)
+                    : color,
+                borderRadius: BorderRadius.circular(999),
               ),
-              if (!item.isRead)
-                Positioned(
-                  right: -1,
-                  top: -1,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: cs.error,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 11, 8, 11),
+            child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Text(
-                      item.title,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.normal,
-                        color: cs.onSurface,
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: squircleTint,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: color.withValues(alpha: isDark ? 0.28 : 0.18),
+                          width: 0.5,
+                        ),
+                      ),
+                      child: Icon(
+                        _notificationIcon(item.type),
+                        size: 15,
+                        color: squircleFg,
                       ),
                     ),
-                    AppStatusBadge(
-                      label: _notificationTypeLabel(item.type),
-                      color: color,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+                    if (!item.isRead)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: cs.error,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: cardBg, width: 0.5),
+                          ),
+                        ),
                       ),
-                    ),
-                    AppStatusBadge(
-                      label: item.isRead
-                          ? NotificationUiCopy.badgeRead
-                          : NotificationUiCopy
-                                .badgeUnread, // label: item.isRead ? '已读' : '未读'
-                      color: item.isRead ? cs.onSurfaceVariant : cs.error,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
+                  ],
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            item.title,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.normal,
+                              color: titleFg,
+                              height: 1.3,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6.5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: color.withValues(
+                                alpha: isDark ? 0.16 : 0.09,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: color.withValues(
+                                  alpha: isDark ? 0.26 : 0.18,
+                                ),
+                                width: 0.5,
+                              ),
+                            ),
+                            child: Text(
+                              _notificationTypeLabel(item.type),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.normal,
+                                color: typePillFg,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6.5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: stateAccent.withValues(
+                                alpha: isDark ? 0.16 : 0.09,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: stateAccent.withValues(
+                                  alpha: isDark ? 0.26 : 0.18,
+                                ),
+                                width: 0.5,
+                              ),
+                            ),
+                            child: Text(
+                              item.isRead
+                                  ? NotificationUiCopy.badgeRead
+                                  : NotificationUiCopy
+                                        .badgeUnread, // label: item.isRead ? '已读' : '未读'
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.normal,
+                                color: statePillFg,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (item.body.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          item.body,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: bodyFg,
+                            fontWeight: FontWeight.normal,
+                            height: 1.42,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _formatNotificationTime(
+                                item.scheduledTime,
+                                AppDateFormat.patternOf(context),
+                              ),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: metaFg,
+                                fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (onOpenRelated != null) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 14,
+                              color: metaFg,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (onShowDetails != null)
+                      IconButton(
+                        key: ValueKey(
+                          'notification_record_detail_button_${item.id}',
+                        ),
+                        tooltip: NotificationUiCopy.viewDetailsTooltip,
+                        onPressed: onShowDetails,
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 32,
+                        ),
+                        icon: Icon(Icons.info_outline, size: 18, color: metaFg),
+                      ),
+                    IconButton(
+                      key: ValueKey(
+                        'notification_record_toggle_read_${item.id}',
+                      ),
+                      tooltip: item.isRead
+                          ? NotificationUiCopy.markAsUnreadTooltip
+                          : NotificationUiCopy.markAsReadTooltip,
+                      onPressed: onToggleRead,
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 32,
+                      ),
+                      icon: Icon(
+                        item.isRead
+                            ? Icons.mark_email_unread_outlined
+                            : Icons.mark_email_read_outlined,
+                        size: 18,
+                        color: metaFg,
                       ),
                     ),
                   ],
                 ),
-                if (item.body.isNotEmpty) ...[
-                  const SizedBox(height: 3),
-                  Text(
-                    item.body,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: cs.onSurface.withValues(alpha: 0.66),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 6),
-                Text(
-                  _formatNotificationTime(
-                    item.scheduledTime,
-                    AppDateFormat.patternOf(context),
-                  ),
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: cs.onSurface.withValues(alpha: 0.48),
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
               ],
             ),
-          ),
-          const SizedBox(width: 8),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (onShowDetails != null)
-                IconButton(
-                  key: ValueKey('notification_record_detail_button_${item.id}'),
-                  tooltip: NotificationUiCopy.viewDetailsTooltip,
-                  onPressed: onShowDetails,
-                  visualDensity: VisualDensity.compact,
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(
-                    minWidth: 36,
-                    minHeight: 32,
-                  ),
-                  icon: Icon(
-                    Icons.info_outline,
-                    size: 19,
-                    color: cs.onSurfaceVariant,
-                  ),
-                ),
-              IconButton(
-                key: ValueKey('notification_record_toggle_read_${item.id}'),
-                tooltip: item.isRead
-                    ? NotificationUiCopy.markAsUnreadTooltip
-                    : NotificationUiCopy.markAsReadTooltip,
-                onPressed: onToggleRead,
-                visualDensity: VisualDensity.compact,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 36, minHeight: 32),
-                icon: Icon(
-                  item.isRead
-                      ? Icons.mark_email_unread_outlined
-                      : Icons.mark_email_read_outlined,
-                  size: 19,
-                  color: cs.onSurfaceVariant,
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -874,8 +1346,16 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final typeColor = _notificationColor(item.type, cs);
+    final sheetBg = _notificationHistoryCardBg(context);
+    final squircleTint = typeColor.withValues(alpha: isDark ? 0.18 : 0.10);
+    final squircleFg = _notificationHistoryReadableInk(
+      Color.alphaBlend(squircleTint, sheetBg),
+      typeColor,
+    );
     final size = MediaQuery.sizeOf(context);
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
@@ -905,16 +1385,22 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 32,
+                      height: 32,
                       decoration: BoxDecoration(
-                        color: typeColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
+                        color: squircleTint,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(
+                          color: typeColor.withValues(
+                            alpha: isDark ? 0.28 : 0.18,
+                          ),
+                          width: 0.5,
+                        ),
                       ),
                       child: Icon(
                         _notificationIcon(item.type),
-                        size: 21,
-                        color: typeColor,
+                        size: 17,
+                        color: squircleFg,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -924,15 +1410,14 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
                         children: [
                           Text(
                             item.title,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  color: cs.onSurface,
-                                  fontWeight: FontWeight.normal,
-                                ),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: cs.onSurface,
+                              fontWeight: FontWeight.normal,
+                            ),
                           ),
                           const SizedBox(height: 6),
                           Wrap(
-                            spacing: 8,
+                            spacing: 6,
                             runSpacing: 6,
                             children: [
                               AppStatusBadge(
@@ -954,7 +1439,14 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
+                Container(
+                  height: 0.5,
+                  color: cs.outlineVariant.withValues(
+                    alpha: isDark ? 0.20 : 0.28,
+                  ),
+                ),
+                const SizedBox(height: 12),
                 if (item.body.trim().isNotEmpty)
                   _NotificationRecordDetailLine(
                     label: NotificationUiCopy
@@ -973,10 +1465,12 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
                     item.scheduledTime,
                     AppDateFormat.patternOf(context),
                   ),
+                  tabular: true,
                 ),
                 _NotificationRecordDetailLine(
                   label: NotificationUiCopy.detailSheetRecordId,
                   value: item.id,
+                  tabular: true,
                 ),
                 _NotificationRecordDetailLine(
                   label: NotificationUiCopy.detailSheetRelatedItem,
@@ -996,32 +1490,61 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
 class _NotificationRecordDetailLine extends StatelessWidget {
   final String label;
   final String value;
+  final bool tabular;
 
   const _NotificationRecordDetailLine({
     required this.label,
     required this.value,
+    this.tabular = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final sheetBg = _notificationHistoryCardBg(context);
+    final fieldTint = cs.surfaceContainerHighest.withValues(
+      alpha: isDark ? 0.22 : 0.30,
+    );
+    final fieldBg = Color.alphaBlend(fieldTint, sheetBg);
+    final labelFg = _notificationHistoryReadableInk(
+      fieldBg,
+      cs.onSurfaceVariant,
+    );
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: fieldTint,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.30),
+          width: 0.5,
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: cs.onSurface.withValues(alpha: 0.52),
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: labelFg,
+              fontWeight: FontWeight.normal,
             ),
           ),
           const SizedBox(height: 3),
           SelectableText(
             value,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: cs.onSurface, height: 1.28),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: cs.onSurface,
+              fontWeight: FontWeight.normal,
+              height: 1.38,
+              fontFeatures: tabular
+                  ? const [FontFeature.tabularFigures()]
+                  : null,
+            ),
           ),
         ],
       ),

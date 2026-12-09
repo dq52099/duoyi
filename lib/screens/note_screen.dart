@@ -183,9 +183,7 @@ Future<void> _convertNotePayloadToTodo(
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(
-            isEn ? 'Todo list unavailable here' : '当前页面暂不支持转为待办',
-          ),
+          content: Text(isEn ? 'Todo list unavailable here' : '当前页面暂不支持转为待办'),
         ),
       );
     return;
@@ -254,9 +252,7 @@ Future<void> _convertNotePayloadToTodo(
       ..showSnackBar(
         SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(
-            isEn ? 'Failed to convert note to Todo' : '转为待办失败，请重试',
-          ),
+          content: Text(isEn ? 'Failed to convert note to Todo' : '转为待办失败，请重试'),
         ),
       );
   }
@@ -385,19 +381,25 @@ class _NoteScreenState extends State<NoteScreen> {
         ),
       ),
       backgroundColor: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.selected) ? segSelectedBg : segUnselectedBg,
+        (states) => states.contains(WidgetState.selected)
+            ? segSelectedBg
+            : segUnselectedBg,
       ),
       foregroundColor: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.selected) ? segSelectedFg : segUnselectedFg,
+        (states) => states.contains(WidgetState.selected)
+            ? segSelectedFg
+            : segUnselectedFg,
       ),
       iconColor: WidgetStateProperty.resolveWith(
-        (states) =>
-            states.contains(WidgetState.selected) ? segSelectedFg : segUnselectedFg,
+        (states) => states.contains(WidgetState.selected)
+            ? segSelectedFg
+            : segUnselectedFg,
       ),
       side: WidgetStatePropertyAll(
-        BorderSide(color: cs.outlineVariant.withValues(alpha: 0.45), width: 0.5),
+        BorderSide(
+          color: cs.outlineVariant.withValues(alpha: 0.45),
+          width: 0.5,
+        ),
       ),
     );
 
@@ -424,14 +426,8 @@ class _NoteScreenState extends State<NoteScreen> {
                   _NoteSortOrder.updatedDesc,
                   isEn ? 'Recently updated' : '最近更新',
                 ),
-                (
-                  _NoteSortOrder.createdDesc,
-                  isEn ? 'Created date' : '创建时间',
-                ),
-                (
-                  _NoteSortOrder.titleAsc,
-                  isEn ? 'Title A–Z' : '标题排序',
-                ),
+                (_NoteSortOrder.createdDesc, isEn ? 'Created date' : '创建时间'),
+                (_NoteSortOrder.titleAsc, isEn ? 'Title A–Z' : '标题排序'),
               ];
               return [
                 for (final (order, label) in options)
@@ -482,492 +478,525 @@ class _NoteScreenState extends State<NoteScreen> {
                 ),
                 child: Column(
                   children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-                  child: AppSecondaryControlTheme(
-                    child: TextField(
-                      controller: _searchCtrl,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.normal,
-                        color: searchFg,
-                      ),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        filled: true,
-                        fillColor: searchBg,
-                        prefixIcon: Icon(
-                          Icons.search,
-                          size: 19,
-                          color: searchMuted,
-                        ),
-                        suffixIcon: _searchCtrl.text.trim().isEmpty
-                            ? null
-                            : IconButton(
-                                icon: Icon(
-                                  Icons.close,
-                                  size: 18,
-                                  color: searchMuted,
-                                ),
-                                tooltip: I18n.tr('note.search.clear'),
-                                onPressed: () {
-                                  if (mounted && origin.isCurrent()) {
-                                    _searchCtrl.clear();
-                                  }
-                                },
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+                      child: AppSecondaryControlTheme(
+                        child: TextField(
+                          controller: _searchCtrl,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.normal,
+                            color: searchFg,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            filled: true,
+                            fillColor: searchBg,
+                            prefixIcon: Icon(
+                              Icons.search,
+                              size: 19,
+                              color: searchMuted,
+                            ),
+                            suffixIcon: _searchCtrl.text.trim().isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: Icon(
+                                      Icons.close,
+                                      size: 18,
+                                      color: searchMuted,
+                                    ),
+                                    tooltip: I18n.tr('note.search.clear'),
+                                    onPressed: () {
+                                      if (mounted && origin.isCurrent()) {
+                                        _searchCtrl.clear();
+                                      }
+                                    },
+                                  ),
+                            hintText: I18n.tr('note.search.hint'),
+                            hintStyle: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.normal,
+                              color: searchMuted,
+                            ),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: searchBorderColor,
+                                width: 0.5,
                               ),
-                        hintText: I18n.tr('note.search.hint'),
-                        hintStyle: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.normal,
-                          color: searchMuted,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(
-                            color: searchBorderColor,
-                            width: 0.5,
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: searchBorderColor,
+                                width: 0.5,
+                              ),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: cs.primary,
+                                width: 0.6,
+                              ),
+                            ),
                           ),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(
-                            color: searchBorderColor,
-                            width: 0.5,
-                          ),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: BorderSide(color: cs.primary, width: 0.6),
                         ),
                       ),
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final labels = [
-                        '${I18n.tr('note.active')} ${provider.activeNotes.length}',
-                        '${I18n.tr('note.archived')} ${provider.archivedNotes.length}',
-                      ];
-                      const states = <WidgetState>{};
-                      final labelStyle =
-                          segStyle.textStyle?.resolve(states) ??
-                          theme.textTheme.labelLarge;
-                      final textDirection = Directionality.of(context);
-                      var widestLabel = 0.0;
-                      for (final label in labels) {
-                        final painter = TextPainter(
-                          text: TextSpan(text: label, style: labelStyle),
-                          textDirection: textDirection,
-                          textScaler: MediaQuery.textScalerOf(context),
-                          maxLines: 1,
-                        )..layout();
-                        widestLabel = math.max(widestLabel, painter.width);
-                        painter.dispose();
-                      }
-                      final padding =
-                          (segStyle.padding?.resolve(states) ??
-                                  const EdgeInsets.symmetric(horizontal: 12))
-                              .resolve(textDirection);
-                      final iconSize = segStyle.iconSize?.resolve(states) ?? 17;
-                      // Leave room for the icon, its gap and button padding.
-                      final segmentWidth =
-                          widestLabel + iconSize + padding.horizontal + 14;
-                      final direction =
-                          segmentWidth * labels.length > constraints.maxWidth
-                          ? Axis.vertical
-                          : Axis.horizontal;
-                      return SegmentedButton<_NoteLibraryView>(
-                        style: segStyle,
-                        showSelectedIcon: false,
-                        direction: direction,
-                        segments: [
-                          ButtonSegment(
-                            value: _NoteLibraryView.active,
-                            icon: const Icon(Icons.notes_outlined),
-                            label: Text(labels[0]),
-                          ),
-                          ButtonSegment(
-                            value: _NoteLibraryView.archived,
-                            icon: const Icon(Icons.inventory_2_outlined),
-                            label: Text(labels[1]),
-                          ),
-                        ],
-                        selected: {_view},
-                        onSelectionChanged: (selected) {
-                          if (mounted && origin.isCurrent()) {
-                            setState(() => _view = selected.single);
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final labels = [
+                            '${I18n.tr('note.active')} ${provider.activeNotes.length}',
+                            '${I18n.tr('note.archived')} ${provider.archivedNotes.length}',
+                          ];
+                          const states = <WidgetState>{};
+                          final labelStyle =
+                              segStyle.textStyle?.resolve(states) ??
+                              theme.textTheme.labelLarge;
+                          final textDirection = Directionality.of(context);
+                          var widestLabel = 0.0;
+                          for (final label in labels) {
+                            final painter = TextPainter(
+                              text: TextSpan(text: label, style: labelStyle),
+                              textDirection: textDirection,
+                              textScaler: MediaQuery.textScalerOf(context),
+                              maxLines: 1,
+                            )..layout();
+                            widestLabel = math.max(widestLabel, painter.width);
+                            painter.dispose();
                           }
+                          final padding =
+                              (segStyle.padding?.resolve(states) ??
+                                      const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ))
+                                  .resolve(textDirection);
+                          final iconSize =
+                              segStyle.iconSize?.resolve(states) ?? 17;
+                          // Leave room for the icon, its gap and button padding.
+                          final segmentWidth =
+                              widestLabel + iconSize + padding.horizontal + 14;
+                          final direction =
+                              segmentWidth * labels.length >
+                                  constraints.maxWidth
+                              ? Axis.vertical
+                              : Axis.horizontal;
+                          return SegmentedButton<_NoteLibraryView>(
+                            style: segStyle,
+                            showSelectedIcon: false,
+                            direction: direction,
+                            segments: [
+                              ButtonSegment(
+                                value: _NoteLibraryView.active,
+                                icon: const Icon(Icons.notes_outlined),
+                                label: Text(labels[0]),
+                              ),
+                              ButtonSegment(
+                                value: _NoteLibraryView.archived,
+                                icon: const Icon(Icons.inventory_2_outlined),
+                                label: Text(labels[1]),
+                              ),
+                            ],
+                            selected: {_view},
+                            onSelectionChanged: (selected) {
+                              if (mounted && origin.isCurrent()) {
+                                setState(() => _view = selected.single);
+                              }
+                            },
+                          );
                         },
-                      );
-                    },
-                  ),
-                ),
-                if (allFolders.isNotEmpty || allTags.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            if (_selectedFolder != null ||
-                                _selectedTag != null) ...[
-                              ActionChip(
-                                key: const ValueKey('note_filter_clear'),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: segUnselectedBg,
-                                shape: StadiumBorder(
-                                  side: BorderSide(
-                                    color: cs.outlineVariant.withValues(
-                                      alpha: 0.45,
-                                    ),
-                                    width: 0.5,
-                                  ),
-                                ),
-                                avatar: Icon(
-                                  Icons.clear_all,
-                                  size: 15,
-                                  color: segUnselectedFg,
-                                ),
-                                label: Text(
-                                  isEn ? 'All' : '全部',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.normal,
-                                    color: segUnselectedFg,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  if (mounted && origin.isCurrent()) {
-                                    setState(() {
-                                      _selectedFolder = null;
-                                      _selectedTag = null;
-                                    });
-                                  }
-                                },
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            for (final folder in allFolders) ...[
-                              Builder(
-                                builder: (context) {
-                                  final selected = _selectedFolder == folder;
-                                  final fill = _notePillFill(
-                                    context,
-                                    selected: selected,
-                                  );
-                                  final fg = _noteReadableTint(
-                                    fill,
-                                    selected ? cs.primary : cs.onSurfaceVariant,
-                                  );
-                                  final count = folderCounts[folder] ?? 0;
-                                  final text = count > 0
-                                      ? '$folder · $count'
-                                      : folder;
-                                  return FilterChip(
-                                    key: ValueKey('note_folder_filter_$folder'),
-                                    showCheckmark: false,
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    backgroundColor: fill,
-                                    selectedColor: fill,
-                                    shape: StadiumBorder(
-                                      side: BorderSide(
-                                        color:
-                                            (selected
-                                                    ? cs.primary
-                                                    : cs.outlineVariant)
-                                                .withValues(
-                                                  alpha: selected ? 0.42 : 0.38,
-                                                ),
-                                        width: 0.5,
-                                      ),
-                                    ),
-                                    avatar: Icon(
-                                      Icons.folder_outlined,
-                                      size: 14,
-                                      color: fg,
-                                    ),
-                                    selected: selected,
-                                    label: Text(
-                                      text,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.normal,
-                                        color: fg,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                    onSelected: (isSelected) {
-                                      if (mounted && origin.isCurrent()) {
-                                        setState(
-                                          () => _selectedFolder = isSelected
-                                              ? folder
-                                              : null,
-                                        );
-                                      }
-                                    },
-                                  );
-                                },
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                            for (final tag in allTags) ...[
-                              Builder(
-                                builder: (context) {
-                                  final selected = _selectedTag == tag;
-                                  final fill = _notePillFill(
-                                    context,
-                                    selected: selected,
-                                  );
-                                  final fg = _noteReadableTint(
-                                    fill,
-                                    selected ? cs.primary : cs.onSurfaceVariant,
-                                  );
-                                  final count = tagCounts[tag] ?? 0;
-                                  final text = count > 0
-                                      ? '#$tag · $count'
-                                      : '#$tag';
-                                  return FilterChip(
-                                    key: ValueKey('note_tag_filter_$tag'),
-                                    showCheckmark: false,
-                                    visualDensity: VisualDensity.compact,
-                                    materialTapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    backgroundColor: fill,
-                                    selectedColor: fill,
-                                    shape: StadiumBorder(
-                                      side: BorderSide(
-                                        color:
-                                            (selected
-                                                    ? cs.primary
-                                                    : cs.outlineVariant)
-                                                .withValues(
-                                                  alpha: selected ? 0.42 : 0.38,
-                                                ),
-                                        width: 0.5,
-                                      ),
-                                    ),
-                                    avatar: Icon(
-                                      Icons.label_outline,
-                                      size: 14,
-                                      color: fg,
-                                    ),
-                                    selected: selected,
-                                    label: Text(
-                                      text,
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.normal,
-                                        color: fg,
-                                        fontFeatures: const [
-                                          FontFeature.tabularFigures(),
-                                        ],
-                                      ),
-                                    ),
-                                    onSelected: (isSelected) {
-                                      if (mounted && origin.isCurrent()) {
-                                        setState(
-                                          () => _selectedTag = isSelected
-                                              ? tag
-                                              : null,
-                                        );
-                                      }
-                                    },
-                                  );
-                                },
-                              ),
-                              const SizedBox(width: 8),
-                            ],
-                          ],
-                        ),
                       ),
                     ),
-                  ),
-                Expanded(
-                  child: notes.isEmpty
-                      ? _FilteredNotesEmptyState(
-                          archived: _view == _NoteLibraryView.archived,
-                        )
-                      : Builder(
-                          builder: (context) {
-                            final pinnedCount = _view == _NoteLibraryView.active
-                                ? notes.where((n) => n.pinned).length
-                                : 0;
-                            final splitSections =
-                                pinnedCount > 0 && pinnedCount < notes.length;
-                            final headerFg = _noteReadableTint(
-                              routeBackground,
-                              cs.onSurface.withValues(alpha: 0.8),
-                              minRatio: 5.5,
-                            );
-                            final bottomClearance =
-                                108 + MediaQuery.paddingOf(context).bottom;
-                            return ListView.builder(
-                              padding: EdgeInsets.fromLTRB(
-                                12,
-                                8,
-                                12,
-                                bottomClearance,
-                              ),
-                              itemCount: notes.length,
-                              itemBuilder: (context, index) {
-                                final note = notes[index];
-                                final String? sectionLabel;
-                                final IconData? sectionIcon;
-                                if (splitSections && index == 0) {
-                                  sectionLabel = isEn
-                                      ? 'Pinned · $pinnedCount'
-                                      : '置顶 · $pinnedCount';
-                                  sectionIcon = Icons.push_pin_outlined;
-                                } else if (splitSections &&
-                                    index == pinnedCount) {
-                                  final otherCount = notes.length - pinnedCount;
-                                  sectionLabel = isEn
-                                      ? 'Notes · $otherCount'
-                                      : '全部笔记 · $otherCount';
-                                  sectionIcon = Icons.notes_outlined;
-                                } else {
-                                  sectionLabel = null;
-                                  sectionIcon = null;
-                                }
-                                final dismissible = Dismissible(
-                                  key: ValueKey('${_view.name}-${note.id}'),
-                                  direction:
-                                      _pendingActions.containsKey(note.id)
-                                      ? DismissDirection.none
-                                      : DismissDirection.endToStart,
-                                  background: Container(
-                                    margin: const EdgeInsets.only(bottom: 12),
-                                    decoration: BoxDecoration(
-                                      color: _view == _NoteLibraryView.active
-                                          ? cs.tertiary
-                                          : cs.primary,
-                                      borderRadius: BorderRadius.circular(
-                                        appSurfaceStyleOf(
-                                              context,
-                                            )?.cardRadius ??
-                                            DesignTokens.radiusCard,
+                    if (allFolders.isNotEmpty || allTags.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                if (_selectedFolder != null ||
+                                    _selectedTag != null) ...[
+                                  ActionChip(
+                                    key: const ValueKey('note_filter_clear'),
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: segUnselectedBg,
+                                    shape: StadiumBorder(
+                                      side: BorderSide(
+                                        color: cs.outlineVariant.withValues(
+                                          alpha: 0.45,
+                                        ),
+                                        width: 0.5,
                                       ),
                                     ),
-                                    alignment: Alignment.centerRight,
-                                    padding: const EdgeInsets.only(right: 20),
-                                    child: Icon(
-                                      _view == _NoteLibraryView.active
-                                          ? Icons.archive_outlined
-                                          : Icons.unarchive_outlined,
-                                      color: appReadableForeground(
-                                        _view == _NoteLibraryView.active
-                                            ? cs.tertiary
-                                            : cs.primary,
-                                        _view == _NoteLibraryView.active
-                                            ? cs.onTertiary
-                                            : cs.onPrimary,
+                                    avatar: Icon(
+                                      Icons.clear_all,
+                                      size: 15,
+                                      color: segUnselectedFg,
+                                    ),
+                                    label: Text(
+                                      isEn ? 'All' : '全部',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: segUnselectedFg,
                                       ),
                                     ),
+                                    onPressed: () {
+                                      if (mounted && origin.isCurrent()) {
+                                        setState(() {
+                                          _selectedFolder = null;
+                                          _selectedTag = null;
+                                        });
+                                      }
+                                    },
                                   ),
-                                  confirmDismiss: (_) async {
-                                    if (!mounted ||
-                                        _pendingActions.containsKey(note.id) ||
-                                        !origin.isCurrent()) {
-                                      return false;
-                                    }
-                                    await _runNoteAction(
-                                      origin,
-                                      note.id,
-                                      _view == _NoteLibraryView.active
-                                          ? _NoteCardAction.archive
-                                          : _NoteCardAction.restore,
-                                    );
-                                    // The provider owns removal; never retain a
-                                    // dismissed widget when the source expires.
-                                    return false;
-                                  },
-                                  child: _NoteListCard(
-                                    note: note,
-                                    archived:
-                                        _view == _NoteLibraryView.archived,
-                                    busy: _pendingActions.containsKey(note.id),
-                                    highlighted:
-                                        widget.initialNoteId == note.id,
-                                    failure: _failureFor(note.id, origin),
-                                    onOpen: () => _openEditor(origin, note),
-                                    onRetry: () =>
-                                        _retryNoteAction(origin, note),
-                                    onAction: (action) =>
-                                        _runNoteAction(origin, note.id, action),
+                                  const SizedBox(width: 8),
+                                ],
+                                for (final folder in allFolders) ...[
+                                  Builder(
+                                    builder: (context) {
+                                      final selected =
+                                          _selectedFolder == folder;
+                                      final fill = _notePillFill(
+                                        context,
+                                        selected: selected,
+                                      );
+                                      final fg = _noteReadableTint(
+                                        fill,
+                                        selected
+                                            ? cs.primary
+                                            : cs.onSurfaceVariant,
+                                      );
+                                      final count = folderCounts[folder] ?? 0;
+                                      final text = count > 0
+                                          ? '$folder · $count'
+                                          : folder;
+                                      return FilterChip(
+                                        key: ValueKey(
+                                          'note_folder_filter_$folder',
+                                        ),
+                                        showCheckmark: false,
+                                        visualDensity: VisualDensity.compact,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        backgroundColor: fill,
+                                        selectedColor: fill,
+                                        shape: StadiumBorder(
+                                          side: BorderSide(
+                                            color:
+                                                (selected
+                                                        ? cs.primary
+                                                        : cs.outlineVariant)
+                                                    .withValues(
+                                                      alpha: selected
+                                                          ? 0.42
+                                                          : 0.38,
+                                                    ),
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        avatar: Icon(
+                                          Icons.folder_outlined,
+                                          size: 14,
+                                          color: fg,
+                                        ),
+                                        selected: selected,
+                                        label: Text(
+                                          text,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.normal,
+                                            color: fg,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                        onSelected: (isSelected) {
+                                          if (mounted && origin.isCurrent()) {
+                                            setState(
+                                              () => _selectedFolder = isSelected
+                                                  ? folder
+                                                  : null,
+                                            );
+                                          }
+                                        },
+                                      );
+                                    },
                                   ),
+                                  const SizedBox(width: 8),
+                                ],
+                                for (final tag in allTags) ...[
+                                  Builder(
+                                    builder: (context) {
+                                      final selected = _selectedTag == tag;
+                                      final fill = _notePillFill(
+                                        context,
+                                        selected: selected,
+                                      );
+                                      final fg = _noteReadableTint(
+                                        fill,
+                                        selected
+                                            ? cs.primary
+                                            : cs.onSurfaceVariant,
+                                      );
+                                      final count = tagCounts[tag] ?? 0;
+                                      final text = count > 0
+                                          ? '#$tag · $count'
+                                          : '#$tag';
+                                      return FilterChip(
+                                        key: ValueKey('note_tag_filter_$tag'),
+                                        showCheckmark: false,
+                                        visualDensity: VisualDensity.compact,
+                                        materialTapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                        backgroundColor: fill,
+                                        selectedColor: fill,
+                                        shape: StadiumBorder(
+                                          side: BorderSide(
+                                            color:
+                                                (selected
+                                                        ? cs.primary
+                                                        : cs.outlineVariant)
+                                                    .withValues(
+                                                      alpha: selected
+                                                          ? 0.42
+                                                          : 0.38,
+                                                    ),
+                                            width: 0.5,
+                                          ),
+                                        ),
+                                        avatar: Icon(
+                                          Icons.label_outline,
+                                          size: 14,
+                                          color: fg,
+                                        ),
+                                        selected: selected,
+                                        label: Text(
+                                          text,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.normal,
+                                            color: fg,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
+                                        ),
+                                        onSelected: (isSelected) {
+                                          if (mounted && origin.isCurrent()) {
+                                            setState(
+                                              () => _selectedTag = isSelected
+                                                  ? tag
+                                                  : null,
+                                            );
+                                          }
+                                        },
+                                      );
+                                    },
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    Expanded(
+                      child: notes.isEmpty
+                          ? _FilteredNotesEmptyState(
+                              archived: _view == _NoteLibraryView.archived,
+                            )
+                          : Builder(
+                              builder: (context) {
+                                final pinnedCount =
+                                    _view == _NoteLibraryView.active
+                                    ? notes.where((n) => n.pinned).length
+                                    : 0;
+                                final splitSections =
+                                    pinnedCount > 0 &&
+                                    pinnedCount < notes.length;
+                                final headerFg = _noteReadableTint(
+                                  routeBackground,
+                                  cs.onSurface.withValues(alpha: 0.8),
+                                  minRatio: 5.5,
                                 );
-                                if (sectionLabel == null) {
-                                  return dismissible;
-                                }
-                                return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Padding(
-                                      padding: EdgeInsets.fromLTRB(
-                                        4,
-                                        index == 0 ? 2 : 8,
-                                        4,
-                                        8,
+                                final bottomClearance =
+                                    108 + MediaQuery.paddingOf(context).bottom;
+                                return ListView.builder(
+                                  padding: EdgeInsets.fromLTRB(
+                                    12,
+                                    8,
+                                    12,
+                                    bottomClearance,
+                                  ),
+                                  itemCount: notes.length,
+                                  itemBuilder: (context, index) {
+                                    final note = notes[index];
+                                    final String? sectionLabel;
+                                    final IconData? sectionIcon;
+                                    if (splitSections && index == 0) {
+                                      sectionLabel = isEn
+                                          ? 'Pinned · $pinnedCount'
+                                          : '置顶 · $pinnedCount';
+                                      sectionIcon = Icons.push_pin_outlined;
+                                    } else if (splitSections &&
+                                        index == pinnedCount) {
+                                      final otherCount =
+                                          notes.length - pinnedCount;
+                                      sectionLabel = isEn
+                                          ? 'Notes · $otherCount'
+                                          : '全部笔记 · $otherCount';
+                                      sectionIcon = Icons.notes_outlined;
+                                    } else {
+                                      sectionLabel = null;
+                                      sectionIcon = null;
+                                    }
+                                    final dismissible = Dismissible(
+                                      key: ValueKey('${_view.name}-${note.id}'),
+                                      direction:
+                                          _pendingActions.containsKey(note.id)
+                                          ? DismissDirection.none
+                                          : DismissDirection.endToStart,
+                                      background: Container(
+                                        margin: const EdgeInsets.only(
+                                          bottom: 12,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color:
+                                              _view == _NoteLibraryView.active
+                                              ? cs.tertiary
+                                              : cs.primary,
+                                          borderRadius: BorderRadius.circular(
+                                            appSurfaceStyleOf(
+                                                  context,
+                                                )?.cardRadius ??
+                                                DesignTokens.radiusCard,
+                                          ),
+                                        ),
+                                        alignment: Alignment.centerRight,
+                                        padding: const EdgeInsets.only(
+                                          right: 20,
+                                        ),
+                                        child: Icon(
+                                          _view == _NoteLibraryView.active
+                                              ? Icons.archive_outlined
+                                              : Icons.unarchive_outlined,
+                                          color: appReadableForeground(
+                                            _view == _NoteLibraryView.active
+                                                ? cs.tertiary
+                                                : cs.primary,
+                                            _view == _NoteLibraryView.active
+                                                ? cs.onTertiary
+                                                : cs.onPrimary,
+                                          ),
+                                        ),
                                       ),
-                                      child: Row(
-                                        children: [
-                                          Icon(
-                                            sectionIcon,
-                                            size: 13,
-                                            color: headerFg,
-                                          ),
-                                          const SizedBox(width: 5),
-                                          Text(
-                                            sectionLabel,
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.normal,
-                                              color: headerFg,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 8),
-                                          Expanded(
-                                            child: Divider(
-                                              height: 1,
-                                              thickness: 0.5,
-                                              color: cs.outlineVariant
-                                                  .withValues(alpha: 0.36),
-                                            ),
-                                          ),
-                                        ],
+                                      confirmDismiss: (_) async {
+                                        if (!mounted ||
+                                            _pendingActions.containsKey(
+                                              note.id,
+                                            ) ||
+                                            !origin.isCurrent()) {
+                                          return false;
+                                        }
+                                        await _runNoteAction(
+                                          origin,
+                                          note.id,
+                                          _view == _NoteLibraryView.active
+                                              ? _NoteCardAction.archive
+                                              : _NoteCardAction.restore,
+                                        );
+                                        // The provider owns removal; never retain a
+                                        // dismissed widget when the source expires.
+                                        return false;
+                                      },
+                                      child: _NoteListCard(
+                                        note: note,
+                                        archived:
+                                            _view == _NoteLibraryView.archived,
+                                        busy: _pendingActions.containsKey(
+                                          note.id,
+                                        ),
+                                        highlighted:
+                                            widget.initialNoteId == note.id,
+                                        failure: _failureFor(note.id, origin),
+                                        onOpen: () => _openEditor(origin, note),
+                                        onRetry: () =>
+                                            _retryNoteAction(origin, note),
+                                        onAction: (action) => _runNoteAction(
+                                          origin,
+                                          note.id,
+                                          action,
+                                        ),
                                       ),
-                                    ),
-                                    dismissible,
-                                  ],
+                                    );
+                                    if (sectionLabel == null) {
+                                      return dismissible;
+                                    }
+                                    return Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Padding(
+                                          padding: EdgeInsets.fromLTRB(
+                                            4,
+                                            index == 0 ? 2 : 8,
+                                            4,
+                                            8,
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(
+                                                sectionIcon,
+                                                size: 13,
+                                                color: headerFg,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                sectionLabel,
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.normal,
+                                                  color: headerFg,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              Expanded(
+                                                child: Divider(
+                                                  height: 1,
+                                                  thickness: 0.5,
+                                                  color: cs.outlineVariant
+                                                      .withValues(alpha: 0.36),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        dismissible,
+                                      ],
+                                    );
+                                  },
                                 );
                               },
-                            );
-                          },
-                        ),
+                            ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
               ),
             ),
       floatingActionButton: FloatingActionButton(
@@ -1899,9 +1928,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
           IconButton(
             key: const ValueKey('note-editor-export-md'),
             icon: const Icon(Icons.download_outlined),
-            tooltip: I18n.current == AppLocale.en
-                ? 'Export .md'
-                : '导出 .md 文件',
+            tooltip: I18n.current == AppLocale.en ? 'Export .md' : '导出 .md 文件',
             onPressed: enabled ? () => _exportCurrentMarkdown(revision) : null,
           ),
           IconButton(
@@ -2058,192 +2085,215 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
                             pinFill,
                             _pinned ? cs.primary : cs.onSurfaceVariant,
                           );
-                          return Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              ActionChip(
-                                key: const ValueKey('note-editor-folder-chip'),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: chipFill,
-                                shape: chipShape,
-                                avatar: Icon(
-                                  Icons.folder_outlined,
-                                  size: 14,
-                                  color: chipFg,
-                                ),
-                                label: Text(
-                                  _folder ?? (isEn ? 'Notebook' : '笔记本'),
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.normal,
-                                    color: chipFg,
-                                  ),
-                                ),
-                                onPressed: () => _editFolderDialog(revision),
-                              ),
-                              for (final tag in _tags)
-                                InputChip(
-                                  visualDensity: VisualDensity.compact,
-                                  materialTapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  backgroundColor: chipFill,
-                                  shape: chipShape,
-                                  label: Text(
-                                    '#$tag',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.normal,
+                          return ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight:
+                                  (MediaQuery.sizeOf(context).height * 0.18)
+                                      .clamp(64.0, 144.0),
+                            ),
+                            child: SingleChildScrollView(
+                              child: Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  ActionChip(
+                                    key: const ValueKey(
+                                      'note-editor-folder-chip',
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: chipFill,
+                                    shape: chipShape,
+                                    avatar: Icon(
+                                      Icons.folder_outlined,
+                                      size: 14,
                                       color: chipFg,
                                     ),
-                                  ),
-                                  onDeleted: enabled
-                                      ? () {
-                                          if (_canAct(revision) &&
-                                              _operation == null) {
-                                            setState(() => _tags.remove(tag));
-                                          }
-                                        }
-                                      : null,
-                                ),
-                              ActionChip(
-                                key: const ValueKey('note-editor-add-tag-chip'),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: chipFill,
-                                shape: chipShape,
-                                avatar: Icon(
-                                  Icons.label_outline,
-                                  size: 14,
-                                  color: chipFg,
-                                ),
-                                label: Text(
-                                  isEn ? '+ Tag' : '+ 标签',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.normal,
-                                    color: chipFg,
-                                  ),
-                                ),
-                                onPressed: () => _addTagDialog(revision),
-                              ),
-                              ActionChip(
-                                key: const ValueKey('note-editor-pin-chip'),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: pinFill,
-                                shape: StadiumBorder(
-                                  side: BorderSide(
-                                    color:
-                                        (_pinned
-                                                ? cs.primary
-                                                : cs.outlineVariant)
-                                            .withValues(
-                                              alpha: _pinned ? 0.42 : 0.4,
-                                            ),
-                                    width: 0.5,
-                                  ),
-                                ),
-                                avatar: Icon(
-                                  _pinned
-                                      ? Icons.push_pin
-                                      : Icons.push_pin_outlined,
-                                  size: 14,
-                                  color: pinFg,
-                                ),
-                                label: Text(
-                                  _pinned
-                                      ? I18n.tr('note.unpin')
-                                      : I18n.tr('note.pin'),
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.normal,
-                                    color: pinFg,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  if (_canAct(revision) && _operation == null) {
-                                    setState(() => _pinned = !_pinned);
-                                  }
-                                },
-                              ),
-                              ActionChip(
-                                key: const ValueKey('note-editor-copy-chip'),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: chipFill,
-                                shape: chipShape,
-                                avatar: Icon(
-                                  Icons.content_copy_outlined,
-                                  size: 14,
-                                  color: chipFg,
-                                ),
-                                label: Text(
-                                  isEn ? 'Copy' : '复制',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.normal,
-                                    color: chipFg,
-                                  ),
-                                ),
-                                onPressed: () {
-                                  if (_canAct(revision) && _operation == null) {
-                                    unawaited(
-                                      _copyNoteTextToClipboard(
-                                        context,
-                                        title: '',
-                                        content: _ctrl.text,
-                                        attachments: _attachments,
-                                        canShowFeedback: () =>
-                                            _canAct(revision),
+                                    label: Text(
+                                      _folder ?? (isEn ? 'Notebook' : '笔记本'),
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: chipFg,
                                       ),
-                                    );
-                                  }
-                                },
-                              ),
-                              ActionChip(
-                                key: const ValueKey('note-editor-to-todo-chip'),
-                                visualDensity: VisualDensity.compact,
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.shrinkWrap,
-                                backgroundColor: chipFill,
-                                shape: chipShape,
-                                avatar: Icon(
-                                  Icons.check_circle_outline,
-                                  size: 14,
-                                  color: chipFg,
-                                ),
-                                label: Text(
-                                  isEn ? 'To Todo' : '转待办',
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.normal,
-                                    color: chipFg,
+                                    ),
+                                    onPressed: () =>
+                                        _editFolderDialog(revision),
                                   ),
-                                ),
-                                onPressed: () {
-                                  if (_canAct(revision) && _operation == null) {
-                                    unawaited(
-                                      _convertNotePayloadToTodo(
-                                        context,
-                                        title: '',
-                                        content: _ctrl.text,
-                                        tags: _tags,
-                                        attachments: _attachments,
-                                        folder: _folder,
-                                        canAct: () => _canAct(revision),
+                                  for (final tag in _tags)
+                                    InputChip(
+                                      visualDensity: VisualDensity.compact,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      backgroundColor: chipFill,
+                                      shape: chipShape,
+                                      label: Text(
+                                        '#$tag',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.normal,
+                                          color: chipFg,
+                                        ),
                                       ),
-                                    );
-                                  }
-                                },
+                                      onDeleted: enabled
+                                          ? () {
+                                              if (_canAct(revision) &&
+                                                  _operation == null) {
+                                                setState(
+                                                  () => _tags.remove(tag),
+                                                );
+                                              }
+                                            }
+                                          : null,
+                                    ),
+                                  ActionChip(
+                                    key: const ValueKey(
+                                      'note-editor-add-tag-chip',
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: chipFill,
+                                    shape: chipShape,
+                                    avatar: Icon(
+                                      Icons.label_outline,
+                                      size: 14,
+                                      color: chipFg,
+                                    ),
+                                    label: Text(
+                                      isEn ? '+ Tag' : '+ 标签',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: chipFg,
+                                      ),
+                                    ),
+                                    onPressed: () => _addTagDialog(revision),
+                                  ),
+                                  ActionChip(
+                                    key: const ValueKey('note-editor-pin-chip'),
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: pinFill,
+                                    shape: StadiumBorder(
+                                      side: BorderSide(
+                                        color:
+                                            (_pinned
+                                                    ? cs.primary
+                                                    : cs.outlineVariant)
+                                                .withValues(
+                                                  alpha: _pinned ? 0.42 : 0.4,
+                                                ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    avatar: Icon(
+                                      _pinned
+                                          ? Icons.push_pin
+                                          : Icons.push_pin_outlined,
+                                      size: 14,
+                                      color: pinFg,
+                                    ),
+                                    label: Text(
+                                      _pinned
+                                          ? I18n.tr('note.unpin')
+                                          : I18n.tr('note.pin'),
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: pinFg,
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      if (_canAct(revision) &&
+                                          _operation == null) {
+                                        setState(() => _pinned = !_pinned);
+                                      }
+                                    },
+                                  ),
+                                  ActionChip(
+                                    key: const ValueKey(
+                                      'note-editor-copy-chip',
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: chipFill,
+                                    shape: chipShape,
+                                    avatar: Icon(
+                                      Icons.content_copy_outlined,
+                                      size: 14,
+                                      color: chipFg,
+                                    ),
+                                    label: Text(
+                                      isEn ? 'Copy' : '复制',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: chipFg,
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      if (_canAct(revision) &&
+                                          _operation == null) {
+                                        unawaited(
+                                          _copyNoteTextToClipboard(
+                                            context,
+                                            title: '',
+                                            content: _ctrl.text,
+                                            attachments: _attachments,
+                                            canShowFeedback: () =>
+                                                _canAct(revision),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                  ActionChip(
+                                    key: const ValueKey(
+                                      'note-editor-to-todo-chip',
+                                    ),
+                                    visualDensity: VisualDensity.compact,
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    backgroundColor: chipFill,
+                                    shape: chipShape,
+                                    avatar: Icon(
+                                      Icons.check_circle_outline,
+                                      size: 14,
+                                      color: chipFg,
+                                    ),
+                                    label: Text(
+                                      isEn ? 'To Todo' : '转待办',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.normal,
+                                        color: chipFg,
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      if (_canAct(revision) &&
+                                          _operation == null) {
+                                        unawaited(
+                                          _convertNotePayloadToTodo(
+                                            context,
+                                            title: '',
+                                            content: _ctrl.text,
+                                            tags: _tags,
+                                            attachments: _attachments,
+                                            folder: _folder,
+                                            canAct: () => _canAct(revision),
+                                          ),
+                                        );
+                                      }
+                                    },
+                                  ),
+                                ],
                               ),
-                            ],
+                            ),
                           );
                         },
                       ),
@@ -2587,9 +2637,7 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
           builder: (ctx) => _NoteTextInputDialog(
             operation: operation,
             title: I18n.current == AppLocale.en ? 'Notebook / Folder' : '所属笔记本',
-            hintText: I18n.current == AppLocale.en
-                ? 'Folder name'
-                : '输入笔记本名称',
+            hintText: I18n.current == AppLocale.en ? 'Folder name' : '输入笔记本名称',
             initialValue: _folder ?? '',
             suggestions: suggestions,
             allowEmptySubmit: true,
@@ -2634,7 +2682,9 @@ class _NoteEditScreenState extends State<NoteEditScreen> {
           .split(RegExp(r'[,，\n]'))
           .map((e) => e.trim())
           .where((e) => e.isNotEmpty);
-      setState(() => _tags = NoteItem.normalizeTags([..._tags, ...parts]).toList());
+      setState(
+        () => _tags = NoteItem.normalizeTags([..._tags, ...parts]).toList(),
+      );
     } finally {
       _end(operation);
     }
@@ -2907,7 +2957,7 @@ class _NoteEditorPane extends StatelessWidget {
                   onToggleChecklist: readOnly
                       ? null
                       : (index) =>
-                          _toggleChecklistOnController(controller, index),
+                            _toggleChecklistOnController(controller, index),
                 ),
               ),
             ),
@@ -3329,16 +3379,16 @@ class _AttachmentChip extends StatelessWidget {
     final target = uri == null
         ? null
         : (uri.scheme == 'http' ||
-                  uri.scheme == 'https' ||
-                  (kIsWeb && uri.scheme == 'blob'))
-              ? uri
-              : kIsWeb
-              ? null
-              : uri.scheme.isEmpty
-              ? Uri.file(attachment.uri, windows: false)
-              : const {'http', 'https', 'file', 'content'}.contains(uri.scheme)
-              ? uri
-              : null;
+              uri.scheme == 'https' ||
+              (kIsWeb && uri.scheme == 'blob'))
+        ? uri
+        : kIsWeb
+        ? null
+        : uri.scheme.isEmpty
+        ? Uri.file(attachment.uri, windows: false)
+        : const {'http', 'https', 'file', 'content'}.contains(uri.scheme)
+        ? uri
+        : null;
     return InputChip(
       visualDensity: VisualDensity.compact,
       avatar: Icon(
@@ -3439,12 +3489,16 @@ class _PreviewImageAttachment extends StatelessWidget {
     final uri = Uri.tryParse(attachment.uri);
     final dataBytes = ImageDecodeCache.decodeBase64Image(attachment.uri);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final maxLogicalWidth = compactSize ??
+    final maxLogicalWidth =
+        compactSize ??
         math.min(
           MediaQuery.sizeOf(context).width,
           DesktopTokens.secondaryMaxContentWidth,
         );
-    final cacheWidth = ImageDecodeCache.boundedCachePixels(maxLogicalWidth, dpr);
+    final cacheWidth = ImageDecodeCache.boundedCachePixels(
+      maxLogicalWidth,
+      dpr,
+    );
     final cacheHeight = ImageDecodeCache.boundedCachePixels(
       compactSize ?? (maxLogicalWidth * 9 / 16),
       dpr,
@@ -3708,10 +3762,7 @@ class _InlineMarkdownText extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final base = style ?? const TextStyle(fontSize: 16, height: 1.5);
     return Text.rich(
-      TextSpan(
-        style: base,
-        children: _parseInline(text, base, colorScheme),
-      ),
+      TextSpan(style: base, children: _parseInline(text, base, colorScheme)),
     );
   }
 

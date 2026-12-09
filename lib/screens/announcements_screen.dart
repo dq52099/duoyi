@@ -13,7 +13,6 @@ import 'package:duoyi/desktop_web/desktop_embedded_scope.dart';
 
 import '../widgets/brand_background.dart'
     show BrandBackground, BrandRouteSurface, LocaleStatePreservingRoute;
-import '../widgets/empty_state.dart';
 import '../widgets/surface_components.dart';
 
 class AnnouncementsScreen extends StatefulWidget
@@ -165,25 +164,95 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     }
   }
 
+  Color _opaqueBackdrop(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final base = isDark ? cs.surface : cs.surfaceContainerLowest;
+    return Color.alphaBlend(
+      base,
+      isDark ? const Color(0xFF121212) : Colors.white,
+    );
+  }
+
+  Color _cardBackground(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final baseFill = surfaceStyle?.cardFillColor ?? cs.surface;
+    return Color.alphaBlend(baseFill, _opaqueBackdrop(context));
+  }
+
+  Color _worstLightGlassBackground(BuildContext context) {
+    final theme = Theme.of(context);
+    final surfaceStyle = appSurfaceStyleOf(context);
+    if (theme.brightness != Brightness.dark &&
+        surfaceStyle == AppSurfaceStyle.liquidGlass &&
+        surfaceStyle?.cardFillColor != null) {
+      return Color.alphaBlend(
+        surfaceStyle!.cardFillColor!,
+        const Color(0xFFD4E3F6),
+      );
+    }
+    return _cardBackground(context);
+  }
+
+  Border _announcementCardBorder(BuildContext context, {Color? accent}) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    if (accent == null && surfaceStyle == AppSurfaceStyle.liquidGlass) {
+      final glassBorder = surfaceStyle?.cardBorder;
+      if (glassBorder != null) return glassBorder;
+    }
+    final base = isDark
+        ? cs.outlineVariant.withValues(alpha: 0.24)
+        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                  DesignTokens.defaultBorder)
+              .withValues(alpha: 0.78);
+    final resolved = accent == null
+        ? base
+        : (Color.lerp(base, accent, isDark ? 0.36 : 0.28) ?? base);
+    return Border.all(color: resolved, width: 0.5);
+  }
+
   Color _resolveAccessibleForeground(
     Color background,
     Color preferred, {
     required bool isDark,
-    double minContrast = 4.5,
+    Color? secondaryBackground,
+    double minContrast = 4.8,
   }) {
-    final effectivePreferred = Color.alphaBlend(preferred, background);
-    if (appContrastRatio(background, effectivePreferred) >= minContrast) {
-      return preferred;
+    bool meetsAll(Color candidate) {
+      final effectivePrimary = Color.alphaBlend(candidate, background);
+      if (appContrastRatio(background, effectivePrimary) < minContrast) {
+        return false;
+      }
+      if (secondaryBackground != null) {
+        final effectiveSecondary = Color.alphaBlend(
+          candidate,
+          secondaryBackground,
+        );
+        if (appContrastRatio(secondaryBackground, effectiveSecondary) <
+            minContrast) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    if (meetsAll(preferred)) {
+      return appReadableForeground(background, preferred);
     }
     final target = isDark ? Colors.white : const Color(0xFF111827);
-    for (var t = 0.05; t <= 0.90; t += 0.05) {
-      final candidate = Color.lerp(preferred, target, t)!;
-      final effectiveCandidate = Color.alphaBlend(candidate, background);
-      if (appContrastRatio(background, effectiveCandidate) >= minContrast) {
-        return candidate;
+    final safe = appReadableForeground(background, target);
+    for (var t = 0.05; t <= 0.95; t += 0.05) {
+      final candidate = Color.lerp(preferred, safe, t) ?? safe;
+      if (meetsAll(candidate)) {
+        return appReadableForeground(background, candidate);
       }
     }
-    return appReadableForeground(background, preferred);
+    return safe;
   }
 
   String _levelLabel(String level) {
@@ -208,22 +277,31 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final routeBackground = isDark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
-    final cardBackdrop = isDark ? cs.surface : theme.scaffoldBackgroundColor;
-    final cardBg = surfaceStyle?.cardFillColor != null
-        ? Color.alphaBlend(surfaceStyle!.cardFillColor!, cardBackdrop)
-        : cs.surface;
-    final heroBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: 0.12),
+    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final cardBg = _cardBackground(context);
+    final worstBg = _worstLightGlassBackground(context);
+    final squircleTint = cs.primary.withValues(alpha: isDark ? 0.16 : 0.09);
+    final squircleFg = _resolveAccessibleForeground(
+      Color.alphaBlend(squircleTint, cardBg),
+      cs.primary,
+      isDark: isDark,
+      secondaryBackground: Color.alphaBlend(squircleTint, worstBg),
+    );
+    final heroTitleColor = _resolveAccessibleForeground(
       cardBg,
+      cs.onSurface,
+      isDark: isDark,
+      secondaryBackground: worstBg,
+      minContrast: 5.0,
     );
     final heroExplanationColor = _resolveAccessibleForeground(
-      heroBg,
+      cardBg,
       appSecondaryDescriptionColor(context, isHero: true),
       isDark: isDark,
+      secondaryBackground: worstBg,
+      minContrast: 5.0,
     );
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     final scaffold = Scaffold(
       backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
@@ -246,50 +324,58 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
           child: ListView(
             key: const PageStorageKey('announcements_list'),
             physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+            padding: EdgeInsets.fromLTRB(12, 12, 12, 20 + bottomInset),
             children: [
               AppSurfaceCard(
-                padding: const EdgeInsets.all(16),
-                gradient: LinearGradient(
-                  colors: [cs.primary.withValues(alpha: 0.12), cs.surface],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 13,
                 ),
+                elevation: 0,
+                boxShadow: const [],
+                border: _announcementCardBorder(context),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      width: 52,
-                      height: 52,
+                      width: 28,
+                      height: 28,
                       decoration: BoxDecoration(
-                        color: cs.primary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(16),
+                        color: squircleTint,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: cs.primary.withValues(
+                            alpha: isDark ? 0.28 : 0.18,
+                          ),
+                          width: 0.5,
+                        ),
                       ),
                       child: Icon(
                         Icons.campaign_outlined,
-                        color: cs.primary,
-                        size: 28,
+                        color: squircleFg,
+                        size: 15,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 11),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                             I18n.tr('announcement.center'),
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.normal,
-                                  color: cs.onSurface,
-                                ),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.normal,
+                              color: heroTitleColor,
+                            ),
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
                             I18n.tr('announcement.subtitle'),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: heroExplanationColor,
-                                ),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: heroExplanationColor,
+                              fontWeight: FontWeight.normal,
+                              height: 1.4,
+                            ),
                           ),
                         ],
                       ),
@@ -300,7 +386,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
               const SizedBox(height: 12),
               AppSectionHeader(
                 title: I18n.tr('announcement.latest'),
-                padding: EdgeInsets.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 2),
               ),
               const SizedBox(height: 8),
               if (!accountReady)
@@ -320,6 +406,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   key: const ValueKey('announcements_refresh_error'),
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
+                  elevation: 0,
+                  boxShadow: const [],
+                  border: _announcementCardBorder(context, accent: cs.error),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -328,9 +417,10 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           _error!,
                           hasItems: _items.isNotEmpty,
                         ),
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: cs.onSurface,
-                          height: 1.4,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: heroTitleColor,
+                          fontWeight: FontWeight.normal,
+                          height: 1.45,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -338,6 +428,9 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
                           key: const ValueKey('announcements_retry'),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                          ),
                           onPressed: accountReady && !_loading ? refresh : null,
                           icon: const Icon(Icons.refresh, size: 18),
                           label: Text(AnnouncementUiCopy.retry),
@@ -348,45 +441,138 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                 ),
               ],
               if (accountReady && !_loading && _error == null && _items.isEmpty)
-                EmptyState(
-                  icon: Icons.campaign_outlined,
-                  message: I18n.tr('announcement.empty'),
-                  actionLabel: I18n.tr('announcement.refresh'),
-                  onAction: refresh,
+                AppSurfaceCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 24,
+                  ),
+                  elevation: 0,
+                  boxShadow: const [],
+                  border: _announcementCardBorder(context),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: squircleTint,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: cs.primary.withValues(
+                              alpha: isDark ? 0.28 : 0.18,
+                            ),
+                            width: 0.5,
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.campaign_outlined,
+                          size: 18,
+                          color: squircleFg,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        I18n.tr('announcement.empty'),
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: heroExplanationColor,
+                          fontWeight: FontWeight.normal,
+                          height: 1.5,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: refresh,
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(44, 44),
+                          side: BorderSide(
+                            color: cs.outlineVariant.withValues(
+                              alpha: isDark ? 0.30 : 0.40,
+                            ),
+                            width: 0.5,
+                          ),
+                        ),
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: Text(I18n.tr('announcement.refresh')),
+                      ),
+                    ],
+                  ),
                 ),
               if (_items.isNotEmpty)
                 ..._items.map((a) {
                   final level = (a['level'] ?? 'info').toString();
                   final levelColor = _levelColor(level);
-                  final pillBg = Color.alphaBlend(
-                    levelColor.withValues(alpha: 0.14),
-                    cardBg,
+                  final pillTint = levelColor.withValues(
+                    alpha: isDark ? 0.16 : 0.10,
                   );
+                  final pillBg = Color.alphaBlend(pillTint, cardBg);
+                  final worstPillBg = Color.alphaBlend(pillTint, worstBg);
                   final pillFg = _resolveAccessibleForeground(
                     pillBg,
                     levelColor,
                     isDark: isDark,
+                    secondaryBackground: worstPillBg,
                     minContrast: 5.5,
                   );
+                  final isPinned =
+                      a['pinned'] == true || a['is_pinned'] == true;
+                  final versionTag = (a['version'] ?? '').toString().trim();
+                  final metaPillTint = cs.surfaceContainerHighest.withValues(
+                    alpha: isDark ? 0.28 : 0.38,
+                  );
+                  final metaPillFg = _resolveAccessibleForeground(
+                    Color.alphaBlend(metaPillTint, cardBg),
+                    cs.onSurfaceVariant,
+                    isDark: isDark,
+                    secondaryBackground: Color.alphaBlend(
+                      metaPillTint,
+                      worstBg,
+                    ),
+                    minContrast: 4.8,
+                  );
                   final titleText = (a['title'] ?? '').toString();
-                  final titleStyle = Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(
-                        fontWeight: FontWeight.normal,
-                        color: cs.onSurface,
-                      );
+                  final titleColor = _resolveAccessibleForeground(
+                    cardBg,
+                    cs.onSurface,
+                    isDark: isDark,
+                    secondaryBackground: worstBg,
+                    minContrast: 5.0,
+                  );
+                  final titleStyle = theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.normal,
+                    color: titleColor,
+                    height: 1.35,
+                  );
                   final bodyText = (a['body'] ?? '').toString();
+                  final bodyColor = _resolveAccessibleForeground(
+                    cardBg,
+                    cs.onSurface.withValues(alpha: 0.80),
+                    isDark: isDark,
+                    secondaryBackground: worstBg,
+                    minContrast: 5.0,
+                  );
                   final createdAtText = (a['created_at'] ?? '').toString();
-                  final timestampPreferred =
-                      appSecondaryDescriptionColor(context);
                   final timestampColor = _resolveAccessibleForeground(
                     cardBg,
-                    timestampPreferred,
+                    appSecondaryDescriptionColor(context),
                     isDark: isDark,
+                    secondaryBackground: worstBg,
+                    minContrast: 4.8,
+                  );
+                  final dividerColor = cs.outlineVariant.withValues(
+                    alpha: isDark ? 0.18 : 0.26,
                   );
 
                   return AppSurfaceCard(
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(14),
+                    elevation: 0,
+                    boxShadow: const [],
+                    border: _announcementCardBorder(
+                      context,
+                      accent: level == 'critical' ? levelColor : null,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -408,11 +594,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               textDirection: Directionality.of(context),
                               textScaler: textScaler,
                             )..layout();
-                            final badgePillWidth = badgePainter.width + 16.0;
+                            final badgePillWidth = badgePainter.width + 18.0;
                             badgePainter.dispose();
 
-                            final words =
-                                RegExp(r'[A-Za-z0-9]+').allMatches(titleText);
+                            final words = RegExp(
+                              r'[A-Za-z0-9]+',
+                            ).allMatches(titleText);
                             double maxWordWidth = 0.0;
                             for (final match in words) {
                               final wordPainter = TextPainter(
@@ -429,9 +616,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               wordPainter.dispose();
                             }
 
+                            final hasExtraTags =
+                                isPinned || versionTag.isNotEmpty;
                             final remainingWidth =
                                 availableWidth - badgePillWidth - 8.0;
                             final bool separateLines =
+                                hasExtraTags ||
                                 remainingWidth < maxWordWidth ||
                                 remainingWidth < 120.0 ||
                                 badgePillWidth >= availableWidth * 0.55;
@@ -442,17 +632,104 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               ),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
-                                vertical: 4,
+                                vertical: 3.5,
                               ),
                               decoration: BoxDecoration(
-                                color: levelColor.withValues(alpha: 0.14),
+                                color: pillTint,
                                 borderRadius: BorderRadius.circular(999),
+                                border: Border.all(
+                                  color: levelColor.withValues(
+                                    alpha: isDark ? 0.28 : 0.20,
+                                  ),
+                                  width: 0.5,
+                                ),
                               ),
-                              child: Text(
-                                badgeLabel,
-                                style: badgeStyle,
-                              ),
+                              child: Text(badgeLabel, style: badgeStyle),
                             );
+
+                            final tagsRow = hasExtraTags
+                                ? Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
+                                    children: [
+                                      badgeWidget,
+                                      if (isPinned)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: metaPillTint,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            border: Border.all(
+                                              color: cs.outlineVariant
+                                                  .withValues(
+                                                    alpha: isDark ? 0.24 : 0.34,
+                                                  ),
+                                              width: 0.5,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.push_pin_outlined,
+                                                size: 11,
+                                                color: metaPillFg,
+                                              ),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                I18n.current == AppLocale.en
+                                                    ? 'Pinned'
+                                                    : '置顶',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.normal,
+                                                  color: metaPillFg,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      if (versionTag.isNotEmpty)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: metaPillTint,
+                                            borderRadius: BorderRadius.circular(
+                                              999,
+                                            ),
+                                            border: Border.all(
+                                              color: cs.outlineVariant
+                                                  .withValues(
+                                                    alpha: isDark ? 0.24 : 0.34,
+                                                  ),
+                                              width: 0.5,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            versionTag,
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.normal,
+                                              color: metaPillFg,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  )
+                                : badgeWidget;
 
                             final titleWidget = Text(
                               titleText,
@@ -463,8 +740,8 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  badgeWidget,
-                                  const SizedBox(height: 6),
+                                  tagsRow,
+                                  const SizedBox(height: 7),
                                   titleWidget,
                                 ],
                               );
@@ -480,23 +757,43 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                             );
                           },
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 9),
+                        Container(height: 0.5, color: dividerColor),
+                        const SizedBox(height: 9),
                         Text(
                           bodyText,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: cs.onSurface.withValues(alpha: 0.74),
-                                height: 1.5,
-                              ),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: bodyColor,
+                            fontWeight: FontWeight.normal,
+                            height: 1.55,
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          createdAtText,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
+                        if (createdAtText.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.schedule_outlined,
+                                size: 12.5,
                                 color: timestampColor,
                               ),
-                        ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  createdAtText,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: timestampColor,
+                                    fontWeight: FontWeight.normal,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   );

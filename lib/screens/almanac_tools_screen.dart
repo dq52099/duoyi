@@ -69,7 +69,8 @@ class _AlmanacToolsScreenState extends State<AlmanacToolsScreen>
   void _openAlmanacDate(DateTime date) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => BrandRouteSurface(child: AlmanacScreen(initialDate: date)),
+        builder: (_) =>
+            BrandRouteSurface(child: AlmanacScreen(initialDate: date)),
       ),
     );
   }
@@ -112,7 +113,9 @@ class _AlmanacToolsScreenState extends State<AlmanacToolsScreen>
           labelColor: activeTabInk,
           unselectedLabelColor: inactiveTabInk,
           indicatorColor: indicatorInk,
-          dividerColor: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
+          dividerColor: cs.outlineVariant.withValues(
+            alpha: isDark ? 0.22 : 0.28,
+          ),
           dividerHeight: 0.5,
           labelStyle: const TextStyle(
             fontSize: 13.5,
@@ -175,8 +178,6 @@ class _AlmanacToolsScreenState extends State<AlmanacToolsScreen>
       child: BrandBackground(child: scaffold),
     );
   }
-
-
 }
 
 // ---------------------------------------------------------------------------
@@ -205,19 +206,38 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
   int _rangeDays = 90;
   bool _weekendsOrHolidaysOnly = false;
   String? _avoidZodiac;
+  AuspiciousActivityPreset? _selectedPreset;
 
   @override
   void initState() {
     super.initState();
     _startDate = _clampSupportedSolar(widget.initialDate);
     final seed = widget.initialActivity?.trim();
+    final activity = (seed != null && seed.isNotEmpty) ? seed : '嫁娶';
+    for (final preset in AlmanacToolsService.presetActivities) {
+      if (activity == preset.key ||
+          activity == preset.labelZh ||
+          activity.toLowerCase() == preset.labelEn.toLowerCase()) {
+        _selectedPreset = preset;
+        break;
+      }
+    }
     _queryController = TextEditingController(
-      text: (seed != null && seed.isNotEmpty) ? seed : '嫁娶',
+      text:
+          _selectedPreset?.localizedLabel() ??
+          AlmanacLocaleFormat.formatActivityTerm(activity),
     );
+    I18n.localeListenable.addListener(_localizePreset);
+  }
+
+  void _localizePreset() {
+    final preset = _selectedPreset;
+    if (preset != null) _queryController.text = preset.localizedLabel();
   }
 
   @override
   void dispose() {
+    I18n.localeListenable.removeListener(_localizePreset);
     _queryController.dispose();
     super.dispose();
   }
@@ -261,7 +281,7 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
     final matches = query.isEmpty
         ? const <AuspiciousDayMatch>[]
         : AlmanacToolsService.findAuspiciousDays(
-            activity: query,
+            activity: _selectedPreset?.key ?? query,
             startDate: _startDate,
             rangeDays: _rangeDays,
             weekendsOrHolidaysOnly: _weekendsOrHolidaysOnly,
@@ -303,11 +323,15 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                       TextField(
                         key: const ValueKey('auspicious_activity_input'),
                         controller: _queryController,
-                        onChanged: (_) => setState(() {}),
+                        onChanged: (_) =>
+                            setState(() => _selectedPreset = null),
                         decoration: InputDecoration(
                           isDense: true,
                           hintText: AlmanacUiCopy.searchActivityHint,
-                          prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                          prefixIcon: const Icon(
+                            Icons.search_rounded,
+                            size: 19,
+                          ),
                           suffixIcon: query.isEmpty
                               ? null
                               : IconButton(
@@ -317,9 +341,12 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                   ),
                                   onPressed: () {
                                     _queryController.clear();
-                                    setState(() {});
+                                    setState(() => _selectedPreset = null);
                                   },
-                                  icon: const Icon(Icons.close_rounded, size: 18),
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                  ),
                                 ),
                         ),
                       ),
@@ -365,7 +392,9 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                     width: 0.5,
                                   ),
                                   onSelected: (_) {
-                                    _queryController.text = preset.key;
+                                    _selectedPreset = preset;
+                                    _queryController.text = preset
+                                        .localizedLabel();
                                     setState(() {});
                                   },
                                 );
@@ -569,14 +598,15 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                       _avoidZodiac == null
                                           ? '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacUiCopy.noZodiacFilterLabel}'
                                           : '${AlmanacUiCopy.avoidZodiacLabel}: ${AlmanacLocaleFormat.formatZodiac(_avoidZodiac!)}',
-                                      style: appSecondaryControlTextStyle(
-                                        context,
-                                      ).copyWith(
-                                        color: _avoidZodiac != null
-                                            ? selectedInk
-                                            : unselectedInk,
-                                        fontWeight: FontWeight.normal,
-                                      ),
+                                      style:
+                                          appSecondaryControlTextStyle(
+                                            context,
+                                          ).copyWith(
+                                            color: _avoidZodiac != null
+                                                ? selectedInk
+                                                : unselectedInk,
+                                            fontWeight: FontWeight.normal,
+                                          ),
                                     ),
                                   ),
                                   const SizedBox(width: 2),
@@ -625,14 +655,9 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                     borderRadius: BorderRadius.circular(cardRadius),
                     border: Border.all(color: hairline, width: 0.5),
                     child: Text(
-                      AlmanacLocaleFormat.isEn
-                          ? 'No matching dates'
-                          : '暂无匹配日期',
+                      AlmanacLocaleFormat.isEn ? 'No matching dates' : '暂无匹配日期',
                       textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: mutedCardInk,
-                      ),
+                      style: TextStyle(fontSize: 13.5, color: mutedCardInk),
                     ),
                   )
                 else
@@ -678,14 +703,16 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
                                         ),
                                       ),
                                       _ToolPill(
-                                        text: AlmanacLocaleFormat.formatLunarDate(
-                                          match.lunarDate,
-                                        ),
+                                        text:
+                                            AlmanacLocaleFormat.formatLunarDate(
+                                              match.lunarDate,
+                                            ),
                                         color: cs.primary,
                                       ),
                                       if (match.isHoliday)
                                         _ToolPill(
-                                          text: match.holidayName != null &&
+                                          text:
+                                              match.holidayName != null &&
                                                   match.holidayName!.isNotEmpty
                                               ? '${AlmanacUiCopy.holidayTag} · ${match.holidayName}'
                                               : AlmanacUiCopy.holidayTag,
@@ -792,8 +819,6 @@ class _AuspiciousFinderTabState extends State<_AuspiciousFinderTab> {
       ),
     );
   }
-
-
 }
 
 // ---------------------------------------------------------------------------
@@ -832,7 +857,8 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
-    final tileRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final tileRadius =
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final cardBg = almanacCardSurface(context);
     final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28);
     final holidayColor = AlmanacPalette.holidayTeal(isDark: isDark);
@@ -881,7 +907,9 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
                       borderRadius: BorderRadius.circular(cardRadius),
                       color: heroBg,
                       border: Border.all(
-                        color: cs.primary.withValues(alpha: isDark ? 0.30 : 0.22),
+                        color: cs.primary.withValues(
+                          alpha: isDark ? 0.30 : 0.22,
+                        ),
                         width: 0.5,
                       ),
                       onTap: () => widget.onOpenAlmanac(nextHoliday.startDate),
@@ -1169,8 +1197,6 @@ class _HolidayScheduleTabState extends State<_HolidayScheduleTab> {
       ),
     );
   }
-
-
 }
 
 // ---------------------------------------------------------------------------
@@ -1252,7 +1278,8 @@ class _DateToolsTabState extends State<_DateToolsTab> {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
-    final tileRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final tileRadius =
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final cardBg = almanacCardSurface(context);
     final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28);
     final selectedBg = Color.alphaBlend(
@@ -1383,7 +1410,10 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                 _intervalEnd = tmp;
                               });
                             },
-                            icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+                            icon: const Icon(
+                              Icons.swap_horiz_rounded,
+                              size: 20,
+                            ),
                           ),
                           ActionChip(
                             key: const ValueKey('interval_end_picker'),
@@ -1438,13 +1468,17 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                       const SizedBox(height: 12),
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final scale = MediaQuery.textScalerOf(context).scale(1);
-                          final cols = (constraints.maxWidth < 400 || scale >= 1.5)
+                          final scale = MediaQuery.textScalerOf(
+                            context,
+                          ).scale(1);
+                          final cols =
+                              (constraints.maxWidth < 400 || scale >= 1.5)
                               ? 2
                               : (constraints.maxWidth < 680 ? 3 : 6);
                           const spacing = 8.0;
                           final itemWidth =
-                              (constraints.maxWidth - spacing * (cols - 1)) / cols;
+                              (constraints.maxWidth - spacing * (cols - 1)) /
+                              cols;
                           final metrics = [
                             _MetricPill(
                               key: const ValueKey('interval_calendar_days'),
@@ -1670,7 +1704,8 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                       ),
                                       if (offsetResult.isHoliday)
                                         _ToolPill(
-                                          text: offsetResult.holidayName ??
+                                          text:
+                                              offsetResult.holidayName ??
                                               AlmanacUiCopy.holidayBadge,
                                           color: holidayColor,
                                         ),
@@ -1691,9 +1726,8 @@ class _DateToolsTabState extends State<_DateToolsTab> {
                                 minWidth: 44,
                                 minHeight: 44,
                               ),
-                              onPressed: () => widget.onOpenAlmanac(
-                                offsetResult.targetDate,
-                              ),
+                              onPressed: () =>
+                                  widget.onOpenAlmanac(offsetResult.targetDate),
                               icon: Icon(
                                 Icons.open_in_new_rounded,
                                 size: 18,
@@ -2050,8 +2084,6 @@ class _DateToolsTabState extends State<_DateToolsTab> {
       ),
     );
   }
-
-
 }
 
 class _ToolsConverterModeSwitch extends StatelessWidget {
@@ -2203,7 +2235,8 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
-    final tileRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final tileRadius =
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final cardBg = almanacCardSurface(context);
     final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28);
     final chipBg = Color.alphaBlend(
@@ -2321,8 +2354,9 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                         const SizedBox(height: 12),
                         LayoutBuilder(
                           builder: (context, constraints) {
-                            final scale =
-                                MediaQuery.textScalerOf(context).scale(1.0);
+                            final scale = MediaQuery.textScalerOf(
+                              context,
+                            ).scale(1.0);
                             final twoCols =
                                 constraints.maxWidth < 460 || scale >= 1.4;
                             final pillarBg = Color.alphaBlend(
@@ -2427,9 +2461,13 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        Expanded(child: buildPillar(pillars[0])),
+                                        Expanded(
+                                          child: buildPillar(pillars[0]),
+                                        ),
                                         const SizedBox(width: 8),
-                                        Expanded(child: buildPillar(pillars[1])),
+                                        Expanded(
+                                          child: buildPillar(pillars[1]),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -2439,9 +2477,13 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
                                       children: [
-                                        Expanded(child: buildPillar(pillars[2])),
+                                        Expanded(
+                                          child: buildPillar(pillars[2]),
+                                        ),
                                         const SizedBox(width: 8),
-                                        Expanded(child: buildPillar(pillars[3])),
+                                        Expanded(
+                                          child: buildPillar(pillars[3]),
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -2467,7 +2509,9 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                           runSpacing: 6,
                           children: [
                             _ToolPill(
-                              text: AlmanacLocaleFormat.formatZodiac(bazi.zodiac),
+                              text: AlmanacLocaleFormat.formatZodiac(
+                                bazi.zodiac,
+                              ),
                               color: cs.primary,
                             ),
                             _ToolPill(
@@ -2480,9 +2524,7 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                             _ToolPill(
                               text:
                                   '${AlmanacUiCopy.wuXingSummaryLabel}: ${bazi.wuXingCounts.entries.map((e) => '${AlmanacLocaleFormat.formatWuXing(e.key)} ${e.value}').join(' · ')}',
-                              color: AlmanacPalette.holidayTeal(
-                                isDark: isDark,
-                              ),
+                              color: AlmanacPalette.holidayTeal(isDark: isDark),
                             ),
                           ],
                         ),
@@ -2676,7 +2718,8 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                                         terms[i].name,
                                       ) ??
                                       terms[i].name,
-                                  color: nextTerm != null &&
+                                  color:
+                                      nextTerm != null &&
                                           terms[i].exactDateTime ==
                                               nextTerm.exactDateTime
                                       ? cs.primary
@@ -2723,9 +2766,22 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
   }
 
   Future<void> _pickSolarTermsYear() async {
-    final initialRow = ((_termsYear - 1900) ~/ 4 - 2).clamp(0, 44);
+    final columns =
+        MediaQuery.sizeOf(context).width < 340 ||
+            MediaQuery.textScalerOf(context).scale(1) >= 1.6
+        ? 3
+        : 4;
+    final itemExtent =
+        (MediaQuery.textScalerOf(context).scale(13.0) * 1.35 + 20.0).clamp(
+          40.0,
+          68.0,
+        );
+    final initialRow = ((_termsYear - 1900) ~/ columns - 2).clamp(
+      0,
+      199 ~/ columns,
+    );
     final controller = ScrollController(
-      initialScrollOffset: initialRow * 44.0,
+      initialScrollOffset: initialRow * (itemExtent + 6.0),
     );
     try {
       final picked = await showDialog<int>(
@@ -2764,19 +2820,10 @@ class _SolarTermsBaziTabState extends State<_SolarTermsBaziTab> {
                     controller: controller,
                     itemCount: 200,
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount:
-                          MediaQuery.sizeOf(dialogContext).width < 340 ||
-                              MediaQuery.textScalerOf(dialogContext).scale(1) >=
-                                  1.6
-                          ? 3
-                          : 4,
+                      crossAxisCount: columns,
                       mainAxisSpacing: 6,
                       crossAxisSpacing: 6,
-                      mainAxisExtent:
-                          (MediaQuery.textScalerOf(dialogContext).scale(13.0) *
-                                      1.35 +
-                                  20.0)
-                              .clamp(40.0, 68.0),
+                      mainAxisExtent: itemExtent,
                     ),
                     itemBuilder: (context, index) {
                       final year = 1900 + index;
@@ -2863,10 +2910,7 @@ class _ToolPill extends StatelessWidget {
       decoration: ShapeDecoration(
         color: pillBg,
         shape: StadiumBorder(
-          side: BorderSide(
-            color: adapted.withValues(alpha: 0.24),
-            width: 0.5,
-          ),
+          side: BorderSide(color: adapted.withValues(alpha: 0.24), width: 0.5),
         ),
       ),
       child: Text(
@@ -2918,10 +2962,7 @@ class _MetricPill extends StatelessWidget {
           appSurfaceStyleOf(context)?.smallTileRadius ??
               DesignTokens.radiusControl,
         ),
-        border: Border.all(
-          color: adapted.withValues(alpha: 0.20),
-          width: 0.5,
-        ),
+        border: Border.all(color: adapted.withValues(alpha: 0.20), width: 0.5),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

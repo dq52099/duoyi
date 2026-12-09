@@ -281,6 +281,46 @@ void main() {
     },
   );
 
+  testWidgets('weekly review includes carried-over completions in its total', (
+    tester,
+  ) async {
+    _configureViewport(tester);
+    final now = DateTime.now();
+    final completedAt = now.weekday == DateTime.monday
+        ? now.subtract(const Duration(days: 1))
+        : now;
+    final harness = await _buildHarness(
+      now: now,
+      cachedReview: false,
+      client: MockClient((request) async {
+        final prompt = (jsonDecode(request.body) as Map<String, dynamic>)['user'] as String;
+        final period = prompt.split('\n').first.replaceFirst('周期：', '');
+        return http.Response(
+          jsonEncode({'content': _mockStructuredReview(period)}), 200,
+          headers: const {'content-type': 'application/json'},
+        );
+      }),
+    );
+    try {
+      await harness.todos.addTodo(TodoItem(
+        id: 'carried-over-completion',
+        title: 'Carried over',
+        date: completedAt.subtract(const Duration(days: 14)),
+        isCompleted: true,
+        completedAt: completedAt,
+      ));
+      await _pumpHarness(tester, harness);
+      await _openMineRoute(tester);
+      await tester.tap(find.text(I18n.tr('mine.ai.generate')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('待办 1/1'), findsOneWidget);
+      expect(find.textContaining('待办 1/0'), findsNothing);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await _unmountHarness(tester, harness);
+    }
+  });
+
   testWidgets(
     'Mine rejects cached review across gated consecutive auth changes',
     (tester) async {
@@ -621,6 +661,26 @@ void _registerGeneratedLayoutCase(
           ),
         );
         final content = _reviewBodyText(tester);
+        // Assert every rendered section, not just the persisted AI response.
+        final expectedLines = stored.split('\n');
+        for (final index in [1, 3, 4, 5, 6, 8, 9]) {
+          final line = expectedLines[index];
+          final separator = line.indexOf(RegExp('[:：]'));
+          final body = line.substring(separator + 1).trim();
+          expect(body, isNotEmpty);
+          expect(content, contains(body), reason: 'rendered body line $index');
+        }
+        expect(content, contains(expectedLines[7]));
+        expect(content.length, greaterThan(stored.length ~/ 2));
+        expect(
+          content.trim(),
+          endsWith(
+            expectedLines.last.replaceFirst(
+              RegExp(r'^(?:Action\s*2|行动二)\s*[:：]\s*'),
+              '',
+            ),
+          ),
+        );
         expect(
           content,
           isNot(

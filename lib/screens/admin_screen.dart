@@ -150,6 +150,7 @@ class _AdminScreenState extends State<AdminScreen>
             titleTextStyle: appSecondaryRouteTitleTextStyle(context),
             backgroundColor: routeBackground.withValues(alpha: 0.96),
             surfaceTintColor: Colors.transparent,
+            scrolledUnderElevation: 0,
           ),
           body: EmptyState(
             icon: Icons.lock,
@@ -167,6 +168,30 @@ class _AdminScreenState extends State<AdminScreen>
         (!permissions.contains(_adminNoPermission) &&
             (permissions.contains(_adminAllPermission) ||
                 permissions.contains(permission)));
+    final isDark = theme.brightness == Brightness.dark;
+    final tabBarBackdrop = Color.alphaBlend(
+      routeBackground.withValues(alpha: 0.96),
+      routeBackground,
+    );
+    final tabIndicatorFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+      tabBarBackdrop,
+    );
+    final tabActiveInk = _adminHighContrastInk(
+      tabIndicatorFill,
+      cs.onSurface,
+      isDark: isDark,
+    );
+    final tabUnselectedInk = _adminHighContrastInk(
+      tabBarBackdrop,
+      cs.onSurfaceVariant,
+      isDark: isDark,
+    );
+    final popupActiveInk = _adminHighContrastInk(
+      cs.surface,
+      cs.primary,
+      isDark: isDark,
+    );
 
     return wrapWithSurface(
       Scaffold(
@@ -176,6 +201,7 @@ class _AdminScreenState extends State<AdminScreen>
           titleTextStyle: appSecondaryRouteTitleTextStyle(context),
           backgroundColor: routeBackground.withValues(alpha: 0.96),
           surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
           actions: [
             PopupMenuButton<int>(
               tooltip: AdminUiCopy.selectModuleTooltip,
@@ -183,11 +209,16 @@ class _AdminScreenState extends State<AdminScreen>
               initialValue: _activeTabIndex,
               position: PopupMenuPosition.under,
               offset: const Offset(0, 4),
+              elevation: 0,
+              color: cs.surface,
+              surfaceTintColor: Colors.transparent,
               constraints: const BoxConstraints(maxHeight: 320),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.42),
+                  color: cs.outlineVariant.withValues(
+                    alpha: isDark ? 0.24 : 0.32,
+                  ),
                   width: 0.5,
                 ),
               ),
@@ -209,7 +240,7 @@ class _AdminScreenState extends State<AdminScreen>
                             tabsMeta[i].$1,
                             size: 18,
                             color: _activeTabIndex == i
-                                ? cs.primary
+                                ? popupActiveInk
                                 : cs.onSurfaceVariant,
                           ),
                           const SizedBox(width: 10),
@@ -221,15 +252,16 @@ class _AdminScreenState extends State<AdminScreen>
                                   AdminUiCopy.tabTitleForIndex(i, locale),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: _activeTabIndex == i
-                                        ? cs.primary
+                                        ? popupActiveInk
                                         : cs.onSurface,
+                                    fontWeight: FontWeight.normal,
                                   ),
                                 );
                               },
                             ),
                           ),
                           if (_activeTabIndex == i)
-                            Icon(Icons.check, size: 16, color: cs.primary),
+                            Icon(Icons.check, size: 16, color: popupActiveInk),
                         ],
                       ),
                     ),
@@ -252,79 +284,81 @@ class _AdminScreenState extends State<AdminScreen>
             controller: _tabs,
             isScrollable: true,
             tabAlignment: TabAlignment.start,
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
             labelPadding: const EdgeInsets.symmetric(horizontal: 6),
             indicatorSize: TabBarIndicatorSize.tab,
-            dividerColor: Colors.transparent,
+            dividerColor: cs.outlineVariant.withValues(
+              alpha: isDark ? 0.18 : 0.24,
+            ),
+            dividerHeight: 0.5,
             labelStyle: appSecondaryMenuItemTextStyle(context),
             unselectedLabelStyle: appSecondaryMenuItemTextStyle(context),
             indicator: BoxDecoration(
-              color: Color.alphaBlend(
-                cs.primary.withValues(alpha: 0.10),
-                cs.surface,
-              ),
+              color: tabIndicatorFill,
               borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
               border: Border.all(
-                color: cs.primary.withValues(alpha: 0.20),
-                width: 0.45,
+                color: cs.primary.withValues(alpha: isDark ? 0.28 : 0.22),
+                width: 0.5,
               ),
             ),
-            labelColor: cs.onSurface,
-            unselectedLabelColor: cs.onSurfaceVariant,
+            labelColor: cs.onSurface == tabActiveInk
+                ? cs.onSurface
+                : tabActiveInk,
+            unselectedLabelColor: tabUnselectedInk,
             tabs: const [
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(
                   icon: Icons.dashboard_outlined,
                   text: '概览',
                 ),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(icon: Icons.tune, text: '全站设置'),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(icon: Icons.auto_awesome, text: 'AI 配置'),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(icon: Icons.cloud_outlined, text: '云端备份'),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(icon: Icons.people_outline, text: '用户'),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(
                   icon: Icons.groups_2_outlined,
                   text: '用户组',
                 ),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(
                   icon: Icons.campaign_outlined,
                   text: '公告',
                 ),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(
                   icon: Icons.feedback_outlined,
                   text: '许愿与反馈',
                 ),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(
                   icon: Icons.vpn_key_outlined,
                   text: '邀请码',
                 ),
               ),
               Tab(
-                height: 36,
+                height: 38,
                 child: _AdminTabLabel(
                   icon: Icons.receipt_long_outlined,
                   text: '日志',
@@ -698,37 +732,58 @@ class _AdminGlassControlTheme extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final controlText = appSecondaryControlTextStyle(
-      context,
-    ).copyWith(color: cs.onSurface, fontWeight: FontWeight.normal);
-    final labelText = appSecondaryControlLabelStyle(
-      context,
-    ).copyWith(color: cs.onSurface, fontWeight: FontWeight.normal);
-    final selectedFill = isDark
-        ? cs.primary.withValues(alpha: 0.16)
-        : cs.primary.withValues(alpha: 0.075);
-    final selectedBorder = cs.primary.withValues(alpha: isDark ? 0.24 : 0.18);
-    final selectedForeground = cs.onSurface;
-    final defaultBorder = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.09 : 0.11,
-    );
-    final glassFill = isDark
-        ? cs.surfaceContainerHighest.withValues(alpha: 0.28)
-        : cs.surfaceContainerHighest.withValues(alpha: 0.36);
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
     final cardBackground = Color.alphaBlend(
       cardFill,
       theme.scaffoldBackgroundColor,
     );
-    final textButtonForeground = surfaceStyle != null
-        ? appReadableForeground(cardBackground, cs.primary)
-        : cs.primary;
-    final buttonShape = surfaceStyle == null
-        ? null
-        : RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(surfaceStyle.smallTileRadius),
-          );
+    final controlText = appSecondaryControlTextStyle(
+      context,
+    ).copyWith(color: cs.onSurface, fontWeight: FontWeight.normal);
+    final labelText = appSecondaryControlLabelStyle(
+      context,
+    ).copyWith(color: cs.onSurface, fontWeight: FontWeight.normal);
+    final selectedFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
+      cardBackground,
+    );
+    final selectedBorder = cs.primary.withValues(alpha: isDark ? 0.34 : 0.26);
+    final selectedForeground = _adminHighContrastInk(
+      selectedFill,
+      cs.onSurface,
+      isDark: isDark,
+    );
+    final defaultBorder = cs.outlineVariant.withValues(
+      alpha: isDark ? 0.20 : 0.26,
+    );
+    final glassFill = isDark
+        ? cs.surfaceContainerHighest.withValues(alpha: 0.24)
+        : cs.surfaceContainerHighest.withValues(alpha: 0.38);
+    final renderedGlassFill = Color.alphaBlend(glassFill, cardBackground);
+    final unselectedChipForeground = _adminHighContrastInk(
+      renderedGlassFill,
+      cs.onSurfaceVariant,
+      isDark: isDark,
+    );
+    final filledButtonInk = _adminHighContrastInk(
+      renderedGlassFill,
+      cs.onSurface,
+      isDark: isDark,
+    );
+    final outlinedButtonInk = _adminHighContrastInk(
+      cardBackground,
+      cs.onSurface,
+      isDark: isDark,
+    );
+    final textButtonForeground = _adminHighContrastInk(
+      cardBackground,
+      cs.primary,
+      isDark: isDark,
+    );
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(surfaceStyle?.smallTileRadius ?? 12),
+    );
 
     ButtonStyle adminTextButtonStyle() {
       return TextButton.styleFrom(
@@ -746,10 +801,11 @@ class _AdminGlassControlTheme extends StatelessWidget {
 
     ButtonStyle adminOutlinedButtonStyle() {
       return OutlinedButton.styleFrom(
-        foregroundColor: cs.onSurface,
+        elevation: 0,
+        foregroundColor: outlinedButtonInk,
         disabledForegroundColor: cs.onSurface.withValues(alpha: 0.36),
-        side: BorderSide(color: defaultBorder, width: 0.45),
-        textStyle: controlText,
+        side: BorderSide(color: defaultBorder, width: 0.5),
+        textStyle: controlText.copyWith(color: outlinedButtonInk),
         minimumSize: surfaceStyle != null
             ? const Size(44, 44)
             : const Size(0, 44),
@@ -762,12 +818,13 @@ class _AdminGlassControlTheme extends StatelessWidget {
 
     ButtonStyle adminFilledButtonStyle() {
       return FilledButton.styleFrom(
+        elevation: 0,
         backgroundColor: glassFill,
-        foregroundColor: cs.onSurface,
+        foregroundColor: filledButtonInk,
         disabledBackgroundColor: glassFill.withValues(alpha: 0.42),
         disabledForegroundColor: cs.onSurface.withValues(alpha: 0.34),
-        side: BorderSide(color: defaultBorder, width: 0.45),
-        textStyle: controlText,
+        side: BorderSide(color: defaultBorder, width: 0.5),
+        textStyle: controlText.copyWith(color: filledButtonInk),
         minimumSize: surfaceStyle != null
             ? const Size(44, 44)
             : const Size(0, 44),
@@ -788,20 +845,25 @@ class _AdminGlassControlTheme extends StatelessWidget {
           style: adminFilledButtonStyle(),
         ),
         chipTheme: theme.chipTheme.copyWith(
-          labelStyle: labelText.copyWith(color: cs.onSurface),
+          showCheckmark: false,
+          elevation: 0,
+          pressElevation: 0,
+          labelStyle: labelText.copyWith(color: unselectedChipForeground),
           secondaryLabelStyle: labelText.copyWith(color: selectedForeground),
           selectedColor: selectedFill,
-          backgroundColor: glassFill.withValues(alpha: 0.72),
+          backgroundColor: glassFill,
           disabledColor: glassFill.withValues(alpha: 0.36),
           checkmarkColor: selectedForeground,
           iconTheme: IconThemeData(size: 15, color: selectedForeground),
-          side: BorderSide(color: defaultBorder, width: 0.45),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(999),
-            side: BorderSide(color: selectedBorder, width: 0.45),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+          side: WidgetStateBorderSide.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return BorderSide(color: selectedBorder, width: 0.5);
+            }
+            return BorderSide(color: defaultBorder, width: 0.5);
+          }),
+          shape: const StadiumBorder(),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 3),
         ),
       ),
       child: child,
@@ -955,9 +1017,224 @@ class _AdminCompactChipStrip extends StatelessWidget {
   }
 }
 
+const List<FontFeature> _adminTabularFigures = [FontFeature.tabularFigures()];
+
+Color _adminSageColor(bool isDark) =>
+    isDark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
+
+Color _adminAmberColor(bool isDark) =>
+    isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
+
+Color _adminHighContrastInk(
+  Color background,
+  Color preferred, {
+  required bool isDark,
+}) {
+  if (appContrastRatio(background, preferred) >= 4.85) {
+    return appReadableForeground(background, preferred);
+  }
+  final target = isDark ? Colors.white : const Color(0xFF0F172A);
+  for (final step in const [0.16, 0.30, 0.45, 0.62, 0.80, 1.0]) {
+    final candidate = Color.lerp(preferred, target, step) ?? target;
+    if (appContrastRatio(background, candidate) >= 4.85) {
+      return appReadableForeground(background, candidate);
+    }
+  }
+  return appReadableForeground(background, target);
+}
+
+Widget _adminHairlineDivider(
+  BuildContext context, {
+  EdgeInsetsGeometry margin = EdgeInsets.zero,
+}) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  final line = Divider(
+    height: 1,
+    thickness: 0.5,
+    color: theme.colorScheme.outlineVariant.withValues(
+      alpha: isDark ? 0.16 : 0.22,
+    ),
+  );
+  if (margin == EdgeInsets.zero) return line;
+  return Padding(padding: margin, child: line);
+}
+
+Widget _adminIconSquircle(
+  BuildContext context, {
+  required IconData icon,
+  Color? accent,
+  double size = 32,
+  double iconSize = 16,
+  Widget? child,
+}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final effectiveAccent = accent ?? cs.primary;
+  final fill = Color.alphaBlend(
+    effectiveAccent.withValues(alpha: isDark ? 0.14 : 0.08),
+    cs.surface,
+  );
+  final ink = _adminHighContrastInk(fill, effectiveAccent, isDark: isDark);
+  return Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: fill,
+      borderRadius: BorderRadius.circular(size <= 28 ? 8 : 9),
+      border: Border.all(
+        color: effectiveAccent.withValues(alpha: isDark ? 0.24 : 0.16),
+        width: 0.5,
+      ),
+    ),
+    child: child ?? Icon(icon, size: iconSize, color: ink),
+  );
+}
+
+class _AdminStatusPill extends StatelessWidget {
+  final String label;
+  final Color color;
+  final IconData? icon;
+  final EdgeInsetsGeometry padding;
+
+  const _AdminStatusPill({
+    required this.label,
+    required this.color,
+    this.icon,
+    this.padding = const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final bg = Color.alphaBlend(
+      color.withValues(alpha: isDark ? 0.14 : 0.08),
+      cs.surface,
+    );
+    final fg = _adminHighContrastInk(bg, color, isDark: isDark);
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 180),
+      padding: padding,
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+        border: Border.all(
+          color: color.withValues(alpha: isDark ? 0.28 : 0.20),
+          width: 0.5,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12.5, color: fg),
+            const SizedBox(width: 4),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: fg,
+                fontWeight: FontWeight.normal,
+                fontFeatures: _adminTabularFigures,
+                height: 1.12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminInfoBanner extends StatelessWidget {
+  final IconData icon;
+  final String message;
+  final Color color;
+  final String? title;
+  final EdgeInsetsGeometry margin;
+
+  const _AdminInfoBanner({
+    required this.icon,
+    required this.message,
+    required this.color,
+    this.title,
+    this.margin = EdgeInsets.zero,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final bannerTint = color.withValues(alpha: isDark ? 0.10 : 0.05);
+    final bannerBg = Color.alphaBlend(bannerTint, cs.surface);
+    final titleColor = appReadableForeground(bannerBg, cs.onSurface);
+    final bodyColor = appReadableForeground(
+      bannerBg,
+      cs.onSurface.withValues(alpha: 0.74),
+    );
+    return AppSurfaceCard(
+      margin: margin,
+      padding: const EdgeInsets.all(12),
+      elevation: 0,
+      boxShadow: const [],
+      color: bannerBg,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(
+        color: color.withValues(alpha: isDark ? 0.22 : 0.16),
+        width: 0.5,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _adminIconSquircle(
+            context,
+            icon: icon,
+            accent: color,
+            size: 28,
+            iconSize: 15,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (title != null && title!.isNotEmpty) ...[
+                  Text(
+                    title!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: titleColor,
+                      fontWeight: FontWeight.normal,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                ],
+                Text(
+                  message,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: bodyColor,
+                    fontWeight: FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 Border _adminSubtleSectionBorder(BuildContext context) {
   final theme = Theme.of(context);
-  final alpha = theme.brightness == Brightness.dark ? 0.07 : 0.026;
+  final alpha = theme.brightness == Brightness.dark ? 0.14 : 0.10;
   return Border.all(
     color: theme.colorScheme.outline.withValues(alpha: alpha),
     width: 0.45,
@@ -966,7 +1243,7 @@ Border _adminSubtleSectionBorder(BuildContext context) {
 
 Border _adminSubtleListBorder(BuildContext context) {
   final theme = Theme.of(context);
-  final alpha = theme.brightness == Brightness.dark ? 0.06 : 0.020;
+  final alpha = theme.brightness == Brightness.dark ? 0.12 : 0.09;
   return Border.all(
     color: theme.colorScheme.outline.withValues(alpha: alpha),
     width: 0.45,
@@ -992,16 +1269,21 @@ class _AdminListTileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppListTileCard(
-      title: title,
-      leading: leading,
-      subtitle: subtitle,
-      trailing: trailing,
+    return AppSurfaceCard(
       margin: margin,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      dense: dense,
+      padding: EdgeInsets.zero,
+      borderRadius: BorderRadius.circular(12),
       border: _adminSubtleListBorder(context),
       elevation: 0,
+      boxShadow: const [],
+      child: ListTile(
+        leading: leading,
+        title: title,
+        subtitle: subtitle,
+        trailing: trailing,
+        dense: dense,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      ),
     );
   }
 }
@@ -1019,12 +1301,27 @@ class _AdminSettingsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppSettingsSection(
-      title: title,
-      subtitle: subtitle,
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(16),
+      borderRadius: BorderRadius.circular(14),
       border: _adminSubtleSectionBorder(context),
       elevation: 0,
-      children: children,
+      boxShadow: const [],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppSectionHeader(
+            title: title,
+            subtitle: subtitle,
+            padding: EdgeInsets.zero,
+            wrapText: true,
+          ),
+          const SizedBox(height: 8),
+          _adminHairlineDivider(context),
+          const SizedBox(height: 10),
+          ...children,
+        ],
+      ),
     );
   }
 }
@@ -1046,18 +1343,19 @@ class _AdminPermissionGroupPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final l = locale ?? I18n.current;
     final visiblePermissions = group.permissions
         .where(_adminPermissionLabels.containsKey)
         .toList(growable: false);
-    return DecoratedBox(
-      decoration: BoxDecoration(
+    return Material(
+      color: cs.surfaceContainerLowest.withValues(alpha: isDark ? 0.36 : 0.65),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(
-            alpha: theme.brightness == Brightness.dark ? 0.12 : 0.14,
-          ),
-          width: 0.55,
+        side: BorderSide(
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.18 : 0.22),
+          width: 0.5,
         ),
       ),
       child: Padding(
@@ -1079,7 +1377,9 @@ class _AdminPermissionGroupPanel extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
+            _adminHairlineDivider(context),
+            const SizedBox(height: 2),
             for (final permission in visiblePermissions)
               CheckboxListTile(
                 dense: true,
@@ -1123,35 +1423,29 @@ class _AdminGroupSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final active = group['is_active'] != false;
     final id = (group['id'] ?? '').toString();
     final name = (group['name'] ?? id).toString();
     final description = (group['description'] ?? '').toString().trim();
     final userCount = _adminIntValue(group['user_count']);
     final coins = _adminIntValue(group['default_time_coins']);
-    final statusColor = active ? Colors.green : cs.onSurfaceVariant;
+    final statusColor = active ? _adminSageColor(isDark) : cs.onSurfaceVariant;
     return AppSurfaceCard(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      borderRadius: BorderRadius.circular(9),
+      borderRadius: BorderRadius.circular(12),
       border: _adminSubtleListBorder(context),
+      elevation: 0,
+      boxShadow: const [],
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 38,
-            height: 38,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: (active ? cs.primary : cs.onSurfaceVariant).withValues(
-                alpha: 0.10,
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.groups_2_outlined,
-              color: active ? cs.primary : cs.onSurfaceVariant,
-              size: 20,
-            ),
+          _adminIconSquircle(
+            context,
+            icon: Icons.groups_2_outlined,
+            accent: active ? cs.primary : cs.onSurfaceVariant,
+            size: 32,
+            iconSize: 17,
           ),
           const SizedBox(width: 10),
           Expanded(
@@ -1183,6 +1477,7 @@ class _AdminGroupSummaryCard extends StatelessWidget {
                   AdminUiCopy.groupCardCoinsLabel(coins),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: cs.onSurface.withValues(alpha: 0.72),
+                    fontFeatures: _adminTabularFigures,
                     height: 1.25,
                   ),
                 ),
@@ -1191,16 +1486,12 @@ class _AdminGroupSummaryCard extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    AppStatusBadge(
+                    _AdminStatusPill(
                       label: AdminUiCopy.userCountLabel(userCount),
                       color: cs.primary,
                       icon: Icons.people_outline,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
                     ),
-                    AppStatusBadge(
+                    _AdminStatusPill(
                       label: active
                           ? AdminUiCopy.enabled
                           : AdminUiCopy.disabled,
@@ -1208,10 +1499,6 @@ class _AdminGroupSummaryCard extends StatelessWidget {
                       icon: active
                           ? Icons.check_circle_outline
                           : Icons.pause_circle_outline,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 7,
-                        vertical: 3,
-                      ),
                     ),
                   ],
                 ),
@@ -1260,7 +1547,7 @@ class _AdminMobileMetaItem extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: cs.onSurfaceVariant),
+          Icon(icon, size: 13.5, color: cs.onSurfaceVariant),
           const SizedBox(width: 4),
           Flexible(
             child: Text(
@@ -1269,6 +1556,7 @@ class _AdminMobileMetaItem extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: cs.onSurface.withValues(alpha: 0.68),
+                fontFeatures: _adminTabularFigures,
               ),
             ),
           ),
@@ -1293,25 +1581,30 @@ class _AdminMobileMetric extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(
-          alpha: theme.brightness == Brightness.dark ? 0.24 : 0.34,
+          alpha: isDark ? 0.20 : 0.30,
         ),
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: cs.outlineVariant.withValues(
-            alpha: theme.brightness == Brightness.dark ? 0.08 : 0.10,
-          ),
-          width: 0.45,
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.20),
+          width: 0.5,
         ),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         child: Row(
           children: [
-            Icon(icon, size: 15, color: cs.primary),
-            const SizedBox(width: 6),
+            _adminIconSquircle(
+              context,
+              icon: icon,
+              accent: cs.primary,
+              size: 28,
+              iconSize: 14,
+            ),
+            const SizedBox(width: 7),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1321,7 +1614,7 @@ class _AdminMobileMetric extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.labelSmall?.copyWith(
-                      color: cs.onSurface.withValues(alpha: 0.58),
+                      color: cs.onSurface.withValues(alpha: 0.60),
                       fontWeight: FontWeight.normal,
                     ),
                   ),
@@ -1336,6 +1629,7 @@ class _AdminMobileMetric extends StatelessWidget {
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: cs.onSurface,
                               fontWeight: FontWeight.normal,
+                              fontFeatures: _adminTabularFigures,
                             ),
                           ),
                         )
@@ -1346,6 +1640,7 @@ class _AdminMobileMetric extends StatelessWidget {
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: cs.onSurface,
                             fontWeight: FontWeight.normal,
+                            fontFeatures: _adminTabularFigures,
                           ),
                         ),
                 ],
@@ -1445,6 +1740,9 @@ class _DashboardTabState extends State<_DashboardTab> {
     final series = (_stats!['registration_series'] as List?)?.cast<Map>() ?? [];
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final sage = _adminSageColor(isDark);
+    final amber = _adminAmberColor(isDark);
 
     return RefreshIndicator(
       onRefresh: _load,
@@ -1453,10 +1751,13 @@ class _DashboardTabState extends State<_DashboardTab> {
         children: [
           if (_error != null)
             AppSurfaceCard(
-              color: cs.errorContainer.withValues(alpha: 0.35),
+              elevation: 0,
+              boxShadow: const [],
+              borderRadius: BorderRadius.circular(12),
+              color: cs.errorContainer.withValues(alpha: 0.24),
               border: Border.all(
-                color: cs.error.withValues(alpha: 0.5),
-                width: 0.55,
+                color: cs.error.withValues(alpha: 0.4),
+                width: 0.5,
               ),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               margin: const EdgeInsets.only(bottom: 12),
@@ -1483,9 +1784,9 @@ class _DashboardTabState extends State<_DashboardTab> {
             visible: _loading && _stats != null,
             label: AdminUiCopy.updatingDashboardData,
           ),
-          AppInfoBanner(
+          _AdminInfoBanner(
             icon: Icons.verified_outlined,
-            color: Colors.indigo,
+            color: cs.primary,
             title: AdminUiCopy.clientConnection,
             message: AppConfig.bakedServerUrl.isEmpty
                 ? AdminUiCopy.relativeSameOriginProxy
@@ -1496,14 +1797,14 @@ class _DashboardTabState extends State<_DashboardTab> {
             _Kpi(
               AdminUiCopy.kpiTotalUsers,
               users['total'] == null ? '-' : '${users['total']}',
-              Icons.people,
-              Colors.blue,
+              Icons.people_outline,
+              cs.primary,
             ),
             _Kpi(
               AdminUiCopy.kpiAdmins,
               users['admin'] == null ? '-' : '${users['admin']}',
-              Icons.shield,
-              Colors.deepOrange,
+              Icons.shield_outlined,
+              cs.onSurfaceVariant,
             ),
             _Kpi(
               AdminUiCopy.kpiDisabled,
@@ -1514,14 +1815,14 @@ class _DashboardTabState extends State<_DashboardTab> {
             _Kpi(
               AdminUiCopy.kpiNewToday,
               users['new_today'] == null ? '-' : '${users['new_today']}',
-              Icons.person_add_alt,
-              Colors.green,
+              Icons.person_add_alt_1_outlined,
+              cs.primary,
             ),
             _Kpi(
               AdminUiCopy.kpiActive7d,
               users['active_7d'] == null ? '-' : '${users['active_7d']}',
               Icons.trending_up,
-              Colors.teal,
+              cs.primary,
             ),
             _Kpi(
               AdminUiCopy.kpiOnline,
@@ -1529,7 +1830,7 @@ class _DashboardTabState extends State<_DashboardTab> {
                   ? '-'
                   : '${users['online'] ?? _stats!['tokens_online']}',
               Icons.wifi_tethering,
-              Colors.cyan,
+              sage,
             ),
             _Kpi(
               AdminUiCopy.kpiUnverifiedEmail,
@@ -1537,104 +1838,117 @@ class _DashboardTabState extends State<_DashboardTab> {
                   ? '-'
                   : '${users['unverified_email']}',
               Icons.mark_email_unread_outlined,
-              Colors.amber,
+              amber,
             ),
             _Kpi(
               AdminUiCopy.kpiOpenFeedback,
               fb['open'] == null ? '-' : '${fb['open']}',
               Icons.chat_bubble_outline,
-              Colors.orange,
+              amber,
             ),
             _Kpi(
               AdminUiCopy.kpiInProgressFeedback,
               fb['in_progress'] == null ? '-' : '${fb['in_progress']}',
               Icons.pending_actions_outlined,
-              Colors.deepPurple,
+              amber,
             ),
             _Kpi(
               AdminUiCopy.kpiTotalFeedback,
               fb['total'] == null ? '-' : '${fb['total']}',
               Icons.forum_outlined,
-              Colors.grey,
+              cs.onSurfaceVariant,
             ),
             _Kpi(
               AdminUiCopy.kpiPublishedAnnouncements,
               ann['published'] == null ? '-' : '${ann['published']}',
-              Icons.campaign,
-              Colors.indigo,
+              Icons.campaign_outlined,
+              cs.primary,
             ),
             _Kpi(
               AdminUiCopy.kpiInvitesUsed,
               inv['used'] == null && inv['total'] == null
                   ? '-'
                   : '${inv['used'] ?? '-'} / ${inv['total'] ?? '-'}',
-              Icons.vpn_key,
-              Colors.purple,
+              Icons.vpn_key_outlined,
+              cs.primary,
             ),
           ]),
           const SizedBox(height: 14),
           AppSurfaceCard(
+            elevation: 0,
+            boxShadow: const [],
+            borderRadius: BorderRadius.circular(14),
+            border: _adminSubtleSectionBorder(context),
             padding: const EdgeInsets.all(14),
-            child: Padding(
-              padding: EdgeInsets.zero,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  AdminUiCopy.recentRegistrations7d,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: cs.onSurface,
+                    fontWeight: FontWeight.normal,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                _adminHairlineDivider(context),
+                const SizedBox(height: 8),
+                if (series.isEmpty)
                   Text(
-                    AdminUiCopy.recentRegistrations7d,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: cs.onSurface,
-                      fontWeight: FontWeight.normal,
+                    AdminUiCopy.noRegistrations,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: cs.onSurface.withValues(alpha: 0.58),
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  if (series.isEmpty)
-                    Text(
-                      AdminUiCopy.noRegistrations,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: cs.onSurface.withValues(alpha: 0.58),
-                      ),
-                    ),
-                  ...series.map((row) {
-                    final count = ((row['count'] as num?) ?? 0).toDouble();
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 5),
-                      child: Row(
-                        children: [
-                          SizedBox(
-                            width: 90,
-                            child: Text(
-                              row['date'].toString(),
+                for (var i = 0; i < series.length; i++) ...[
+                  if (i > 0) _adminHairlineDivider(context),
+                  Builder(
+                    builder: (context) {
+                      final row = series[i];
+                      final count = ((row['count'] as num?) ?? 0).toDouble();
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 90,
+                              child: Text(
+                                row['date'].toString(),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: cs.onSurface.withValues(alpha: 0.68),
+                                  fontWeight: FontWeight.normal,
+                                  fontFeatures: _adminTabularFigures,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: LinearProgressIndicator(
+                                  value: (count / 10).clamp(0.0, 1.0),
+                                  minHeight: 6,
+                                  color: cs.primary,
+                                  backgroundColor: cs.surfaceContainerHighest
+                                      .withValues(alpha: isDark ? 0.44 : 0.72),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Text(
+                              '${row['count']}',
                               style: theme.textTheme.bodySmall?.copyWith(
-                                color: cs.onSurface.withValues(alpha: 0.68),
+                                color: cs.onSurface,
                                 fontWeight: FontWeight.normal,
+                                fontFeatures: _adminTabularFigures,
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(999),
-                              child: LinearProgressIndicator(
-                                value: (count / 10).clamp(0.0, 1.0),
-                                minHeight: 8,
-                                backgroundColor: cs.surfaceContainerHighest,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            '${row['count']}',
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: cs.onSurface,
-                              fontWeight: FontWeight.normal,
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ],
-              ),
+              ],
             ),
           ),
         ],
@@ -1663,20 +1977,19 @@ class _GridCards extends StatelessWidget {
 
     Widget buildCard(_Kpi k) {
       return AppSurfaceCard(
+        elevation: 0,
+        boxShadow: const [],
         padding: const EdgeInsets.all(12),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: k.color.withValues(alpha: 0.16), width: 0.45),
+        borderRadius: BorderRadius.circular(12),
+        border: _adminSubtleListBorder(context),
         child: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: k.color.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(k.icon, color: k.color, size: 20),
+            _adminIconSquircle(
+              context,
+              icon: k.icon,
+              accent: k.color,
+              size: 32,
+              iconSize: 17,
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -1705,6 +2018,7 @@ class _GridCards extends StatelessWidget {
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: cs.onSurface,
                               fontWeight: FontWeight.normal,
+                              fontFeatures: _adminTabularFigures,
                             ),
                           ),
                         )
@@ -1715,6 +2029,7 @@ class _GridCards extends StatelessWidget {
                           style: theme.textTheme.titleMedium?.copyWith(
                             color: cs.onSurface,
                             fontWeight: FontWeight.normal,
+                            fontFeatures: _adminTabularFigures,
                           ),
                         ),
                 ],
@@ -2266,18 +2581,19 @@ class _AdminPaginationBar extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final topBorderColor = cs.outlineVariant.withValues(
-      alpha: theme.brightness == Brightness.dark ? 0.14 : 0.16,
+      alpha: theme.brightness == Brightness.dark ? 0.16 : 0.22,
     );
     final compactHeight = MediaQuery.sizeOf(context).height < 640;
     final summaryTextStyle = appSecondaryControlLabelStyle(context).copyWith(
       fontSize: compactHeight ? 12 : null,
-      color: cs.onSurface.withValues(alpha: 0.64),
+      color: cs.onSurface.withValues(alpha: 0.66),
+      fontFeatures: _adminTabularFigures,
     );
     final glassControlFill = theme.brightness == Brightness.dark
-        ? cs.surfaceContainerHighest.withValues(alpha: 0.30)
-        : cs.surfaceContainerHighest.withValues(alpha: 0.38);
+        ? cs.surfaceContainerHighest.withValues(alpha: 0.28)
+        : cs.surfaceContainerHighest.withValues(alpha: 0.34);
     final glassControlBorder = cs.outlineVariant.withValues(
-      alpha: theme.brightness == Brightness.dark ? 0.09 : 0.11,
+      alpha: theme.brightness == Brightness.dark ? 0.16 : 0.22,
     );
     return Container(
       key: barKey,
@@ -2288,8 +2604,8 @@ class _AdminPaginationBar extends StatelessWidget {
         compactHeight ? 2 : 4,
       ),
       decoration: BoxDecoration(
-        color: cs.surface.withValues(alpha: 0.92),
-        border: Border(top: BorderSide(color: topBorderColor, width: 0.55)),
+        color: cs.surface.withValues(alpha: 0.94),
+        border: Border(top: BorderSide(color: topBorderColor, width: 0.5)),
       ),
       child: ValueListenableBuilder<AppLocale>(
         valueListenable: I18n.localeListenable,
@@ -2379,7 +2695,7 @@ class _AdminPaginationBar extends StatelessWidget {
                               color: onPressed == null
                                   ? glassControlBorder.withValues(alpha: 0.50)
                                   : glassControlBorder,
-                              width: 0.45,
+                              width: 0.5,
                             ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(
@@ -2538,15 +2854,15 @@ class _AdminPaginationLabeledControl extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final bg = isDark
-        ? cs.surfaceContainerHighest.withValues(alpha: 0.34)
-        : cs.surfaceContainerHighest.withValues(alpha: 0.48);
+        ? cs.surfaceContainerHighest.withValues(alpha: 0.28)
+        : cs.surfaceContainerHighest.withValues(alpha: 0.38);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
         border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.16),
-          width: 0.55,
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
+          width: 0.5,
         ),
       ),
       child: ConstrainedBox(
@@ -2995,7 +3311,7 @@ class _GroupsTabState extends State<_GroupsTab> {
                   title: AdminUiCopy.groupManagementTitle,
                   subtitle: AdminUiCopy.groupManagementSubtitle,
                   children: [
-                    AppInfoBanner(
+                    _AdminInfoBanner(
                       icon: Icons.toll_outlined,
                       title: AdminUiCopy.groupDefaultQuotaTitle,
                       message: AdminUiCopy.groupDefaultQuotaMessage,
@@ -3829,6 +4145,7 @@ class _SettingsTabState extends State<_SettingsTab> {
   Widget _groupRoleManagementSection(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final locale = I18n.current;
     final canManageGroups = _canManageGroups;
     final canManageRoles = _canManageRoles;
@@ -3839,7 +4156,7 @@ class _SettingsTabState extends State<_SettingsTab> {
       theme.scaffoldBackgroundColor,
     );
     final textButtonForeground = surfaceStyle != null
-        ? appReadableForeground(cardBackground, cs.primary)
+        ? _adminHighContrastInk(cardBackground, cs.primary, isDark: isDark)
         : cs.primary;
     final groupCards = _groups.take(6).map((group) {
       return _AdminGroupSummaryCard(
@@ -3858,15 +4175,20 @@ class _SettingsTabState extends State<_SettingsTab> {
       );
       return _AdminListTileCard(
         dense: true,
-        leading: Icon(
-          Icons.admin_panel_settings_outlined,
-          color: active ? Colors.indigo : cs.onSurfaceVariant,
+        margin: const EdgeInsets.only(bottom: 6),
+        leading: _adminIconSquircle(
+          context,
+          icon: Icons.admin_panel_settings_outlined,
+          accent: active ? cs.primary : cs.onSurfaceVariant,
+          size: 28,
+          iconSize: 15,
         ),
         title: Text(name.isEmpty ? AdminUiCopy.unnamedRoleFor(locale) : name),
         subtitle: Text(
           '${_adminPermissionsLabel(permissions, isAdmin: true, locale: locale)} · ${AdminUiCopy.userCountLabel(userCount, locale)} · ${active ? AdminUiCopy.enabledFor(locale) : AdminUiCopy.disabledFor(locale)}',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontFeatures: _adminTabularFigures),
         ),
         trailing: canManageRoles
             ? IconButton(
@@ -3956,7 +4278,7 @@ class _SettingsTabState extends State<_SettingsTab> {
         ),
         const SizedBox(height: 8),
         if (_groupsRolesError != null) ...[
-          AppInfoBanner(
+          _AdminInfoBanner(
             icon: Icons.lock_outline,
             title: AdminUiCopy.groupsRolesLoadFailedFor(locale),
             message: _groupsRolesError!,
@@ -3966,26 +4288,26 @@ class _SettingsTabState extends State<_SettingsTab> {
           const SizedBox(height: 8),
         ],
         if (_groups.isEmpty)
-          AppInfoBanner(
+          _AdminInfoBanner(
             icon: Icons.groups_2_outlined,
             title: AdminUiCopy.noManageableGroupsFor(locale),
             message: _groupsRolesError == null
                 ? AdminUiCopy.emptyBackendReturnFor(locale)
                 : AdminUiCopy.errorAboveExplainsWhyFor(locale),
-            color: Colors.blueGrey,
+            color: cs.onSurfaceVariant,
             margin: EdgeInsets.zero,
           )
         else
           ...groupCards,
         const SizedBox(height: 8),
         if (_roles.isEmpty)
-          AppInfoBanner(
+          _AdminInfoBanner(
             icon: Icons.admin_panel_settings_outlined,
             title: AdminUiCopy.noManageableRolesFor(locale),
             message: _groupsRolesError == null
                 ? AdminUiCopy.emptyBackendReturnFor(locale)
                 : AdminUiCopy.errorAboveExplainsWhyFor(locale),
-            color: Colors.blueGrey,
+            color: cs.onSurfaceVariant,
             margin: EdgeInsets.zero,
           )
         else
@@ -4024,7 +4346,9 @@ class _SettingsTabState extends State<_SettingsTab> {
     if (_error != null) {
       return _AdminErrorState(message: _error!, onRetry: _load);
     }
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final locale = I18n.current;
 
     return AppSecondaryControlTheme(
@@ -4039,7 +4363,7 @@ class _SettingsTabState extends State<_SettingsTab> {
             children: [
               AppSwitchTile(
                 icon: Icons.person_add_alt_1_outlined,
-                color: Colors.green,
+                color: _adminSageColor(isDark),
                 value: _data['registration_enabled'] == true,
                 title: AdminUiCopy.registrationEnabledTitleFor(locale),
                 subtitle: AdminUiCopy.registrationEnabledSubtitleFor(locale),
@@ -4049,7 +4373,7 @@ class _SettingsTabState extends State<_SettingsTab> {
               ),
               AppSwitchTile(
                 icon: Icons.vpn_key_outlined,
-                color: Colors.purple,
+                color: cs.primary,
                 value: _data['invite_code_required'] == true,
                 title: AdminUiCopy.inviteCodeRequiredTitleFor(locale),
                 subtitle: AdminUiCopy.inviteCodeRequiredSubtitleFor(locale),
@@ -4059,7 +4383,7 @@ class _SettingsTabState extends State<_SettingsTab> {
               ),
               AppSwitchTile(
                 icon: Icons.mark_email_read_outlined,
-                color: Colors.teal,
+                color: cs.primary,
                 value: _data['registration_email_required'] == true,
                 title: AdminUiCopy.registrationEmailRequiredTitleFor(locale),
                 subtitle: AdminUiCopy.registrationEmailRequiredSubtitleFor(
@@ -4096,7 +4420,7 @@ class _SettingsTabState extends State<_SettingsTab> {
             children: [
               AppSwitchTile(
                 icon: Icons.construction_outlined,
-                color: Colors.orange,
+                color: _adminAmberColor(isDark),
                 value: _data['maintenance_mode'] == true,
                 title: AdminUiCopy.maintenanceModeTitleFor(locale),
                 subtitle: AdminUiCopy.maintenanceModeSubtitleFor(locale),
@@ -4134,14 +4458,14 @@ class _SettingsTabState extends State<_SettingsTab> {
                     : (v) => _set('force_update_required', v),
               ),
               const SizedBox(height: 10),
-              AppInfoBanner(
+              _AdminInfoBanner(
                 icon: Icons.info_outline,
                 title: AdminUiCopy.currentClientVersionTitle(
                   AppVersion.name,
                   locale,
                 ),
                 message: AdminUiCopy.currentClientVersionMessageFor(locale),
-                color: Theme.of(context).colorScheme.primary,
+                color: cs.primary,
                 margin: EdgeInsets.zero,
               ),
               const SizedBox(height: 10),
@@ -4164,7 +4488,7 @@ class _SettingsTabState extends State<_SettingsTab> {
                 },
               ),
               const SizedBox(height: 10),
-              AppInfoBanner(
+              _AdminInfoBanner(
                 icon: Icons.new_releases_outlined,
                 title: AdminUiCopy.versionSelectionTitleFor(locale),
                 message: AdminUiCopy.versionSelectionMessage(
@@ -4172,21 +4496,21 @@ class _SettingsTabState extends State<_SettingsTab> {
                   _minimumSupportedVersionForSave(),
                   locale,
                 ),
-                color: Colors.teal,
+                color: cs.primary,
                 margin: EdgeInsets.zero,
               ),
               const SizedBox(height: 10),
-              AppInfoBanner(
+              _AdminInfoBanner(
                 icon: Icons.notes_outlined,
                 title: AdminUiCopy.updateNotesPreviewTitleFor(locale),
                 message: _updateNotesPreview(locale),
-                color: Colors.blueGrey,
+                color: cs.onSurfaceVariant,
                 margin: EdgeInsets.zero,
               ),
               const SizedBox(height: 6),
               Text(
                 AdminUiCopy.updateNotesSaveHintFor(locale),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                style: theme.textTheme.bodySmall?.copyWith(
                   color: cs.onSurface.withValues(alpha: 0.62),
                 ),
               ),
@@ -4202,7 +4526,7 @@ class _SettingsTabState extends State<_SettingsTab> {
             ],
           ),
           const SizedBox(height: 12),
-          AppInfoBanner(
+          _AdminInfoBanner(
             icon: Icons.info_outline,
             color: cs.primary,
             title: AdminUiCopy.serverAddressTitleFor(locale),
@@ -4392,7 +4716,9 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
           sample: sample,
           message: message,
         );
-        _testColor = skipped ? Colors.orange : Colors.green;
+        _testColor = skipped
+            ? Colors.orange
+            : _adminSageColor(Theme.of(context).brightness == Brightness.dark);
       });
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -4538,46 +4864,64 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
             ),
             if (_testResultData != null) ...[
               const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: _testColor.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: _testColor.withValues(alpha: 0.18),
-                    width: 0.45,
-                  ),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      _testColor == Colors.green
-                          ? Icons.check_circle_outline
-                          : Icons.error_outline,
-                      color: _testColor,
-                      size: 18,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _testResultData!.format(locale),
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: cs.onSurface.withValues(alpha: 0.74),
-                          fontWeight: FontWeight.normal,
+              Builder(
+                builder: (context) {
+                  final isDark = theme.brightness == Brightness.dark;
+                  final resultBg = Color.alphaBlend(
+                    _testColor.withValues(alpha: isDark ? 0.10 : 0.06),
+                    cs.surface,
+                  );
+                  final resultIconColor = _adminHighContrastInk(
+                    resultBg,
+                    _testColor,
+                    isDark: isDark,
+                  );
+                  final isSuccess =
+                      _testColor != Colors.orange && _testColor != cs.error;
+                  return Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: resultBg,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _testColor.withValues(
+                          alpha: isDark ? 0.24 : 0.18,
                         ),
+                        width: 0.5,
                       ),
                     ),
-                  ],
-                ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          isSuccess
+                              ? Icons.check_circle_outline
+                              : Icons.error_outline,
+                          color: resultIconColor,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            _testResultData!.format(locale),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: cs.onSurface.withValues(alpha: 0.78),
+                              fontWeight: FontWeight.normal,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
             ],
           ],
         ),
         const SizedBox(height: 12),
-        AppInfoBanner(
+        _AdminInfoBanner(
           icon: Icons.security_outlined,
-          color: Colors.teal,
+          color: cs.primary,
           title: AdminUiCopy.aiSecurityProxyTitleFor(locale),
           message: AdminUiCopy.aiSecurityProxyMessageFor(locale),
         ),
@@ -5400,6 +5744,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
+        showCheckmark: false,
         label: Text(label),
         selected: selected,
         onSelected: (_) => _load(backupStatus: value, backupOffset: 0),
@@ -5412,6 +5757,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
+        showCheckmark: false,
         label: Text(label),
         selected: selected,
         onSelected: (_) =>
@@ -5443,16 +5789,24 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
     required int totalKb,
     required AppLocale locale,
   }) {
+    final isDark = theme.brightness == Brightness.dark;
+    final tabIndicatorFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.14 : 0.08),
+      cs.surface,
+    );
+    final tabActiveInk = _adminHighContrastInk(
+      tabIndicatorFill,
+      cs.onSurface,
+      isDark: isDark,
+    );
     return DecoratedBox(
       key: const ValueKey('admin_backup_record_tabs'),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLowest.withValues(alpha: 0.42),
-        borderRadius: BorderRadius.circular(14),
+        color: cs.surfaceContainerLowest.withValues(alpha: isDark ? 0.30 : 0.42),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: cs.outlineVariant.withValues(
-            alpha: theme.brightness == Brightness.dark ? 0.10 : 0.12,
-          ),
-          width: 0.45,
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
+          width: 0.5,
         ),
       ),
       child: DefaultTabController(
@@ -5462,6 +5816,24 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
             TabBar(
               isScrollable: true,
               tabAlignment: TabAlignment.start,
+              dividerHeight: 0.5,
+              dividerColor: cs.outlineVariant.withValues(
+                alpha: isDark ? 0.16 : 0.22,
+              ),
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicatorPadding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
+              indicator: BoxDecoration(
+                color: tabIndicatorFill,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: cs.primary.withValues(alpha: isDark ? 0.32 : 0.24),
+                  width: 0.5,
+                ),
+              ),
+              labelColor: cs.onSurface == tabActiveInk
+                  ? cs.onSurface
+                  : tabActiveInk,
+              unselectedLabelColor: cs.onSurfaceVariant,
               labelStyle: appSecondaryMenuItemTextStyle(context),
               unselectedLabelStyle: appSecondaryMenuItemTextStyle(context),
               tabs: [
@@ -5653,12 +6025,19 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
                     return _AdminListTileCard(
                       margin: const EdgeInsets.only(bottom: 8),
                       dense: true,
-                      leading: Icon(Icons.backup_outlined, color: cs.primary),
+                      leading: _adminIconSquircle(
+                        context,
+                        icon: Icons.backup_outlined,
+                        accent: cs.primary,
+                        size: 28,
+                        iconSize: 15,
+                      ),
                       title: Text((b['filename'] ?? '-').toString()),
                       subtitle: Text(
                         '${b['created_at'] ?? '-'} · ${_adminStatusLabel(status, locale)} · ${b['size_bytes'] ?? 0} ${AdminUiCopy.bytesUnit(locale)}',
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurface.withValues(alpha: 0.62),
+                          color: cs.onSurface.withValues(alpha: 0.64),
+                          fontFeatures: _adminTabularFigures,
                         ),
                       ),
                     );
@@ -5832,9 +6211,16 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
                     return _AdminListTileCard(
                       margin: const EdgeInsets.only(bottom: 8),
                       dense: true,
-                      leading: Icon(
-                        Icons.cloud_done_outlined,
-                        color: cs.primary,
+                      leading: _adminIconSquircle(
+                        context,
+                        icon: Icons.cloud_done_outlined,
+                        accent: hasSnapshot
+                            ? _adminSageColor(
+                                theme.brightness == Brightness.dark,
+                              )
+                            : cs.onSurfaceVariant,
+                        size: 28,
+                        iconSize: 15,
                       ),
                       title: Text(b['username'].toString()),
                       subtitle: Text(
@@ -5848,7 +6234,8 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
                           '${b['size_kb']} KB',
                         ].join(' · '),
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: cs.onSurface.withValues(alpha: 0.62),
+                          color: cs.onSurface.withValues(alpha: 0.64),
+                          fontFeatures: _adminTabularFigures,
                         ),
                       ),
                       trailing: IconButton(
@@ -5971,7 +6358,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
           children: [
             AppSwitchTile(
               icon: Icons.dns_outlined,
-              color: Colors.indigo,
+              color: cs.primary,
               value: _serverBackupEnabled,
               title: AdminUiCopy.serverBackupEnableTitleFor(locale),
               subtitle: AdminUiCopy.serverBackupEnableSubtitleFor(locale),
@@ -6000,7 +6387,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
             const SizedBox(height: 12),
             AppSwitchTile(
               icon: Icons.cloud_upload_outlined,
-              color: Colors.blue,
+              color: cs.primary,
               value: _openlistEnabled,
               title: AdminUiCopy.openlistEnableTitleFor(locale),
               subtitle: AdminUiCopy.openlistEnableSubtitleFor(locale),
@@ -6057,7 +6444,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
             const SizedBox(height: 12),
             AppSwitchTile(
               icon: Icons.mark_email_read_outlined,
-              color: Colors.teal,
+              color: _adminSageColor(theme.brightness == Brightness.dark),
               value: _backupEmailEnabled,
               title: AdminUiCopy.backupEmailEnableTitleFor(locale),
               subtitle: AdminUiCopy.backupEmailEnableSubtitleFor(locale),
@@ -6123,7 +6510,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
             const SizedBox(height: 16),
             AppSwitchTile(
               icon: Icons.mark_email_read_outlined,
-              color: Colors.indigo,
+              color: cs.primary,
               value: _accountEmailEnabled,
               title: AdminUiCopy.accountEmailEnableTitleFor(locale),
               subtitle: AdminUiCopy.accountEmailEnableSubtitleFor(locale),
@@ -6343,7 +6730,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
             const SizedBox(height: 16),
             AppSwitchTile(
               icon: Icons.alternate_email_outlined,
-              color: Colors.deepPurple,
+              color: cs.primary,
               value: _reminderEmailEnabled,
               title: AdminUiCopy.reminderEmailEnableTitleFor(locale),
               subtitle: AdminUiCopy.reminderEmailEnableSubtitleFor(locale),
@@ -8119,25 +8506,38 @@ class _UsersTabState extends State<_UsersTab> {
       disabled: disabled,
       isSelf: isSelf,
     );
+    final isDark = theme.brightness == Brightness.dark;
+    final sage = _adminSageColor(isDark);
+    final amber = _adminAmberColor(isDark);
+    final avatarAccent = admin ? amber : cs.primary;
+    final avatarBg = Color.alphaBlend(
+      avatarAccent.withValues(alpha: isDark ? 0.14 : 0.08),
+      cs.surface,
+    );
+    final avatarFg = _adminHighContrastInk(
+      avatarBg,
+      avatarAccent,
+      isDark: isDark,
+    );
     final statusBadges = <Widget>[
-      AppStatusBadge(
+      _AdminStatusPill(
         label: online ? _userText('在线', 'Online') : _userText('离线', 'Offline'),
-        color: online ? Colors.green : Colors.grey,
+        color: online ? sage : cs.onSurfaceVariant,
         icon: online ? Icons.circle : Icons.radio_button_unchecked,
-        padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       ),
       if (admin)
-        AppStatusBadge(
+        _AdminStatusPill(
           label: _userText('管理员', 'Administrator'),
-          color: Colors.deepOrange,
+          color: amber,
         ),
       if (admin && !permissions.contains(_adminAllPermission))
-        AppStatusBadge(
+        _AdminStatusPill(
           label: _userText('细分权限', 'Limited permissions'),
-          color: Colors.indigo,
+          color: cs.primary,
         ),
       if (disabled)
-        AppStatusBadge(
+        _AdminStatusPill(
           label: _userText('已禁用', 'Disabled'),
           color: Theme.of(context).colorScheme.error,
         ),
@@ -8145,16 +8545,22 @@ class _UsersTabState extends State<_UsersTab> {
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth >= 980) {
-          final subtleText = appSecondaryControlLabelStyle(
-            context,
-          ).copyWith(color: cs.onSurface.withValues(alpha: 0.62));
+          final subtleText = appSecondaryControlLabelStyle(context).copyWith(
+            color: cs.onSurface.withValues(alpha: 0.64),
+            fontFeatures: _adminTabularFigures,
+          );
           final mainText = appSecondaryMenuItemTextStyle(context).copyWith(
             color: cs.onSurface,
             decoration: disabled ? TextDecoration.lineThrough : null,
           );
+          final coinText = mainText.copyWith(
+            fontFeatures: _adminTabularFigures,
+          );
           return AppSurfaceCard(
-            padding: EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            borderRadius: BorderRadius.circular(9),
+            elevation: 0,
+            boxShadow: const [],
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            borderRadius: BorderRadius.circular(12),
             border: _adminSubtleListBorder(context),
             onTap: () => _showUserDetails(origin, snapshot),
             child: Row(
@@ -8177,18 +8583,22 @@ class _UsersTabState extends State<_UsersTab> {
                   width: 220,
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 16,
-                        backgroundColor: admin
-                            ? Colors.deepOrange.withValues(alpha: 0.16)
-                            : cs.primary.withValues(alpha: 0.10),
-                        foregroundColor: admin ? Colors.deepOrange : cs.primary,
+                      _adminIconSquircle(
+                        context,
+                        icon: Icons.person_outline,
+                        accent: avatarAccent,
+                        size: 28,
+                        iconSize: 15,
                         child: Text(
                           username.isEmpty ? '?' : username.substring(0, 1),
-                          style: appSecondaryControlLabelStyle(context),
+                          style: appSecondaryControlLabelStyle(context)
+                              .copyWith(
+                                color: avatarFg,
+                                fontWeight: FontWeight.normal,
+                              ),
                         ),
                       ),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -8246,10 +8656,10 @@ class _UsersTabState extends State<_UsersTab> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: mainText,
+                    style: coinText,
                   ),
                 ),
-                SizedBox(width: 12),
+                const SizedBox(width: 12),
                 Expanded(
                   flex: 2,
                   child: Text(
@@ -8267,54 +8677,56 @@ class _UsersTabState extends State<_UsersTab> {
             ),
           );
         }
-        final roleBadgeColor = admin ? Colors.deepOrange : Colors.indigo;
+        final roleBadgeColor = admin ? amber : cs.primary;
         final emailText = email.isEmpty
             ? _userText('未绑定邮箱', 'No email')
             : '$email${emailVerified ? _userText(' · 已验证', ' · Verified') : _userText(' · 未验证', ' · Unverified')}';
         final mobileStatusBadges = <Widget>[
-          AppStatusBadge(
+          _AdminStatusPill(
             label: online
                 ? _userText('在线', 'Online')
                 : _userText('离线', 'Offline'),
-            color: online ? Colors.green : Colors.grey,
+            color: online ? sage : cs.onSurfaceVariant,
             icon: online ? Icons.circle : Icons.radio_button_unchecked,
-            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
           ),
           if (disabled)
-            AppStatusBadge(
+            _AdminStatusPill(
               label: _userText('已禁用', 'Disabled'),
               color: cs.error,
-              padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             ),
         ];
         final identityBadges = <Widget>[
-          AppStatusBadge(
+          _AdminStatusPill(
             label: roleName,
             color: roleBadgeColor,
             icon: Icons.badge_outlined,
-            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
           ),
-          AppStatusBadge(
+          _AdminStatusPill(
             label: groupName,
             color: cs.primary,
             icon: Icons.groups_2_outlined,
-            padding: EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
           ),
           if (admin)
-            AppStatusBadge(
+            _AdminStatusPill(
               label: _userText('管理员', 'Administrator'),
-              color: Colors.deepOrange,
+              color: amber,
             ),
           if (admin && !permissions.contains(_adminAllPermission))
-            AppStatusBadge(
+            _AdminStatusPill(
               label: _userText('细分权限', 'Limited permissions'),
-              color: Colors.indigo,
+              color: cs.primary,
             ),
         ];
         return AppSurfaceCard(
           key: ValueKey('admin_user_mobile_card_$userId'),
-          padding: EdgeInsets.fromLTRB(10, 9, 4, 10),
-          borderRadius: BorderRadius.circular(9),
+          elevation: 0,
+          boxShadow: const [],
+          padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
+          borderRadius: BorderRadius.circular(12),
           border: _adminSubtleListBorder(context),
           onTap: () => _showUserDetails(origin, snapshot),
           child: Row(
@@ -8340,19 +8752,22 @@ class _UsersTabState extends State<_UsersTab> {
                   children: [
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor: admin
-                              ? Colors.deepOrange.withValues(alpha: 0.18)
-                              : cs.primary.withValues(alpha: 0.12),
-                          foregroundColor: admin
-                              ? Colors.deepOrange
-                              : cs.primary,
+                        _adminIconSquircle(
+                          context,
+                          icon: Icons.person_outline,
+                          accent: avatarAccent,
+                          size: 32,
+                          iconSize: 16,
                           child: Text(
                             username.isEmpty ? '?' : username.substring(0, 1),
+                            style: appSecondaryControlLabelStyle(context)
+                                .copyWith(
+                                  color: avatarFg,
+                                  fontWeight: FontWeight.normal,
+                                ),
                           ),
                         ),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             username,
@@ -8367,9 +8782,9 @@ class _UsersTabState extends State<_UsersTab> {
                             ),
                           ),
                         ),
-                        SizedBox(width: 6),
+                        const SizedBox(width: 6),
                         ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: 92),
+                          constraints: const BoxConstraints(maxWidth: 92),
                           child: Wrap(
                             alignment: WrapAlignment.end,
                             spacing: 4,
@@ -8379,14 +8794,14 @@ class _UsersTabState extends State<_UsersTab> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Wrap(
                       key: ValueKey('admin_user_identity_badges_$userId'),
                       spacing: 6,
                       runSpacing: 6,
                       children: identityBadges,
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 10,
                       runSpacing: 6,
@@ -8397,7 +8812,10 @@ class _UsersTabState extends State<_UsersTab> {
                         ),
                       ],
                     ),
-                    SizedBox(height: 8),
+                    _adminHairlineDivider(
+                      context,
+                      margin: const EdgeInsets.symmetric(vertical: 8),
+                    ),
                     Row(
                       children: [
                         Expanded(
@@ -8409,7 +8827,7 @@ class _UsersTabState extends State<_UsersTab> {
                             icon: Icons.toll_outlined,
                           ),
                         ),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: _AdminMobileMetric(
                             label: _userText('累计时光币', 'Lifetime coins'),
@@ -8724,16 +9142,27 @@ class _UsersTabState extends State<_UsersTab> {
                           _users.isNotEmpty) ...[
                         SizedBox(height: compactAdminFilters ? 6 : 8),
                         AppSurfaceCard(
+                          elevation: 0,
+                          boxShadow: const [],
+                          borderRadius: BorderRadius.circular(12),
                           padding: EdgeInsets.fromLTRB(
                             compactAdminFilters ? 8 : 10,
                             compactAdminFilters ? 5 : 8,
                             compactAdminFilters ? 8 : 10,
                             compactAdminFilters ? 5 : 8,
                           ),
-                          color: cs.secondaryContainer.withValues(alpha: 0.22),
+                          color: cs.surfaceContainerHighest.withValues(
+                            alpha: theme.brightness == Brightness.dark
+                                ? 0.22
+                                : 0.34,
+                          ),
                           border: Border.all(
-                            color: cs.secondary.withValues(alpha: 0.14),
-                            width: 0.45,
+                            color: cs.outlineVariant.withValues(
+                              alpha: theme.brightness == Brightness.dark
+                                  ? 0.16
+                                  : 0.22,
+                            ),
+                            width: 0.5,
                           ),
                           child: LayoutBuilder(
                             builder: (context, constraints) {
@@ -8754,7 +9183,8 @@ class _UsersTabState extends State<_UsersTab> {
                               final summary = Text(
                                 summaryText,
                                 style: theme.textTheme.bodySmall?.copyWith(
-                                  color: cs.onSurface.withValues(alpha: 0.68),
+                                  color: cs.onSurface.withValues(alpha: 0.70),
+                                  fontFeatures: _adminTabularFigures,
                                 ),
                               );
                               final actions = Wrap(
@@ -8764,6 +9194,7 @@ class _UsersTabState extends State<_UsersTab> {
                                 children: _canManageUsers
                                     ? [
                                         FilterChip(
+                                          showCheckmark: false,
                                           label: Text(
                                             allCurrentPageSelected
                                                 ? _userText(
@@ -8846,8 +9277,8 @@ class _UsersTabState extends State<_UsersTab> {
                         label: _userText('正在更新当前页', 'Updating this page'),
                       ),
                       if (_refreshError != null) ...[
-                        SizedBox(height: 8),
-                        AppInfoBanner(
+                        const SizedBox(height: 8),
+                        _AdminInfoBanner(
                           icon: Icons.refresh,
                           title: _userText(
                             '刷新失败，仍显示上次结果',
@@ -8862,8 +9293,8 @@ class _UsersTabState extends State<_UsersTab> {
                         ),
                       ],
                       if (_auxiliaryErrors.isNotEmpty) ...[
-                        SizedBox(height: 8),
-                        AppInfoBanner(
+                        const SizedBox(height: 8),
+                        _AdminInfoBanner(
                           icon: Icons.lock_outline,
                           title: _userText(
                             '用户组或角色加载失败',
@@ -8928,9 +9359,12 @@ class _UsersTabState extends State<_UsersTab> {
                 child: RefreshIndicator(
                   onRefresh: () => _load(origin: origin, offset: _offset),
                   child: ListView.separated(
-                    padding: EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
                     itemCount: users.length,
-                    separatorBuilder: (context, _) => SizedBox(height: 8),
+                    separatorBuilder: (context, _) => const SizedBox(height: 8),
                     itemBuilder: (_, i) => Builder(
                       builder: (itemContext) =>
                           _buildUserListItem(itemContext, users[i]),
@@ -8960,8 +9394,9 @@ class _UsersTabState extends State<_UsersTab> {
   Widget _userFilterChip(_UserAction origin, String label, String value) {
     final selected = _status == value;
     return Padding(
-      padding: EdgeInsets.only(right: 6),
+      padding: const EdgeInsets.only(right: 6),
       child: ChoiceChip(
+        showCheckmark: false,
         label: Text(label),
         selected: selected,
         onSelected: _busy ? null : (_) => _applyStatus(origin, value),
@@ -9554,7 +9989,9 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
                 const SizedBox(height: 4),
                 Text(
                   _adminPageSummary(_page),
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFeatures: _adminTabularFigures,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -9612,6 +10049,7 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
                   children: [
                     for (final value in ['', 'published', 'draft'])
                       ChoiceChip(
+                        showCheckmark: false,
                         label: Text(switch (value) {
                           'published' => AdminAnnouncementUiCopy.publishedFor(),
                           'draft' => AdminAnnouncementUiCopy.draftFor(),
@@ -9630,6 +10068,7 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
                   children: [
                     for (final value in ['', 'info', 'warning', 'critical'])
                       ChoiceChip(
+                        showCheckmark: false,
                         label: Text(
                           value.isEmpty
                               ? AdminAnnouncementUiCopy.allLevelsFor()
@@ -9736,13 +10175,17 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
   ) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final published = item['published'] == 1 || item['published'] == true;
     final level = (item['level'] ?? 'info').toString();
     final levelColor = switch (level) {
       'critical' => cs.error,
-      'warning' => Colors.orange,
+      'warning' => _adminAmberColor(isDark),
       _ => cs.primary,
     };
+    final publishedColor = published
+        ? _adminSageColor(isDark)
+        : cs.onSurfaceVariant;
     String timestamp(Object? value) {
       final text = (value ?? '').toString();
       final date = DateTime.tryParse(text);
@@ -9752,14 +10195,24 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
+      borderRadius: BorderRadius.circular(12),
       border: _adminSubtleListBorder(context),
       elevation: 0,
+      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _adminIconSquircle(
+                context,
+                icon: Icons.campaign_outlined,
+                accent: levelColor,
+                size: 28,
+                iconSize: 15,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   (item['title'] ?? '').toString(),
@@ -9841,15 +10294,15 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
             spacing: 6,
             runSpacing: 6,
             children: [
-              AppStatusBadge(
+              _AdminStatusPill(
                 label: AdminAnnouncementUiCopy.levelLabel(level),
                 color: levelColor,
               ),
-              AppStatusBadge(
+              _AdminStatusPill(
                 label: published
                     ? AdminAnnouncementUiCopy.publishedFor()
                     : AdminAnnouncementUiCopy.draftFor(),
-                color: published ? cs.primary : cs.onSurfaceVariant,
+                color: publishedColor,
               ),
             ],
           ),
@@ -9862,11 +10315,14 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
               color: cs.onSurfaceVariant,
             ),
           ),
+          const SizedBox(height: 8),
+          _adminHairlineDivider(context),
           const SizedBox(height: 6),
           Text(
             AdminAnnouncementUiCopy.createdAt(timestamp(item['created_at'])),
             style: theme.textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
+              fontFeatures: _adminTabularFigures,
             ),
           ),
           if (item['updated_at'] != null)
@@ -9874,6 +10330,7 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
               AdminAnnouncementUiCopy.updatedAt(timestamp(item['updated_at'])),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
+                fontFeatures: _adminTabularFigures,
               ),
             ),
         ],
@@ -10971,8 +11428,11 @@ class _FeedbackTabState extends State<_FeedbackTab> {
             fontSize: 11.5,
             height: 1.15,
             letterSpacing: 0,
+            fontFeatures: _adminTabularFigures,
           )
-        : Theme.of(context).textTheme.bodySmall;
+        : Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(fontFeatures: _adminTabularFigures);
     final compactButtonStyle = compact
         ? (Theme.of(context).textButtonTheme.style ?? TextButton.styleFrom())
               .copyWith(
@@ -11113,8 +11573,10 @@ class _FeedbackTabState extends State<_FeedbackTab> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
       margin: const EdgeInsets.only(bottom: 8),
+      borderRadius: BorderRadius.circular(12),
       border: _adminSubtleListBorder(context),
       elevation: 0,
+      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -11122,6 +11584,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
             AdminFeedbackUiCopy.summary(_items.length, counts),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.normal,
+              fontFeatures: _adminTabularFigures,
             ),
           ),
           const SizedBox(height: 4),
@@ -11132,6 +11595,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
             ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
+              fontFeatures: _adminTabularFigures,
             ),
           ),
           if (oversized)
@@ -11268,7 +11732,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                       ])
                         ChoiceChip(
                           key: ValueKey('admin_feedback_status_$value'),
-                          showCheckmark: !compact,
+                          showCheckmark: false,
                           visualDensity: compact
                               ? VisualDensity.compact
                               : null,
@@ -11320,6 +11784,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                       ])
                         ChoiceChip(
                           key: ValueKey('admin_feedback_category_$value'),
+                          showCheckmark: false,
                           selected: _categoryFilter == value,
                           label: Text(_feedbackCategoryLabel(value)),
                           onSelected: busy
@@ -11450,18 +11915,30 @@ class _FeedbackTabState extends State<_FeedbackTab> {
       if (createdAt.isNotEmpty) createdAt,
       if (identity.isNotEmpty) identity,
     ].join(' · ');
+    final isDark = theme.brightness == Brightness.dark;
     final reply = (item['admin_reply'] ?? '').toString();
     final color = switch (status) {
-      'resolved' => Colors.green,
-      'closed' => Colors.grey,
-      'in_progress' => Colors.orange,
+      'resolved' => _adminSageColor(isDark),
+      'closed' => cs.onSurfaceVariant,
+      'in_progress' => _adminAmberColor(isDark),
       _ => cs.primary,
     };
+    final replyBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.10 : 0.05),
+      cs.surface,
+    );
+    final replyAccent = _adminHighContrastInk(
+      replyBg,
+      cs.primary,
+      isDark: isDark,
+    );
     final feedbackCard = AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      borderRadius: BorderRadius.circular(12),
       border: _adminSubtleListBorder(context),
       elevation: 0,
+      boxShadow: const [],
       onTap: () => unawaited(_showFeedbackDetail(origin, Map.of(item))),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -11480,7 +11957,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                   fontWeight: FontWeight.normal,
                 ),
               ),
-              AppStatusBadge(
+              _AdminStatusPill(
                 label: AdminFeedbackUiCopy.statusLabel(status),
                 color: color,
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -11496,6 +11973,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: cs.onSurfaceVariant,
+                  fontFeatures: _adminTabularFigures,
                 ),
               ),
             ),
@@ -11504,7 +11982,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
             maxLines: 3,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
-              color: cs.onSurface.withValues(alpha: 0.7),
+              color: cs.onSurface.withValues(alpha: 0.74),
             ),
           ),
           if (reply.isNotEmpty)
@@ -11513,20 +11991,20 @@ class _FeedbackTabState extends State<_FeedbackTab> {
               child: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.teal.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
+                  color: replyBg,
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: Colors.teal.withValues(alpha: 0.16),
-                    width: 0.45,
+                    color: cs.primary.withValues(alpha: isDark ? 0.22 : 0.16),
+                    width: 0.5,
                   ),
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.subdirectory_arrow_right,
                       size: 16,
-                      color: Colors.teal,
+                      color: replyAccent,
                     ),
                     const SizedBox(width: 6),
                     Expanded(
@@ -11535,6 +12013,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall?.copyWith(
+                          color: cs.onSurface.withValues(alpha: 0.82),
                           fontWeight: FontWeight.normal,
                         ),
                       ),
@@ -11706,20 +12185,14 @@ class _AdminFeedbackSwipeActionsState
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: cs.surfaceContainerHighest.withValues(
-                            alpha: 0.94,
+                            alpha: 0.96,
                           ),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: cs.outlineVariant.withValues(alpha: 0.18),
-                            width: 0.45,
+                            color: cs.outlineVariant.withValues(alpha: 0.22),
+                            width: 0.5,
                           ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: cs.shadow.withValues(alpha: 0.04),
-                              blurRadius: 7,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
+                          boxShadow: const [],
                         ),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
@@ -12442,7 +12915,9 @@ class _InvitesTabState extends State<_InvitesTab> {
                 SizedBox(height: compactHeight ? 2 : 4),
                 Text(
                   _adminPageSummary(_page),
-                  style: theme.textTheme.bodySmall,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFeatures: _adminTabularFigures,
+                  ),
                 ),
                 SizedBox(height: compactHeight ? 4 : 8),
                 Wrap(
@@ -12599,6 +13074,7 @@ class _InvitesTabState extends State<_InvitesTab> {
       _ => AdminInviteUiCopy.allFor(),
     };
     return ChoiceChip(
+      showCheckmark: false,
       visualDensity: compact ? VisualDensity.compact : null,
       materialTapTargetSize: compact
           ? MaterialTapTargetSize.shrinkWrap
@@ -12623,6 +13099,7 @@ class _InvitesTabState extends State<_InvitesTab> {
   ) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final used = (item['used_by'] ?? '').toString().isNotEmpty;
     final note = (item['note'] ?? '').toString();
     String timestamp(Object? value) {
@@ -12634,17 +13111,34 @@ class _InvitesTabState extends State<_InvitesTab> {
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
+      borderRadius: BorderRadius.circular(12),
       border: _adminSubtleListBorder(context),
       elevation: 0,
+      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SelectableText(
-            (item['code'] ?? '').toString(),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              fontFamily: 'monospace',
-              fontWeight: FontWeight.normal,
-            ),
+          Row(
+            children: [
+              _adminIconSquircle(
+                context,
+                icon: Icons.vpn_key_outlined,
+                accent: used ? cs.onSurfaceVariant : _adminSageColor(isDark),
+                size: 28,
+                iconSize: 15,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SelectableText(
+                  (item['code'] ?? '').toString(),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFamily: 'monospace',
+                    fontWeight: FontWeight.normal,
+                    fontFeatures: _adminTabularFigures,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -12652,11 +13146,11 @@ class _InvitesTabState extends State<_InvitesTab> {
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              AppStatusBadge(
+              _AdminStatusPill(
                 label: used
                     ? AdminInviteUiCopy.usedFor()
                     : AdminInviteUiCopy.unusedFor(),
-                color: used ? cs.onSurfaceVariant : cs.primary,
+                color: used ? cs.onSurfaceVariant : _adminSageColor(isDark),
               ),
               if (!used)
                 IconButton(
@@ -12668,6 +13162,9 @@ class _InvitesTabState extends State<_InvitesTab> {
                 ),
             ],
           ),
+          const SizedBox(height: 6),
+          _adminHairlineDivider(context),
+          const SizedBox(height: 6),
           if (used)
             Text(
               AdminInviteUiCopy.usedBy(
@@ -12682,12 +13179,14 @@ class _InvitesTabState extends State<_InvitesTab> {
               AdminInviteUiCopy.usedAt(timestamp(item['used_at'])),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
+                fontFeatures: _adminTabularFigures,
               ),
             ),
           Text(
             AdminInviteUiCopy.createdAt(timestamp(item['created_at'])),
             style: theme.textTheme.bodySmall?.copyWith(
               color: cs.onSurfaceVariant,
+              fontFeatures: _adminTabularFigures,
             ),
           ),
           if (note.isNotEmpty) ...[
@@ -13185,7 +13684,9 @@ class _AuditLogTabState extends State<_AuditLogTab> {
         children: [
           Text(
             '${_adminPageSummary(_page)} · ${_adminPageNumber(_page)}',
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(fontFeatures: _adminTabularFigures),
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -13318,7 +13819,9 @@ class _AuditLogTabState extends State<_AuditLogTab> {
                   const SizedBox(height: 4),
                   Text(
                     _adminPageSummary(_page),
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: _adminTabularFigures,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   TextButton.icon(
@@ -13370,6 +13873,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
                       ])
                         ChoiceChip(
                           key: ValueKey('admin_audit_action_$value'),
+                          showCheckmark: false,
                           label: Text(_auditActionLabel(value)),
                           selected: _action == value,
                           onSelected: (_) =>
@@ -13475,16 +13979,24 @@ class _AuditLogTabState extends State<_AuditLogTab> {
       key: ValueKey(('admin-audit-record', item['id'])),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
+      borderRadius: BorderRadius.circular(12),
       border: _adminSubtleListBorder(context),
       elevation: 0,
+      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Icon(Icons.receipt_long_outlined, size: 20, color: cs.primary),
-              const SizedBox(width: 8),
+              _adminIconSquircle(
+                context,
+                icon: Icons.receipt_long_outlined,
+                accent: cs.primary,
+                size: 28,
+                iconSize: 15,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   _auditActionLabel(action),
@@ -13496,6 +14008,8 @@ class _AuditLogTabState extends State<_AuditLogTab> {
             ],
           ),
           const SizedBox(height: 8),
+          _adminHairlineDivider(context),
+          const SizedBox(height: 8),
           SelectableText(
             AdminAuditUiCopy.actor(actor),
             style: theme.textTheme.bodySmall,
@@ -13506,6 +14020,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
               createdAt,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: cs.onSurfaceVariant,
+                fontFeatures: _adminTabularFigures,
               ),
             ),
           ],

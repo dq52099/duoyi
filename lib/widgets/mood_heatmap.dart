@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../core/heatmap_calendar.dart';
 import '../core/heatmap_ui_copy.dart';
 import '../core/i18n.dart';
@@ -44,7 +45,7 @@ class MoodHeatmap extends StatelessWidget {
     };
   }
 
-  /// 空格取主题中性容器色，跟随亮暗主题，不再固定亮灰刺眼。
+  /// The translucent semantic layer is retained over a visible tile backing.
   Color _emptyColor(ColorScheme cs, bool isDark) {
     return cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.12 : 0.22);
   }
@@ -122,7 +123,12 @@ class MoodHeatmap extends StatelessWidget {
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
           ),
           const SizedBox(height: 6),
-          CalendarHeatmap(
+          _MoodEmptyTileBacking(
+            empty: _emptyColor(cs, isDark),
+            backing: isDark
+                ? Color.alphaBlend(cs.onSurface.withValues(alpha: 0.30), cs.surface)
+                : const Color(0xFFECEFF4),
+            child: CalendarHeatmap(
             window: window,
             title: copy.moodTitle,
             showTitle: false,
@@ -159,9 +165,78 @@ class MoodHeatmap extends StatelessWidget {
                 ),
               ],
             ),
+            ),
           ),
         ],
       );
     },
   );
+}
+
+/// Paint only beneath the existing empty decorations, preserving the shared
+/// calendar's geometry, selection, semantics and legacy theme-color contract.
+class _MoodEmptyTileBacking extends SingleChildRenderObjectWidget {
+  final Color empty;
+  final Color backing;
+
+  const _MoodEmptyTileBacking({
+    required this.empty,
+    required this.backing,
+    required super.child,
+  });
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMoodEmptyTileBacking(empty, backing);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMoodEmptyTileBacking renderObject) {
+    renderObject.update(empty, backing);
+  }
+}
+
+class _RenderMoodEmptyTileBacking extends RenderProxyBox {
+  Color _empty;
+  Color _backing;
+
+  _RenderMoodEmptyTileBacking(this._empty, this._backing);
+
+  void update(Color empty, Color backing) {
+    if (_empty == empty && _backing == backing) return;
+    _empty = empty;
+    _backing = backing;
+    markNeedsPaint();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    void visit(RenderObject object, Rect clip) {
+      var visible = clip;
+      if (object is RenderClipRect && object.hasSize) {
+        visible = visible.intersect(MatrixUtils.transformRect(
+          object.getTransformTo(this), Offset.zero & object.size,
+        ));
+      }
+      if (visible.isEmpty) return;
+      if (object is RenderDecoratedBox &&
+          object.decoration is BoxDecoration &&
+          (object.decoration as BoxDecoration).color == _empty) {
+        final rect = MatrixUtils.transformRect(
+          object.getTransformTo(this), Offset.zero & object.size,
+        );
+        final decoration = object.decoration as BoxDecoration;
+        context.canvas.save();
+        context.canvas.clipRect(visible.shift(offset));
+        context.canvas.drawRRect(
+          (decoration.borderRadius?.resolve(TextDirection.ltr) ?? BorderRadius.zero)
+              .toRRect(rect.shift(offset)),
+          Paint()..color = _backing,
+        );
+        context.canvas.restore();
+      }
+      object.visitChildren((child) => visit(child, visible));
+    }
+    child?.visitChildren((object) => visit(object, Offset.zero & size));
+    super.paint(context, offset);
+  }
 }

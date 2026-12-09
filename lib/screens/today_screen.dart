@@ -57,6 +57,7 @@ import 'pomodoro_screen.dart';
 import 'statistics_screen.dart';
 import 'today_detail_router.dart';
 import 'todo_screen.dart';
+import 'todo_detail_screen.dart' show preflightTodoReminderSave;
 
 List<TodoItem> _visibleTodayOverviewTodos(
   Iterable<TodoItem> todos,
@@ -456,9 +457,28 @@ class _TodayScreenState extends State<TodayScreen> {
                                   'today_todo_focus_${visibleTodos[i].id}',
                                 ),
                                 onPressed: () {
-                                  context.read<PomodoroProvider?>()?.setTaskName(
-                                    visibleTodos[i].title,
-                                  );
+                                  final todo = visibleTodos[i];
+                                  final prepared = context
+                                      .read<PomodoroProvider?>()
+                                      ?.prepareFocusTask(
+                                        taskName: todo.title,
+                                        todoId: todo.id,
+                                        tag: todo.tags.firstOrNull,
+                                        startIfIdle: true,
+                                      );
+                                  if (prepared == false) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        duration: const Duration(seconds: 2),
+                                        content: Text(
+                                          I18n.current == AppLocale.en
+                                              ? 'A focus session is already active.'
+                                              : '已有进行中的专注，请先结束当前专注。',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
                                   _go(
                                     context,
                                     const PomodoroScreen(
@@ -2045,6 +2065,30 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
   final FocusNode _focusNode = FocusNode();
   bool _editing = false;
   bool _submitting = false;
+  AuthProvider? _draftAuth;
+  Object? _draftAccount;
+  SettingsActionOrigin? _draftOrigin;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final auth = context.watch<AuthProvider?>();
+    final account = (
+      auth?.sessionGeneration,
+      auth?.state.userId,
+      auth?.state.isLoggedIn,
+      AccountLocalDataCleaner.accountDataGeneration,
+    );
+    if (!identical(_draftAuth, auth) || _draftAccount != account) {
+      _draftAuth = auth;
+      _draftAccount = account;
+      _draftOrigin = null;
+      _ctrl.clear();
+      _editing = false;
+      _submitting = false;
+      _focusNode.unfocus();
+    }
+  }
 
   @override
   void dispose() {
@@ -2054,6 +2098,7 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
   }
 
   void _openEditor() {
+    _draftOrigin = SettingsActionOrigin(context);
     setState(() => _editing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _editing) _focusNode.requestFocus();
@@ -2067,7 +2112,10 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
 
   Future<void> _submit() async {
     final raw = _ctrl.text.trim();
-    if (raw.isEmpty || _submitting) return;
+    final origin = _draftOrigin;
+    if (raw.isEmpty || _submitting || origin == null || !origin.isCurrent()) {
+      return;
+    }
     final generation = AccountLocalDataCleaner.accountDataGeneration;
     final todoProvider = context.read<TodoProvider?>();
     final shareProvider = context.read<ShareProvider?>();
@@ -2088,20 +2136,58 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
       final actionNow = DateTime.now();
       final draft = SmartTodoDraftBuilder.fromText(raw, now: actionNow);
       final userId = authProvider?.state.userId;
-      final base = draft.toTodo(createdBy: userId, updatedBy: userId);
-      final todo = base.copyWith(
-        date: widget.todayKey,
-        dueDate: draft.dueDate,
+      final todo = draft.toTodo(createdBy: userId, updatedBy: userId);
+      if (draft.hasReminder) {
+        final ready = await preflightTodoReminderSave(
+          context,
+          todo: todo,
+          accountGeneration: generation,
+          issueTitleBuilder: () => TodoBoardUiCopy.reminderRegisterFailed,
+        );
+        if (!ready || !origin.isCurrent()) return;
+      }
+      if (!origin.isCurrent()) return;
+      final result = await todoProvider.addTodoWithResult(
+        todo,
+        waitForReminderSync: draft.hasReminder,
+        reportReminderScheduleFailure: draft.hasReminder,
+        canWrite: () => origin.isCurrent(checkRoute: false),
       );
-      await todoProvider.addTodo(todo);
+      if (!mounted || !origin.isCurrent()) return;
+      final issue = result?.issue ??
+          (draft.hasReminder ? todoProvider.lastReminderScheduleIssue : null);
+      if (issue != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: ValueListenableBuilder<AppLocale>(
+              valueListenable: I18n.localeListenable,
+              builder: (_, _, _) =>
+                  Text(TodoBoardUiCopy.localSavedWithoutReminder(issue)),
+            ),
+          ),
+        );
+      }
       if (!mounted ||
           !AccountLocalDataCleaner.isCurrentAccountDataGeneration(generation)) {
         return;
       }
       _ctrl.clear();
       setState(() => _editing = false);
+    } catch (error, stack) {
+      debugPrint('[Today] quick add failed: $error\n$stack');
+      if (!mounted || !origin.isCurrent()) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: ValueListenableBuilder<AppLocale>(
+            valueListenable: I18n.localeListenable,
+            builder: (_, _, _) => Text(TodoBoardUiCopy.createFailed),
+          ),
+        ),
+      );
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted && identical(_draftOrigin, origin)) {
+        setState(() => _submitting = false);
+      }
     }
   }
 
@@ -2232,10 +2318,18 @@ class _TodayHabitsSection extends StatelessWidget {
     if (!AccountLocalDataCleaner.isCurrentAccountDataGeneration(generation)) {
       return;
     }
+    final current = habitP.habits.where((item) => item.id == habit.id).firstOrNull;
+    if (current == null || !current.isActiveToday()) return;
+    habit = current;
     if (habit.kind == HabitKind.positive && habit.isCompletedToday()) {
       if (habit.todayCount() > 0) {
         await habitP.decrementHabit(habit.id);
       }
+      return;
+    }
+    if (habit.kind == HabitKind.positive &&
+        habit.hasFlexRule &&
+        habit.todayCount() >= habit.targetCount) {
       return;
     }
     await habitP.incrementHabit(habit.id);
@@ -2407,7 +2501,13 @@ class _TodayHabitCheckInRow extends StatelessWidget {
               label: '${habit.name} $checkLabel',
               child: InkWell(
                 key: ValueKey('today_habit_checkin_${habit.id}'),
-                onTap: onCheckIn,
+                onTap:
+                    !isNegative &&
+                        habit.hasFlexRule &&
+                        !isDone &&
+                        todayCount >= habit.targetCount
+                    ? null
+                    : onCheckIn,
                 borderRadius: BorderRadius.circular(999),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 44, minHeight: 44),

@@ -16,6 +16,63 @@ import '../widgets/surface_components.dart';
 
 const double _loginContentMaxWidth = 420;
 
+Border _loginFlatCardBorder(BuildContext context) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final hairlineColor = isDark
+      ? cs.outlineVariant.withValues(alpha: 0.24)
+      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                DesignTokens.defaultBorder)
+            .withValues(alpha: 0.78);
+  return Border.all(color: hairlineColor, width: 0.5);
+}
+
+Widget _loginHairlineDivider(BuildContext context) {
+  final theme = Theme.of(context);
+  final isDark = theme.brightness == Brightness.dark;
+  return Divider(
+    height: 0.5,
+    thickness: 0.5,
+    color: theme.colorScheme.outlineVariant.withValues(
+      alpha: isDark ? 0.22 : 0.28,
+    ),
+  );
+}
+
+Color _resolveHighContrastControlInk(
+  Color bg,
+  Color preferred, {
+  required bool isDark,
+  double minContrast = 4.85,
+}) {
+  final compositedPreferred = Color.alphaBlend(preferred, bg);
+  if (appContrastRatio(bg, compositedPreferred) >= minContrast) {
+    return appReadableForeground(bg, compositedPreferred);
+  }
+  final target = isDark ? Colors.white : const Color(0xFF111827);
+  for (var t = 0.05; t <= 0.90; t += 0.05) {
+    final candidate = Color.lerp(compositedPreferred, target, t)!;
+    if (appContrastRatio(bg, candidate) >= minContrast) {
+      return appReadableForeground(bg, candidate);
+    }
+  }
+  return appReadableForeground(bg, target);
+}
+
+OutlineInputBorder _loginOutlineInputBorder(
+  Color color, {
+  required double radius,
+  bool focused = false,
+}) {
+  return OutlineInputBorder(
+    borderRadius: BorderRadius.circular(radius),
+    borderSide: focused
+        ? BorderSide(color: color, width: 0.6)
+        : BorderSide(color: color, width: 0.5),
+  );
+}
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -494,7 +551,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
+    final controlRadius =
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final cardSurface = Color.alphaBlend(
       surfaceStyle?.cardFillColor ?? cs.surface,
       cs.surface,
@@ -512,6 +572,11 @@ class _LoginScreenState extends State<LoginScreen> {
     // Providing dynamic vertical padding ensures that the entered text baseline/box
     // is positioned with adequate clearance below any multi-line floating label.
     final verticalPadding = math.max(10.0, textScaler.scale(15.0));
+    final enabledBorderColor = isDark
+        ? cs.outlineVariant.withValues(alpha: 0.26)
+        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.38) ??
+                  DesignTokens.defaultBorder)
+              .withValues(alpha: 0.82);
 
     return InputDecoration(
       filled: true,
@@ -526,6 +591,32 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
       labelText: label == null ? labelText : null,
       label: label,
+      border: _loginOutlineInputBorder(
+        enabledBorderColor,
+        radius: controlRadius,
+      ),
+      enabledBorder: _loginOutlineInputBorder(
+        enabledBorderColor,
+        radius: controlRadius,
+      ),
+      focusedBorder: _loginOutlineInputBorder(
+        cs.primary.withValues(alpha: isDark ? 0.72 : 0.62),
+        radius: controlRadius,
+        focused: true,
+      ),
+      disabledBorder: _loginOutlineInputBorder(
+        cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.24),
+        radius: controlRadius,
+      ),
+      errorBorder: _loginOutlineInputBorder(
+        cs.error.withValues(alpha: 0.45),
+        radius: controlRadius,
+      ),
+      focusedErrorBorder: _loginOutlineInputBorder(
+        cs.error.withValues(alpha: 0.72),
+        radius: controlRadius,
+        focused: true,
+      ),
       helper: helperText != null
           ? Padding(
               padding: const EdgeInsets.only(top: 2),
@@ -695,14 +786,51 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _buildModeSelector({
     required BuildContext context,
     required double availableWidth,
+    required Color renderedCardSurface,
   }) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final controlRadius =
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final useVertical = _shouldUseVerticalMode(context, availableWidth);
+    final selectedFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.20 : 0.11),
+      renderedCardSurface,
+    );
+    final unselectedFill = Color.alphaBlend(
+      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.24 : 0.34),
+      renderedCardSurface,
+    );
+    final selectedFg = _resolveHighContrastControlInk(
+      selectedFill,
+      cs.primary,
+      isDark: isDark,
+    );
+    final unselectedFg = _resolveHighContrastControlInk(
+      unselectedFill,
+      cs.onSurface.withValues(alpha: isDark ? 0.80 : 0.76),
+      isDark: isDark,
+    );
+    final unselectedBorderColor = isDark
+        ? cs.outlineVariant.withValues(alpha: 0.24)
+        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                  DesignTokens.defaultBorder)
+              .withValues(alpha: 0.78);
+    final selectedBorderColor = cs.primary.withValues(
+      alpha: isDark ? 0.38 : 0.30,
+    );
+
     Widget labelFor(String key) {
       final text = Text(I18n.tr(key));
       if (!useVertical) return text;
       return SizedBox(
         width: availableWidth,
-        child: Center(child: text),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Center(child: text),
+        ),
       );
     }
 
@@ -710,9 +838,42 @@ class _LoginScreenState extends State<LoginScreen> {
       child: SegmentedButton<bool>(
         direction: useVertical ? Axis.vertical : Axis.horizontal,
         showSelectedIcon: false,
-        style: useVertical
-            ? const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.zero))
-            : null,
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
+          padding: WidgetStatePropertyAll(
+            useVertical
+                ? EdgeInsets.zero
+                : const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(controlRadius),
+            ),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return selectedFill;
+            }
+            return unselectedFill;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.disabled)) {
+              return cs.onSurface.withValues(alpha: 0.38);
+            }
+            if (states.contains(WidgetState.selected)) {
+              return selectedFg;
+            }
+            return unselectedFg;
+          }),
+          side: WidgetStateProperty.resolveWith((states) {
+            final borderColor = states.contains(WidgetState.selected)
+                ? selectedBorderColor
+                : unselectedBorderColor;
+            return BorderSide(color: borderColor, width: 0.5);
+          }),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+        ),
         segments: [
           ButtonSegment(
             value: false,
@@ -763,20 +924,41 @@ class _LoginScreenState extends State<LoginScreen> {
               )
             : const Color(0xFFE8EDF2))
         : cardSurface;
-    final explanationFg = appReadableForeground(
-      cardSurface,
-      cs.onSurface.withValues(alpha: 0.75),
+    final explanationFg = _resolveHighContrastControlInk(
+      renderedCardSurface,
+      cs.onSurface.withValues(alpha: 0.72),
+      isDark: isDark,
     );
-    final errorBg = Color.alphaBlend(
-      cs.errorContainer.withValues(alpha: 0.45),
-      cardSurface,
+    final linkInk = _resolveHighContrastControlInk(
+      renderedCardSurface,
+      cs.primary,
+      isDark: isDark,
     );
+    final controlRadius =
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final brandSquircleFill = cs.primary.withValues(
+      alpha: isDark ? 0.16 : 0.09,
+    );
+    final brandSquircleFg = appReadableForeground(
+      Color.alphaBlend(brandSquircleFill, renderedCardSurface),
+      cs.primary,
+    );
+    final errorFill = cs.errorContainer.withValues(alpha: 0.45);
+    final errorBg = Color.alphaBlend(errorFill, renderedCardSurface);
     final errorFg = appReadableForeground(errorBg, cs.onSurface);
-    final messageBg = Color.alphaBlend(
-      cs.primaryContainer.withValues(alpha: 0.45),
-      cardSurface,
+    final errorIconColor = _resolveAccessibleMaintenanceColor(
+      errorBg,
+      cs.error,
+      isDark: isDark,
     );
+    final messageFill = cs.primaryContainer.withValues(alpha: 0.45);
+    final messageBg = Color.alphaBlend(messageFill, renderedCardSurface);
     final messageFg = appReadableForeground(messageBg, cs.onSurface);
+    final messageIconColor = _resolveAccessibleMaintenanceColor(
+      messageBg,
+      cs.primary,
+      isDark: isDark,
+    );
     final maintenanceBg = DesignTokens.defaultWarning.withValues(alpha: 0.12);
     final maintenanceEffectiveBg = Color.alphaBlend(
       maintenanceBg,
@@ -804,6 +986,7 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           titleTextStyle: appSecondaryRouteTitleTextStyle(context),
           backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
         ),
         body: SafeArea(
           top: false,
@@ -823,11 +1006,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   ) -
                   cardHorizontalPadding * 2;
               return ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: EdgeInsets.fromLTRB(
                   horizontalPadding,
-                  8,
+                  10,
                   horizontalPadding,
-                  20 + MediaQuery.viewPaddingOf(context).bottom,
+                  24 + MediaQuery.paddingOf(context).bottom,
                 ),
                 children: [
                   Align(
@@ -837,40 +1022,92 @@ class _LoginScreenState extends State<LoginScreen> {
                         maxWidth: _loginContentMaxWidth,
                       ),
                       child: AppSurfaceCard(
+                        elevation: 0,
+                        boxShadow: const [],
+                        border: _loginFlatCardBorder(context),
+                        borderRadius: BorderRadius.circular(12),
                         padding: EdgeInsets.fromLTRB(
                           cardHorizontalPadding,
                           18,
                           cardHorizontalPadding,
-                          14,
+                          16,
                         ),
-                        borderRadius: BorderRadius.circular(8),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              s.appTitle,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 16,
-                                color: cs.onSurface.withValues(alpha: 0.78),
-                                height: 1.2,
-                              ),
+                            Row(
+                              children: [
+                                SizedBox.square(
+                                  dimension: 28,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: brandSquircleFill,
+                                      borderRadius: BorderRadius.circular(
+                                        controlRadius,
+                                      ),
+                                      border: Border.all(
+                                        color: cs.primary.withValues(
+                                          alpha: isDark ? 0.24 : 0.16,
+                                        ),
+                                        width: 0.5,
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Icon(
+                                        _isRegister
+                                            ? Icons.person_add_alt_1_outlined
+                                            : Icons.lock_person_outlined,
+                                        size: 15,
+                                        color: brandSquircleFg,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    s.appTitle,
+                                    softWrap: true,
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.normal,
+                                          color: appReadableForeground(
+                                            renderedCardSurface,
+                                            cs.onSurface,
+                                          ),
+                                          height: 1.24,
+                                        ),
+                                  ),
+                                ),
+                              ],
                             ),
+                            const SizedBox(height: 12),
+                            _loginHairlineDivider(context),
                             if (auth.maintenanceMode) ...[
                               const SizedBox(height: 12),
                               Container(
-                                padding: const EdgeInsets.all(10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 9,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: DesignTokens.defaultWarning.withValues(
-                                    alpha: 0.12,
+                                  color: maintenanceBg,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: DesignTokens.defaultWarning
+                                        .withValues(
+                                          alpha: isDark ? 0.28 : 0.22,
+                                        ),
+                                    width: 0.5,
                                   ),
-                                  borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Row(
                                   children: [
                                     Icon(
-                                      Icons.build_circle,
+                                      Icons.build_circle_outlined,
                                       color: maintenanceFg,
-                                      size: 18,
+                                      size: 17,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -881,7 +1118,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         style: TextStyle(
                                           color: maintenanceFg,
                                           fontSize: 13.5,
-                                          height: 1.25,
+                                          height: 1.28,
                                         ),
                                       ),
                                     ),
@@ -889,11 +1126,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                 ),
                               ),
                             ],
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 14),
                             if (!_isRegister) ...[
                               _buildModeSelector(
                                 context: context,
                                 availableWidth: availableCardWidth,
+                                renderedCardSurface: renderedCardSurface,
                               ),
                               const SizedBox(height: 12),
                             ],
@@ -931,50 +1169,74 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(height: 12),
                               if (!registrationEmailRequired) ...[
                                 AppSecondaryControlTheme(
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              I18n.tr('profile.email.binding'),
-                                              style: Theme.of(
-                                                context,
-                                              ).textTheme.bodyMedium,
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              I18n.tr('auth.email.optional'),
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall
-                                                  ?.copyWith(
-                                                    color: explanationFg,
-                                                  ),
-                                            ),
-                                          ],
-                                        ),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                        controlRadius,
                                       ),
-                                      Transform.scale(
-                                        scale: 0.86,
-                                        child: Switch.adaptive(
-                                          value: _registerWithEmail,
-                                          onChanged:
-                                              (_busy || _sendingEmailCode)
-                                              ? null
-                                              : (value) => setState(() {
-                                                  _registerWithEmail = value;
-                                                  _clearFeedback();
-                                                  if (!value) {
-                                                    _emailCtrl.clear();
-                                                    _emailCodeCtrl.clear();
-                                                  }
-                                                }),
-                                        ),
+                                      border: _loginFlatCardBorder(context),
+                                    ),
+                                    child: Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        12,
+                                        8,
+                                        8,
+                                        8,
                                       ),
-                                    ],
+                                      child: Row(
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  I18n.tr('profile.email.binding'),
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
+                                                        color:
+                                                            appReadableForeground(
+                                                              renderedCardSurface,
+                                                              cs.onSurface,
+                                                            ),
+                                                      ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  I18n.tr('auth.email.optional'),
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall
+                                                      ?.copyWith(
+                                                        color: explanationFg,
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Transform.scale(
+                                            scale: 0.86,
+                                            child: Switch.adaptive(
+                                              value: _registerWithEmail,
+                                              onChanged:
+                                                  (_busy || _sendingEmailCode)
+                                                  ? null
+                                                  : (value) => setState(() {
+                                                      _registerWithEmail =
+                                                          value;
+                                                      _clearFeedback();
+                                                      if (!value) {
+                                                        _emailCtrl.clear();
+                                                        _emailCodeCtrl.clear();
+                                                      }
+                                                    }),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ],
@@ -1069,7 +1331,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                 alignment: Alignment.centerRight,
                                 child: TextButton(
                                   style: TextButton.styleFrom(
-                                    minimumSize: const Size(0, 38),
+                                    foregroundColor: linkInk,
+                                    minimumSize: const Size(44, 38),
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
                                       vertical: 6,
@@ -1143,12 +1406,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: cs.errorContainer.withValues(
-                                    alpha: 0.45,
-                                  ),
+                                  color: errorFill,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: cs.error.withValues(alpha: 0.2),
+                                    color: cs.error.withValues(alpha: 0.24),
                                     width: 0.5,
                                   ),
                                 ),
@@ -1158,7 +1419,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     Icon(
                                       Icons.info_outline,
                                       size: 16,
-                                      color: cs.error,
+                                      color: errorIconColor,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -1184,12 +1445,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                   vertical: 8,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: cs.primaryContainer.withValues(
-                                    alpha: 0.45,
-                                  ),
+                                  color: messageFill,
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: cs.primary.withValues(alpha: 0.2),
+                                    color: cs.primary.withValues(alpha: 0.24),
                                     width: 0.5,
                                   ),
                                 ),
@@ -1199,7 +1458,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     Icon(
                                       Icons.check_circle_outline,
                                       size: 16,
-                                      color: cs.primary,
+                                      color: messageIconColor,
                                     ),
                                     const SizedBox(width: 8),
                                     Expanded(
@@ -1222,12 +1481,12 @@ class _LoginScreenState extends State<LoginScreen> {
                               style: appSecondaryFilledButtonStyle(context)
                                   .copyWith(
                                     minimumSize: const WidgetStatePropertyAll(
-                                      Size(0, 42),
+                                      Size(0, 46),
                                     ),
                                     padding: const WidgetStatePropertyAll(
                                       EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 8,
+                                        horizontal: 16,
+                                        vertical: 10,
                                       ),
                                     ),
                                   ),
@@ -1258,7 +1517,8 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(height: 8),
                             TextButton(
                               style: TextButton.styleFrom(
-                                minimumSize: const Size(0, 38),
+                                foregroundColor: linkInk,
+                                minimumSize: const Size(0, 40),
                                 padding: EdgeInsets.symmetric(
                                   horizontal:
                                       constraints.maxWidth < 360 ? 6 : 12,
@@ -1559,6 +1819,51 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                 final fieldFill = Theme.of(dialogFieldCtx)
                     .inputDecorationTheme
                     .fillColor;
+                final controlRadius =
+                    surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+                final dialogBorderColor = isDark
+                    ? cs.outlineVariant.withValues(alpha: 0.26)
+                    : (Color.lerp(
+                                DesignTokens.defaultBorder,
+                                cs.outlineVariant,
+                                0.38,
+                              ) ??
+                              DesignTokens.defaultBorder)
+                          .withValues(alpha: 0.82);
+                InputDecoration dialogDecoration({
+                  required String labelText,
+                  Widget? suffixIcon,
+                }) {
+                  return InputDecoration(
+                    filled: true,
+                    fillColor: fieldFill,
+                    hoverColor: Colors.transparent,
+                    label: Text(labelText, softWrap: true),
+                    contentPadding: inputPadding,
+                    border: _loginOutlineInputBorder(
+                      dialogBorderColor,
+                      radius: controlRadius,
+                    ),
+                    enabledBorder: _loginOutlineInputBorder(
+                      dialogBorderColor,
+                      radius: controlRadius,
+                    ),
+                    focusedBorder: _loginOutlineInputBorder(
+                      cs.primary.withValues(alpha: isDark ? 0.72 : 0.62),
+                      radius: controlRadius,
+                      focused: true,
+                    ),
+                    disabledBorder: _loginOutlineInputBorder(
+                      cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.24),
+                      radius: controlRadius,
+                    ),
+                    suffixIconConstraints: suffixIcon != null
+                        ? const BoxConstraints.tightFor(width: 34, height: 34)
+                        : null,
+                    suffixIcon: suffixIcon,
+                  );
+                }
+
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1566,15 +1871,8 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                       controller: _accountCtrl,
                       enabled: !_requested,
                       keyboardType: TextInputType.text,
-                      decoration: InputDecoration(
-                        filled: true,
-                        fillColor: fieldFill,
-                        hoverColor: Colors.transparent,
-                        label: Text(
-                          I18n.tr('auth.reset_account'),
-                          softWrap: true,
-                        ),
-                        contentPadding: inputPadding,
+                      decoration: dialogDecoration(
+                        labelText: I18n.tr('auth.reset_account'),
                       ),
                     ),
                     if (_requested) ...[
@@ -1582,35 +1880,16 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                       TextField(
                         controller: _codeCtrl,
                         keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: fieldFill,
-                          hoverColor: Colors.transparent,
-                          label: Text(
-                            I18n.tr('auth.email_code'),
-                            softWrap: true,
-                          ),
-                          contentPadding: inputPadding,
+                        decoration: dialogDecoration(
+                          labelText: I18n.tr('auth.email_code'),
                         ),
                       ),
                       const SizedBox(height: 12),
                       TextField(
                         controller: _newPwdCtrl,
                         obscureText: _obscureNewPassword,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: fieldFill,
-                          hoverColor: Colors.transparent,
-                          label: Text(
-                            I18n.tr('auth.new_password'),
-                            softWrap: true,
-                          ),
-                          contentPadding: inputPadding,
-                          suffixIconConstraints:
-                              const BoxConstraints.tightFor(
-                                width: 34,
-                                height: 34,
-                              ),
+                        decoration: dialogDecoration(
+                          labelText: I18n.tr('auth.new_password'),
                           suffixIcon: IconButton(
                             tooltip: _obscureNewPassword
                                 ? AccountUiCopy.tooltipShowPassword
@@ -1635,72 +1914,80 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                         ),
                       ),
                     ],
-                if (message != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: messageBg,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.check_circle_outline,
-                          size: 16,
-                          color: messageIconColor,
+                    if (message != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            message,
-                            style: TextStyle(
-                              color: messageFg,
-                              fontSize: 13.5,
-                              height: 1.25,
-                            ),
+                        decoration: BoxDecoration(
+                          color: messageBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: cs.primary.withValues(alpha: 0.24),
+                            width: 0.5,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (error != null) ...[
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: errorBg,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          size: 16,
-                          color: errorIconColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            error,
-                            style: TextStyle(
-                              color: errorFg,
-                              fontSize: 13.5,
-                              height: 1.25,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline,
+                              size: 16,
+                              color: messageIconColor,
                             ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                message,
+                                style: TextStyle(
+                                  color: messageFg,
+                                  fontSize: 13.5,
+                                  height: 1.25,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (error != null) ...[
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: errorBg,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: cs.error.withValues(alpha: 0.24),
+                            width: 0.5,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  ],
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.info_outline,
+                              size: 16,
+                              color: errorIconColor,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                error,
+                                style: TextStyle(
+                                  color: errorFg,
+                                  fontSize: 13.5,
+                                  height: 1.25,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
                 );
               },
@@ -1709,7 +1996,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
           actions: [
             TextButton(
               style: TextButton.styleFrom(
-                minimumSize: const Size(0, 38),
+                minimumSize: const Size(48, 40),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
               ),
               onPressed: _busy ? null : () => Navigator.pop(context),
@@ -1717,7 +2004,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
             ),
             FilledButton(
               style: appSecondaryFilledButtonStyle(context).copyWith(
-                minimumSize: const WidgetStatePropertyAll(Size(0, 38)),
+                minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
                 padding: const WidgetStatePropertyAll(
                   EdgeInsets.symmetric(horizontal: 14),
                 ),
