@@ -11,6 +11,7 @@ import '../core/i18n.dart';
 import '../core/lunar_calendar.dart';
 import '../models/calendar_event.dart';
 import '../services/holiday_calendar.dart';
+import 'surface_components.dart';
 
 enum _MonthLunarTone { none, festival, solarTerm, regular }
 
@@ -300,6 +301,7 @@ class CalendarMonthGrid extends StatelessWidget {
       cs.surface,
     );
     final selectedForeground = cs.onSurface;
+    final todayForeground = appReadableForeground(cs.primary, Colors.white);
     final currentLocale = I18n.current;
     final monthMeta = _resolveMonthMeta(
       year: focusedMonth.year,
@@ -378,7 +380,7 @@ class CalendarMonthGrid extends StatelessWidget {
             ? 12.0
             : 13.0;
 
-        final dayNumHeight =
+        final dayTextHeight =
             (textScaler.scale(dayFontSize) * (cellHeight < 14 ? 0.95 : 1.15))
                 .ceilToDouble();
         final subTextHeight = (1.0 + textScaler.scale(10.0) * 1.25)
@@ -415,6 +417,10 @@ class CalendarMonthGrid extends StatelessWidget {
             fontWeight: FontWeight.normal,
           ),
         );
+        final dayNumHeight = dayTextHeight;
+        final idealTodayCircle = (maxDayWidth + 4.0)
+            .clamp(dayTextHeight, double.infinity)
+            .clamp(1.0, cellWidth);
         final holidayTagWidth =
             measureMaxLabelWidth(
               [AlmanacUiCopy.holidayTag, AlmanacUiCopy.makeupWorkdayTag],
@@ -441,6 +447,21 @@ class CalendarMonthGrid extends StatelessWidget {
             (usableCellHeight >= dayNumHeight + subTextHeight + badgeHeight);
         final canShowBadgeWithoutSubText =
             usableCellHeight >= dayNumHeight + badgeHeight;
+        final canUseFullTodayCircle =
+            usableCellHeight >=
+            idealTodayCircle +
+                (showLunar ? subTextHeight : 0.0) +
+                badgeHeight;
+        final todayBadgeHeight = canUseFullTodayCircle
+            ? idealTodayCircle
+            : dayNumHeight;
+        final todayBadgeWidth = canUseFullTodayCircle
+            ? idealTodayCircle
+            : (maxDayWidth + 6.0).clamp(dayNumHeight, cellWidth);
+        final compactTodayDecoration = BoxDecoration(
+          color: cs.primary,
+          borderRadius: BorderRadius.circular(999),
+        );
 
         final weekdayHeader = SizedBox(
           height: weekdayHeight,
@@ -475,8 +496,8 @@ class CalendarMonthGrid extends StatelessWidget {
           ),
         );
         final todayDecoration = BoxDecoration(
-          color: cs.primary.withValues(alpha: 0.1),
-          borderRadius: cellRadius,
+          color: cs.primary,
+          shape: BoxShape.circle,
         );
         final defaultDecoration = BoxDecoration(
           color: Colors.transparent,
@@ -600,9 +621,7 @@ class CalendarMonthGrid extends StatelessWidget {
                               ),
                               decoration: isSelected
                                   ? selectedDecoration
-                                  : (isToday
-                                        ? todayDecoration
-                                        : defaultDecoration),
+                                  : defaultDecoration,
                               child: Stack(
                                 children: [
                                   Center(
@@ -611,22 +630,36 @@ class CalendarMonthGrid extends StatelessWidget {
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
-                                        Text(
-                                          '$dayNum',
-                                          style: TextStyle(
-                                            fontSize: dayFontSize,
-                                            height: cellHeight < 14
-                                                ? 0.95
-                                                : 1.05,
-                                            fontWeight: FontWeight.normal,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                            color: isSelected
-                                                ? selectedForeground
-                                                : (isToday
-                                                      ? cs.primary
-                                                      : cs.onSurface),
+                                        Container(
+                                          width: isToday
+                                              ? todayBadgeWidth
+                                              : null,
+                                          height: isToday
+                                              ? todayBadgeHeight
+                                              : dayNumHeight,
+                                          alignment: Alignment.center,
+                                          decoration: isToday
+                                              ? (canUseFullTodayCircle
+                                                    ? todayDecoration
+                                                    : compactTodayDecoration)
+                                              : null,
+                                          child: Text(
+                                            '$dayNum',
+                                            style: TextStyle(
+                                              fontSize: dayFontSize,
+                                              height: cellHeight < 14
+                                                  ? 0.95
+                                                  : 1.05,
+                                              fontWeight: FontWeight.normal,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                              color: isToday
+                                                  ? todayForeground
+                                                  : (isSelected
+                                                        ? selectedForeground
+                                                        : cs.onSurface),
+                                            ),
                                           ),
                                         ),
                                         if (subText != null)

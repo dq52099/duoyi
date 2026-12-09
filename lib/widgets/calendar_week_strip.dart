@@ -166,6 +166,8 @@ class CalendarWeekStrip extends StatelessWidget {
       cs.surface,
     );
     final selectedForeground = cs.onSurface;
+    final todayForeground = appReadableForeground(cs.primary, Colors.white);
+    final todayBadgeSize = textScaler.scale(16) * 1.7;
     final tileRadius = BorderRadius.circular(10);
     final selectedTileDecoration = BoxDecoration(
       color: selectedBackground,
@@ -176,8 +178,8 @@ class CalendarWeekStrip extends StatelessWidget {
       ),
     );
     final todayTileDecoration = BoxDecoration(
-      color: cs.primary.withValues(alpha: 0.12),
-      borderRadius: tileRadius,
+      color: cs.primary,
+      shape: BoxShape.circle,
     );
     final selectedDayLabelStyle = TextStyle(
       fontSize: 12,
@@ -264,7 +266,7 @@ class CalendarWeekStrip extends StatelessWidget {
                         child: Ink(
                           decoration: isSelected
                               ? selectedTileDecoration
-                              : (isToday ? todayTileDecoration : null),
+                              : null,
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
@@ -277,12 +279,24 @@ class CalendarWeekStrip extends StatelessWidget {
                                       ? selectedDayLabelStyle
                                       : defaultDayLabelStyle,
                                 ),
-                                Text(
-                                  '${d.day}',
-                                  maxLines: 1,
-                                  style: isSelected
-                                      ? selectedDayNumStyle
-                                      : defaultDayNumStyle,
+                                Container(
+                                  width: isToday ? todayBadgeSize : null,
+                                  height: isToday ? todayBadgeSize : null,
+                                  alignment: isToday ? Alignment.center : null,
+                                  decoration: isToday
+                                      ? todayTileDecoration
+                                      : null,
+                                  child: Text(
+                                    '${d.day}',
+                                    maxLines: 1,
+                                    style: isToday
+                                        ? defaultDayNumStyle.copyWith(
+                                            color: todayForeground,
+                                          )
+                                        : (isSelected
+                                              ? selectedDayNumStyle
+                                              : defaultDayNumStyle),
+                                  ),
                                 ),
                                 if (types.isNotEmpty)
                                   Row(

@@ -1334,6 +1334,12 @@ class _MineHeaderSection extends StatelessWidget {
             (provider) => provider.coinBalance,
           );
     final cs = Theme.of(context).colorScheme;
+    // These are persisted model defaults, not user-authored Chinese names.
+    final isEnglishGuest =
+        I18n.current == AppLocale.en &&
+        !auth.isLoggedIn &&
+        profile.displayName.trim().isEmpty &&
+        (profile.username.trim().isEmpty || profile.username.trim() == '用户');
     final realDisplayName = auth.isLoggedIn
         ? _firstNonEmpty([
             auth.displayName,
@@ -1342,11 +1348,13 @@ class _MineHeaderSection extends StatelessWidget {
             profile.username,
           ])
         : _firstNonEmpty([profile.displayName, profile.username]);
-    final localDisplayName = _firstNonEmpty([
-      profile.displayName,
-      profile.username,
-      I18n.tr('profile.default_user'),
-    ]);
+    final localDisplayName = isEnglishGuest
+        ? 'Guest'
+        : _firstNonEmpty([
+            profile.displayName,
+            profile.username,
+            I18n.tr('profile.default_user'),
+          ]);
     final displayName = auth.isLoggedIn
         ? _firstNonEmpty([
             auth.displayName,
@@ -1355,13 +1363,24 @@ class _MineHeaderSection extends StatelessWidget {
             localDisplayName,
           ])
         : localDisplayName;
+    final localAvatarValue = _firstNonEmpty([
+      profile.avatarUrl,
+      profile.avatarInitials,
+    ]);
+    final guestAvatarValue =
+        isEnglishGuest &&
+            (localAvatarValue.isEmpty ||
+                localAvatarValue == '我' ||
+                localAvatarValue == '用')
+        ? 'M'
+        : localAvatarValue;
     final avatarValue = auth.isLoggedIn
         ? _firstNonEmpty([
             auth.avatar,
             profile.avatarUrl,
             profile.avatarInitials,
           ])
-        : _firstNonEmpty([profile.avatarUrl, profile.avatarInitials]);
+        : guestAvatarValue;
 
     final syncState = context.select<SyncStatusController?, (bool, bool)>(
       (controller) => (
@@ -1623,7 +1642,7 @@ class _MineHeaderSection extends StatelessWidget {
             final nameText = displayName.trim().isEmpty
                 ? I18n.tr('profile.default_user')
                 : displayName.trim();
-            final usernameText = username.trim();
+            final usernameText = isEnglishGuest ? 'guest' : username.trim();
             final identityChip = usernameText.isEmpty
                 ? null
                 : _MineUserLineChip(
