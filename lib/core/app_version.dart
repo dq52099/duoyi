@@ -1,5 +1,5 @@
 class AppVersion {
-  static const name = '1.1.52';
-  static const build = 1500050;
+  static const name = '1.1.53';
+  static const build = 1500060;
   static const display = 'v$name';
 }
