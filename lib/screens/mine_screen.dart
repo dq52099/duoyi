@@ -67,7 +67,7 @@ import 'profile_screen.dart';
 import 'more_apps_screen.dart';
 import 'notification_history_screen.dart';
 
-const double _mineHeaderCompactHeight = 96;
+const double _mineHeaderCompactHeight = 102;
 const double _mineHeaderRegularHeight = 84;
 
 typedef _MineThemeSlice = ({BrandStrings strings, String brandName});
@@ -1382,10 +1382,10 @@ class _MineHeaderSection extends StatelessWidget {
     final ultraCompact = width < 340;
     return RepaintBoundary(
       child: AppSurfaceCard(
-        margin: EdgeInsets.fromLTRB(hPad, 10, hPad, 14),
+        margin: EdgeInsets.fromLTRB(hPad, 8, hPad, 12),
         padding: ultraCompact
             ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
-            : const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            : const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         child: LayoutBuilder(
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 360;
@@ -1670,7 +1670,7 @@ class _MineHeaderSection extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Center(key: const ValueKey('mine_avatar_row'), child: avatar),
-                  SizedBox(width: ultraCompact ? 10 : 14),
+                  SizedBox(width: ultraCompact ? 10 : 12),
                   Expanded(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(minHeight: headerHeight),
@@ -1703,7 +1703,7 @@ class _MineHeaderSection extends StatelessWidget {
                                         height: 1.2,
                                       ),
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 6),
                                 _MineHeaderMetadata(
                                   compact: compact,
                                   identityChip: identityChip,
@@ -1799,12 +1799,12 @@ class _MineStatsSection extends StatelessWidget {
         icon: icon,
         color: color,
         unit: unit,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       );
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 14),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
       child: _MineStatsGrid(
         cards: [
           metric(
@@ -2731,7 +2731,7 @@ class _MineStatsGrid extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 520;
-          const gap = 12.0;
+          const gap = 10.0;
           final capacity = ((constraints.maxWidth + gap) / (144 * scale + gap))
               .floor();
           final columns = !compact && capacity >= 4
@@ -2739,7 +2739,7 @@ class _MineStatsGrid extends StatelessWidget {
               : capacity >= 2
               ? 2
               : 1;
-          final baseHeight = compact ? 78.0 : 74.0;
+          final baseHeight = compact ? 70.0 : 68.0;
 
           return DefaultTextStyle.merge(
             style: const TextStyle(
@@ -3818,7 +3818,7 @@ class _Tile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Row(
             children: [
               SizedBox.square(

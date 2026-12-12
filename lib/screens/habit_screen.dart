@@ -2405,10 +2405,9 @@ const double _habitPaddedTargetDim = 48.0;
 const double _habitFeedbackBadgeChromeW = 12.0 + 0.9 + 10.0 + 3.0;
 const double _habitStreakBadgeChromeW = 12.0 + 0.9 + 11.0 + 3.0;
 
-EdgeInsets _habitCardPadding(bool isNarrow, {bool compactVertical = false}) =>
-    isNarrow
+EdgeInsets _habitCardPadding(bool compact) => compact
     ? const EdgeInsets.fromLTRB(10, 8, 10, 8)
-    : EdgeInsets.fromLTRB(16, compactVertical ? 8 : 12, 14, compactVertical ? 8 : 12);
+    : const EdgeInsets.fromLTRB(16, 12, 14, 12);
 
 // Only subtract this when estimating from the outside of the card. Ink and
 // Padding already account for both edges before the inner LayoutBuilder runs.
@@ -2721,8 +2720,12 @@ Widget _buildTodayCheckinSliver(
   return SliverLayoutBuilder(
     builder: (context, constraints) {
       final paneWidth = constraints.crossAxisExtent;
-      final twoColTileWidth = (paneWidth - hInset * 2 - spacing) / 2.0;
-      final cardPadding = _habitCardPadding(isNarrow);
+      final textScaler = MediaQuery.textScalerOf(context);
+      final compactScale = isNarrow || textScaler.scale(14) >= 24.0;
+      final paneInset = compactScale ? 10.0 : hInset;
+      final paneSpacing = compactScale ? 8.0 : spacing;
+      final twoColTileWidth = (paneWidth - paneInset * 2 - paneSpacing) / 2.0;
+      final cardPadding = _habitCardPadding(compactScale);
       final twoColCardInnerWidth =
           twoColTileWidth - _habitCardHorizontalChrome(cardPadding);
       final twoColStackedInfoWidth =
@@ -2730,7 +2733,6 @@ Widget _buildTodayCheckinSliver(
 
       final theme = Theme.of(context);
       final textDirection = Directionality.maybeOf(context) ?? TextDirection.ltr;
-      final textScaler = MediaQuery.textScalerOf(context);
       final baseBodyStyle =
           theme.textTheme.bodyMedium ?? DefaultTextStyle.of(context).style;
       final buttonTextStyle = (theme.textTheme.labelLarge ?? baseBodyStyle)
@@ -2767,7 +2769,7 @@ Widget _buildTodayCheckinSliver(
       // uniform-grid slack while preserving two-column layout where tiles fit.
       final rowCount = (activeHabits.length + 1) ~/ 2;
       return SliverPadding(
-        padding: EdgeInsets.symmetric(horizontal: hInset),
+        padding: EdgeInsets.symmetric(horizontal: paneInset),
         sliver: SliverList.builder(
           key: const ValueKey('habit_today_checkin_sliver'),
           itemCount: rowCount,
@@ -2775,7 +2777,7 @@ Widget _buildTodayCheckinSliver(
             final leftIndex = rowIndex * 2;
             final rightIndex = leftIndex + 1;
             return Padding(
-              padding: EdgeInsets.only(bottom: spacing),
+              padding: EdgeInsets.only(bottom: paneSpacing),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2785,7 +2787,7 @@ Widget _buildTodayCheckinSliver(
                       margin: EdgeInsets.zero,
                     ),
                   ),
-                  SizedBox(width: spacing),
+                  SizedBox(width: paneSpacing),
                   Expanded(
                     child: rightIndex < activeHabits.length
                         ? _HabitCheckinCard(
@@ -2835,12 +2837,9 @@ class _HabitCheckinCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final origin = HabitActionOrigin.capture(context);
     final isNarrow = MediaQuery.widthOf(context) < 350;
-    final compactVertical =
+    final compactScale =
         isNarrow || MediaQuery.textScalerOf(context).scale(14) >= 24.0;
-    final padding = _habitCardPadding(
-      isNarrow,
-      compactVertical: compactVertical,
-    );
+    final padding = _habitCardPadding(compactScale);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
