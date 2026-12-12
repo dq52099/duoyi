@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
+import '../core/app_update_ui_copy.dart';
 import '../core/app_version.dart';
 import '../core/brand_strings.dart';
 import '../core/design_tokens.dart';
@@ -28,6 +29,7 @@ import '../services/app_update_service.dart';
 import '../services/web_page_reload.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/cached_avatar_image.dart';
+import '../widgets/force_update_gate.dart';
 import '../core/account_ui_copy.dart';
 import '../services/account_local_data_cleaner.dart';
 import '../services/settings_action_origin.dart';
@@ -918,6 +920,7 @@ class _MineScreenState extends State<MineScreen> {
         origin.isCurrent() && identical(context.read<AppUpdateService?>(), u);
     if (!isCurrent()) return;
     setState(() => _updateDialogActive = true);
+    final notesScrollController = ScrollController();
     try {
       await u.checkNow();
       if (!mounted || !context.mounted || !isCurrent()) return;
@@ -930,73 +933,61 @@ class _MineScreenState extends State<MineScreen> {
           valueListenable: I18n.localeListenable,
           builder: (dialogCtx, locale, _) => Consumer<AppUpdateService>(
             builder: (context, updater, _) {
-              if (kIsWeb) {
-                return PopScope(
-                  canPop: true,
-                  child: AppDialog(
-                    title: Text(I18n.tr('mine.update.check_title')),
-                    content: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${I18n.tr('mine.update.current_version_prefix')}${updater.currentVersion}',
-                        ),
-                        if (updater.latestVersion != null &&
-                            updater.latestVersion!.isNotEmpty)
-                          Text(
-                            '${I18n.tr('mine.update.remote_version_prefix')}${updater.latestVersion}',
-                          ),
-                        if (updater.checking) ...[
-                          const SizedBox(height: 12),
-                          const LinearProgressIndicator(),
-                          const SizedBox(height: 6),
-                          Text(
-                            I18n.tr('mine.update.checking'),
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                        ],
-                        if (updater.error != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            AccountUiCopy.formatError(updater.error),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.error,
-                              fontSize: 14,
-                            ),
-                          ),
-                        ],
-                        if (updater.hasUpdate) ...[
-                          const SizedBox(height: 12),
-                          Text(
-                            I18n.tr('mine.update.web_available'),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.normal,
-                            ),
-                          ),
-                        ] else if (updater.error == null &&
-                            !updater.checking) ...[
-                          const SizedBox(height: 12),
-                          Text(I18n.tr('mine.update.up_to_date')),
-                        ],
-                      ],
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: Text(I18n.tr('action.close')),
-                      ),
-                      FilledButton(
-                        onPressed: () => reloadWebPage(),
-                        child: Text(I18n.tr('mine.update.web_refresh')),
-                      ),
-                    ],
-                  ),
-                );
-              }
+              final cs = Theme.of(context).colorScheme;
               final notes = updater.latestNotesForDisplay;
+              final canInstall =
+                  updater.hasUpdate &&
+                  (updater.latestUrl != null ||
+                      updater.hasDownloadedInstaller) &&
+                  AppUpdateInstaller.supportsInstall;
+              final primaryStyle = FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(
+                    DesignTokens.radiusControlIos,
+                  ),
+                ),
+              );
+
+              // The translations are inline prefixes. The card uses captions.
+              String caption(String prefix) =>
+                  prefix.replaceFirst(RegExp(r'[:：]\s*$'), '');
+
+              String? status;
+              if (updater.hasUpdate) {
+                status = kIsWeb
+                    ? I18n.tr('mine.update.web_available')
+                    : I18n.tr('mine.update.available');
+              } else if (updater.error == null && !updater.checking) {
+                status = I18n.tr('mine.update.up_to_date');
+              }
+
+              String? progressLabel;
+              if (updater.installing) {
+                progressLabel = I18n.tr('mine.update.installing');
+              } else if (updater.downloading) {
+                final progress = updater.downloadProgress;
+                if (progress == null) {
+                  progressLabel = I18n.tr('mine.update.downloading');
+                } else {
+                  final percent = (progress * 100).clamp(0, 100);
+                  progressLabel =
+                      "${I18n.tr('mine.update.downloading_progress_prefix')}"
+                      "${percent.toStringAsFixed(0)}%";
+                }
+              } else if (updater.checking) {
+                progressLabel = I18n.tr('mine.update.checking');
+              }
+
+              final blockedReason = updater.forceUpdateBlockedReason;
+              final missingPackage = blockedReason == null
+                  ? I18n.tr('mine.update.package_missing_message')
+                  : "${I18n.tr('mine.update.package_broken_prefix')}"
+                        "$blockedReason"
+                        "${I18n.tr('mine.update.package_broken_suffix')}";
+
               return PopScope(
-                canPop: !updater.mustUpdate && !updater.busy,
+                canPop: kIsWeb || (!updater.mustUpdate && !updater.busy),
                 child: AppDialog(
                   title: Text(
                     I18n.tr(
@@ -1005,128 +996,110 @@ class _MineScreenState extends State<MineScreen> {
                           : 'mine.update.check_title',
                     ),
                   ),
-                  content: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${I18n.tr('mine.update.current_version_prefix')}${updater.currentVersion}',
-                      ),
-                      Text(
-                        "${I18n.tr('mine.update.remote_version_prefix')}${updater.latestVersion ?? '—'}",
-                      ),
-                      if (updater.minimumSupportedVersion != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          "${I18n.tr('mine.update.min_supported_prefix')}${updater.minimumSupportedVersion}",
-                        ),
-                      ],
-                      if (updater.mustUpdate) ...[
-                        const SizedBox(height: 12),
-                        AppInfoBanner(
-                          icon: Icons.system_update_alt_outlined,
-                          title: I18n.tr('mine.update.force_banner_title'),
-                          message: I18n.tr('mine.update.force_banner_message'),
-                          color: Theme.of(context).colorScheme.error,
-                          margin: EdgeInsets.zero,
-                        ),
-                      ],
-                      if (updater.error != null) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          AccountUiCopy.formatError(updater.error),
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                            fontSize: 14,
+                  // Give AlertDialog an intrinsic width before the responsive
+                  // version strip lays out within the dialog's actual bounds.
+                  content: SizedBox(
+                    width: MediaQuery.sizeOf(context).width,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        UpdateVersionCard(
+                          updater: updater,
+                          currentLabel: caption(
+                            I18n.tr('mine.update.current_version_prefix'),
                           ),
-                        ),
-                      ],
-                      if (updater.hasUpdate) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          I18n.tr('mine.update.available'),
-                          style: const TextStyle(fontWeight: FontWeight.normal),
-                        ),
-                      ] else if (updater.error == null &&
-                          !updater.checking) ...[
-                        const SizedBox(height: 12),
-                        Text(I18n.tr('mine.update.up_to_date')),
-                      ],
-                      if (notes.isNotEmpty) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          I18n.tr('mine.update.notes'),
-                          style: const TextStyle(fontWeight: FontWeight.normal),
-                        ),
-                        const SizedBox(height: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxHeight: 220),
-                          child: Scrollbar(
-                            thumbVisibility: true,
-                            child: SingleChildScrollView(
-                              child: SelectableText(
-                                notes,
-                                style: const TextStyle(
-                                  fontSize: 14,
-                                  height: 1.45,
+                          latestLabel: caption(
+                            I18n.tr('mine.update.remote_version_prefix'),
+                          ),
+                          minimumLabel: kIsWeb
+                              ? null
+                              : caption(
+                                  I18n.tr('mine.update.min_supported_prefix'),
                                 ),
-                              ),
+                          status: status,
+                        ),
+                        if (updater.mustUpdate)
+                          AppInfoBanner(
+                            icon: Icons.system_update_alt_rounded,
+                            title: I18n.tr('mine.update.force_banner_title'),
+                            message: I18n.tr(
+                              'mine.update.force_banner_message',
+                            ),
+                            color: cs.error,
+                          ),
+                        if (updater.error != null)
+                          UpdateErrorCard(
+                            message: AccountUiCopy.formatError(updater.error),
+                          ),
+                        if (progressLabel != null)
+                          UpdateProgressCard(
+                            updater: updater,
+                            label: progressLabel,
+                          )
+                        else if (updater.hasDownloadedInstaller &&
+                            !updater.busy)
+                          Center(
+                            child: UpdateStatusPill(
+                              icon: Icons.check_circle_outline_rounded,
+                              label: AppUpdateUiCopy.downloadedReadyHint(),
                             ),
                           ),
-                        ),
+                        if (notes.isNotEmpty)
+                          UpdateReleaseNotes(
+                            heading: I18n.tr('mine.update.notes'),
+                            notes: notes,
+                            controller: notesScrollController,
+                            compact: true,
+                          ),
+                        if (!kIsWeb &&
+                            updater.hasUpdate &&
+                            updater.latestAssetName != null)
+                          _UpdatePackageInfo(
+                            assetName: updater.latestAssetName!,
+                            fileSizeBytes: updater.latestFileSizeBytes,
+                          ),
+                        if (!kIsWeb &&
+                            (updater.mustUpdate || updater.hasUpdate) &&
+                            updater.latestUrl == null &&
+                            !updater.hasDownloadedInstaller)
+                          AppInfoBanner(
+                            icon: Icons.link_off_outlined,
+                            title: I18n.tr('mine.update.package_missing_title'),
+                            message: missingPackage,
+                            color: cs.error,
+                          ),
                       ],
-                      if (updater.hasUpdate &&
-                          updater.latestAssetName != null) ...[
-                        const SizedBox(height: 8),
-                        _UpdatePackageInfo(assetName: updater.latestAssetName!),
-                      ],
-                      if ((updater.mustUpdate || updater.hasUpdate) &&
-                          updater.latestUrl == null &&
-                          !updater.hasDownloadedInstaller) ...[
-                        const SizedBox(height: 12),
-                        AppInfoBanner(
-                          icon: Icons.link_off_outlined,
-                          title: I18n.tr('mine.update.package_missing_title'),
-                          message: updater.forceUpdateBlockedReason == null
-                              ? I18n.tr('mine.update.package_missing_message')
-                              : "${I18n.tr('mine.update.package_broken_prefix')}${updater.forceUpdateBlockedReason}${I18n.tr('mine.update.package_broken_suffix')}",
-                          color: Theme.of(context).colorScheme.error,
-                          margin: EdgeInsets.zero,
-                        ),
-                      ],
-                      if (updater.hasUpdate && updater.downloading) ...[
-                        const SizedBox(height: 12),
-                        LinearProgressIndicator(
-                          value: updater.downloadProgress,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          updater.downloadProgress == null
-                              ? I18n.tr('mine.update.downloading')
-                              : "${I18n.tr('mine.update.downloading_progress_prefix')}${(updater.downloadProgress! * 100).clamp(0, 100).toStringAsFixed(0)}%",
-                          style: const TextStyle(fontSize: 14),
-                        ),
-                      ] else if (updater.hasUpdate && updater.installing) ...[
-                        const SizedBox(height: 12),
-                        const LinearProgressIndicator(),
-                        const SizedBox(height: 6),
-                        Text(I18n.tr('mine.update.installing')),
-                      ],
-                    ],
+                    ),
                   ),
                   actions: [
-                    if (!updater.mustUpdate)
+                    if (updater.downloading)
                       TextButton(
-                        onPressed: updater.busy
+                        onPressed: updater.cancelDownload,
+                        child: Text(AppUpdateUiCopy.cancelDownload()),
+                      )
+                    else if (!updater.mustUpdate)
+                      TextButton(
+                        onPressed: !kIsWeb && updater.busy
                             ? null
                             : () => Navigator.pop(ctx),
                         child: Text(I18n.tr('action.close')),
+                      )
+                    else if (!canInstall && !updater.installing)
+                      TextButton(
+                        onPressed: updater.busy ? null : updater.checkNow,
+                        child: Text(AppUpdateUiCopy.recheckUpdate()),
                       ),
-                    if (updater.hasUpdate &&
-                        (updater.latestUrl != null ||
-                            updater.hasDownloadedInstaller) &&
-                        AppUpdateInstaller.supportsInstall)
+                    if (kIsWeb)
+                      FilledButton(
+                        style: primaryStyle,
+                        onPressed: () => reloadWebPage(),
+                        child: Text(I18n.tr('mine.update.web_refresh')),
+                      )
+                    else if (canInstall && !updater.downloading)
                       FilledButton.icon(
+                        style: primaryStyle,
                         onPressed: updater.busy
                             ? null
                             : () async {
@@ -1144,13 +1117,18 @@ class _MineScreenState extends State<MineScreen> {
                                   );
                                 }
                               },
-                        icon: const Icon(Icons.download_for_offline_outlined),
+                        icon: Icon(
+                          updater.hasDownloadedInstaller
+                              ? Icons.install_mobile_rounded
+                              : Icons.download_for_offline_outlined,
+                        ),
                         label: Text(
                           I18n.tr(
                             updater.hasDownloadedInstaller
                                 ? 'mine.update.install_downloaded'
                                 : 'mine.update.download_and_install',
                           ),
+                          textAlign: TextAlign.center,
                         ),
                       ),
                   ],
@@ -1163,6 +1141,7 @@ class _MineScreenState extends State<MineScreen> {
       await navigator.push(route);
       await route.completed;
     } finally {
+      notesScrollController.dispose();
       if (mounted) setState(() => _updateDialogActive = false);
     }
   }
@@ -2165,59 +2144,58 @@ class _MineNotificationSupportGroup extends StatelessWidget {
 }
 
 class _UpdatePackageInfo extends StatelessWidget {
-  final String assetName;
+  const _UpdatePackageInfo({required this.assetName, this.fileSizeBytes});
 
-  const _UpdatePackageInfo({required this.assetName});
+  final String assetName;
+  final int? fileSizeBytes;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final labelStyle = theme.textTheme.labelSmall?.copyWith(
-      fontSize: 12.5,
+    final size = fileSizeBytes;
+    final labelStyle = theme.textTheme.bodySmall?.copyWith(
       color: cs.onSurfaceVariant,
-      fontWeight: FontWeight.normal,
-    );
-    final valueStyle = theme.textTheme.bodySmall?.copyWith(
-      fontSize: 13.5,
-      color: cs.onSurface,
-      height: 1.35,
+      fontWeight: DesignTokens.fontWeightMedium,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
 
     return AppSurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      color: cs.surfaceContainerHighest.withValues(alpha: 0.34),
+      padding: const EdgeInsets.all(12),
+      borderRadius: BorderRadius.circular(DesignTokens.radiusCardIos),
+      color: cs.surfaceContainerHighest.withValues(alpha: 0.24),
       border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: 0.16),
-        width: 0.45,
+        color: appSurfaceStyleOf(context) == AppSurfaceStyle.ios
+            ? DesignTokens.paperHairline
+            : cs.outlineVariant.withValues(alpha: 0.35),
+        width: 0.5,
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final label = Text(
-            I18n.tr('mine.update.package_label'),
-            style: labelStyle,
-          );
-          final value = Text(
-            _breakableUpdateAssetName(assetName),
-            softWrap: true,
-            style: valueStyle,
-          );
-          if (constraints.maxWidth < 260) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [label, const SizedBox(height: 3), value],
-            );
-          }
-
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              SizedBox(width: 52, child: label),
-              const SizedBox(width: 8),
-              Expanded(child: value),
+              Text(I18n.tr('mine.update.package_label'), style: labelStyle),
+              if (size != null)
+                Text(AppUpdateUiCopy.formatByteSize(size), style: labelStyle),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 4),
+          Text(
+            _breakableUpdateAssetName(assetName),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: cs.onSurface,
+              height: 1.45,
+              fontWeight: DesignTokens.fontWeightRegular,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }

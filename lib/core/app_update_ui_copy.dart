@@ -35,6 +35,10 @@ enum AppUpdateNoticeKind {
   unsupportedInstallPlatform,
   downloadFailed,
   retry,
+  cancelDownload,
+  recheckUpdate,
+  checkingUpdate,
+  downloadedReadyHint,
 }
 
 /// Lazy-rendered app-owned updater copy.
@@ -160,6 +164,16 @@ final class AppUpdateNotice {
         pick,
       ),
       AppUpdateNoticeKind.retry => pick('重试', 'Retry'),
+      AppUpdateNoticeKind.cancelDownload => pick('取消下载', 'Cancel download'),
+      AppUpdateNoticeKind.recheckUpdate => pick('重新检查', 'Check again'),
+      AppUpdateNoticeKind.checkingUpdate => pick(
+        '正在检查更新…',
+        'Checking for updates…',
+      ),
+      AppUpdateNoticeKind.downloadedReadyHint => pick(
+        '安装包已下载就绪，点击即可安装',
+        'Package downloaded and ready to install',
+      ),
     };
   }
 
@@ -276,4 +290,61 @@ class AppUpdateUiCopy {
       notice(AppUpdateNoticeKind.downloadAndInstall, locale: locale);
   static String retry({AppLocale? locale}) =>
       notice(AppUpdateNoticeKind.retry, locale: locale);
+  static String cancelDownload({AppLocale? locale}) =>
+      notice(AppUpdateNoticeKind.cancelDownload, locale: locale);
+  static String recheckUpdate({AppLocale? locale}) =>
+      notice(AppUpdateNoticeKind.recheckUpdate, locale: locale);
+  static String checkingUpdate({AppLocale? locale}) =>
+      notice(AppUpdateNoticeKind.checkingUpdate, locale: locale);
+  static String downloadedReadyHint({AppLocale? locale}) =>
+      notice(AppUpdateNoticeKind.downloadedReadyHint, locale: locale);
+
+  static String formatByteSize(int bytes) {
+    const kb = 1024;
+    const mb = kb * 1024;
+    const gb = mb * 1024;
+    if (bytes < kb) return '$bytes B';
+    if (bytes < mb) return '${(bytes / kb).toStringAsFixed(0)} KB';
+    if (bytes < gb) return '${(bytes / mb).toStringAsFixed(1)} MB';
+    return '${(bytes / gb).toStringAsFixed(2)} GB';
+  }
+
+  static String formatTransferSpeed(double bytesPerSecond) {
+    final bytes = bytesPerSecond.isFinite && bytesPerSecond > 0
+        ? bytesPerSecond.round()
+        : 0;
+    return '${formatByteSize(bytes)}/s';
+  }
+
+  static String? formatEta({
+    required int receivedBytes,
+    required int? totalBytes,
+    required double? speedBytesPerSecond,
+    AppLocale? locale,
+  }) {
+    if (totalBytes == null ||
+        totalBytes <= receivedBytes ||
+        speedBytesPerSecond == null ||
+        !speedBytesPerSecond.isFinite ||
+        speedBytesPerSecond < 1024) {
+      return null;
+    }
+    final seconds = ((totalBytes - receivedBytes) / speedBytesPerSecond).ceil();
+    if (seconds <= 0) return null;
+    if (seconds < 60) {
+      return pick('剩余约 $seconds 秒', '~${seconds}s left', locale: locale);
+    }
+    if (seconds < 3600) {
+      final m = seconds ~/ 60;
+      final s = seconds % 60;
+      return pick(
+        s == 0 ? '剩余约 $m 分钟' : '剩余约 $m 分 $s 秒',
+        s == 0 ? '~${m}m left' : '~${m}m ${s}s left',
+        locale: locale,
+      );
+    }
+    final h = seconds ~/ 3600;
+    final m = (seconds % 3600) ~/ 60;
+    return pick('剩余约 $h 小时 $m 分钟', '~${h}h ${m}m left', locale: locale);
+  }
 }

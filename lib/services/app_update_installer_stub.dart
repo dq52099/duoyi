@@ -1,7 +1,16 @@
 typedef AppUpdateProgress = void Function(int receivedBytes, int? totalBytes);
 
+class AppUpdateDownloadCancelledException implements Exception {
+  const AppUpdateDownloadCancelledException();
+
+  @override
+  String toString() => 'AppUpdateDownloadCancelledException';
+}
+
 class AppUpdateInstaller {
   static const bool supportsInstall = false;
+
+  static void cancelActiveDownload() {}
 
   static Future<String> downloadApk({
     required String url,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../core/app_update_ui_copy.dart';
+import '../core/design_tokens.dart';
 import '../core/i18n.dart';
 import '../services/app_update_installer.dart';
 import '../services/app_update_service.dart';
@@ -42,10 +43,124 @@ class _ForceUpdateGateState extends State<ForceUpdateGate> {
 
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final isDefaultBrand =
+        surfaceStyle == AppSurfaceStyle.ios ||
+        surfaceStyle == AppSurfaceStyle.obsidian;
     final notes = updater.latestNotesForDisplay;
-    final canInstall =
-        (updater.latestUrl != null || updater.hasDownloadedInstaller) &&
-        AppUpdateInstaller.supportsInstall;
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Center(
+          child: Container(
+            width: 68,
+            height: 68,
+            decoration: BoxDecoration(
+              color: colorScheme.primary.withValues(
+                alpha: theme.brightness == Brightness.dark ? 0.16 : 0.08,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: colorScheme.primary.withValues(alpha: 0.22),
+                width: 0.5,
+              ),
+            ),
+            child: Icon(
+              updater.downloading
+                  ? Icons.downloading_rounded
+                  : updater.hasDownloadedInstaller
+                  ? Icons.verified_outlined
+                  : Icons.system_update_alt_rounded,
+              size: 34,
+              color: colorScheme.primary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          AppUpdateUiCopy.requiredTitle(),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontSize: DesignTokens.fontSizeXl,
+            fontWeight: DesignTokens.fontWeightSemibold,
+            letterSpacing: -0.3,
+            height: 1.28,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          AppUpdateUiCopy.requiredDescription(),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            fontSize: DesignTokens.fontSizeBase,
+            fontWeight: DesignTokens.fontWeightRegular,
+            height: 1.55,
+            color: colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 24),
+        UpdateVersionCard(
+          updater: updater,
+          currentLabel: AppUpdateUiCopy.currentVersionLabel(),
+          latestLabel: AppUpdateUiCopy.latestVersionLabel(),
+          minimumLabel: AppUpdateUiCopy.minimumVersionLabel(),
+          installerLabel: AppUpdateUiCopy.installerLabel(),
+        ),
+        if (notes.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          UpdateReleaseNotes(
+            heading: AppUpdateUiCopy.notesHeading(),
+            notes: notes,
+            controller: _notesScrollController,
+          ),
+        ],
+        if (updater.error != null) ...[
+          const SizedBox(height: 12),
+          UpdateErrorCard(message: updater.error!),
+        ],
+        if (updater.latestUrl == null && !updater.hasDownloadedInstaller) ...[
+          const SizedBox(height: 12),
+          AppInfoBanner(
+            icon: Icons.link_off_outlined,
+            title: AppUpdateUiCopy.installerUnavailableTitle(),
+            message: AppUpdateUiCopy.installerUnavailableMessage(),
+            color: colorScheme.error,
+          ),
+        ] else if (!AppUpdateInstaller.supportsInstall) ...[
+          const SizedBox(height: 12),
+          AppInfoBanner(
+            icon: Icons.install_mobile_outlined,
+            title: AppUpdateUiCopy.unsupportedPlatformTitle(),
+            message: AppUpdateUiCopy.unsupportedPlatformMessage(),
+            color: colorScheme.primary,
+          ),
+        ],
+        if (updater.downloading || updater.installing) ...[
+          const SizedBox(height: 16),
+          UpdateProgressCard(
+            updater: updater,
+            label: updater.installing
+                ? AppUpdateUiCopy.openingInstaller()
+                : updater.downloadProgress == null
+                ? AppUpdateUiCopy.downloading()
+                : AppUpdateUiCopy.downloadProgress(
+                    updater.downloadProgress! * 100,
+                  ),
+          ),
+        ] else if (updater.hasDownloadedInstaller) ...[
+          const SizedBox(height: 16),
+          Center(
+            child: UpdateStatusPill(
+              icon: Icons.check_circle_outline_rounded,
+              label: AppUpdateUiCopy.downloadedReadyHint(),
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        _ForceUpdateActions(updater: updater),
+      ],
+    );
 
     return Positioned.fill(
       child: PopScope(
@@ -53,198 +168,22 @@ class _ForceUpdateGateState extends State<ForceUpdateGate> {
         child: Material(
           color: colorScheme.surface,
           child: BrandBackground(
-            overlayOpacity: 0.46,
+            overlayOpacity: 0.42,
             child: ColoredBox(
-              color:
-                  (theme.brightness == Brightness.dark
-                          ? Colors.black
-                          : colorScheme.surface)
-                      .withValues(
-                        alpha: theme.brightness == Brightness.dark
-                            ? 0.28
-                            : 0.16,
-                      ),
+              color: theme.scaffoldBackgroundColor.withValues(
+                alpha: isDefaultBrand ? 0.9 : 0.18,
+              ),
               child: SafeArea(
                 child: Center(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 24,
+                    ),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 560),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Center(
-                            child: Container(
-                              width: 64,
-                              height: 64,
-                              decoration: BoxDecoration(
-                                color: colorScheme.primary.withValues(
-                                  alpha: 0.14,
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: colorScheme.primary.withValues(
-                                    alpha: 0.24,
-                                  ),
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.system_update_alt_outlined,
-                                size: 34,
-                                color: colorScheme.primary,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 18),
-                          Text(
-                            AppUpdateUiCopy.requiredTitle(),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              fontWeight: FontWeight.normal,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            AppUpdateUiCopy.requiredDescription(),
-                            textAlign: TextAlign.center,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          AppSurfaceCard(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _ForceUpdateInfoRow(
-                                  label: AppUpdateUiCopy.currentVersionLabel(),
-                                  value: updater.currentVersion,
-                                ),
-                                _ForceUpdateInfoRow(
-                                  label: AppUpdateUiCopy.latestVersionLabel(),
-                                  value: updater.latestVersion ??
-                                      AppUpdateUiCopy.unconfiguredVersion(),
-                                ),
-                                if (updater.minimumSupportedVersion != null)
-                                  _ForceUpdateInfoRow(
-                                    label:
-                                        AppUpdateUiCopy.minimumVersionLabel(),
-                                    value: updater.minimumSupportedVersion!,
-                                  ),
-                                if (updater.latestAssetName != null)
-                                  _ForceUpdateInfoRow(
-                                    label: AppUpdateUiCopy.installerLabel(),
-                                    value: updater.latestAssetName!,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          if (notes.isNotEmpty) ...[
-                            const SizedBox(height: 16),
-                            Text(
-                              AppUpdateUiCopy.notesHeading(),
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.normal,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxHeight: 180),
-                              child: AppSurfaceCard(
-                                padding: const EdgeInsets.all(14),
-                                child: Scrollbar(
-                                  controller: _notesScrollController,
-                                  thumbVisibility: true,
-                                  child: SingleChildScrollView(
-                                    controller: _notesScrollController,
-                                    child: SelectableText(
-                                      notes,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        height: 1.45,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (updater.error != null) ...[
-                            const SizedBox(height: 12),
-                            Text(
-                              updater.error!,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(color: colorScheme.error),
-                            ),
-                          ],
-                          if (updater.latestUrl == null &&
-                              !updater.hasDownloadedInstaller) ...[
-                            const SizedBox(height: 12),
-                            AppInfoBanner(
-                              icon: Icons.link_off_outlined,
-                              title: AppUpdateUiCopy.installerUnavailableTitle(),
-                              message:
-                                  AppUpdateUiCopy.installerUnavailableMessage(),
-                              color: colorScheme.error,
-                              margin: EdgeInsets.zero,
-                            ),
-                          ] else if (!AppUpdateInstaller.supportsInstall) ...[
-                            const SizedBox(height: 12),
-                            AppInfoBanner(
-                              icon: Icons.install_mobile_outlined,
-                              title: AppUpdateUiCopy.unsupportedPlatformTitle(),
-                              message:
-                                  AppUpdateUiCopy.unsupportedPlatformMessage(),
-                              color: colorScheme.primary,
-                              margin: EdgeInsets.zero,
-                            ),
-                          ],
-                          if (updater.downloading) ...[
-                            const SizedBox(height: 16),
-                            LinearProgressIndicator(
-                              value: updater.downloadProgress,
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              updater.downloadProgress == null
-                                  ? AppUpdateUiCopy.downloading()
-                                  : AppUpdateUiCopy.downloadProgress(
-                                      updater.downloadProgress! * 100,
-                                    ),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ] else if (updater.installing) ...[
-                            const SizedBox(height: 16),
-                            const LinearProgressIndicator(),
-                            const SizedBox(height: 6),
-                            Text(
-                              AppUpdateUiCopy.openingInstaller(),
-                              textAlign: TextAlign.center,
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                          const SizedBox(height: 20),
-                          FilledButton.icon(
-                            onPressed: canInstall && !updater.busy
-                                ? () async {
-                                    await updater.downloadAndInstallLatest();
-                                  }
-                                : null,
-                            icon: const Icon(
-                              Icons.download_for_offline_outlined,
-                            ),
-                            label: Text(
-                              updater.hasDownloadedInstaller
-                                  ? AppUpdateUiCopy.installDownloaded()
-                                  : AppUpdateUiCopy.downloadAndInstall(),
-                            ),
-                          ),
-                        ],
-                      ),
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: content,
                     ),
                   ),
                 ),
@@ -257,46 +196,543 @@ class _ForceUpdateGateState extends State<ForceUpdateGate> {
   }
 }
 
-class _ForceUpdateInfoRow extends StatelessWidget {
-  final String label;
-  final String value;
+class _ForceUpdateActions extends StatelessWidget {
+  const _ForceUpdateActions({required this.updater});
 
-  const _ForceUpdateInfoRow({required this.label, required this.value});
+  final AppUpdateService updater;
+
+  @override
+  Widget build(BuildContext context) {
+    final canInstall =
+        (updater.latestUrl != null || updater.hasDownloadedInstaller) &&
+        AppUpdateInstaller.supportsInstall;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(DesignTokens.radiusControlIos),
+    );
+    final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
+      fontWeight: DesignTokens.fontWeightMedium,
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: shape,
+            textStyle: labelStyle,
+          ),
+          onPressed: canInstall && !updater.busy
+              ? () async {
+                  await updater.downloadAndInstallLatest();
+                }
+              : null,
+          icon: Icon(
+            updater.hasDownloadedInstaller
+                ? Icons.install_mobile_rounded
+                : Icons.download_for_offline_outlined,
+          ),
+          label: Text(
+            updater.hasDownloadedInstaller
+                ? AppUpdateUiCopy.installDownloaded()
+                : AppUpdateUiCopy.downloadAndInstall(),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        if (updater.downloading) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(44),
+              shape: shape,
+              textStyle: labelStyle,
+            ),
+            onPressed: updater.cancelDownload,
+            icon: const Icon(Icons.close_rounded, size: 18),
+            label: Text(
+              AppUpdateUiCopy.cancelDownload(),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ] else if (!updater.installing) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: TextButton.icon(
+              style: TextButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                shape: shape,
+                textStyle: labelStyle,
+              ),
+              onPressed: updater.busy
+                  ? null
+                  : () async {
+                      await updater.checkNow();
+                    },
+              icon: updater.checking
+                  ? const SizedBox.square(
+                      dimension: 14,
+                      child: CircularProgressIndicator(strokeWidth: 1.5),
+                    )
+                  : const Icon(Icons.refresh_rounded, size: 18),
+              label: Text(
+                updater.checking
+                    ? AppUpdateUiCopy.checkingUpdate()
+                    : AppUpdateUiCopy.recheckUpdate(),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+const _cardRadius = BorderRadius.all(
+  Radius.circular(DesignTokens.radiusCardIos),
+);
+const _tabularFigures = [FontFeature.tabularFigures()];
+
+Border _hairline(BuildContext context) {
+  final color = appSurfaceStyleOf(context) == AppSurfaceStyle.ios
+      ? DesignTokens.paperHairline
+      : Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35);
+  return Border.all(color: color, width: 0.5);
+}
+
+/// Shared by the full-screen gate and the update dialog.
+class UpdateVersionCard extends StatelessWidget {
+  const UpdateVersionCard({
+    super.key,
+    required this.updater,
+    required this.currentLabel,
+    required this.latestLabel,
+    this.minimumLabel,
+    this.installerLabel,
+    this.status,
+  });
+
+  final AppUpdateService updater;
+  final String currentLabel;
+  final String latestLabel;
+  final String? minimumLabel;
+  final String? installerLabel;
+  final String? status;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final labelStyle = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
+      color: cs.onSurfaceVariant,
+      fontWeight: DesignTokens.fontWeightRegular,
     );
-    final valueStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontWeight: FontWeight.normal,
+    final versionStyle = theme.textTheme.titleMedium?.copyWith(
+      fontSize: DesignTokens.fontSizeLg,
+      fontWeight: DesignTokens.fontWeightMedium,
+      fontFeatures: _tabularFigures,
+      height: 1.3,
+      color: cs.onSurface,
     );
-    final labelText = Text(label, style: labelStyle);
-    final valueText = Text(
-      _breakableUpdateValue(value),
-      softWrap: true,
-      style: valueStyle,
+    final metadataStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: cs.onSurface,
+      fontWeight: DesignTokens.fontWeightRegular,
+      fontFeatures: _tabularFigures,
+      height: 1.45,
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth < 300) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [labelText, const SizedBox(height: 2), valueText],
-            );
-          }
+    final showMinimum =
+        minimumLabel != null && updater.minimumSupportedVersion != null;
+    final showInstaller =
+        installerLabel != null && updater.latestAssetName != null;
+    final fileSize = updater.latestFileSizeBytes;
 
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final viewportWidth = MediaQuery.sizeOf(context).width;
+    final stacked =
+        viewportWidth < 340 || MediaQuery.textScalerOf(context).scale(14) > 20;
+
+    Widget version(String label, Text value) {
+      final caption = Text(
+        label,
+        style: labelStyle,
+        textAlign: stacked ? TextAlign.start : TextAlign.center,
+      );
+      if (stacked) {
+        return Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 2,
+          children: [caption, value],
+        );
+      }
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [caption, const SizedBox(height: 4), value],
+      );
+    }
+
+    Widget metadata(String label, Widget value) {
+      final caption = Text(label, style: labelStyle);
+      if (stacked) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [caption, const SizedBox(height: 2), value],
+        );
+      }
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(flex: 2, child: caption),
+          const SizedBox(width: 12),
+          Expanded(flex: 5, child: value),
+        ],
+      );
+    }
+
+    final current = version(
+      currentLabel,
+      Text(
+        updater.currentVersion,
+        textAlign: stacked ? TextAlign.start : TextAlign.center,
+        style: versionStyle,
+      ),
+    );
+    final latest = version(
+      latestLabel,
+      Text(
+        updater.latestVersion ?? AppUpdateUiCopy.unconfiguredVersion(),
+        textAlign: stacked ? TextAlign.start : TextAlign.center,
+        style: versionStyle?.copyWith(
+          color: cs.primary,
+          fontWeight: DesignTokens.fontWeightSemibold,
+        ),
+      ),
+    );
+
+    return AppSurfaceCard(
+      borderRadius: _cardRadius,
+      border: _hairline(context),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (stacked) ...[
+            current,
+            const SizedBox(height: 8),
+            latest,
+          ] else
+            Row(
+              children: [
+                Expanded(child: current),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: cs.primary.withValues(alpha: 0.08),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(
+                      Icons.arrow_forward_rounded,
+                      size: 16,
+                      color: cs.primary,
+                    ),
+                  ),
+                ),
+                Expanded(child: latest),
+              ],
+            ),
+          if (status != null) ...[
+            const SizedBox(height: 10),
+            Center(child: UpdateStatusPill(label: status!)),
+          ],
+          if (showMinimum || showInstaller)
+            Divider(
+              height: 20,
+              thickness: 0.5,
+              color: cs.outlineVariant.withValues(alpha: 0.35),
+            ),
+          if (showMinimum)
+            metadata(
+              minimumLabel!,
+              Text(updater.minimumSupportedVersion!, style: metadataStyle),
+            ),
+          if (showMinimum && showInstaller) const SizedBox(height: 8),
+          if (showInstaller)
+            metadata(
+              installerLabel!,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _breakableUpdateValue(updater.latestAssetName!),
+                    style: metadataStyle,
+                  ),
+                  if (fileSize != null) ...[
+                    const SizedBox(height: 4),
+                    UpdateStatusPill(
+                      label: AppUpdateUiCopy.formatByteSize(fileSize),
+                      color: cs.onSurfaceVariant,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class UpdateReleaseNotes extends StatelessWidget {
+  const UpdateReleaseNotes({
+    super.key,
+    required this.heading,
+    required this.notes,
+    required this.controller,
+    this.compact = false,
+  });
+
+  final String heading;
+  final String notes;
+  final ScrollController controller;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.auto_awesome_outlined, size: 16, color: cs.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                heading,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontSize: DesignTokens.fontSizeSection,
+                  fontWeight: DesignTokens.fontWeightMedium,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: compact ? 220 : 240),
+          child: AppSurfaceCard(
+            padding: EdgeInsets.all(compact ? 12 : 16),
+            borderRadius: _cardRadius,
+            border: _hairline(context),
+            elevation: 1,
+            color: Color.alphaBlend(
+              cs.surfaceContainerHighest.withValues(alpha: 0.24),
+              cs.surface,
+            ),
+            child: Scrollbar(
+              controller: controller,
+              child: ScrollConfiguration(
+                behavior: ScrollConfiguration.of(context).copyWith(
+                  scrollbars: false,
+                ),
+                child: SingleChildScrollView(
+                  controller: controller,
+                  padding: const EdgeInsetsDirectional.only(end: 6),
+                  child: SelectableText(
+                    notes,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontSize: DesignTokens.fontSizeBase,
+                      fontWeight: DesignTokens.fontWeightRegular,
+                      height: compact ? 1.55 : 1.6,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class UpdateProgressCard extends StatelessWidget {
+  const UpdateProgressCard({
+    super.key,
+    required this.updater,
+    required this.label,
+  });
+
+  final AppUpdateService updater;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final downloading = updater.downloading && !updater.installing;
+    final received = updater.downloadedBytes;
+    final total = updater.downloadTotalBytes;
+    final speed = updater.downloadSpeedBytesPerSecond;
+    final showBytes = downloading && (received > 0 || total != null);
+    final eta = showBytes
+        ? AppUpdateUiCopy.formatEta(
+            receivedBytes: received,
+            totalBytes: total,
+            speedBytesPerSecond: speed,
+          )
+        : null;
+    final detailStyle = theme.textTheme.bodySmall?.copyWith(
+      color: cs.onSurfaceVariant,
+      fontWeight: DesignTokens.fontWeightRegular,
+      fontFeatures: _tabularFigures,
+    );
+
+    return AppSurfaceCard(
+      borderRadius: _cardRadius,
+      color: cs.primary.withValues(alpha: isDark ? 0.14 : 0.06),
+      border: Border.all(color: cs.primary.withValues(alpha: 0.2), width: 0.5),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
             children: [
-              SizedBox(width: 96, child: labelText),
-              Expanded(child: valueText),
+              Text(
+                label,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: DesignTokens.fontWeightMedium,
+                  fontFeatures: _tabularFigures,
+                ),
+              ),
+              if (downloading && speed != null && speed > 0)
+                UpdateStatusPill(
+                  label: AppUpdateUiCopy.formatTransferSpeed(speed),
+                ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+            child: LinearProgressIndicator(
+              value: downloading ? updater.downloadProgress : null,
+              minHeight: 8,
+              backgroundColor: cs.primary.withValues(alpha: 0.14),
+            ),
+          ),
+          if (showBytes) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                Text(
+                  total == null
+                      ? AppUpdateUiCopy.formatByteSize(received)
+                      : '${AppUpdateUiCopy.formatByteSize(received)} / '
+                            '${AppUpdateUiCopy.formatByteSize(total)}',
+                  style: detailStyle,
+                ),
+                if (eta != null) Text(eta, style: detailStyle),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class UpdateStatusPill extends StatelessWidget {
+  const UpdateStatusPill({
+    super.key,
+    required this.label,
+    this.icon,
+    this.color,
+  });
+
+  final String label;
+  final IconData? icon;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final foreground = color ?? theme.colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: foreground.withValues(
+          alpha: theme.brightness == Brightness.dark ? 0.16 : 0.09,
+        ),
+        borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, color: foreground, size: 16),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: foreground,
+                fontWeight: DesignTokens.fontWeightMedium,
+                fontFeatures: _tabularFigures,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class UpdateErrorCard extends StatelessWidget {
+  const UpdateErrorCard({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(12),
+      borderRadius: _cardRadius,
+      color: cs.errorContainer.withValues(
+        alpha: theme.brightness == Brightness.dark ? 0.28 : 0.45,
+      ),
+      border: Border.all(color: cs.error.withValues(alpha: 0.16), width: 0.5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.error_outline_rounded, size: 20, color: cs.error),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurface,
+                height: 1.5,
+                fontWeight: DesignTokens.fontWeightRegular,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

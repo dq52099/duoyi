@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:duoyi/core/app_update_ui_copy.dart';
+import 'package:duoyi/core/design_tokens.dart';
 import 'package:duoyi/core/i18n.dart';
 import 'package:duoyi/providers/theme_provider.dart';
 import 'package:duoyi/services/app_update_service.dart';
@@ -103,6 +105,129 @@ void main() {
     expect(networkRequests, isEmpty);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('强制更新页显示下载进度、速度与剩余时间，取消后无错误', (tester) async {
+    const mb = 1024 * 1024;
+    const received = 16 * mb;
+    const total = 64 * mb;
+    const speed = 2.0 * mb;
+    final updater = await _pumpInteractiveGate(
+      tester,
+      latestUrl: 'https://example.test/releases/duoyi-1.1.37.apk',
+    );
+    updater.debugSetDownloadStateForTest(
+      downloading: true,
+      progress: received / total,
+      downloadedBytes: received,
+      totalBytes: total,
+      speedBytesPerSecond: speed,
+    );
+    await tester.pump();
+
+    final progress = find.byType(LinearProgressIndicator);
+    expect(tester.widget<LinearProgressIndicator>(progress).value, 0.25);
+    expect(tester.getSize(progress).height, 8);
+    expect(
+      find.ancestor(
+        of: progress,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is ClipRRect &&
+              widget.borderRadius ==
+                  BorderRadius.circular(DesignTokens.radiusPill),
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(AppUpdateUiCopy.downloadProgress(25)), findsOneWidget);
+    expect(find.text('16.0 MB / 64.0 MB'), findsOneWidget);
+    expect(find.text('2.0 MB/s'), findsOneWidget);
+    final eta = AppUpdateUiCopy.formatEta(
+      receivedBytes: received,
+      totalBytes: total,
+      speedBytesPerSecond: speed,
+    );
+    expect(find.text(eta!), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    final cancel = find.widgetWithText(OutlinedButton, '取消下载');
+    await tester.ensureVisible(cancel);
+    await tester.pump();
+    await tester.tap(cancel);
+    await tester.pump();
+    expect(updater.downloading, isFalse);
+    expect(updater.error, isNull);
+    expect(progress, findsNothing);
+    expect(cancel, findsNothing);
+    expect(find.text(AppUpdateUiCopy.recheckUpdate()), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('强制更新页缺少安装包地址时可重新检查，安装按钮保持禁用', (tester) async {
+    final updater = await _pumpInteractiveGate(tester);
+    final recheck = find.widgetWithText(TextButton, '重新检查');
+    await tester.ensureVisible(recheck);
+    await tester.pump();
+    expect(recheck.hitTestable(), findsOneWidget);
+    expect(tester.widget<TextButton>(recheck).onPressed, isNotNull);
+    expect(updater.latestUrl, isNull);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget is FilledButton && widget.onPressed != null,
+      ),
+      findsNothing,
+    );
+
+    updater.debugSetDownloadStateForTest(checking: true);
+    await tester.pump();
+    final checking = find.widgetWithText(
+      TextButton,
+      AppUpdateUiCopy.checkingUpdate(),
+    );
+    expect(tester.widget<TextButton>(checking).onPressed, isNull);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+Future<AppUpdateService> _pumpInteractiveGate(
+  WidgetTester tester, {
+  String? latestUrl,
+}) async {
+  tester.view.physicalSize = const Size(320, 700);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final theme = ThemeProvider();
+  final updater = AppUpdateService(
+    repo: 'dq52099/duoyi',
+    currentVersion: '1.1.34',
+  )..debugSetUpdatePolicyForTest(
+    latestVersion: '1.1.37',
+    forceUpdateRequired: true,
+    latestUrl: latestUrl,
+  );
+  addTearDown(theme.dispose);
+  addTearDown(updater.dispose);
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<ThemeProvider>.value(value: theme),
+        ChangeNotifierProvider<AppUpdateService>.value(value: updater),
+      ],
+      child: MaterialApp(
+        theme: theme.brand.theme,
+        home: Builder(
+          builder: (context) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.8),
+            ),
+            child: const Stack(children: [ForceUpdateGate()]),
+          ),
+        ),
+      ),
+    ),
+  );
+  return updater;
 }
 
 void _expectForceUpdateLocale(

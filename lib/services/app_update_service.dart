@@ -48,6 +48,7 @@ class AppUpdateService extends ChangeNotifier {
   int? _latestVersionCode;
   String? _latestUrl;
   String? _latestAssetName;
+  int? _latestFileSizeBytes;
   String? _latestNotes;
   String? _minimumSupportedVersion;
   int? _minimumSupportedVersionCode;
@@ -57,7 +58,14 @@ class AppUpdateService extends ChangeNotifier {
   bool _checking = false;
   bool _downloading = false;
   bool _installing = false;
+  bool _downloadCancelRequested = false;
+  int _downloadAttempt = 0;
   double? _downloadProgress;
+  int _downloadedBytes = 0;
+  int? _downloadTotalBytes;
+  double? _downloadSpeedBytesPerSecond;
+  DateTime? _speedSampleAt;
+  int _speedSampleBytes = 0;
   String? _downloadedFilePath;
   AppUpdateNotice? _error;
   DateTime? _lastDownloadProgressNotifyAt;
@@ -67,6 +75,7 @@ class AppUpdateService extends ChangeNotifier {
   int? get latestVersionCode => _latestVersionCode;
   String? get latestUrl => _latestUrl;
   String? get latestAssetName => _latestAssetName;
+  int? get latestFileSizeBytes => _latestFileSizeBytes;
   String? get latestNotes => _latestNotes;
   String? get minimumSupportedVersion => _minimumSupportedVersion;
   int? get minimumSupportedVersionCode => _minimumSupportedVersionCode;
@@ -88,6 +97,9 @@ class AppUpdateService extends ChangeNotifier {
   bool get installing => _installing;
   bool get busy => _checking || _downloading || _installing;
   double? get downloadProgress => _downloadProgress;
+  int get downloadedBytes => _downloadedBytes;
+  int? get downloadTotalBytes => _downloadTotalBytes;
+  double? get downloadSpeedBytesPerSecond => _downloadSpeedBytesPerSecond;
   String? get downloadedFilePath => _downloadedFilePath;
   String? get error => _error?.render();
   AppUpdateNotice? get errorNotice => _error;
@@ -151,6 +163,7 @@ class AppUpdateService extends ChangeNotifier {
         _latestVersionCode = null;
         _latestUrl = null;
         _latestAssetName = null;
+        _latestFileSizeBytes = null;
         _latestNotes = null;
         _minimumSupportedVersion = null;
         _minimumSupportedVersionCode = null;
@@ -204,6 +217,7 @@ class AppUpdateService extends ChangeNotifier {
         _latestVersionCode = null;
         _latestUrl = null;
         _latestAssetName = null;
+        _latestFileSizeBytes = null;
         _latestNotes = null;
         _minimumSupportedVersion = null;
         _minimumSupportedVersionCode = null;
@@ -311,6 +325,7 @@ class AppUpdateService extends ChangeNotifier {
       _latestVersionCode = latestCode;
       _latestUrl = downloadUrl.isEmpty ? null : downloadUrl;
       _latestAssetName = _assetNameFromUrl(downloadUrl);
+      _latestFileSizeBytes = null;
       _latestNotes = notes.isEmpty ? null : notes;
       _minimumSupportedVersion = minimum.isEmpty ? null : minimum;
       _minimumSupportedVersionCode = minimumCode;
@@ -399,10 +414,14 @@ class AppUpdateService extends ChangeNotifier {
       if (!available && !forceUpdate && notes.isEmpty && downloadUrl.isEmpty) {
         return false;
       }
+      final rawFileSize = _intValue(data['file_size']);
       _latestVersion = latest.isEmpty ? null : latest;
       _latestVersionCode = latestCode;
       _latestUrl = downloadUrl.isEmpty ? null : downloadUrl;
       _latestAssetName = _assetNameFromUrl(downloadUrl);
+      _latestFileSizeBytes = (rawFileSize != null && rawFileSize > 0)
+          ? rawFileSize
+          : null;
       _latestNotes = notes.isEmpty ? null : notes;
       _minimumSupportedVersion = minimum.isEmpty ? null : minimum;
       _minimumSupportedVersionCode = minimumCode;
@@ -446,6 +465,7 @@ class AppUpdateService extends ChangeNotifier {
   Future<void> _checkWebManifest() async {
     _latestUrl = null;
     _latestAssetName = null;
+    _latestFileSizeBytes = null;
     _latestNotes = null;
     _minimumSupportedVersion = null;
     _minimumSupportedVersionCode = null;
@@ -684,6 +704,7 @@ class AppUpdateService extends ChangeNotifier {
     if (resp.statusCode == 404) {
       if (!keepServerPolicy) {
         _latestVersion = null;
+        _latestFileSizeBytes = null;
         _error = const AppUpdateNotice(AppUpdateNoticeKind.releaseNotPublished);
       }
       return;
@@ -702,6 +723,11 @@ class AppUpdateService extends ChangeNotifier {
     if (assets is List) {
       asset = _selectBestApkAsset(assets, targetVersion: releaseVersion);
     }
+    int? fileSize;
+    if (asset != null) {
+      final rawSize = _intValue(asset['size']);
+      if (rawSize != null && rawSize > 0) fileSize = rawSize;
+    }
     if (!fillMissingOnly) {
       _latestVersion = releaseVersion;
       _latestVersionCode = releaseVersion == null
@@ -710,6 +736,7 @@ class AppUpdateService extends ChangeNotifier {
       _latestNotes = releaseNotes.isEmpty ? null : releaseNotes;
       _latestUrl = asset?['browser_download_url'] as String?;
       _latestAssetName = asset?['name'] as String?;
+      _latestFileSizeBytes = fileSize;
       return;
     }
     // Backend policy owns the target. A different release must never provide
@@ -721,6 +748,7 @@ class AppUpdateService extends ChangeNotifier {
             targetVersion.trim().replaceFirst(RegExp(r'^v'), '')) {
       return;
     }
+    _latestFileSizeBytes ??= fileSize;
     if ((_latestNotes == null || _latestNotes!.trim().isEmpty) &&
         releaseNotes.isNotEmpty) {
       _latestNotes = releaseNotes;
@@ -766,6 +794,33 @@ class AppUpdateService extends ChangeNotifier {
     _forceUpdateRequired = forceUpdateRequired;
     _latestUrl = latestUrl;
     _latestAssetName = _assetNameFromUrl(latestUrl ?? '');
+  }
+
+  @visibleForTesting
+  void debugSetDownloadStateForTest({
+    bool? checking,
+    bool? downloading,
+    bool? installing,
+    double? progress,
+    int? downloadedBytes,
+    int? totalBytes,
+    double? speedBytesPerSecond,
+    int? latestFileSizeBytes,
+    AppUpdateNotice? errorNotice,
+    bool clearError = false,
+  }) {
+    if (checking != null) _checking = checking;
+    if (downloading != null) _downloading = downloading;
+    if (installing != null) _installing = installing;
+    if (progress != null) _downloadProgress = progress;
+    if (downloadedBytes != null) _downloadedBytes = downloadedBytes;
+    if (totalBytes != null) _downloadTotalBytes = totalBytes;
+    if (speedBytesPerSecond != null) {
+      _downloadSpeedBytesPerSecond = speedBytesPerSecond;
+    }
+    if (latestFileSizeBytes != null) _latestFileSizeBytes = latestFileSizeBytes;
+    _error = clearError ? null : errorNotice ?? _error;
+    notifyListeners();
   }
 
   @visibleForTesting
@@ -948,7 +1003,26 @@ class AppUpdateService extends ChangeNotifier {
     return true;
   }
 
+  void cancelDownload() {
+    if (!_downloading) return;
+    _downloadCancelRequested = true;
+    AppUpdateInstaller.cancelActiveDownload();
+    _resetCancelledDownload();
+    notifyListeners();
+  }
+
+  void _resetCancelledDownload() {
+    _downloading = false;
+    _installing = false;
+    _downloadProgress = null;
+    _downloadedBytes = 0;
+    _downloadTotalBytes = null;
+    _downloadSpeedBytesPerSecond = null;
+    _error = null;
+  }
+
   Future<void> downloadAndInstallLatest() async {
+    if (_downloading || _installing) return;
     if (!AppUpdateInstaller.supportsInstall) {
       _error = const AppUpdateNotice(
         AppUpdateNoticeKind.unsupportedInstallPlatform,
@@ -969,34 +1043,52 @@ class AppUpdateService extends ChangeNotifier {
       return;
     }
 
+    // A cancelled request can finish unwinding after a retry has started.
+    final attempt = ++_downloadAttempt;
+    bool cancelled() => _downloadCancelRequested || attempt != _downloadAttempt;
+
     _error = null;
+    _downloadCancelRequested = false;
     _downloading = true;
     _installing = false;
-    _downloadProgress = 0;
+    _downloadProgress = _latestFileSizeBytes == null ? null : 0;
+    _downloadedBytes = 0;
+    _downloadTotalBytes = _latestFileSizeBytes;
+    _downloadSpeedBytesPerSecond = null;
+    _speedSampleAt = DateTime.now();
+    _speedSampleBytes = 0;
     _lastDownloadProgressNotifyAt = null;
     _lastNotifiedDownloadProgress = null;
     notifyListeners();
+    if (cancelled()) return;
 
     try {
       final path = await AppUpdateInstaller.downloadApk(
         url: _latestUrl!,
         fileName: _latestAssetName ?? 'duoyi-${latestVersion ?? 'latest'}.apk',
         onProgress: (received, total) {
+          if (cancelled()) return;
+          _downloadedBytes = received;
           if (total != null && total > 0) {
+            _downloadTotalBytes = total;
             _downloadProgress = (received / total).clamp(0, 1).toDouble();
-            if (_shouldNotifyDownloadProgress(_downloadProgress!)) {
-              notifyListeners();
-            }
+          } else {
+            _downloadProgress = null;
+          }
+          _sampleDownloadSpeed(received);
+          if (_shouldNotifyDownloadProgress(_downloadProgress ?? 0)) {
+            notifyListeners();
           }
         },
       );
+      if (cancelled()) return;
       _downloadedFilePath = path;
-      await _rememberDownloadedInstaller(path);
       _downloading = false;
       _installing = true;
       _downloadProgress = 1;
       notifyListeners();
 
+      await _rememberDownloadedInstaller(path);
       final canInstall = await AppUpdateInstaller.canInstallPackages();
       if (!canInstall) {
         _installing = false;
@@ -1009,24 +1101,49 @@ class AppUpdateService extends ChangeNotifier {
       }
 
       await AppUpdateInstaller.installApk(path);
+    } on AppUpdateDownloadCancelledException {
+      if (!cancelled()) _resetCancelledDownload();
     } catch (e) {
-      _error = AppUpdateNotice(AppUpdateNoticeKind.downloadFailed, error: e);
+      if (!cancelled()) {
+        _error = AppUpdateNotice(AppUpdateNoticeKind.downloadFailed, error: e);
+      }
     } finally {
-      _downloading = false;
-      _installing = false;
-      notifyListeners();
+      if (!cancelled()) {
+        _downloading = false;
+        _installing = false;
+        notifyListeners();
+      }
     }
+  }
+
+  void _sampleDownloadSpeed(int received) {
+    final now = DateTime.now();
+    final sampleAt = _speedSampleAt;
+    if (sampleAt != null && received >= _speedSampleBytes) {
+      final elapsedMs = now.difference(sampleAt).inMilliseconds;
+      if (elapsedMs < 250) return;
+      final instant = (received - _speedSampleBytes) / (elapsedMs / 1000.0);
+      final previous = _downloadSpeedBytesPerSecond;
+      _downloadSpeedBytesPerSecond = previous == null
+          ? instant
+          : previous * 0.65 + instant * 0.35;
+    }
+    _speedSampleAt = now;
+    _speedSampleBytes = received;
   }
 
   bool _shouldNotifyDownloadProgress(double progress) {
     final now = DateTime.now();
     final lastProgress = _lastNotifiedDownloadProgress;
     final lastAt = _lastDownloadProgressNotifyAt;
+    final interval = _downloadProgress == null
+        ? const Duration(milliseconds: 200)
+        : const Duration(milliseconds: 160);
     if (lastProgress == null ||
         progress >= 1 ||
         progress - lastProgress >= 0.01 ||
         lastAt == null ||
-        now.difference(lastAt) >= const Duration(milliseconds: 160)) {
+        now.difference(lastAt) >= interval) {
       _lastNotifiedDownloadProgress = progress;
       _lastDownloadProgressNotifyAt = now;
       return true;

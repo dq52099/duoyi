@@ -39,7 +39,7 @@ void main() {
     expect(matrix, contains('Almanac content removes weather'));
     expect(matrix, contains('REQ-NOTIFY'));
     expect(matrix, contains('default soft ringtone'));
-    expect(matrix, contains('test/services/reminder_resync_static_test.dart'));
+    expect(matrix, contains('test/services/reminder_scheduler_integration_test.dart'));
     expect(matrix, contains('test/services/reminder_email_channel_test.dart'));
     expect(matrix, contains('lib/widgets/habit_weekly_card.dart'));
     expect(matrix, isNot(contains('test/widgets/habit_weekly_card.dart')));

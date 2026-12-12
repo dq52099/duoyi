@@ -1230,6 +1230,168 @@ void main() {
       },
     );
   }
+
+  test('download actions and readiness hints render in both locales', () {
+    const zh = AppLocale.zh;
+    const en = AppLocale.en;
+    expect(AppUpdateUiCopy.cancelDownload(locale: zh), '取消下载');
+    expect(AppUpdateUiCopy.cancelDownload(locale: en), 'Cancel download');
+    expect(AppUpdateUiCopy.recheckUpdate(locale: zh), '重新检查');
+    expect(AppUpdateUiCopy.recheckUpdate(locale: en), 'Check again');
+    expect(AppUpdateUiCopy.checkingUpdate(locale: zh), '正在检查更新…');
+    expect(AppUpdateUiCopy.checkingUpdate(locale: en), 'Checking for updates…');
+    expect(AppUpdateUiCopy.downloadedReadyHint(locale: zh), '安装包已下载就绪，点击即可安装');
+    expect(
+      AppUpdateUiCopy.downloadedReadyHint(locale: en),
+      'Package downloaded and ready to install',
+    );
+  });
+
+  test('download sizes and speeds use binary units and fixed precision', () {
+    expect(AppUpdateUiCopy.formatByteSize(1023), '1023 B');
+    expect(AppUpdateUiCopy.formatByteSize(1024), '1 KB');
+    expect(AppUpdateUiCopy.formatByteSize(1536), '2 KB');
+    expect(AppUpdateUiCopy.formatByteSize(1024 * 1024), '1.0 MB');
+    expect(AppUpdateUiCopy.formatByteSize(1024 * 1024 * 1024), '1.00 GB');
+    expect(AppUpdateUiCopy.formatTransferSpeed(-1), '0 B/s');
+    expect(AppUpdateUiCopy.formatTransferSpeed(380.0 * 1024), '380 KB/s');
+    expect(AppUpdateUiCopy.formatTransferSpeed(4.2 * 1024 * 1024), '4.2 MB/s');
+  });
+
+  test('ETA rounds up remaining time and skips unreliable estimates', () {
+    String? eta(int? total, double? speed, [AppLocale? locale]) =>
+        AppUpdateUiCopy.formatEta(
+          receivedBytes: 1025,
+          totalBytes: total,
+          speedBytesPerSecond: speed,
+          locale: locale,
+        );
+
+    expect(eta(null, 1024), isNull);
+    expect(eta(1025, 1024), isNull);
+    expect(eta(1024, 1024), isNull);
+    expect(eta(2048, null), isNull);
+    expect(eta(2048, 1023), isNull);
+    for (final (seconds, zh, en) in [
+      (5, '剩余约 5 秒', '~5s left'),
+      (60, '剩余约 1 分钟', '~1m left'),
+      (125, '剩余约 2 分 5 秒', '~2m 5s left'),
+      (3600, '剩余约 1 小时 0 分钟', '~1h 0m left'),
+      (7265, '剩余约 2 小时 1 分钟', '~2h 1m left'),
+    ]) {
+      final total = 1024 + seconds * 1024;
+      expect(eta(total, 1024, AppLocale.zh), zh);
+      expect(eta(total, 1024, AppLocale.en), en);
+    }
+  });
+
+  test('mobile update checks retain only positive package sizes', () async {
+    final payload = _mobileUpdatePayload(releaseNotes: 'Update notes');
+    final client = MockClient((request) async {
+      expect(request.url.path, '/api/mobile/apps/duoyi/update');
+      return http.Response(json.encode(payload), 200);
+    });
+    addTearDown(client.close);
+    final service = AppUpdateService(
+      repo: 'dq52099/duoyi',
+      currentVersion: '1.1.9',
+      backendBaseUrl: 'https://duoyi.test',
+      httpClient: client,
+    );
+    addTearDown(service.dispose);
+
+    payload['file_size'] = 4194304;
+    await service.checkNow();
+    expect(service.error, isNull);
+    expect(service.latestFileSizeBytes, 4194304);
+
+    payload['file_size'] = 0;
+    await service.checkNow();
+    expect(service.error, isNull);
+    expect(service.latestFileSizeBytes, isNull);
+  });
+
+  test('only the matching GitHub release can fill a missing size', () async {
+    final payload = _mobileUpdatePayload();
+    var version = '2.0.0';
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/mobile/apps/duoyi/update') {
+        return http.Response(json.encode(payload), 200);
+      }
+      return http.Response(
+        json.encode({
+          'tag_name': 'v$version',
+          'assets': [
+            {
+              'name': 'duoyi-$version.apk',
+              'browser_download_url':
+                  'https://cdn.duoyi.test/duoyi-$version.apk',
+              'size': 8192,
+            },
+          ],
+        }),
+        200,
+      );
+    });
+    addTearDown(client.close);
+    final service = AppUpdateService(
+      repo: 'dq52099/duoyi',
+      currentVersion: '1.1.9',
+      backendBaseUrl: 'https://duoyi.test',
+      httpClient: client,
+    );
+    addTearDown(service.dispose);
+
+    await service.checkNow();
+    expect(service.latestFileSizeBytes, 8192);
+    payload['file_size'] = '4096';
+    await service.checkNow();
+    expect(service.latestFileSizeBytes, 4096);
+    payload.remove('file_size');
+    version = '2.1.0';
+    await service.checkNow();
+    expect(service.error, isNull);
+    expect(service.latestFileSizeBytes, isNull);
+  });
+
+  test('cancelling clears transfer state once and keeps package size', () {
+    final service = AppUpdateService(
+      repo: 'dq52099/duoyi',
+      currentVersion: '1.1.9',
+    );
+    addTearDown(service.dispose);
+    var notifications = 0;
+    service.addListener(() => notifications++);
+    service.debugSetDownloadStateForTest(
+      downloading: true,
+      progress: 0.25,
+      downloadedBytes: 1024,
+      totalBytes: 4096,
+      speedBytesPerSecond: 2048,
+      latestFileSizeBytes: 4096,
+      errorNotice: const AppUpdateNotice(AppUpdateNoticeKind.downloadFailed),
+    );
+    expect(notifications, 1);
+    expect(service.downloading, isTrue);
+    expect(service.downloadProgress, 0.25);
+    expect(service.downloadedBytes, 1024);
+    expect(service.downloadTotalBytes, 4096);
+    expect(service.downloadSpeedBytesPerSecond, 2048);
+    expect(service.error, isNotNull);
+
+    service.cancelDownload();
+    expect(notifications, 2);
+    expect(service.busy, isFalse);
+    expect(service.downloadProgress, isNull);
+    expect(service.downloadedBytes, 0);
+    expect(service.downloadTotalBytes, isNull);
+    expect(service.downloadSpeedBytesPerSecond, isNull);
+    expect(service.latestFileSizeBytes, 4096);
+    expect(service.error, isNull);
+    expect(service.errorNotice, isNull);
+    service.cancelDownload();
+    expect(notifications, 2);
+  });
 }
 
 Map<String, Object?> _mobileUpdatePayload({
