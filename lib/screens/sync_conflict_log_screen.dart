@@ -219,22 +219,27 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
             ? const Center(child: CircularProgressIndicator())
             : RefreshIndicator(
                 onRefresh: _load,
-                child: ListView(
+                child: SingleChildScrollView(
                   padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
                   physics: const AlwaysScrollableScrollPhysics(),
-                  children: [
-                    _SyncStatusCard(routeBackground: routeBackground),
-                    if (_items.isEmpty)
-                      _buildZeroConflictsCard(context, routeBackground)
-                    else ...[
-                      _buildFilterSummaryCard(context, routeBackground),
-                      if (visibleItems.isEmpty)
-                        _buildFilteredEmptyCard(context, routeBackground)
-                      else
-                        for (final item in visibleItems)
-                          _buildDecisionCard(context, item, routeBackground),
+                  // Keep saved decisions mounted even below the status/filter
+                  // cards so they remain revealable in short viewports.
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _SyncStatusCard(routeBackground: routeBackground),
+                      if (_items.isEmpty)
+                        _buildZeroConflictsCard(context, routeBackground)
+                      else ...[
+                        _buildFilterSummaryCard(context, routeBackground),
+                        if (visibleItems.isEmpty)
+                          _buildFilteredEmptyCard(context, routeBackground)
+                        else
+                          for (final item in visibleItems)
+                            _buildDecisionCard(context, item, routeBackground),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
       ),

@@ -374,6 +374,19 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
     );
   }
 
+  Widget _buildEmptyMessage(Color foreground, {required bool compact}) {
+    return DefaultTextStyle.merge(
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        color: foreground,
+        fontSize: compact ? 13 : 14,
+        height: compact ? 1.35 : 1.5,
+        fontWeight: FontWeight.normal,
+      ),
+      child: Center(child: Text(NotificationUiCopy.emptyHistory)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final service = context.watch<NotificationService>();
@@ -547,19 +560,9 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                                   ),
                                 ),
                                 SizedBox(height: gap),
-                                DefaultTextStyle.merge(
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: emptyFg,
-                                    fontSize: compact ? 13 : 14,
-                                    height: compact ? 1.35 : 1.5,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                  child: Center(
-                                    child: Text(
-                                      NotificationUiCopy.emptyHistory,
-                                    ),
-                                  ),
+                                _buildEmptyMessage(
+                                  emptyFg,
+                                  compact: compact,
                                 ),
                               ],
                             ),

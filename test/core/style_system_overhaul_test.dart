@@ -83,7 +83,7 @@ void main() {
     }
   });
 
-  test('All 9 brands preserve typography rhythm without bold weights and keep accessible dialogs, snackbars, and transitions', () {
+  test('All 9 brands preserve Yingjuan typography and accessible dialogs, snackbars, and transitions', () {
     for (final brand in AppBrands.all) {
       final theme = brand.theme;
       final tt = theme.textTheme;
@@ -115,9 +115,11 @@ void main() {
       for (final s in textStyles) {
         final w = s?.fontWeight;
         expect(
-          w == null || w.value <= 400,
+          w == null || w.value <= 600,
           isTrue,
-          reason: '$label textTheme must avoid bold tokens (found $w)',
+          reason:
+              '$label follows Yingjuan w400/w500/w600. '
+              'Theme weights must stay at or below w600 (found $w).',
         );
       }
 

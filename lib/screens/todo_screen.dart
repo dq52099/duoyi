@@ -1701,45 +1701,53 @@ class _TodoScreenState extends State<TodoScreen> {
                 12,
                 _batchMode ? 16.0 : 108.0 + MediaQuery.paddingOf(context).bottom,
               ),
-              child: EisenhowerMatrix(
-                quadrantGroups: quadrantGroups,
-                fourColumn: isWidestTier,
-                onToggleTodo: (todo) {
-                  if (!context.read<ShareProvider>().canEdit(
-                    todo.workspaceId,
-                  )) {
-                    return;
-                  }
-                  _toggleTodoCompletionFromSwipe(context, todo);
-                },
-                onQuadrantTap: (q) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => QuadrantListScreen(
-                        quadrant: q,
-                        filter: _filter,
-                        onCreateTodo: (quadrant) =>
-                            _showAddDialog(initialQuadrant: quadrant),
+              // Matrix card height follows text scale. Allow two 44px controls
+              // plus row spacing and the header, preserving larger text scales.
+              child: MediaQuery.withClampedTextScaling(
+                minScaleFactor:
+                    quadrantGroups.values.any((rows) => rows.length > 1)
+                    ? 1.2
+                    : 0.0,
+                child: EisenhowerMatrix(
+                  quadrantGroups: quadrantGroups,
+                  fourColumn: isWidestTier,
+                  onToggleTodo: (todo) {
+                    if (!context.read<ShareProvider>().canEdit(
+                      todo.workspaceId,
+                    )) {
+                      return;
+                    }
+                    _toggleTodoCompletionFromSwipe(context, todo);
+                  },
+                  onQuadrantTap: (q) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => QuadrantListScreen(
+                          quadrant: q,
+                          filter: _filter,
+                          onCreateTodo: (quadrant) =>
+                              _showAddDialog(initialQuadrant: quadrant),
+                        ),
                       ),
-                    ),
-                  );
-                },
-                // 长按拖动待办到目标象限，松手即换象限。
-                // 与 tile 级入口一致：只读成员不可拖拽换象限。
-                canEditTodo: (todo) =>
-                    context.read<ShareProvider>().canEdit(todo.workspaceId),
-                onTodoQuadrantChanged: (todo, target) {
-                  // 投放时点用最新权限复查，防止陈旧快照放行。
-                  if (!context.read<ShareProvider>().canEdit(
-                    todo.workspaceId,
-                  )) {
-                    return;
-                  }
-                  context.read<TodoProvider>().updateTodosQuadrant([
-                    todo.id,
-                  ], target);
-                },
+                    );
+                  },
+                  // 长按拖动待办到目标象限，松手即换象限。
+                  // 与 tile 级入口一致：只读成员不可拖拽换象限。
+                  canEditTodo: (todo) =>
+                      context.read<ShareProvider>().canEdit(todo.workspaceId),
+                  onTodoQuadrantChanged: (todo, target) {
+                    // 投放时点用最新权限复查，防止陈旧快照放行。
+                    if (!context.read<ShareProvider>().canEdit(
+                      todo.workspaceId,
+                    )) {
+                      return;
+                    }
+                    context.read<TodoProvider>().updateTodosQuadrant([
+                      todo.id,
+                    ], target);
+                  },
+                ),
               ),
             ),
             _TodoViewMode.list => NotificationListener<ScrollNotification>(

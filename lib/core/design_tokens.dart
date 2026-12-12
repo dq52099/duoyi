@@ -49,16 +49,11 @@ class DesignTokens {
   static const double radiusXxl = 28;
   static const double radiusPill = 999;
 
-  // ----- 默认主题 iOS 风档位 -----
-  //
-  // 仅 `defaultBrand`（_defaultTheme）消费，用于把默认主题调向 iOS 观感；
-  // 其余 7 套主题（re0..botw）继续沿用上方通用档位，观感保持不变。
-  // 共享组件通过 `AppSurfaceStyle.ios`（ThemeExtension）读取，不要在共享层
-  // 直接引用这些常量，否则会波及全部主题。
+  // ----- 默认主题和液态玻璃的控件尺寸，以及共享弹层圆角 -----
   static const double radiusControlIos = 12; // 控件圆角 iOS 档（≥12）
   static const double radiusCardIos = 16; // 卡片圆角 iOS 档（≥16）
-  static const double dialogIosRadius = 20; // 对话框圆角 iOS 档
-  static const double sheetIosTopRadius = 28; // 底部弹层顶角 iOS 档
+  static const double dialogIosRadius = 22; // 对话框圆角 iOS 档
+  static const double sheetIosTopRadius = 22; // 底部弹层顶角 iOS 档
   static const double buttonIosMinHeight = 44; // 按钮最小高度（44pt 触达）
   static const double inputIosVerticalPadding = 12; // 输入框纵向内边距
   static const double dividerIosAlpha = 0.40; // 亮色分隔线（更柔和）
@@ -114,7 +109,10 @@ class DesignTokens {
   static const double fontSizeButton = 13;
   static const double fontSizeBottomNavLabel = 12;
 
-  static const FontWeight fontWeightRegular = FontWeight.normal;
+  // 正文和列表、卡片标题和操作、页面和弹层标题。
+  static const FontWeight fontWeightRegular = FontWeight.w400;
+  static const FontWeight fontWeightMedium = FontWeight.w500;
+  static const FontWeight fontWeightSemibold = FontWeight.w600;
 
   // ----- Elevation / Shadow -----
   static const List<BoxShadow> shadowXs = [
@@ -207,12 +205,8 @@ class DesignTokens {
 
 /// 表面 / 控件的"观感档位"（ThemeExtension）。
 ///
-/// 默认 iOS 主题和液态玻璃主题分别注册 [AppSurfaceStyle.ios] 与
-/// [AppSurfaceStyle.liquidGlass]：共享组件
-/// （AppSurfaceCard / AppModalSheet / AppMetricCard / AppSettingsSection /
-/// 主底部导航）据此取优先主题的圆角、卡片表面和导航效果。
-/// 未注册该 extension 的主题（re0..botw）在调用点取各自既有默认值，
-/// 观感与改造前逐像素一致。
+/// 默认主题和液态玻璃主题通过此扩展统一卡片表面、控件圆角和导航效果。
+/// 未注册此扩展的主题（re0..botw）在调用点取各自的默认值。
 class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
   final double cardRadius;
 
@@ -226,7 +220,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
   /// 调用方显式传 color 时自动豁免（选中态、横幅等语义色优先）。
   final Color? cardFillColor;
 
-  /// `elevation <= 0` 时卡片默认阴影（默认主题给极淡阴影替代描边）。
+  /// `elevation <= 0` 时卡片默认阴影。
   final List<BoxShadow> cardShadow;
 
   /// 底部弹层顶角。
@@ -246,11 +240,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     this.navBarBlurSigma = 0,
   });
 
-  /// 默认主题（defaultBrand）专用：iOS 风 / 液态玻璃档。
-  ///
-  /// cardFillColor 显式注册为页面 surface 纯色：三类卡面（Material Card /
-  /// AppSurfaceCard / AppMetricCard）在默认主题同走一个填充档——此前
-  /// MetricCard 回退 surface@0.85，与另两类卡面的实底 surface 不同源。
+  /// 暖纸主题的三类白卡共用无边框样式，由浅阴影区分层次。
   static const AppSurfaceStyle ios = AppSurfaceStyle(
     cardRadius: DesignTokens.radiusCardIos,
     smallTileRadius: DesignTokens.radiusControlIos,
@@ -259,6 +249,12 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     cardShadow: DesignTokens.shadowXs,
     sheetTopRadius: DesignTokens.sheetIosTopRadius,
     navBarBlurSigma: DesignTokens.navBarIosBlurSigma,
+  );
+
+  /// 深色模式沿用相同的几何尺寸。
+  static final AppSurfaceStyle obsidian = ios.copyWith(
+    cardFillColor: const Color(0xFF242427),
+    cardBorder: Border.all(color: const Color(0xFF333336), width: 0.6),
   );
 
   /// 液态玻璃主题（liquidGlass）专用：半透明白填充 + 白高光描边的伪玻璃卡片，

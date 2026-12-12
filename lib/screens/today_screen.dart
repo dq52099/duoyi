@@ -4118,6 +4118,9 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
             duration: _dragging
                 ? Duration.zero
                 : const Duration(milliseconds: 160),
+            constraints: const BoxConstraints(
+              minHeight: _TodayTodoSwipeButton.touchTargetSize,
+            ),
             curve: Curves.easeOutCubic,
             transform: Matrix4.translationValues(-_swipeOffset, 0, 0),
             child: RepaintBoundary(child: tile),
@@ -4185,6 +4188,9 @@ class _TodayTodoDeleteOrigin {
 }
 
 class _TodayTodoSwipeButton extends StatelessWidget {
+  // 分数滚动偏移下，全局坐标相减可能略小于 44，留出 1 个逻辑像素余量。
+  static const double touchTargetSize = 45;
+
   final IconData icon;
   final String label;
   final Color background;
@@ -4214,7 +4220,7 @@ class _TodayTodoSwipeButton extends StatelessWidget {
             customBorder: const CircleBorder(),
             onTap: onTap,
             child: SizedBox.square(
-              dimension: 44,
+              dimension: touchTargetSize,
               child: Center(
                 child: Container(
                   width: 38,

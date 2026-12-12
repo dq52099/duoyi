@@ -1596,39 +1596,46 @@ class _FeedbackRecordCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+              OverflowBar(
+                alignment: MainAxisAlignment.spaceBetween,
+                overflowAlignment: OverflowBarAlignment.start,
+                spacing: 8,
+                overflowSpacing: 8,
                 children: [
-                  Container(
-                    width: 28,
-                    height: 28,
-                    decoration: BoxDecoration(
-                      color: squircleTint,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(
-                        color: cs.primary.withValues(
-                          alpha: isDark ? 0.28 : 0.18,
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: squircleTint,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: cs.primary.withValues(
+                              alpha: isDark ? 0.28 : 0.18,
+                            ),
+                            width: 0.5,
+                          ),
                         ),
-                        width: 0.5,
+                        child: Icon(
+                          _categoryIcon(category),
+                          size: 14.5,
+                          color: squircleFg,
+                        ),
                       ),
-                    ),
-                    child: Icon(
-                      _categoryIcon(category),
-                      size: 14.5,
-                      color: squircleFg,
-                    ),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      categoryLabel(category),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.normal,
-                        color: titleFg,
+                      const SizedBox(width: 9),
+                      Flexible(
+                        child: Text(
+                          categoryLabel(category),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.normal,
+                            color: titleFg,
+                          ),
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 8,

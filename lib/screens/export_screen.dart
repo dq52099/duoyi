@@ -575,23 +575,13 @@ class _ExportScreenState extends State<ExportScreen> {
     );
     final codeBoxFg = _exportReadableOn(codeBoxBg, cs.onSurface);
 
-    final scaffold = Scaffold(
-      backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
-      appBar: AppBar(
-        title: Text(
-          I18n.tr('export.title'),
-          softWrap: true,
-          overflow: TextOverflow.visible,
-        ),
-        toolbarHeight: effectiveToolbarHeight,
-        titleTextStyle: appSecondaryRouteTitleTextStyle(context),
-        backgroundColor: routeBackground.withValues(alpha: 0.96),
-        surfaceTintColor: Colors.transparent,
-      ),
-      body: AppSecondaryControlTheme(
-        child: ListView(
-          key: const PageStorageKey('export_list'),
-          padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
+    // Keep range controls and the generated preview mounted together.
+    final body = AppSecondaryControlTheme(
+      child: SingleChildScrollView(
+        key: const PageStorageKey('export_list'),
+        padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppSurfaceCard(
               padding: const EdgeInsets.all(14),
@@ -1183,6 +1173,22 @@ class _ExportScreenState extends State<ExportScreen> {
           ],
         ),
       ),
+    );
+
+    final scaffold = Scaffold(
+      backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
+      appBar: AppBar(
+        title: Text(
+          I18n.tr('export.title'),
+          softWrap: true,
+          overflow: TextOverflow.visible,
+        ),
+        toolbarHeight: effectiveToolbarHeight,
+        titleTextStyle: appSecondaryRouteTitleTextStyle(context),
+        backgroundColor: routeBackground.withValues(alpha: 0.96),
+        surfaceTintColor: Colors.transparent,
+      ),
+      body: body,
     );
 
     if (!isLiquidGlass) {

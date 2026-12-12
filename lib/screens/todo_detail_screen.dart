@@ -1366,6 +1366,25 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
     super.dispose();
   }
 
+  Widget _buildRepeatTile(BuildContext context, {required bool canEdit}) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+      leading: _todoIconSquircle(
+        context,
+        Icons.repeat,
+        active: _todo.recurrence.isActive,
+      ),
+      title: Text(TodoDetailUiCopy.repeatTileTitle),
+      subtitle: Text(
+        _todo.recurrence.displayLabel(
+          datePattern: AppDateFormat.patternOf(context),
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: canEdit ? _pickRecurrence : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<TodoProvider>();
@@ -2019,27 +2038,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                                 onTap: canEdit ? _pickDueDate : null,
                               ),
                               _todoHairlineDivider(context, indent: 52),
-                              ListTile(
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 2,
-                                ),
-                                leading: _todoIconSquircle(
-                                  context,
-                                  Icons.repeat,
-                                  active: _todo.recurrence.isActive,
-                                ),
-                                title: Text(TodoDetailUiCopy.repeatTileTitle),
-                                subtitle: Text(
-                                  _todo.recurrence.displayLabel(
-                                    datePattern: AppDateFormat.patternOf(
-                                      context,
-                                    ),
-                                  ),
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: canEdit ? _pickRecurrence : null,
-                              ),
+                              _buildRepeatTile(context, canEdit: canEdit),
                               _todoHairlineDivider(context, indent: 52),
                               ListTile(
                                 contentPadding: const EdgeInsets.symmetric(

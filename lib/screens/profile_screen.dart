@@ -1580,6 +1580,25 @@ class _ProfileSectionHeader extends StatelessWidget {
   }
 }
 
+// Keep the short form and its save feedback mounted as the viewport changes.
+class _ProfileEditorBody extends StatelessWidget {
+  final List<Widget> children;
+
+  const _ProfileEditorBody({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(12, 8, 12, 32 + bottom),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
 class _ProfileLabeledField extends StatelessWidget {
   final String label;
   final Widget child;
@@ -2449,7 +2468,6 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = _profileRenderedCardSurface(context);
     final routeBackground = Colors.transparent;
-    final bottomSafePadding = MediaQuery.paddingOf(context).bottom;
     final logoutInk = appReadableForeground(
       cardBg,
       cs.onSurface.withValues(alpha: isDark ? 0.80 : 0.76),
@@ -2467,8 +2485,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
         surfaceTintColor: Colors.transparent,
         actions: [_saveButton(context)],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(12, 8, 12, 32 + bottomSafePadding),
+      body: _ProfileEditorBody(
         children: [
           AppSurfaceCard(
             padding: const EdgeInsets.all(16),
@@ -2591,13 +2608,6 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ProfileSectionHeader(
-                    icon: Icons.badge_outlined,
-                    title: I18n.tr('profile.title'),
-                  ),
-                  const SizedBox(height: 12),
-                  _profileHairlineDivider(context),
-                  const SizedBox(height: 12),
                   _ProfileLabeledField(
                     label: I18n.tr('profile.nickname'),
                     child: TextField(
@@ -3178,7 +3188,6 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = _profileRenderedCardSurface(context);
     final routeBackground = Colors.transparent;
-    final bottomSafePadding = MediaQuery.paddingOf(context).bottom;
     final loginFill = cs.primary.withValues(alpha: isDark ? 0.16 : 0.09);
     final loginFg = appReadableForeground(
       Color.alphaBlend(loginFill, cardBg),
@@ -3197,8 +3206,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
         surfaceTintColor: Colors.transparent,
         actions: [_saveButton(context)],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(12, 8, 12, 32 + bottomSafePadding),
+      body: _ProfileEditorBody(
         children: [
           AppSurfaceCard(
             padding: const EdgeInsets.all(16),
@@ -3353,13 +3361,6 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _ProfileSectionHeader(
-                    icon: Icons.badge_outlined,
-                    title: I18n.tr('profile.title'),
-                  ),
-                  const SizedBox(height: 12),
-                  _profileHairlineDivider(context),
-                  const SizedBox(height: 12),
                   _ProfileLabeledField(
                     label: I18n.tr('profile.display_name'),
                     child: TextField(

@@ -25,7 +25,6 @@ const BorderRadius _standardCardRadius = BorderRadius.all(
 const BorderRadius _standardMetricTileRadius = BorderRadius.all(
   Radius.circular(DesignTokens.radiusMd),
 );
-const double _standardSheetTopRadius = 20;
 const BorderRadius _standardSettingsSectionRadius = BorderRadius.all(
   Radius.circular(8),
 );
@@ -166,8 +165,7 @@ class AppSurfaceCard extends StatelessWidget {
           : null,
       gradient: gradient ?? skinGradient ?? defaultGradient,
       borderRadius: effectiveRadius,
-      // 默认主题 iOS 档：去描边，改由 cardShadow 提供极淡层次；
-      // 液态玻璃主题：白色高光描边；其余主题沿用 defaultBorder 淡描边。
+      // 暖纸白卡无边框，黑曜卡片和液态玻璃保留各自的细边。
       border:
           border ??
           (useCardSkin
@@ -247,18 +245,21 @@ TextStyle appSecondaryRouteTitleTextStyle(BuildContext context) {
   final cs = theme.colorScheme;
   return (theme.textTheme.titleMedium ?? const TextStyle()).copyWith(
     fontSize: DesignTokens.fontSizeMd,
-    fontWeight: FontWeight.normal,
+    fontWeight: DesignTokens.fontWeightSemibold,
+    letterSpacing: -0.2,
     color: cs.onSurface,
-    height: 1.2,
+    height: 1.25,
   );
 }
 
-/// Helper for settings and surface description / subtitle foreground colors.
-///
-/// Ensures descriptions achieve WCAG AA >=4.5:1 contrast on known light
-/// default and liquid glass surfaces with plain card skin (alpha 0.72 for
-/// regular descriptions, alpha 0.74 for hero subtitles), while preserving
-/// legacy alpha (0.62 / 0.66) on dark mode, non-plain skins, or other themes.
+TextStyle _secondarySubtitleStyle(BuildContext context) {
+  return appSecondaryControlLabelStyle(context).copyWith(
+    fontWeight: FontWeight.normal,
+    color: appSecondaryDescriptionColor(context),
+  );
+}
+
+/// 默认主题的说明文字直接使用暖灰墨色。玻璃卡片按实际底色调整透明度。
 Color appSecondaryDescriptionColor(
   BuildContext context, {
   bool isHero = false,
@@ -267,6 +268,10 @@ Color appSecondaryDescriptionColor(
   final isDark = theme.brightness == Brightness.dark;
   final surfaceStyle = appSurfaceStyleOf(context);
   final cs = theme.colorScheme;
+  if (surfaceStyle == AppSurfaceStyle.ios ||
+      surfaceStyle == AppSurfaceStyle.obsidian) {
+    return cs.onSurfaceVariant;
+  }
   if (isDark || surfaceStyle == null) {
     return cs.onSurface.withValues(alpha: isHero ? 0.66 : 0.62);
   }
@@ -378,6 +383,10 @@ ButtonStyle appSecondaryFilledButtonStyle(BuildContext context) {
       : RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(surfaceStyle.smallTileRadius),
         );
+  final controlText = appSecondaryMenuItemTextStyle(context).copyWith(
+    fontWeight: DesignTokens.fontWeightMedium,
+    letterSpacing: 0.1,
+  );
   return FilledButton.styleFrom(
     backgroundColor: background,
     foregroundColor: _appSecondaryActionForeground(background),
@@ -391,9 +400,8 @@ ButtonStyle appSecondaryFilledButtonStyle(BuildContext context) {
     tapTargetSize: MaterialTapTargetSize.padded,
     minimumSize: const Size(0, 34),
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    textStyle: appSecondaryMenuItemTextStyle(context),
     shape: shape,
-  );
+  ).copyWith(textStyle: WidgetStatePropertyAll(controlText));
 }
 
 class AppSecondaryControlTheme extends StatelessWidget {
@@ -407,6 +415,10 @@ class AppSecondaryControlTheme extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final controlText = appSecondaryControlTextStyle(context);
+    final actionText = controlText.copyWith(
+      fontWeight: DesignTokens.fontWeightMedium,
+      letterSpacing: 0.1,
+    );
     final labelText = appSecondaryControlLabelStyle(context);
     final surfaceStyle = appSurfaceStyleOf(context);
     final controlRadius =
@@ -426,7 +438,12 @@ class AppSecondaryControlTheme extends StatelessWidget {
     final subtleBorder = cs.outlineVariant.withValues(
       alpha: isDark ? 0.12 : 0.16,
     );
-    final controlFillColor = isDark
+    final isDefault =
+        surfaceStyle == AppSurfaceStyle.ios ||
+        surfaceStyle == AppSurfaceStyle.obsidian;
+    final controlFillColor = isDefault
+        ? cs.surfaceContainerLow
+        : isDark
         ? Color.alphaBlend(
             const Color(0xFFFFFFFF).withValues(alpha: 0.07),
             cs.surface,
@@ -437,6 +454,10 @@ class AppSecondaryControlTheme extends StatelessWidget {
                   cs.surfaceContainerHighest.withValues(alpha: 0.42),
                   cs.surface,
                 ));
+    final inputForeground = _appReadableForeground(
+      Color.alphaBlend(controlFillColor, cs.surface),
+      cs.onSurfaceVariant,
+    );
     final isBotw =
         isDark &&
         theme.cardTheme.shape is RoundedRectangleBorder &&
@@ -453,9 +474,9 @@ class AppSecondaryControlTheme extends StatelessWidget {
         ? (isBotw
               ? cs.primary.withValues(alpha: 0.32)
               : const Color(0xFFFFFFFF).withValues(alpha: 0.14))
-        : (surfaceStyle != null
+        : (surfaceStyle == AppSurfaceStyle.liquidGlass
               ? const Color(0xFFDCE2EC)
-              : cs.outlineVariant.withValues(alpha: 0.42));
+              : cs.outlineVariant.withValues(alpha: isDefault ? 1 : 0.42));
     final selectedControlBackground = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.14 : 0.09),
       cs.surface,
@@ -473,9 +494,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
       cs.primary,
     );
     final isPriorityTheme =
-        !isDark &&
-        (surfaceStyle == AppSurfaceStyle.ios ||
-            surfaceStyle == AppSurfaceStyle.liquidGlass);
+        isDefault || surfaceStyle == AppSurfaceStyle.liquidGlass;
     final scaffoldBackground = theme.scaffoldBackgroundColor;
     final cardFill = surfaceStyle?.cardFillColor;
     final cardBackground = cardFill != null
@@ -509,12 +528,21 @@ class AppSecondaryControlTheme extends StatelessWidget {
         visualDensity: VisualDensity.standard,
         materialTapTargetSize: MaterialTapTargetSize.padded,
         textTheme: theme.textTheme.copyWith(
-          titleMedium: controlText.copyWith(color: cs.onSurface),
-          titleSmall: controlText.copyWith(color: cs.onSurface),
+          titleMedium: controlText.copyWith(
+            color: cs.onSurface,
+            fontWeight: DesignTokens.fontWeightMedium,
+          ),
+          titleSmall: controlText.copyWith(
+            color: cs.onSurface,
+            fontWeight: DesignTokens.fontWeightMedium,
+          ),
           bodyLarge: controlText.copyWith(color: cs.onSurface),
           bodyMedium: controlText.copyWith(color: cs.onSurface),
           bodySmall: labelText.copyWith(color: cs.onSurfaceVariant),
-          labelLarge: labelText.copyWith(color: cs.onSurface),
+          labelLarge: labelText.copyWith(
+            color: cs.onSurface,
+            fontWeight: DesignTokens.fontWeightMedium,
+          ),
           labelMedium: labelText.copyWith(color: cs.onSurface),
         ),
         inputDecorationTheme: theme.inputDecorationTheme.copyWith(
@@ -533,7 +561,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
             height: 34,
           ),
           labelStyle: labelText.copyWith(
-            color: cs.onSurfaceVariant,
+            color: inputForeground,
             fontWeight: FontWeight.normal,
           ),
           floatingLabelStyle: labelText.copyWith(
@@ -544,7 +572,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
             fontWeight: FontWeight.normal,
           ),
           hintStyle: controlText.copyWith(
-            color: cs.onSurfaceVariant.withValues(alpha: 0.68),
+            color: inputForeground,
             fontWeight: FontWeight.normal,
           ),
           border: inputBorder(subtleBorder),
@@ -625,7 +653,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
         ),
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
-            textStyle: controlText,
+            textStyle: actionText,
             minimumSize: const Size(0, 34),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             visualDensity: VisualDensity.standard,
@@ -635,7 +663,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            textStyle: controlText,
+            textStyle: actionText,
             minimumSize: const Size(0, 34),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             visualDensity: VisualDensity.standard,
@@ -647,14 +675,14 @@ class AppSecondaryControlTheme extends StatelessWidget {
         filledButtonTheme: FilledButtonThemeData(
           style: appSecondaryFilledButtonStyle(
             context,
-          ).copyWith(textStyle: WidgetStatePropertyAll(controlText)),
+          ),
         ),
         segmentedButtonTheme: SegmentedButtonThemeData(
           style: ButtonStyle(
             shape: buttonShape == null
                 ? null
                 : WidgetStatePropertyAll<OutlinedBorder>(buttonShape),
-            textStyle: WidgetStatePropertyAll(controlText),
+            textStyle: WidgetStatePropertyAll(actionText),
             foregroundColor: WidgetStateProperty.resolveWith((states) {
               if (states.contains(WidgetState.disabled)) {
                 return cs.onSurface.withValues(alpha: 0.38);
@@ -684,6 +712,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
           labelStyle: labelText.copyWith(color: cs.onSurface),
           secondaryLabelStyle: labelText.copyWith(
             color: selectedControlForeground,
+            fontWeight: DesignTokens.fontWeightMedium,
           ),
           selectedColor: selectedControlBackground,
           checkmarkColor: selectedControlIcon,
@@ -768,6 +797,7 @@ class AppSectionHeader extends StatelessWidget {
               appSecondaryMenuItemTextStyle(context).copyWith(
                 color: cs.onSurface,
                 fontSize: DesignTokens.fontSizeMd,
+                fontWeight: DesignTokens.fontWeightMedium,
                 height: 1.24,
                 letterSpacing: -0.15,
               ),
@@ -778,9 +808,7 @@ class AppSectionHeader extends StatelessWidget {
             subtitle!,
             maxLines: wrapText ? null : 2,
             overflow: wrapText ? TextOverflow.visible : TextOverflow.ellipsis,
-            style: appSecondaryControlLabelStyle(
-              context,
-            ).copyWith(color: appSecondaryDescriptionColor(context)),
+            style: _secondarySubtitleStyle(context),
           ),
         ],
       ],
@@ -800,7 +828,7 @@ class AppSectionHeader extends StatelessWidget {
               textStyle:
                   actionTextStyle ??
                   theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.normal,
+                    fontWeight: DesignTokens.fontWeightMedium,
                   ),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             ),
@@ -971,7 +999,7 @@ class AppInfoBanner extends StatelessWidget {
                     title!,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: titleColor,
-                      fontWeight: FontWeight.normal,
+                      fontWeight: DesignTokens.fontWeightMedium,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -979,7 +1007,7 @@ class AppInfoBanner extends StatelessWidget {
                 Text(
                   message,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: cs.onSurface.withValues(alpha: 0.72),
+                    color: appReadableForeground(bannerBg, cs.onSurfaceVariant),
                     fontWeight: FontWeight.normal,
                   ),
                 ),
@@ -1041,28 +1069,22 @@ class AppMetricCard extends StatelessWidget {
         (surfaceStyle == null
             ? _standardMetricTileRadius
             : BorderRadius.circular(surfaceStyle.smallTileRadius));
-    // 液态玻璃档：小卡与卡面（AppSurfaceCard）、Material Card 共用同一
-    // 玻璃填充档（cardFillColor = 白@glassFillLightAlpha），三类卡面质感
-    // 一致。其余主题未注册 cardFillColor（null）、暗色无玻璃档，均维持
-    // 既有实底档，观感不变。
+    // 深色桌面可能沿用浅色扩展，避免给深色文字层铺上白卡。
+    final cardStyle = isDark && surfaceStyle != AppSurfaceStyle.obsidian
+        ? null
+        : surfaceStyle;
     final fill =
-        (!isDark ? surfaceStyle?.cardFillColor : null) ??
+        cardStyle?.cardFillColor ??
         (isDark
-            ? Color.alphaBlend(
-                Colors.white.withValues(alpha: 0.05),
-                cs.surface,
-              )
+            ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), cs.surface)
             : cs.surface.withValues(alpha: 0.85));
-    // 玻璃体系统一：亮色下小卡描边/阴影与卡面、Material Card 同走
-    // AppSurfaceStyle 玻璃档（cardBorder / cardShadow），三类卡面同屏
-    // 同质感；未注册主题与暗色维持既有灰描边、无阴影档，观感不变。
     final tileBorder =
-        (!isDark ? surfaceStyle?.cardBorder : null) ??
+        cardStyle?.cardBorder ??
         Border.all(
           color: cs.outlineVariant.withValues(alpha: isDark ? 0.15 : 0.18),
           width: 0.5,
         );
-    final tileShadow = (!isDark ? surfaceStyle?.cardShadow : null) ?? const [];
+    final tileShadow = cardStyle?.cardShadow ?? const [];
     final tile = Ink(
       decoration: BoxDecoration(
         color: fill,
@@ -1101,7 +1123,7 @@ class AppMetricCard extends StatelessWidget {
                         theme.textTheme.bodySmall?.copyWith(
                           fontSize: 11,
                           color: appSecondaryDescriptionColor(context),
-                          fontWeight: FontWeight.normal,
+                          fontWeight: DesignTokens.fontWeightMedium,
                           height: 1.1,
                         ),
                   ),
@@ -1115,7 +1137,8 @@ class AppMetricCard extends StatelessWidget {
                               (valueStyle ??
                                       theme.textTheme.titleMedium?.copyWith(
                                         fontSize: DesignTokens.fontSizeMd,
-                                        fontWeight: FontWeight.normal,
+                                        fontWeight:
+                                            DesignTokens.fontWeightSemibold,
                                         color: cs.onSurface,
                                         height: 1.1,
                                       ))
@@ -1559,9 +1582,7 @@ class AppSettingsTile extends StatelessWidget {
         fontWeight: DesignTokens.fontWeightRegular,
       ),
     );
-    final subtitleStyle = appSecondaryControlLabelStyle(
-      context,
-    ).copyWith(color: appSecondaryDescriptionColor(context));
+    final subtitleStyle = _secondarySubtitleStyle(context);
     final subtitleText = Text(subtitle ?? '', style: subtitleStyle);
     final textBlock = Column(
       mainAxisSize: MainAxisSize.min,
@@ -2045,9 +2066,7 @@ class AppSwitchTile extends StatelessWidget {
       context,
     ).copyWith(color: cs.onSurface);
     final subtitleStyle = subtitle != null && subtitle!.isNotEmpty
-        ? appSecondaryControlLabelStyle(
-            context,
-          ).copyWith(color: appSecondaryDescriptionColor(context))
+        ? _secondarySubtitleStyle(context)
         : null;
 
     final rippleRadius = BorderRadius.circular(
@@ -2621,6 +2640,8 @@ ModalBottomSheetRoute<T> createAppModalSheetRoute<T>({
     isDismissible: isDismissible,
     enableDrag: enableDrag,
     showDragHandle: false,
+    // The content paints its own outline inside this transparent route.
+    shape: const RoundedRectangleBorder(),
     requestFocus: false,
     backgroundColor: Colors.transparent,
     modalBarrierColor: Theme.of(context).bottomSheetTheme.modalBarrierColor,
@@ -2864,8 +2885,9 @@ class AppDialog extends StatelessWidget {
                   .copyWith(
                     color: cs.onSurface,
                     fontSize: 16,
-                    fontWeight: FontWeight.normal,
-                    height: 1.2,
+                    fontWeight: DesignTokens.fontWeightSemibold,
+                    letterSpacing: -0.2,
+                    height: 1.25,
                   ),
               child: title,
             ),
@@ -2944,10 +2966,7 @@ class AppModalSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final isLiquidGlass =
-        !isDark && surfaceStyle == AppSurfaceStyle.liquidGlass;
+    final sheetTheme = theme.bottomSheetTheme;
     final mediaSize = MediaQuery.sizeOf(context);
     final viewInsets = shiftForKeyboard
         ? MediaQuery.viewInsetsOf(context)
@@ -2993,11 +3012,14 @@ class AppModalSheet extends StatelessWidget {
                     child: Container(
                       width: 40,
                       height: 4,
-                      decoration: BoxDecoration(
-                        color: cs.outlineVariant.withValues(
-                          alpha: isDark ? 0.30 : 0.36,
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: sheetTheme.dragHandleSize?.width ?? 36,
+                        height: sheetTheme.dragHandleSize?.height ?? 4,
+                        decoration: BoxDecoration(
+                          color: sheetTheme.dragHandleColor ?? cs.outlineVariant,
+                          borderRadius: BorderRadius.circular(999),
                         ),
-                        borderRadius: BorderRadius.circular(999),
                       ),
                     ),
                   ),
@@ -3006,6 +3028,7 @@ class AppModalSheet extends StatelessWidget {
                 if (hasHeaderText)
                   AppSectionHeader(
                     title: title ?? '',
+                    titleStyle: appSecondaryRouteTitleTextStyle(context),
                     subtitle: subtitle,
                     padding: EdgeInsets.zero,
                   ),
@@ -3153,24 +3176,13 @@ class AppModalSheet extends StatelessWidget {
                 surfaceTintColor: Colors.transparent,
                 elevation: 0,
                 clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(
-                      surfaceStyle?.sheetTopRadius ?? _standardSheetTopRadius,
+                shape:
+                    sheetTheme.shape ??
+                    const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(DesignTokens.sheetIosTopRadius),
+                      ),
                     ),
-                  ),
-                  side: isDark
-                      ? BorderSide(
-                          color: cs.outlineVariant.withValues(alpha: 0.28),
-                          width: 0.5,
-                        )
-                      : (isLiquidGlass
-                            ? const BorderSide(
-                                color: Color(0xFFDCE2EC),
-                                width: 0.5,
-                              )
-                            : BorderSide.none),
-                ),
                 child: body,
               ),
             ),
@@ -3239,7 +3251,7 @@ class AppPickerSheet<T> extends StatelessWidget {
                         child: Text(
                           I18n.tr('picker.empty'),
                           style: theme.textTheme.bodyMedium?.copyWith(
-                            color: cs.onSurface.withValues(alpha: 0.62),
+                            color: cs.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -3321,9 +3333,12 @@ class AppPickerSheet<T> extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: appSecondaryControlLabelStyle(context).copyWith(
-                    color: cs.onSurface.withValues(
-                      alpha: option.enabled ? 0.62 : 0.38,
-                    ),
+                    color: option.enabled
+                        ? appReadableForeground(
+                            selected ? selectedFill : cs.surface,
+                            cs.onSurfaceVariant,
+                          )
+                        : cs.onSurface.withValues(alpha: 0.38),
                   ),
                 ),
           trailing: selected

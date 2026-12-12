@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+final _heavyWeight = RegExp(r'\bFontWeight\s*\.\s*(bold|w[7-9]00)\b');
+
 // Admit only the pinned pure style helper and its sole measurement consumer.
 // Any new reference, escape, rendered widget, part, or body change fails closed.
 String _maskReturnedAccessibilityMeasurement(String path, String source) {
@@ -147,14 +149,10 @@ TextStyle _todayEffectiveTextStyle(BuildContext context, TextStyle? style) {
   final renderedWidget = RegExp(
     r'\b(?:Text|RichText|SelectableText|Widget)(?:\.\w+)?\s*\(',
   );
-  final bannedWeight = RegExp(r'FontWeight\.(bold|w[5-9]00)');
-  final bannedToken = RegExp(r'\bDesignTokens\.fontWeightMedium\b');
   if (renderedWidget.hasMatch(helper) ||
       renderedWidget.hasMatch(consumer) ||
-      bannedWeight.allMatches(helper).length != 1 ||
-      bannedWeight.hasMatch(consumer) ||
-      bannedToken.hasMatch(helper) ||
-      bannedToken.hasMatch(consumer) ||
+      _heavyWeight.allMatches(helper).length != 1 ||
+      _heavyWeight.hasMatch(consumer) ||
       !consumer.contains('final painter = TextPainter(') ||
       !consumer.contains('painter.dispose();')) {
     return source;
@@ -224,8 +222,7 @@ String _maskAccessibilityMeasurement(String path, String source) {
   final guards = RegExp(
     r'if\s*\([^{}]*\)\s*\{[^{}]*FontWeight\.bold[^{}]*\}',
   ).allMatches(region).toList();
-  if (guards.length != 1 ||
-      RegExp(r'FontWeight\.(bold|w[5-9]00)').allMatches(region).length != 1) {
+  if (guards.length != 1 || _heavyWeight.allMatches(region).length != 1) {
     return source;
   }
   final guard = guards.single;
@@ -252,7 +249,7 @@ void main() {
       final masked = _maskReturnedAccessibilityMeasurement(path, source);
       expect(masked, isNot(source));
       expect(masked.split('\n'), hasLength(source.split('\n').length));
-      expect(RegExp(r'FontWeight\.(bold|w[5-9]00)').hasMatch(masked), isFalse);
+      expect(_heavyWeight.hasMatch(masked), isFalse);
     });
     test('returned measurement guard rejects duplicate helper in $path', () {
       final original = File(path).readAsStringSync();
@@ -327,10 +324,7 @@ void main() {
       final masked = _maskReturnedAccessibilityMeasurement(path, source);
       expect(masked, isNot(source));
       expect(masked, contains(extra));
-      expect(
-        RegExp(r'FontWeight\.(bold|w[5-9]00)').allMatches(masked),
-        hasLength(1),
-      );
+      expect(_heavyWeight.allMatches(masked), hasLength(1));
     });
   }
 
@@ -350,10 +344,7 @@ void main() {
           '${File(path).readAsStringSync()}\n'
           "Widget unexpected() => Text('unexpected', style: TextStyle(fontWeight: FontWeight.bold));";
       final masked = _maskAccessibilityMeasurement(path, source);
-      expect(
-        RegExp(r'FontWeight\.(bold|w[5-9]00)').allMatches(masked),
-        hasLength(1),
-      );
+      expect(_heavyWeight.allMatches(masked), hasLength(1));
       expect(
         masked,
         contains(
@@ -373,9 +364,17 @@ void main() {
     });
   }
 
-  test('应用 UI 不再引入全局粗体字重', () {
-    final bannedWeight = RegExp(r'FontWeight\.(bold|w[5-9]00)');
-    final bannedTokenUse = RegExp(r'\bDesignTokens\.fontWeightMedium\b');
+  test('三档字重允许常规、中等、半粗，拒绝更重的字重', () {
+    for (final name in ['normal', 'w400', 'w500', 'w600']) {
+      expect(_heavyWeight.hasMatch('FontWeight.$name'), isFalse);
+    }
+    for (final name in ['bold', 'w700', 'w800', 'w900']) {
+      expect(_heavyWeight.hasMatch('FontWeight.$name'), isTrue);
+      expect(_heavyWeight.hasMatch('ui.FontWeight\n  .$name'), isTrue);
+    }
+  });
+
+  test('仅无障碍测量允许系统粗体，应用排版最高为 w600', () {
     final offenders = <String>[];
 
     final files = Directory('lib')
@@ -434,8 +433,7 @@ void main() {
           ).hasMatch(measurementHelper),
           isFalse,
         );
-        expect(bannedWeight.allMatches(measurementHelper), hasLength(1));
-        expect(bannedTokenUse.hasMatch(measurementHelper), isFalse);
+        expect(_heavyWeight.allMatches(measurementHelper), hasLength(1));
         // Keep every original line number in the rest of the global scan.
         lines = source
             .replaceRange(
@@ -478,8 +476,7 @@ void main() {
           measurementHelper,
           contains('return math.max(_timeColumnWidth, maxLabelWidth);'),
         );
-        expect(bannedWeight.allMatches(measurementHelper), hasLength(1));
-        expect(bannedTokenUse.hasMatch(measurementHelper), isFalse);
+        expect(_heavyWeight.allMatches(measurementHelper), hasLength(1));
         lines = source
             .replaceRange(
               start,
@@ -517,8 +514,7 @@ void main() {
         expect(cardHelper, contains('titlePainter.dispose();'));
         expect(cardHelper, contains('timePainter.dispose();'));
         expect(cardHelper, contains('badgePainter.dispose();'));
-        expect(bannedWeight.allMatches(cardHelper), hasLength(3));
-        expect(bannedTokenUse.hasMatch(cardHelper), isFalse);
+        expect(_heavyWeight.allMatches(cardHelper), hasLength(3));
         lines = cardSource
             .replaceRange(
               cardStart,
@@ -527,25 +523,35 @@ void main() {
             )
             .split('\n');
       }
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        if (bannedWeight.hasMatch(line) || bannedTokenUse.hasMatch(line)) {
-          offenders.add('${file.path}:${i + 1}: ${line.trim()}');
-        }
+      final source = lines.join('\n');
+      for (final match in _heavyWeight.allMatches(source)) {
+        final line = '\n'.allMatches(source.substring(0, match.start)).length;
+        offenders.add('${file.path}:${line + 1}: ${lines[line].trim()}');
       }
     }
 
     expect(
       offenders,
       isEmpty,
-      reason:
-          '用户要求去掉全局粗体；新增 UI 请使用主题默认字重或 FontWeight.normal，不再正向使用 DesignTokens.fontWeightMedium。',
+      reason: '正文、操作与标题请分别使用 DesignTokens 的 w400、w500、w600。',
     );
   });
 
-  test('全局设计令牌和管理后台不再提供粗体入口', () {
-    final bannedWeight = RegExp(r'FontWeight\.(bold|w[5-9]00)');
+  test('设计令牌固定三档字重，管理后台保留常规字重', () {
     final designTokens = File('lib/core/design_tokens.dart').readAsStringSync();
+    for (final (name, weight) in [
+      ('Regular', 400),
+      ('Medium', 500),
+      ('Semibold', 600),
+    ]) {
+      expect(
+        designTokens,
+        contains(
+          'static const FontWeight fontWeight$name = FontWeight.w$weight;',
+        ),
+      );
+    }
+
     final appBrand = File('lib/core/app_brand.dart').readAsStringSync();
     final admin = File('lib/screens/admin_screen.dart').readAsStringSync();
     final surface = File(
@@ -553,8 +559,7 @@ void main() {
     ).readAsStringSync();
 
     for (final source in [designTokens, appBrand, admin, surface]) {
-      expect(source, isNot(contains('DesignTokens.fontWeightMedium')));
-      expect(source, isNot(bannedWeight));
+      expect(source, isNot(matches(_heavyWeight)));
     }
 
     final adminExplicitWeights = RegExp(

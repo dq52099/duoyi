@@ -36,7 +36,7 @@ const double _kMoreAppCardFixedHorizontalWidth =
 
 const double _kMoreAppMeasurementRoundingMargin = 1.0;
 const double _kMoreAppGridCrossAxisSpacing = DesignTokens.spaceSm;
-const double _kMoreAppGridMainAxisSpacing = 10.0;
+const double _kMoreAppGridMainAxisSpacing = DesignTokens.spaceMd;
 const double _kMoreAppMinTouchTarget = 44.0;
 
 Color _moreAppsHairlineColor(ColorScheme cs, {required bool isDark}) {
@@ -128,7 +128,7 @@ double _calculateCardHeight({
   required bool canFitSingleLine,
 }) {
   final labelScale = (textScaler.scale(14.5) / 14.5).clamp(0.0, 4.0);
-  final baseCardHeight = 54.0 + (labelScale - 1.0).clamp(0.0, 2.0) * 20.0;
+  final baseCardHeight = 56.0 + (labelScale - 1.0).clamp(0.0, 2.0) * 20.0;
 
   double maxItemHeight = 0.0;
   for (final app in apps) {
@@ -508,7 +508,7 @@ class _MoreApplicationsBody extends StatelessWidget {
                         );
                       },
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: DesignTokens.spaceMd),
                     if (apps.isEmpty)
                       AppSurfaceCard(
                         elevation: 0,

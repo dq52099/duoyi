@@ -3359,22 +3359,12 @@ class _BackupScreenState extends State<BackupScreen> {
         final dangerHairline = cs.error.withValues(alpha: isDark ? 0.30 : 0.22);
         final dangerFg = _backupReadableOn(cardBg, cs.error);
 
-        final scaffold = Scaffold(
-          backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
-          appBar: AppBar(
-            title: Text(
-              pageTitle,
-              softWrap: true,
-              overflow: TextOverflow.visible,
-            ),
-            toolbarHeight: toolbarHeight,
-            titleTextStyle: appSecondaryRouteTitleTextStyle(context),
-            backgroundColor: routeBackground.withValues(alpha: 0.96),
-            surfaceTintColor: Colors.transparent,
-          ),
-          body: AppSecondaryControlTheme(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
+        // Keep the file import action mounted across locale changes.
+        final body = AppSecondaryControlTheme(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _buildStatusSummaryCard(
                   context,
@@ -3697,6 +3687,22 @@ class _BackupScreenState extends State<BackupScreen> {
               ],
             ),
           ),
+        );
+
+        final scaffold = Scaffold(
+          backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
+          appBar: AppBar(
+            title: Text(
+              pageTitle,
+              softWrap: true,
+              overflow: TextOverflow.visible,
+            ),
+            toolbarHeight: toolbarHeight,
+            titleTextStyle: appSecondaryRouteTitleTextStyle(context),
+            backgroundColor: routeBackground.withValues(alpha: 0.96),
+            surfaceTintColor: Colors.transparent,
+          ),
+          body: body,
         );
 
         if (!isLiquidGlass) {
