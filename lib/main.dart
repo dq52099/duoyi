@@ -7045,21 +7045,6 @@ class MainShellState extends State<MainShell> {
     );
   }
 
-  Widget _buildTabStack(List<int> safeVisibleTabs, int safeIndex) {
-    return IndexedStack(
-      index: safeIndex,
-      children: List<Widget>.generate(_tabCount, (tab) {
-        if (!_builtTabs.contains(tab)) return _LazyTabPlaceholder(tab: tab);
-        return TickerMode(
-          enabled: tab == safeIndex,
-          child: RepaintBoundary(
-            child: _buildTab(tab, safeVisibleTabs, safeIndex),
-          ),
-        );
-      }, growable: false),
-    );
-  }
-
   Widget _buildMobileShell({
     required AppBrand activeBrand,
     required bool quickCaptureFab,
@@ -7108,7 +7093,18 @@ class MainShellState extends State<MainShell> {
     // 总高 = navigationBarTheme.height + 系统底部 viewPadding（IME 期间保持稳定）。
     final navBarTotalHeight =
         (NavigationBarTheme.of(context).height ?? 80.0) + bottomViewPadding;
-    final tabStack = _buildTabStack(safeVisibleTabs, safeIndex);
+    final tabStack = IndexedStack(
+      index: safeIndex,
+      children: List<Widget>.generate(_tabCount, (tab) {
+        if (!_builtTabs.contains(tab)) return _LazyTabPlaceholder(tab: tab);
+        return TickerMode(
+          enabled: tab == safeIndex,
+          child: RepaintBoundary(
+            child: _buildTab(tab, safeVisibleTabs, safeIndex),
+          ),
+        );
+      }, growable: false),
+    );
     final theme = Theme.of(context);
     final outlinedNavBar = DecoratedBox(
       position: DecorationPosition.foreground,
@@ -7200,7 +7196,18 @@ class MainShellState extends State<MainShell> {
     required List<NavigationDestination> destinations,
   }) {
     final appTitle = AppLocalizations.of(context).appTitle;
-    final content = _buildTabStack(safeVisibleTabs, safeIndex);
+    final content = IndexedStack(
+      index: safeIndex,
+      children: List<Widget>.generate(_tabCount, (tab) {
+        if (!_builtTabs.contains(tab)) return _LazyTabPlaceholder(tab: tab);
+        return TickerMode(
+          enabled: tab == safeIndex,
+          child: RepaintBoundary(
+            child: _buildTab(tab, safeVisibleTabs, safeIndex),
+          ),
+        );
+      }, growable: false),
+    );
     final body = showingHiddenTab
         ? Column(
             children: [

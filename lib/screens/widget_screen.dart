@@ -894,8 +894,6 @@ class _WidgetScreenState extends State<WidgetScreen>
             child: WebTarget.isDesktopWebBuild
                 ? const _DesktopWebWidgetFallback()
                 : ListView.builder(
-                    // ignore: deprecated_member_use
-                    cacheExtent: 600,
                     addRepaintBoundaries: false,
                     padding: EdgeInsets.fromLTRB(
                       12,
