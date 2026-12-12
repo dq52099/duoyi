@@ -67,14 +67,6 @@ jobs:
       - name: Analyze
         run: flutter analyze
 
-      - name: Run tests (if any)
-        run: |
-          if [ -d test ] && [ -n "$(ls -A test 2>/dev/null)" ]; then
-            flutter test --no-pub
-          else
-            echo "No tests found, skipping."
-          fi
-
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -85,6 +77,48 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r backend/requirements.txt
           python -m unittest discover -s backend
+
+  # ─────────────────────────────────────────────
+  # 1b. Sharded Flutter tests (4 parallel shards)
+  # ─────────────────────────────────────────────
+  flutter-test:
+    needs: analyze
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Cache pub packages
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.pub-cache
+            .dart_tool
+          key: pub-${{ runner.os }}-${{ hashFiles('pubspec.lock') }}
+          restore-keys: |
+            pub-${{ runner.os }}-
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Run tests (shard ${{ matrix.shard }}/4)
+        run: |
+          if [ -d test ] && [ -n "$(ls -A test 2>/dev/null)" ]; then
+            flutter test --no-pub --total-shards=4 --shard-index=${{ matrix.shard }}
+          else
+            echo "No tests found, skipping."
+          fi
 
   # ─────────────────────────────────────────────
   # 2. Android APK / AAB
@@ -406,8 +440,8 @@ jobs:
   # 4. GitHub Pages (main branch only)
   # ─────────────────────────────────────────────
   deploy-pages:
-    needs: web
-    if: github.ref == 'refs/heads/main' && needs.web.result == 'success'
+    needs: [flutter-test, web]
+    if: github.ref == 'refs/heads/main' && needs.flutter-test.result == 'success' && needs.web.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -425,8 +459,8 @@ jobs:
   # 5. Release (tag push only)
   # ─────────────────────────────────────────────
   release:
-    needs: [android, web]
-    if: startsWith(github.ref, 'refs/tags/v') && needs.android.result == 'success' && needs.web.result == 'success'
+    needs: [flutter-test, android, web]
+    if: startsWith(github.ref, 'refs/tags/v') && needs.flutter-test.result == 'success' && needs.android.result == 'success' && needs.web.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
