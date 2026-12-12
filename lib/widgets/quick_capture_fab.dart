@@ -1298,8 +1298,10 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final aiEnabled = context.watch<AiService>().enabled;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final aiEnabled = context.select<AiService, bool>((ai) => ai.enabled);
     final compact = MediaQuery.sizeOf(context).width < 600;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1326,9 +1328,9 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
                     padding: const EdgeInsets.only(right: 2, bottom: 6),
                     child: Text(
                       QuickCaptureUiCopy.quickCreateHeading,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      style: theme.textTheme.labelMedium?.copyWith(
                         color: cs.onSurfaceVariant,
-                        fontWeight: FontWeight.normal,
+                        fontWeight: DesignTokens.fontWeightRegular,
                         letterSpacing: 0.2,
                       ),
                     ),
@@ -1404,18 +1406,41 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
               message: _open
                   ? QuickCaptureUiCopy.fabCloseLabel
                   : QuickCaptureUiCopy.fabOpenLabel,
-              child: FloatingActionButton(
-                heroTag: 'quick_capture',
-                onPressed: _toggle,
-                elevation: _open ? 2 : 3,
-                focusElevation: 4,
-                hoverElevation: 4,
-                child: AnimatedRotation(
-                  turns: _open ? 0.125 : 0,
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 220),
-                  child: const Icon(Icons.add),
+              child: SizedBox.square(
+                dimension: 52,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: DesignTokens.borderRadiusLg,
+                    boxShadow: [
+                      BoxShadow(
+                        color: cs.primary.withValues(
+                          alpha: isDark ? 0.28 : 0.24,
+                        ),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: FloatingActionButton(
+                    heroTag: 'quick_capture',
+                    onPressed: _toggle,
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: DesignTokens.borderRadiusLg,
+                    ),
+                    elevation: 0,
+                    focusElevation: 0,
+                    hoverElevation: 0,
+                    highlightElevation: 0,
+                    child: RepaintBoundary(
+                      child: AnimatedRotation(
+                        turns: _open ? 0.125 : 0,
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 220),
+                        child: const Icon(Icons.add),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),

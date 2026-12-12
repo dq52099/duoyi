@@ -54,7 +54,9 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="专注"
-            android:textColor="#0066D6"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.01"
+            android:textColor="#FF0066D6"
             android:textSize="14sp" />
 
         <TextView
@@ -65,7 +67,7 @@
             android:maxWidth="56dp"
             android:maxLines="1"
             android:text="--/--"
-            android:textColor="#888888"
+            android:textColor="#FF667085"
             android:textSize="11sp" />
 
         <TextView
@@ -80,7 +82,7 @@
             android:maxLines="1"
             android:text="↻"
             android:contentDescription="@string/widget_refresh_description"
-            android:textColor="#888888"
+            android:textColor="#FF667085"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -90,7 +92,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:orientation="horizontal"
-        android:layout_marginTop="8dp">
+        android:layout_marginTop="2dp">
 
         <LinearLayout
             android:id="@+id/widget_focus_count_column"
@@ -107,7 +109,9 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="0"
-                android:textColor="#1F2933"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.02"
+                android:textColor="#FF1F2933"
                 android:textSize="22sp" />
 
             <TextView
@@ -117,7 +121,8 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_focus_metric_sessions"
-                android:textColor="#666666"
+                android:lineSpacingMultiplier="1.15"
+                android:textColor="#FF667085"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -136,7 +141,9 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="0"
-                android:textColor="#1F2933"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.02"
+                android:textColor="#FF1F2933"
                 android:textSize="22sp" />
 
             <TextView
@@ -146,7 +153,8 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_focus_metric_duration"
-                android:textColor="#666666"
+                android:lineSpacingMultiplier="1.15"
+                android:textColor="#FF667085"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -165,7 +173,9 @@
                 android:gravity="center"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="#0066D6"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.02"
+                android:textColor="#FF0066D6"
                 android:textSize="20sp"
                 android:visibility="gone" />
 
@@ -177,7 +187,9 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="0"
-                android:textColor="#0066D6"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.02"
+                android:textColor="#FF0066D6"
                 android:textSize="20sp" />
 
             <TextView
@@ -187,7 +199,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:text="@string/widget_focus_timer_next"
-                android:textColor="#666666"
+                android:textColor="#FF667085"
                 android:textSize="10sp" />
         </LinearLayout>
     </LinearLayout>
@@ -196,8 +208,9 @@
         android:id="@+id/widget_focus_progress_bar"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:layout_marginTop="4dp"
+        android:layout_height="8dp"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="2dp"
         android:max="100"
         android:progress="0"
         android:progressDrawable="@drawable/widget_progress_bar"
@@ -208,14 +221,15 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="36dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:gravity="center"
         android:paddingTop="4dp"
         android:paddingBottom="4dp"
         android:paddingLeft="4dp"
         android:paddingRight="4dp"
         android:text="@string/widget_focus_quick_start_default"
-        android:textColor="#FFFFFF"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="#FFFFFFFF"
         android:textSize="12sp"
         android:background="@drawable/widget_btn_primary"
         android:visibility="gone" />
@@ -234,7 +248,8 @@
         android:paddingLeft="4dp"
         android:paddingRight="4dp"
         android:text="结束"
-        android:textColor="#0066D6"
+        android:fontFamily="sans-serif-medium"
+        android:textColor="#FF0066D6"
         android:textSize="11sp"
         android:background="@drawable/widget_btn_secondary"
         android:visibility="gone" />
@@ -247,7 +262,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/widget_focus_summary_default"
-        android:textColor="#666666"
+        android:textColor="#FF667085"
         android:textSize="11sp" />
 
     <TextView
@@ -258,7 +273,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="下一轮：25 分钟专注"
-        android:textColor="#666666"
+        android:textColor="#FF667085"
         android:textSize="11sp"
         android:visibility="gone" />
 
@@ -270,7 +285,7 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="结束后提醒休息"
-        android:textColor="#666666"
+        android:textColor="#FF667085"
         android:textSize="11sp"
         android:visibility="gone" />
 
@@ -279,12 +294,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="30dp"
+        android:layout_marginLeft="2dp"
+        android:layout_marginRight="2dp"
         android:layout_marginTop="8dp"
         android:background="@drawable/widget_nav_bg"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingLeft="4dp"
-        android:paddingRight="4dp"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp"
         android:weightSum="4"
         android:visibility="gone">
 
@@ -298,7 +315,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_todo"
-            android:textColor="#333333"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF1F2933"
             android:textSize="10sp" />
 
         <TextView
@@ -311,7 +329,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_habit"
-            android:textColor="#333333"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF1F2933"
             android:textSize="10sp" />
 
         <TextView
@@ -324,7 +343,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_calendar"
-            android:textColor="#333333"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF1F2933"
             android:textSize="10sp" />
 
         <TextView
@@ -337,7 +357,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_focus"
-            android:textColor="#0066D6"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF0066D6"
             android:textSize="10sp" />
     </LinearLayout>
     </LinearLayout>

@@ -54,7 +54,9 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="多仪"
-            android:textColor="#0066D6"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.01"
+            android:textColor="#FF0066D6"
             android:textSize="14sp" />
 
         <TextView
@@ -68,7 +70,7 @@
             android:gravity="center"
             android:maxLines="1"
             android:text="↻"
-            android:textColor="#888888"
+            android:textColor="#FF667085"
             android:textSize="14sp" />
     </LinearLayout>
 
@@ -80,7 +82,8 @@
         android:ellipsize="end"
         android:maxLines="1"
         android:text="@string/widget_anniversary_title"
-        android:textColor="#666666"
+        android:lineSpacingMultiplier="1.15"
+        android:textColor="#FF667085"
         android:textSize="11sp" />
 
     <LinearLayout
@@ -97,7 +100,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="· 相识纪念日 · 还有 6 天"
-            android:textColor="#333333"
+            android:lineSpacingExtra="2dp"
+            android:textColor="#FF1F2933"
             android:textSize="12sp" />
 
         <TextView
@@ -108,7 +112,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="· 入职周年 · 还有 18 天"
-            android:textColor="#333333"
+            android:lineSpacingExtra="2dp"
+            android:textColor="#FF1F2933"
             android:textSize="12sp"
             android:visibility="gone" />
 
@@ -120,7 +125,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="· 旅行纪念 · 还有 32 天"
-            android:textColor="#333333"
+            android:lineSpacingExtra="2dp"
+            android:textColor="#FF1F2933"
             android:textSize="12sp"
             android:visibility="gone" />
     </LinearLayout>
@@ -130,12 +136,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:minHeight="30dp"
+        android:layout_marginLeft="2dp"
+        android:layout_marginRight="2dp"
         android:layout_marginTop="8dp"
         android:background="@drawable/widget_nav_bg"
         android:gravity="center"
         android:orientation="horizontal"
-        android:paddingLeft="4dp"
-        android:paddingRight="4dp"
+        android:paddingLeft="2dp"
+        android:paddingRight="2dp"
         android:weightSum="4"
         android:visibility="gone">
 
@@ -149,7 +157,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_todo"
-            android:textColor="#333333"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF1F2933"
             android:textSize="10sp" />
 
         <TextView
@@ -162,7 +171,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_habit"
-            android:textColor="#333333"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF1F2933"
             android:textSize="10sp" />
 
         <TextView
@@ -175,7 +185,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_calendar"
-            android:textColor="#0066D6"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF0066D6"
             android:textSize="10sp" />
 
         <TextView
@@ -188,7 +199,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/widget_tab_focus"
-            android:textColor="#333333"
+            android:fontFamily="sans-serif-medium"
+            android:textColor="#FF1F2933"
             android:textSize="10sp" />
     </LinearLayout>
     </LinearLayout>

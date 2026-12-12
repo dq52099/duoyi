@@ -118,8 +118,11 @@ class MainActivity : FlutterActivity() {
                 .maxByOrNull { it.refreshRate }
                 ?: return
             val params = window.attributes ?: WindowManager.LayoutParams()
-            if (params.preferredDisplayModeId != bestMode.modeId) {
+            if (params.preferredDisplayModeId != bestMode.modeId ||
+                params.preferredRefreshRate != bestMode.refreshRate
+            ) {
                 params.preferredDisplayModeId = bestMode.modeId
+                params.preferredRefreshRate = bestMode.refreshRate
                 window.attributes = params
             }
         }

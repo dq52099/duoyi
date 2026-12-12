@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math' as math;
 
 import 'app_date_format.dart';
 import 'package:flutter/material.dart';
@@ -296,12 +297,8 @@ class CalendarMonthGrid extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final selectedDotColor = cs.onSurface.withValues(alpha: 0.72);
-    final selectedBackground = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.20 : 0.13),
-      cs.surface,
-    );
-    final selectedForeground = cs.onSurface;
-    final todayForeground = appReadableForeground(cs.primary, Colors.white);
+    final selectedBackground = cs.primary.withValues(alpha: 0.14);
+    final selectedForeground = cs.primary;
     final currentLocale = I18n.current;
     final monthMeta = _resolveMonthMeta(
       year: focusedMonth.year,
@@ -391,7 +388,8 @@ class CalendarMonthGrid extends StatelessWidget {
 
         final cellWidth =
             ((constraints.maxWidth - horizontalPadding * 2) / 7 - 4.0)
-                .clamp(1.0, double.infinity);
+                .clamp(1.0, double.infinity)
+                .toDouble();
         final holidayColor = isDark
             ? const Color(0xFF6EE7B7)
             : const Color(0xFF0F766E);
@@ -414,13 +412,12 @@ class CalendarMonthGrid extends StatelessWidget {
           TextStyle(
             fontSize: dayFontSize,
             height: cellHeight < 14 ? 0.95 : 1.05,
-            fontWeight: FontWeight.normal,
+            fontWeight: DesignTokens.fontWeightSemibold,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         );
         final dayNumHeight = dayTextHeight;
-        final idealTodayCircle = (maxDayWidth + 4.0)
-            .clamp(dayTextHeight, double.infinity)
-            .clamp(1.0, cellWidth);
+        final fullDiameter = math.min(30.0, cellWidth);
         final holidayTagWidth =
             measureMaxLabelWidth(
               [AlmanacUiCopy.holidayTag, AlmanacUiCopy.makeupWorkdayTag],
@@ -447,22 +444,6 @@ class CalendarMonthGrid extends StatelessWidget {
             (usableCellHeight >= dayNumHeight + subTextHeight + badgeHeight);
         final canShowBadgeWithoutSubText =
             usableCellHeight >= dayNumHeight + badgeHeight;
-        final canUseFullTodayCircle =
-            usableCellHeight >=
-            idealTodayCircle +
-                (showLunar ? subTextHeight : 0.0) +
-                badgeHeight;
-        final todayBadgeHeight = canUseFullTodayCircle
-            ? idealTodayCircle
-            : dayNumHeight;
-        final todayBadgeWidth = canUseFullTodayCircle
-            ? idealTodayCircle
-            : (maxDayWidth + 6.0).clamp(dayNumHeight, cellWidth);
-        final compactTodayDecoration = BoxDecoration(
-          color: cs.primary,
-          borderRadius: BorderRadius.circular(999),
-        );
-
         final weekdayHeader = SizedBox(
           height: weekdayHeight,
           child: Row(
@@ -476,7 +457,7 @@ class CalendarMonthGrid extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.normal,
+                          fontWeight: DesignTokens.fontWeightRegular,
                         ),
                       ),
                     ),
@@ -489,19 +470,11 @@ class CalendarMonthGrid extends StatelessWidget {
         final cellRadius = BorderRadius.circular(DesignTokens.radiusControl);
         final selectedDecoration = BoxDecoration(
           color: selectedBackground,
-          borderRadius: cellRadius,
-          border: Border.all(
-            color: cs.primary.withValues(alpha: 0.26),
-            width: 0.45,
-          ),
+          shape: BoxShape.circle,
         );
         final todayDecoration = BoxDecoration(
           color: cs.primary,
           shape: BoxShape.circle,
-        );
-        final defaultDecoration = BoxDecoration(
-          color: Colors.transparent,
-          borderRadius: cellRadius,
         );
         const emptyTypes = <CalendarEventType>[];
 
@@ -590,6 +563,39 @@ class CalendarMonthGrid extends StatelessWidget {
                   final showDots =
                       canShowDots && types.isNotEmpty && !showEventCountBadge;
 
+                  // Reserve visible details first. A compact date still gets a
+                  // circle, without displacing an event count or lunar label.
+                  final highlighted = isToday || isSelected;
+                  final detailHeight =
+                      (hasSubText ? subTextHeight : 0.0) +
+                      (showEventCountBadge
+                          ? badgeHeight
+                          : showDots
+                          ? (hasSubText ? dotsHeight : dotsHeight + 1)
+                          : 0.0);
+                  final diameter = math.min(
+                    fullDiameter,
+                    cellHeight - detailHeight,
+                  );
+                  final digits = Text(
+                    '$dayNum',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: dayFontSize,
+                      height: 1.05,
+                      fontWeight: highlighted
+                          ? DesignTokens.fontWeightSemibold
+                          : DesignTokens.fontWeightRegular,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: isToday
+                          ? Colors.white
+                          : isSelected
+                          ? selectedForeground
+                          : cs.onSurface,
+                    ),
+                  );
+
                   final semanticLabel = _daySemanticLabel(
                     date,
                     pattern: datePattern,
@@ -619,9 +625,6 @@ class CalendarMonthGrid extends StatelessWidget {
                                 horizontal: 2,
                                 vertical: 2,
                               ),
-                              decoration: isSelected
-                                  ? selectedDecoration
-                                  : defaultDecoration,
                               child: Stack(
                                 children: [
                                   Center(
@@ -630,38 +633,25 @@ class CalendarMonthGrid extends StatelessWidget {
                                       mainAxisAlignment:
                                           MainAxisAlignment.center,
                                       children: [
-                                        Container(
-                                          width: isToday
-                                              ? todayBadgeWidth
-                                              : null,
-                                          height: isToday
-                                              ? todayBadgeHeight
-                                              : dayNumHeight,
-                                          alignment: Alignment.center,
-                                          decoration: isToday
-                                              ? (canUseFullTodayCircle
-                                                    ? todayDecoration
-                                                    : compactTodayDecoration)
-                                              : null,
-                                          child: Text(
-                                            '$dayNum',
-                                            style: TextStyle(
-                                              fontSize: dayFontSize,
-                                              height: cellHeight < 14
-                                                  ? 0.95
-                                                  : 1.05,
-                                              fontWeight: FontWeight.normal,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                              color: isToday
-                                                  ? todayForeground
-                                                  : (isSelected
-                                                        ? selectedForeground
-                                                        : cs.onSurface),
+                                        if (highlighted)
+                                          Container(
+                                            width: diameter,
+                                            height: diameter,
+                                            alignment: Alignment.center,
+                                            decoration: isToday
+                                                ? todayDecoration
+                                                : selectedDecoration,
+                                            padding: const EdgeInsets.all(2),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: digits,
                                             ),
+                                          )
+                                        else
+                                          SizedBox(
+                                            height: dayNumHeight,
+                                            child: Center(child: digits),
                                           ),
-                                        ),
                                         if (subText != null)
                                           Padding(
                                             padding: const EdgeInsets.only(
@@ -674,12 +664,7 @@ class CalendarMonthGrid extends StatelessWidget {
                                               style: TextStyle(
                                                 fontSize: 10,
                                                 height: 1,
-                                                color: isSelected
-                                                    ? selectedForeground
-                                                          .withValues(
-                                                            alpha: 0.64,
-                                                          )
-                                                    : subColor,
+                                                color: subColor,
                                               ),
                                             ),
                                           ),
@@ -707,7 +692,7 @@ class CalendarMonthGrid extends StatelessWidget {
                                                   ? cs.primary
                                                   : cs.tertiary,
                                               foreground: isSelected
-                                                  ? selectedForeground
+                                                  ? cs.onSurface
                                                   : null,
                                             ),
                                           ),
@@ -718,7 +703,10 @@ class CalendarMonthGrid extends StatelessWidget {
                                     Positioned(
                                       top: 2,
                                       right: 2,
-                                      child: canShowHolidayTagText
+                                      child: canShowHolidayTagText &&
+                                              (!highlighted ||
+                                                  (cellWidth - diameter) / 2 >=
+                                                      holidayTagWidth + 2)
                                           ? DecoratedBox(
                                               decoration: BoxDecoration(
                                                 color:
@@ -748,13 +736,11 @@ class CalendarMonthGrid extends StatelessWidget {
                                                   style: TextStyle(
                                                     fontSize: 8.5,
                                                     height: 1.0,
-                                                    color: isSelected
-                                                        ? selectedForeground
-                                                        : (isWorkMakeupDay
-                                                              ? makeupColor
-                                                              : holidayColor),
+                                                    color: isWorkMakeupDay
+                                                        ? makeupColor
+                                                        : holidayColor,
                                                     fontWeight:
-                                                        FontWeight.normal,
+                                                        DesignTokens.fontWeightRegular,
                                                   ),
                                                 ),
                                               ),
@@ -830,10 +816,14 @@ class CalendarMonthGrid extends StatelessWidget {
     required Color color,
     Color? foreground,
   }) {
-    final textColor = foreground ?? color;
+    final tint = color.withValues(alpha: 0.10);
+    final textColor = appReadableForeground(
+      Color.alphaBlend(tint, Theme.of(context).colorScheme.surface),
+      foreground ?? color,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.10),
+        color: tint,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: color.withValues(alpha: 0.20), width: 0.45),
       ),

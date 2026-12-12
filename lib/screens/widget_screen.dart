@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/account_preference_writes.dart';
+import '../core/app_brand.dart';
 import '../core/calendar_date_navigation.dart';
 import '../core/design_tokens.dart';
 import '../core/i18n.dart';
@@ -108,13 +111,13 @@ Color _widgetReadableColor(
 }
 
 Color _widgetCatalogAccentColor(ColorScheme cs, bool isDark, int slot) {
-  final candidate = switch (slot % 3) {
-    0 => cs.primary,
-    1 => Color.lerp(cs.primary, cs.secondary, 0.55) ?? cs.secondary,
-    _ => cs.onSurface.withValues(alpha: isDark ? 0.78 : 0.68),
+  final tone = switch (slot % 4) {
+    0 => isDark ? const Color(0xFF91BCFF) : const Color(0xFF245BC4),
+    1 => isDark ? const Color(0xFF9BD6B5) : const Color(0xFF326C54),
+    2 => isDark ? const Color(0xFFFFCD80) : const Color(0xFF935611),
+    _ => isDark ? const Color(0xFFBCB3FF) : const Color(0xFF594CBB),
   };
-  final pillBg = Color.alphaBlend(candidate.withValues(alpha: 0.10), cs.surface);
-  return _widgetReadableColor(pillBg, candidate, minRatio: 4.8);
+  return Color.lerp(tone, cs.primary, 0.10)!;
 }
 
 class _WidgetCatalogItem {
@@ -290,6 +293,10 @@ class _WidgetScreenState extends State<WidgetScreen>
   int _activityGeneration = 0;
   Object? _pinSupportOperation;
   final Set<DuoyiWidgetKind> _pendingPinRequests = {};
+  // A request can outlive its tile when filtering or scrolling the gallery.
+  final _pinRevisions = {
+    for (final kind in DuoyiWidgetKind.values) kind: ValueNotifier<int>(0),
+  };
 
   @override
   void didUpdateWidget(covariant WidgetScreen oldWidget) {
@@ -318,13 +325,14 @@ class _WidgetScreenState extends State<WidgetScreen>
     if (!mounted || _displayModeUnavailable || !_pendingPinRequests.add(kind)) {
       return false;
     }
-    setState(() {});
+    _pinRevisions[kind]!.value++;
     return true;
   }
 
   void _endPinRequest(DuoyiWidgetKind kind) {
-    _pendingPinRequests.remove(kind);
-    if (mounted) setState(() {});
+    if (_pendingPinRequests.remove(kind) && mounted) {
+      _pinRevisions[kind]!.value++;
+    }
   }
 
   @override
@@ -342,6 +350,9 @@ class _WidgetScreenState extends State<WidgetScreen>
 
   @override
   void dispose() {
+    for (final revision in _pinRevisions.values) {
+      revision.dispose();
+    }
     widget.activityRevision?.removeListener(_invalidateActivity);
     I18n.localeListenable.removeListener(_onLocaleChanged);
     AccountLocalDataCleaner.accountDataGenerationListenable.removeListener(
@@ -641,7 +652,7 @@ class _WidgetScreenState extends State<WidgetScreen>
 
   void _setPinSupport(AndroidWidgetPinResult support) {
     _pinSupportSeq++;
-    if (!mounted) return;
+    if (!mounted || (!_checkingPinSupport && _pinSupport == support)) return;
     setState(() {
       _pinSupport = support;
       _checkingPinSupport = false;
@@ -737,13 +748,8 @@ class _WidgetScreenState extends State<WidgetScreen>
     }
   }
 
-  Widget _buildPreviewToolbar(BuildContext context, bool isDark) {
-    final themeProvider = _watchOptionalProvider<ThemeProvider>(context);
-    final widgetBrandDark = themeProvider != null
-        ? themeProvider.activeWidgetBackgroundBrand.theme.brightness ==
-              Brightness.dark
-        : isDark;
-    final effectiveDark = _previewDarkOverride ?? widgetBrandDark;
+  Widget _buildPreviewToolbar(BuildContext context) {
+    final effectiveDark = _WidgetPreviewScope.of(context).resolvedTheme.dark;
     return _WidgetPreviewToolbar(
       useRealData: _useRealData,
       previewDark: effectiveDark,
@@ -766,17 +772,17 @@ class _WidgetScreenState extends State<WidgetScreen>
   }
 
   Widget _buildCatalogCard(
-    BuildContext context,
     _WidgetCatalogItem item,
     ColorScheme screenCs,
     bool isDark,
   ) {
-    final hairline = screenCs.outlineVariant.withValues(
-      alpha: isDark ? 0.20 : 0.28,
-    );
+    final accent = item.colorFor(screenCs, isDark);
     return RepaintBoundary(
       child: AppSurfaceCard(
         key: ValueKey('widget_gallery_${item.kind.name}'),
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+        ),
         padding: const EdgeInsets.all(DesignTokens.spaceMd),
         boxShadow: const [],
         child: Column(
@@ -786,43 +792,47 @@ class _WidgetScreenState extends State<WidgetScreen>
               icon: item.icon,
               title: item.title,
               subtitle: item.subtitle,
-              color: item.colorFor(screenCs, isDark),
+              color: accent,
             ),
-            const SizedBox(height: 10),
-            Divider(height: 1, thickness: 0.5, color: hairline),
-            const SizedBox(height: 10),
-            item.previewBuilder(
-              _displayMode,
-              _hostPlatform == WidgetHostPlatform.android
-                  ? TargetPlatform.android
-                  : TargetPlatform.iOS,
-            ),
-            const SizedBox(height: 10),
-            _AddWidgetButton(
-              hostPlatform: _hostPlatform,
-              isActive: widget.isActive,
-              hostGeneration: _hostGeneration,
-              activityGeneration: () => _activityGeneration,
-              key: ValueKey(item.kind),
-              requesting: _pendingPinRequests.contains(item.kind),
-              beginRequest: () => _beginPinRequest(item.kind),
-              endRequest: () => _endPinRequest(item.kind),
-              pinSupport: _pinSupport,
-              checkingPinSupport: _checkingPinSupport,
+            const SizedBox(height: 12),
+            _WidgetShowcaseStage(
               kind: item.kind,
-              displayMode: _displayMode,
-              styleStatusLabel: _loadingDisplayMode
-                  ? WidgetUiCopy.loadingStyle
-                  : _displayModeLoadFailed
-                  ? WidgetUiCopy.styleLoadFailed
-                  : (_isUpdatingDisplayMode ||
-                        (_refreshingData && _displayModeSyncPending))
-                  ? WidgetUiCopy.updatingStyle
-                  : null,
-              styleRevision: _displayModeSeq,
-              currentStyleRevision: () => _displayModeSeq,
-              canOpenWidgetSettings: _canOpenWidgetSettings,
-              onPinSupportChanged: _setPinSupport,
+              child: item.previewBuilder(
+                _displayMode,
+                _hostPlatform == WidgetHostPlatform.android
+                    ? TargetPlatform.android
+                    : TargetPlatform.iOS,
+              ),
+            ),
+            const SizedBox(height: 12),
+            ListenableBuilder(
+              listenable: _pinRevisions[item.kind]!,
+              builder: (context, _) => _AddWidgetButton(
+                hostPlatform: _hostPlatform,
+                isActive: widget.isActive,
+                hostGeneration: _hostGeneration,
+                activityGeneration: () => _activityGeneration,
+                key: ValueKey(item.kind),
+                requesting: _pendingPinRequests.contains(item.kind),
+                beginRequest: () => _beginPinRequest(item.kind),
+                endRequest: () => _endPinRequest(item.kind),
+                pinSupport: _pinSupport,
+                checkingPinSupport: _checkingPinSupport,
+                kind: item.kind,
+                displayMode: _displayMode,
+                styleStatusLabel: _loadingDisplayMode
+                    ? WidgetUiCopy.loadingStyle
+                    : _displayModeLoadFailed
+                    ? WidgetUiCopy.styleLoadFailed
+                    : (_isUpdatingDisplayMode ||
+                          (_refreshingData && _displayModeSyncPending))
+                    ? WidgetUiCopy.updatingStyle
+                    : null,
+                styleRevision: _displayModeSeq,
+                currentStyleRevision: () => _displayModeSeq,
+                canOpenWidgetSettings: _canOpenWidgetSettings,
+                onPinSupportChanged: _setPinSupport,
+              ),
             ),
           ],
         ),
@@ -875,7 +885,8 @@ class _WidgetScreenState extends State<WidgetScreen>
             ),
         ],
       ),
-      body: _WidgetPreviewScope(
+      body: _WidgetPreviewScope.resolve(
+        context,
         darkOverride: _previewDarkOverride,
         useRealData: _useRealData,
         child: _WidgetGalleryFrame(
@@ -883,6 +894,9 @@ class _WidgetScreenState extends State<WidgetScreen>
             child: WebTarget.isDesktopWebBuild
                 ? const _DesktopWebWidgetFallback()
                 : ListView.builder(
+                    // ignore: deprecated_member_use
+                    cacheExtent: 600,
+                    addRepaintBoundaries: false,
                     padding: EdgeInsets.fromLTRB(
                       12,
                       8,
@@ -940,12 +954,11 @@ class _WidgetScreenState extends State<WidgetScreen>
                       }
                       if (filteredCatalog.isEmpty) {
                         if (index == 5) return const SizedBox(height: 12);
-                        return _buildPreviewToolbar(context, isDark);
+                        return _buildPreviewToolbar(context);
                       }
                       if (index == 5) return const SizedBox(height: 16);
                       if (index == 6) {
                         return _buildCatalogCard(
-                          context,
                           filteredCatalog.first,
                           screenCs,
                           isDark,
@@ -953,14 +966,13 @@ class _WidgetScreenState extends State<WidgetScreen>
                       }
                       if (index == 7) return const SizedBox(height: 12);
                       if (index == 8) {
-                        return _buildPreviewToolbar(context, isDark);
+                        return _buildPreviewToolbar(context);
                       }
                       final catalogIndex = (index - 9) ~/ 2 + 1;
                       if ((index - 9).isEven) {
                         return SizedBox(height: catalogIndex == 1 ? 12 : 16);
                       }
                       return _buildCatalogCard(
-                        context,
                         filteredCatalog[catalogIndex],
                         screenCs,
                         isDark,
@@ -1002,6 +1014,45 @@ class _WidgetGalleryFrame extends StatelessWidget {
       child: child,
     ),
   );
+}
+
+class _WidgetShowcaseStage extends StatelessWidget {
+  const _WidgetShowcaseStage({required this.kind, required this.child});
+
+  final DuoyiWidgetKind kind;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final colors = switch (kind) {
+      DuoyiWidgetKind.focus || DuoyiWidgetKind.goal => dark
+          ? const [Color(0x63362D31), Color(0x80583C23)]
+          : const [Color(0xFFFFF5E8), Color(0xFFFDE8CD)],
+      DuoyiWidgetKind.habit ||
+      DuoyiWidgetKind.note ||
+      DuoyiWidgetKind.anniversary ||
+      DuoyiWidgetKind.diary => dark
+          ? const [Color(0x6321373D), Color(0x8013524A)]
+          : const [Color(0xFFEAF7F2), Color(0xFFD6EFE5)],
+      _ => dark
+          ? const [Color(0x63253550), Color(0x80373969)]
+          : const [Color(0xFFEAF2FF), Color(0xFFD8E8FF)],
+    };
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.cardRadius ?? 14,
+        ),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+      ),
+      child: Padding(padding: const EdgeInsets.all(14), child: child),
+    );
+  }
 }
 
 // Text applies this system accessibility preference at render time too.
@@ -1050,7 +1101,7 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.28);
+    final accent = _widgetCatalogAccentColor(cs, isDark, 3);
     return ListView(
       key: const ValueKey('desktop_web_widget_fallback'),
       padding: EdgeInsets.fromLTRB(
@@ -1074,13 +1125,14 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
               _WidgetCatalogTile(
                 icon: Icons.calendar_month_outlined,
                 title: WidgetUiCopy.catalogTitle(DuoyiWidgetKind.calendar),
-                color: cs.primary,
+                color: accent,
               ),
-              const SizedBox(height: 10),
-              Divider(height: 1, thickness: 0.5, color: hairline),
-              const SizedBox(height: 10),
-              const WidgetPreviewCard.calendar(
-                displayMode: WidgetDisplayMode.detailed,
+              const SizedBox(height: 12),
+              const _WidgetShowcaseStage(
+                kind: DuoyiWidgetKind.calendar,
+                child: WidgetPreviewCard.calendar(
+                  displayMode: WidgetDisplayMode.detailed,
+                ),
               ),
               const SizedBox(height: 12),
               Align(
@@ -1394,7 +1446,9 @@ class _SegmentChip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 12,
                 color: foreground,
-                fontWeight: FontWeight.normal,
+                fontWeight: selected
+                    ? DesignTokens.fontWeightMedium
+                    : DesignTokens.fontWeightRegular,
               ),
             ),
           ),
@@ -1532,7 +1586,7 @@ class _WidgetPinSupportBanner extends StatelessWidget {
                       title,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: titleForeground,
-                        fontWeight: FontWeight.normal,
+                        fontWeight: DesignTokens.fontWeightMedium,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -1540,7 +1594,7 @@ class _WidgetPinSupportBanner extends StatelessWidget {
                       message,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: messageForeground,
-                        fontWeight: FontWeight.normal,
+                        fontWeight: DesignTokens.fontWeightRegular,
                       ),
                     ),
                   ],
@@ -1748,7 +1802,7 @@ class _WidgetDisplayModePanel extends StatelessWidget {
                   WidgetUiCopy.stylePanelTitle,
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: FontWeight.normal,
+                    fontWeight: DesignTokens.fontWeightSemibold,
                     color: _widgetReadableColor(
                       cardBackground,
                       cs.onSurface,
@@ -1830,7 +1884,7 @@ class _WidgetDisplayModePanel extends StatelessWidget {
             WidgetUiCopy.hostStyleDescription(value.id, hostPlatform),
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.normal,
+              fontWeight: DesignTokens.fontWeightRegular,
               color: descColor,
             ),
           ),
@@ -2099,6 +2153,18 @@ class _AddWidgetButtonState extends State<_AddWidgetButton> {
                   : () => _request(context, origin),
               style: appSecondaryFilledButtonStyle(context).copyWith(
                 minimumSize: const WidgetStatePropertyAll(Size(44, 44)),
+                shape: WidgetStatePropertyAll(
+                  RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      appSurfaceStyleOf(context)?.smallTileRadius ?? 12,
+                    ),
+                  ),
+                ),
+                textStyle: WidgetStatePropertyAll(
+                  appSecondaryControlTextStyle(context).copyWith(
+                    fontWeight: DesignTokens.fontWeightMedium,
+                  ),
+                ),
                 visualDensity: VisualDensity.standard,
               ),
               icon: widget.requesting && !_showingHelp && !manualHost
@@ -2112,6 +2178,7 @@ class _AddWidgetButtonState extends State<_AddWidgetButton> {
                           : widget.styleStatusLabel != null
                           ? Icons.hourglass_empty
                           : Icons.add_to_home_screen_outlined,
+                      size: 18,
                     ),
               label: Semantics(
                 label: '${WidgetUiCopy.catalogTitle(widget.kind)} $label',
@@ -2327,22 +2394,130 @@ T? _watchOptionalProvider<T extends Object>(BuildContext context) {
 }
 
 class _WidgetPreviewScope extends InheritedWidget {
+  final HomeWidgetThemePayload resolvedTheme;
+  final AppBrand resolvedBrand;
+  final ThemeData previewTheme;
+  final Color background;
+  final Color? imageOverlay;
+  final Color metricColor;
   final bool? darkOverride;
   final bool useRealData;
+  final AppLocale locale;
 
   const _WidgetPreviewScope({
+    required this.resolvedTheme,
+    required this.resolvedBrand,
+    required this.previewTheme,
+    required this.background,
+    required this.imageOverlay,
+    required this.metricColor,
     required this.darkOverride,
     required this.useRealData,
+    required this.locale,
     required super.child,
   });
+
+  // Resolve the native palette and Flutter typography once for the whole list.
+  // Standalone previews also use this path, with or without an app provider.
+  factory _WidgetPreviewScope.resolve(
+    BuildContext context, {
+    required bool? darkOverride,
+    required bool useRealData,
+    required Widget child,
+  }) {
+    ThemeProvider? fallback;
+    ThemeProvider themeProvider;
+    try {
+      themeProvider = context.watch<ThemeProvider>();
+    } on ProviderNotFoundException {
+      fallback = ThemeProvider();
+      themeProvider = fallback;
+    }
+    final AppBrand brand;
+    final HomeWidgetThemePayload payload;
+    try {
+      brand = themeProvider.activeWidgetBackgroundBrand;
+      payload = HomeWidgetThemePayload.fromThemeProvider(
+        themeProvider,
+        darkOverride: darkOverride,
+      );
+    } finally {
+      fallback?.dispose();
+    }
+
+    final base = brand.theme;
+    final brightness = payload.dark ? Brightness.dark : Brightness.light;
+    final background = Color.alphaBlend(
+      payload.background,
+      payload.dark ? const Color(0xFF0B0F17) : Colors.white,
+    );
+    // Bound the luminance of even a completely white or black photo under
+    // small type. Opaque badges use the native palette as their own base.
+    final imageOverlay = brand.backgroundAsset == null
+        ? null
+        : Color.lerp(
+            background,
+            payload.dark ? Colors.black : Colors.white,
+            0.50,
+          )!.withValues(alpha: payload.dark ? 0.82 : 0.88);
+    final contrastBase = imageOverlay == null
+        ? background
+        : Color.alphaBlend(
+            imageOverlay,
+            payload.dark ? Colors.white : Colors.black,
+          );
+    final text = _widgetReadableColor(contrastBase, payload.text, minRatio: 4.5);
+    final scheme = base.colorScheme.copyWith(
+      brightness: brightness,
+      primary: payload.primary,
+      onPrimary: appReadableForeground(payload.primary, payload.onPrimary),
+      secondary: payload.accentEnd,
+      surface: payload.surface,
+      onSurface: text,
+      onSurfaceVariant: _widgetReadableColor(
+        contrastBase,
+        payload.mutedText,
+        minRatio: 4.5,
+      ),
+      outlineVariant: payload.border,
+    );
+    final body = Theme.of(context).textTheme.bodyMedium;
+    return _WidgetPreviewScope(
+      resolvedTheme: payload,
+      resolvedBrand: brand,
+      previewTheme: base.copyWith(
+        brightness: brightness,
+        colorScheme: scheme,
+        textTheme: base.textTheme.apply(
+          fontFamily: body?.fontFamily,
+          fontFamilyFallback: body?.fontFamilyFallback,
+          bodyColor: text,
+          displayColor: text,
+        ),
+      ),
+      background: background,
+      imageOverlay: imageOverlay,
+      metricColor: _widgetReadableColor(contrastBase, payload.primary),
+      darkOverride: darkOverride,
+      useRealData: useRealData,
+      locale: I18n.current,
+      child: child,
+    );
+  }
 
   static _WidgetPreviewScope? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<_WidgetPreviewScope>();
 
+  static _WidgetPreviewScope of(BuildContext context) => maybeOf(context)!;
+
   @override
   bool updateShouldNotify(_WidgetPreviewScope oldWidget) =>
+      oldWidget.locale != locale ||
       oldWidget.darkOverride != darkOverride ||
-      oldWidget.useRealData != useRealData;
+      oldWidget.useRealData != useRealData ||
+      oldWidget.resolvedBrand != resolvedBrand ||
+      oldWidget.resolvedTheme.signature != resolvedTheme.signature ||
+      oldWidget.previewTheme != previewTheme;
 }
 
 class _WidgetPreviewDataScope extends InheritedWidget {
@@ -2451,75 +2626,39 @@ class WidgetPreviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scope = _WidgetPreviewScope.maybeOf(context);
+    if (scope != null &&
+        (darkOverride == null || darkOverride == scope.darkOverride)) {
+      return _buildCard(context, scope);
+    }
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
-      builder: (context, _, _) {
-        return _buildCard(context);
-      },
+      builder: (context, _, _) => _WidgetPreviewScope.resolve(
+        context,
+        darkOverride: darkOverride,
+        useRealData: useRealData ?? scope?.useRealData ?? false,
+        child: Builder(
+          builder: (context) =>
+              _buildCard(context, _WidgetPreviewScope.of(context)),
+        ),
+      ),
     );
   }
 
-  Widget _buildCard(BuildContext context) {
-    final previewScope = _WidgetPreviewScope.maybeOf(context);
-    final effectiveDarkOverride = darkOverride ?? previewScope?.darkOverride;
-    final effectiveUseRealData =
-        useRealData ?? previewScope?.useRealData ?? false;
-    ThemeProvider? themeProvider;
-    ThemeProvider? fallbackProvider;
-    try {
-      themeProvider = context.watch<ThemeProvider>();
-    } on ProviderNotFoundException {
-      fallbackProvider = ThemeProvider();
-      themeProvider = fallbackProvider;
-    }
-    final provider = themeProvider;
-    final widgetBrand = provider.activeWidgetBackgroundBrand;
-    final widgetTheme = effectiveDarkOverride == null
-        ? HomeWidgetThemePayload.fromThemeProvider(provider)
-        : HomeWidgetThemePayload.fromThemeProvider(
-            provider,
-            darkOverride: effectiveDarkOverride,
-          );
-    // Preview fixtures can render outside the app Provider tree. Release the
-    // temporary ChangeNotifier immediately after extracting immutable values.
-    fallbackProvider?.dispose();
-    final baseTheme = widgetBrand.theme;
-    final previewBrightness = widgetTheme.dark
-        ? Brightness.dark
-        : Brightness.light;
-    final cs = baseTheme.colorScheme.copyWith(
-      brightness: previewBrightness,
-      primary: widgetTheme.primary,
-      onPrimary: widgetTheme.onPrimary,
-      secondary: widgetTheme.accentEnd,
-      surface: widgetTheme.surface,
-      onSurface: widgetTheme.text,
-      onSurfaceVariant: widgetTheme.mutedText,
-      outlineVariant: widgetTheme.border,
-    );
+  Widget _buildCard(BuildContext context, _WidgetPreviewScope scope) {
+    final effectiveUseRealData = useRealData ?? scope.useRealData;
+    final widgetTheme = scope.resolvedTheme;
+    final previewTheme = scope.previewTheme;
+    final cs = previewTheme.colorScheme;
     final accent = widgetTheme.primary;
     final title = WidgetUiCopy.previewTitle(kind);
     final headerTitle = effectiveUseRealData
         ? title
         : WidgetUiCopy.previewSampleBadge(title);
-    final previewBackgroundAsset = widgetBrand.backgroundAsset;
+    final previewBackgroundAsset = scope.resolvedBrand.backgroundAsset;
     final imageBacked = previewBackgroundAsset != null;
     final previewBackground = widgetTheme.background;
-    final imageOverlay = widgetTheme.dark
-        ? const Color.fromARGB(92, 0, 0, 0)
-        : const Color.fromARGB(78, 255, 255, 255);
     final previewCardRadius = widgetTheme.cornerRadiusDp.toDouble();
-    final appBodyStyle = Theme.of(context).textTheme.bodyMedium;
-    final previewTheme = baseTheme.copyWith(
-      brightness: previewBrightness,
-      colorScheme: cs,
-      textTheme: baseTheme.textTheme.apply(
-        fontFamily: appBodyStyle?.fontFamily,
-        fontFamilyFallback: appBodyStyle?.fontFamilyFallback,
-        bodyColor: widgetTheme.text,
-        displayColor: widgetTheme.text,
-      ),
-    );
     final isAndroidPlatform = _resolveIsAndroid(context);
     final baseAspectRatio = displayMode.aspectRatio(
       isAndroid: isAndroidPlatform,
@@ -2557,27 +2696,8 @@ class WidgetPreviewCard extends StatelessWidget {
                     final width = available < displayMode.previewMaxWidth
                         ? available
                         : displayMode.previewMaxWidth;
-                    final titleHeight = _widgetPreviewTextSize(
-                      context,
-                      headerTitle,
-                      12,
-                      width: (width - 24 - widgetTheme.borderWidthDp * 2 - 22)
-                          .clamp(0.0, double.infinity),
-                      maxLines: null,
-                    ).height;
-                    final refreshSize = _widgetPreviewTextSize(
-                      context,
-                      '↻',
-                      11,
-                    );
-                    final refreshHeight = refreshSize.height;
-                    final refreshWidth = refreshSize.width;
                     final bodyWidth =
                         width - 24 - widgetTheme.borderWidthDp * 2;
-                    final dateWidth = (bodyWidth - refreshWidth).clamp(
-                      0.0,
-                      double.infinity,
-                    );
                     final cellTag = isAndroidPlatform
                         ? displayMode.previewCellLabel
                         : displayMode.label;
@@ -2585,42 +2705,13 @@ class WidgetPreviewCard extends StatelessWidget {
                     final dateLabel = effectiveUseRealData
                         ? '${now.month}/${now.day} · $cellTag'
                         : WidgetUiCopy.sampleHeaderDate(cellTag);
-                    final dateHeight = _widgetPreviewTextSize(
+                    final header = _previewHeader(
                       context,
-                      dateLabel,
-                      10,
-                      width: dateWidth,
-                      maxLines: null,
-                    ).height;
-                    final baseTitleHeight = _widgetPreviewTextSize(
-                      context,
-                      headerTitle,
-                      12,
-                    ).height;
-                    final baseDateHeight = _widgetPreviewTextSize(
-                      context,
-                      dateLabel,
-                      10,
-                    ).height;
-                    final baseHeaderHeight =
-                        (baseTitleHeight > 16 ? baseTitleHeight : 16) +
-                        3 +
-                        (baseDateHeight > refreshHeight
-                            ? baseDateHeight
-                            : refreshHeight) +
-                        10 +
-                        24;
-                    final headerHeight =
-                        (titleHeight > 16 ? titleHeight : 16) +
-                        3 +
-                        (dateHeight > refreshHeight
-                            ? dateHeight
-                            : refreshHeight) +
-                        10 +
-                        24;
-                    final extraHeaderHeight = headerHeight > baseHeaderHeight
-                        ? headerHeight - baseHeaderHeight
-                        : 0.0;
+                      kind: kind,
+                      title: headerTitle,
+                      date: dateLabel,
+                      width: bodyWidth,
+                    );
                     final focusMetrics = kind == WidgetPreviewKind.focus
                         ? _WidgetPreviewFocusBody.metricsFor(
                             context,
@@ -2651,7 +2742,7 @@ class WidgetPreviewCard extends StatelessWidget {
                         width: bodyWidth,
                         maxLines: null,
                       ).height,
-                      WidgetPreviewKind.schedule => _WidgetPreviewLine(
+                      WidgetPreviewKind.schedule => _WidgetPreviewLine.event(
                         icon: Icons.notifications_active_outlined,
                         text: WidgetUiCopy.scheduleItem1,
                       ).heightFor(context, bodyWidth),
@@ -2659,19 +2750,20 @@ class WidgetPreviewCard extends StatelessWidget {
                         icon: Icons.flag_outlined,
                         text: WidgetUiCopy.goalItem1,
                       ).heightFor(context, bodyWidth),
-                      WidgetPreviewKind.course => _WidgetPreviewLine(
+                      WidgetPreviewKind.course => _WidgetPreviewLine.event(
                         icon: Icons.school_outlined,
                         text: WidgetUiCopy.courseItem1,
                       ).heightFor(context, bodyWidth),
-                      WidgetPreviewKind.note => _WidgetPreviewLine(
+                      WidgetPreviewKind.note => _WidgetPreviewLine.event(
                         icon: Icons.edit_note_outlined,
                         text: WidgetUiCopy.noteItem1,
                       ).heightFor(context, bodyWidth),
-                      WidgetPreviewKind.anniversary => _WidgetPreviewLine(
+                      WidgetPreviewKind.anniversary => _WidgetPreviewLine.event(
                         icon: Icons.event_available_outlined,
                         text: WidgetUiCopy.anniversaryItem1,
+                        countdown: true,
                       ).heightFor(context, bodyWidth),
-                      WidgetPreviewKind.diary => _WidgetPreviewLine(
+                      WidgetPreviewKind.diary => _WidgetPreviewLine.event(
                         icon: Icons.book_outlined,
                         text: WidgetUiCopy.diaryItem1,
                       ).heightFor(context, bodyWidth),
@@ -2684,14 +2776,16 @@ class WidgetPreviewCard extends StatelessWidget {
                           2.0,
                         );
                     final baseMinimumHeight =
-                        baseHeaderHeight +
+                        24 +
+                        header.height +
+                        10 +
                         primaryHeight +
                         widgetTheme.borderWidthDp * 2 +
                         1;
                     final baseCardHeight = aspectHeight > baseMinimumHeight
                         ? aspectHeight
                         : baseMinimumHeight;
-                    final cardHeight = baseCardHeight + extraHeaderHeight;
+                    final cardHeight = baseCardHeight + header.extraHeight;
                     final surfaceCard = Container(
                       key: const ValueKey('widget_preview_surface'),
                       clipBehavior: Clip.hardEdge,
@@ -2705,176 +2799,117 @@ class WidgetPreviewCard extends StatelessWidget {
                                 width: widgetTheme.borderWidthDp.toDouble(),
                               ),
                       ),
-                      child: _WidgetPreviewTheme(
-                        payload: widgetTheme,
-                        child: Stack(
-                          children: [
-                            if (imageBacked)
-                              Positioned.fill(
-                                child: LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final dpr = MediaQuery.devicePixelRatioOf(
-                                      context,
-                                    ).clamp(1.0, 3.0);
-                                    final cacheWidth =
-                                        (constraints.maxWidth * dpr)
-                                            .ceil()
-                                            .clamp(1, 1600);
-                                    final cacheHeight =
-                                        (constraints.maxHeight * dpr)
-                                            .ceil()
-                                            .clamp(1, 1600);
-                                    return Image.asset(
-                                      previewBackgroundAsset,
-                                      fit: BoxFit.cover,
-                                      alignment: Alignment.center,
-                                      cacheWidth: cacheWidth,
-                                      cacheHeight: cacheHeight,
-                                      filterQuality: FilterQuality.low,
-                                      gaplessPlayback: true,
-                                      errorBuilder: (context, error, stack) =>
-                                          DecoratedBox(
-                                            decoration: BoxDecoration(
-                                              color: previewBackground,
-                                            ),
-                                          ),
-                                    );
-                                  },
-                                ),
-                              ),
-                            if (imageBacked)
-                              Positioned.fill(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: imageOverlay,
-                                  ),
-                                ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        switch (kind) {
-                                          WidgetPreviewKind.todo =>
-                                            Icons.checklist_rtl_outlined,
-                                          WidgetPreviewKind.focus =>
-                                            Icons.timer_outlined,
-                                          WidgetPreviewKind.habit =>
-                                            Icons.self_improvement_outlined,
-                                          WidgetPreviewKind.calendar =>
-                                            Icons.calendar_month_outlined,
-                                          WidgetPreviewKind.schedule =>
-                                            Icons.event_note_outlined,
-                                          WidgetPreviewKind.goal =>
-                                            Icons.flag_outlined,
-                                          WidgetPreviewKind.course =>
-                                            Icons.school_outlined,
-                                          WidgetPreviewKind.note =>
-                                            Icons.edit_note_outlined,
-                                          WidgetPreviewKind.anniversary =>
-                                            Icons.event_available_outlined,
-                                          WidgetPreviewKind.diary =>
-                                            Icons.book_outlined,
-                                        },
-                                        size: 16,
-                                        color: accent,
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          headerTitle,
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.normal,
+                      child: Stack(
+                        children: [
+                          if (imageBacked)
+                            Positioned.fill(
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final dpr = MediaQuery.devicePixelRatioOf(
+                                    context,
+                                  ).clamp(1.0, 3.0);
+                                  final cacheWidth =
+                                      (constraints.maxWidth * dpr)
+                                          .ceil()
+                                          .clamp(1, 1600);
+                                  final cacheHeight =
+                                      (constraints.maxHeight * dpr)
+                                          .ceil()
+                                          .clamp(1, 1600);
+                                  return Image.asset(
+                                    previewBackgroundAsset,
+                                    fit: BoxFit.cover,
+                                    alignment: Alignment.center,
+                                    cacheWidth: cacheWidth,
+                                    cacheHeight: cacheHeight,
+                                    filterQuality: FilterQuality.low,
+                                    gaplessPlayback: true,
+                                    errorBuilder: (context, error, stack) =>
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: previewBackground,
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          dateLabel,
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            color: cs.onSurfaceVariant,
-                                            fontWeight: FontWeight.normal,
-                                          ),
-                                        ),
-                                      ),
-                                      Text(
-                                        '↻',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: cs.onSurfaceVariant,
-                                          fontWeight: FontWeight.normal,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Expanded(
-                                    child: _WidgetPreviewContentFrame(
-                                      mode: displayMode,
-                                      navigation: navigation,
-                                      child: switch (kind) {
-                                        WidgetPreviewKind.todo =>
-                                          _WidgetPreviewTodoBody(),
-                                        WidgetPreviewKind.focus =>
-                                          _WidgetPreviewFocusBody(),
-                                        WidgetPreviewKind.habit =>
-                                          _WidgetPreviewHabitBody(),
-                                        WidgetPreviewKind.calendar =>
-                                          _WidgetPreviewCalendarBody(),
-                                        WidgetPreviewKind.schedule =>
-                                          _WidgetPreviewScheduleBody(),
-                                        WidgetPreviewKind.goal =>
-                                          _WidgetPreviewGoalBody(),
-                                        WidgetPreviewKind.course =>
-                                          _WidgetPreviewCourseBody(),
-                                        WidgetPreviewKind.note =>
-                                          _WidgetPreviewNoteBody(),
-                                        WidgetPreviewKind.anniversary =>
-                                          _WidgetPreviewAnniversaryBody(),
-                                        WidgetPreviewKind.diary =>
-                                          _WidgetPreviewDiaryBody(),
-                                      },
-                                    ),
-                                  ),
-                                ],
+                                  );
+                                },
                               ),
                             ),
-                          ],
-                        ),
+                          if (imageBacked)
+                            Positioned.fill(
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: scope.imageOverlay,
+                                ),
+                              ),
+                            ),
+                          Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                header.child,
+                                const SizedBox(height: 10),
+                                Expanded(
+                                  child: _WidgetPreviewContentFrame(
+                                    mode: displayMode,
+                                    navigation: navigation,
+                                    child: switch (kind) {
+                                      WidgetPreviewKind.todo =>
+                                        _WidgetPreviewTodoBody(),
+                                      WidgetPreviewKind.focus =>
+                                        _WidgetPreviewFocusBody(),
+                                      WidgetPreviewKind.habit =>
+                                        _WidgetPreviewHabitBody(),
+                                      WidgetPreviewKind.calendar =>
+                                        _WidgetPreviewCalendarBody(),
+                                      WidgetPreviewKind.schedule =>
+                                        _WidgetPreviewScheduleBody(),
+                                      WidgetPreviewKind.goal =>
+                                        _WidgetPreviewGoalBody(),
+                                      WidgetPreviewKind.course =>
+                                        _WidgetPreviewCourseBody(),
+                                      WidgetPreviewKind.note =>
+                                        _WidgetPreviewNoteBody(),
+                                      WidgetPreviewKind.anniversary =>
+                                        _WidgetPreviewAnniversaryBody(),
+                                      WidgetPreviewKind.diary =>
+                                        _WidgetPreviewDiaryBody(),
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     );
-                    final needsDarkBackdrop =
-                        widgetTheme.dark &&
-                        !imageBacked &&
-                        previewBackground.a < 1.0;
                     return Align(
                       alignment: Alignment.center,
-                      child: SizedBox(
-                        width: width,
+                      child: RepaintBoundary(
                         child: SizedBox(
+                          width: width,
                           height: cardHeight,
-                          child: needsDarkBackdrop
-                              ? DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0B0F17),
-                                    borderRadius: BorderRadius.circular(
-                                      previewCardRadius,
-                                    ),
-                                  ),
-                                  child: surfaceCard,
-                                )
-                              : surfaceCard,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: previewBackground.a < 1.0
+                                  ? const Color(0xFF0B0F17)
+                                  : null,
+                              borderRadius: BorderRadius.circular(
+                                previewCardRadius,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: widgetTheme.dark
+                                      ? const Color(0x52060912)
+                                      : const Color(0x29213250),
+                                  offset: const Offset(0, 5),
+                                  blurRadius: 16,
+                                  spreadRadius: -3,
+                                ),
+                              ],
+                            ),
+                            child: surfaceCard,
+                          ),
                         ),
                       ),
                     );
@@ -2889,31 +2924,171 @@ class WidgetPreviewCard extends StatelessWidget {
   }
 }
 
-class _WidgetPreviewTheme extends InheritedWidget {
-  final HomeWidgetThemePayload payload;
+const _tabularFigures = [FontFeature.tabularFigures()];
 
-  const _WidgetPreviewTheme({required this.payload, required super.child});
+/// Keep the density and date together. If the title needs its own row,
+/// account for every wrapped line before allocating space to the body.
+({Widget child, double height, double extraHeight}) _previewHeader(
+  BuildContext context, {
+  required WidgetPreviewKind kind,
+  required String title,
+  required String date,
+  required double width,
+}) {
+  const titleWeight = DesignTokens.fontWeightSemibold;
+  const dateWeight = DesignTokens.fontWeightMedium;
+  const badgePadding = EdgeInsets.symmetric(horizontal: 7, vertical: 2);
+  final scope = _WidgetPreviewScope.of(context);
+  final cs = scope.previewTheme.colorScheme;
+  final badgeFill = Color.alphaBlend(
+    cs.primary.withValues(alpha: 0.10),
+    scope.background,
+  );
+  final badgeInk = _widgetReadableColor(badgeFill, cs.primary);
+  final titleSize = _widgetPreviewTextSize(
+    context,
+    title,
+    13,
+    fontWeight: titleWeight,
+  );
+  final dateSize = _widgetPreviewTextSize(
+    context,
+    date,
+    10,
+    fontWeight: dateWeight,
+    tabular: true,
+  );
+  final glyph = _widgetPreviewTextSize(context, '↻', 11);
+  final diameter = math.max(20.0, math.max(glyph.width, glyph.height) + 4);
+  final titleWidth = width - 22;
+  final dateWidth = width - diameter - 6 - badgePadding.horizontal;
+  final inline = titleSize.width + 22 + 8 + dateSize.width <= dateWidth;
+  final titleHeight = math.max(16.0, titleSize.height);
+  final badgeHeight = math.max(diameter, dateSize.height + badgePadding.vertical);
+  final height = inline
+      ? math.max(titleHeight, badgeHeight)
+      : titleHeight + 4 + badgeHeight;
+  var extraHeight = 0.0;
+  if (titleSize.width > titleWidth) {
+    extraHeight += _widgetPreviewTextSize(
+      context,
+      title,
+      13,
+      fontWeight: titleWeight,
+      width: titleWidth,
+      maxLines: null,
+    ).height - titleHeight;
+  }
+  if (dateSize.width > dateWidth) {
+    final wrapped = _widgetPreviewTextSize(
+      context,
+      date,
+      10,
+      fontWeight: dateWeight,
+      tabular: true,
+      width: dateWidth,
+      maxLines: null,
+    );
+    extraHeight += math.max(
+      0.0,
+      wrapped.height + badgePadding.vertical - badgeHeight,
+    );
+  }
 
-  static HomeWidgetThemePayload of(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<_WidgetPreviewTheme>()!
-      .payload;
-
-  static HomeWidgetThemePayload? maybeOf(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<_WidgetPreviewTheme>()
-      ?.payload;
-
-  @override
-  bool updateShouldNotify(_WidgetPreviewTheme oldWidget) =>
-      payload.signature != oldWidget.payload.signature;
-}
-
-bool _isOpaquePreviewMetricCandidate(HomeWidgetThemePayload payload) {
-  final isSupportedBrand =
-      payload.brandId == 'defaultBrand' || payload.brandId == 'liquidGlass';
-  final isPlainCard = payload.cardSkinId == ThemeProvider.defaultCardSkinId;
-  final hasNoPhoto = payload.backgroundAssetKey.isEmpty;
-  final isOpaqueBackground = payload.background.a == 1.0;
-  return isSupportedBrand && isPlainCard && hasNoPhoto && isOpaqueBackground;
+  final heading = Row(
+    children: [
+      Icon(
+        switch (kind) {
+          WidgetPreviewKind.todo => Icons.checklist_rtl_outlined,
+          WidgetPreviewKind.focus => Icons.timer_outlined,
+          WidgetPreviewKind.habit => Icons.self_improvement_outlined,
+          WidgetPreviewKind.calendar => Icons.calendar_month_outlined,
+          WidgetPreviewKind.schedule => Icons.event_note_outlined,
+          WidgetPreviewKind.goal => Icons.flag_outlined,
+          WidgetPreviewKind.course => Icons.school_outlined,
+          WidgetPreviewKind.note => Icons.edit_note_outlined,
+          WidgetPreviewKind.anniversary => Icons.event_available_outlined,
+          WidgetPreviewKind.diary => Icons.book_outlined,
+        },
+        size: 16,
+        color: scope.metricColor,
+      ),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          title,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: titleWeight,
+            color: cs.onSurface,
+          ),
+        ),
+      ),
+    ],
+  );
+  final badge = Container(
+    padding: badgePadding,
+    decoration: BoxDecoration(
+      color: badgeFill,
+      borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+    ),
+    child: Text(
+      date,
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: dateWeight,
+        fontFeatures: _tabularFigures,
+        color: badgeInk,
+      ),
+    ),
+  );
+  final refresh = Container(
+    width: diameter,
+    height: diameter,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(color: badgeFill, shape: BoxShape.circle),
+    child: Text(
+      '↻',
+      style: TextStyle(
+        fontSize: 11,
+        color: badgeInk,
+        fontWeight: DesignTokens.fontWeightRegular,
+      ),
+    ),
+  );
+  return (
+    height: height,
+    extraHeight: extraHeight,
+    child: inline
+        ? Row(
+            children: [
+              Expanded(child: heading),
+              const SizedBox(width: 8),
+              badge,
+              const SizedBox(width: 6),
+              refresh,
+            ],
+          )
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              heading,
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: badge,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  refresh,
+                ],
+              ),
+            ],
+          ),
+  );
 }
 
 class _WidgetPreviewDensity extends StatelessWidget {
@@ -2995,13 +3170,19 @@ Size _widgetPreviewTextSize(
   double fontSize, {
   double width = double.infinity,
   int? maxLines = 1,
+  FontWeight fontWeight = DesignTokens.fontWeightRegular,
+  bool tabular = false,
 }) {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
       style: _widgetMeasurementStyle(
         context,
-        TextStyle(fontSize: fontSize, fontWeight: FontWeight.normal),
+        TextStyle(
+          fontSize: fontSize,
+          fontWeight: fontWeight,
+          fontFeatures: tabular ? _tabularFigures : null,
+        ),
       ),
     ),
     maxLines: maxLines,
@@ -3070,11 +3251,12 @@ class _WidgetPreviewParts extends StatelessWidget {
         final allRequiredSelected = optionalOrder.isEmpty
             ? selected.length == parts.length
             : selected.length == requiredOrder.length;
-        final navHeight = navigation?.heightFor(context, constraints.maxWidth);
+        final navHeight = navigation != null && allRequiredSelected
+            ? navigation.heightFor(context, constraints.maxWidth)
+            : double.infinity;
         final showNavigation =
             navigation != null &&
-            allRequiredSelected &&
-            usedHeight + 10 + navHeight! <= constraints.maxHeight;
+            usedHeight + 10 + navHeight <= constraints.maxHeight;
         final reservedNavHeight = showNavigation ? 10.0 + navHeight : 0.0;
         if (allRequiredSelected) {
           for (final index in optionalOrder) {
@@ -3110,42 +3292,36 @@ class _WidgetPreviewParts extends StatelessWidget {
 }
 
 class _WidgetPreviewProgressBar extends StatelessWidget {
+  static const height = 8.0;
   final double progress;
-  final double height;
+  final bool focus;
 
-  const _WidgetPreviewProgressBar({
-    required this.progress,
-    this.height = 5,
-  });
+  const _WidgetPreviewProgressBar({required this.progress, this.focus = false});
 
   @override
   Widget build(BuildContext context) {
-    final payload = _WidgetPreviewTheme.maybeOf(context);
     final cs = Theme.of(context).colorScheme;
-    final clamped = progress.clamp(0.0, 1.0).toDouble();
-    final start = payload?.accentStart ?? cs.primary;
-    final end = payload?.accentEnd ?? cs.secondary;
-    final trackColor = cs.onSurface.withValues(alpha: 0.12);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(height / 2),
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            ColoredBox(color: trackColor),
-            FractionallySizedBox(
-              alignment: Alignment.centerLeft,
-              widthFactor: clamped,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [start, end]),
-                  borderRadius: BorderRadius.circular(height / 2),
-                ),
-              ),
-            ),
-          ],
+    final end = focus
+        ? const Color(0xFFF59E0B)
+        : cs.brightness == Brightness.dark
+        ? const Color(0xFF4ADE80)
+        : const Color(0xFF2F8F83);
+    final radius = BorderRadius.circular(DesignTokens.radiusPill);
+    return Container(
+      width: double.infinity,
+      height: height,
+      decoration: BoxDecoration(
+        color: cs.primary.withValues(alpha: 0.13),
+        borderRadius: radius,
+      ),
+      child: FractionallySizedBox(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: progress.clamp(0.0, 1.0),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: [cs.primary, end]),
+            borderRadius: radius,
+          ),
         ),
       ),
     );
@@ -3163,31 +3339,23 @@ class _WidgetPreviewStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final payload = _WidgetPreviewTheme.maybeOf(context);
+    final scope = _WidgetPreviewScope.of(context);
     final cs = Theme.of(context).colorScheme;
-    final radius = payload?.controlRadiusDp.toDouble() ?? 8.0;
-    final bg = accentTone
-        ? cs.primary.withValues(alpha: 0.14)
-        : cs.onSurface.withValues(alpha: 0.08);
-    final effectiveBg = Color.alphaBlend(
-      bg,
-      payload?.background ?? cs.surface,
+    final bg = Color.alphaBlend(
+      accentTone
+          ? cs.primary.withValues(alpha: 0.13)
+          : cs.onSurface.withValues(alpha: 0.06),
+      scope.background,
     );
-    final fg = appReadableForeground(
-      effectiveBg,
+    final fg = _widgetReadableColor(
+      bg,
       accentTone ? cs.primary : cs.onSurfaceVariant,
     );
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: (accentTone ? cs.primary : cs.outlineVariant).withValues(
-            alpha: 0.30,
-          ),
-          width: 0.45,
-        ),
+        borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
       ),
       child: Text(
         label,
@@ -3196,7 +3364,8 @@ class _WidgetPreviewStatusPill extends StatelessWidget {
         style: TextStyle(
           fontSize: 10,
           color: fg,
-          fontWeight: FontWeight.normal,
+          fontWeight: DesignTokens.fontWeightMedium,
+          fontFeatures: _tabularFigures,
         ),
       ),
     );
@@ -3295,7 +3464,7 @@ class _WidgetPreviewFocusBody extends StatelessWidget {
     int maxLines,
     double width,
   ) {
-    final cs = Theme.of(context).colorScheme;
+    final metricColor = _WidgetPreviewScope.of(context).metricColor;
     final useRealData = _WidgetPreviewDataScope.isRealData(context);
     final String sessionsVal;
     final String minutesVal;
@@ -3320,17 +3489,17 @@ class _WidgetPreviewFocusBody extends StatelessWidget {
       _WidgetPreviewMetric(
         value: sessionsVal,
         label: WidgetUiCopy.focusMetricSessions,
-        color: cs.primary,
+        color: metricColor,
       ),
       _WidgetPreviewMetric(
         value: minutesVal,
         label: WidgetUiCopy.focusMetricDuration,
-        color: cs.primary,
+        color: metricColor,
       ),
       _WidgetPreviewMetric(
         value: nextVal,
         label: WidgetUiCopy.focusMetricNext,
-        color: cs.primary,
+        color: metricColor,
       ),
     ];
     final allMetricsFit =
@@ -3342,7 +3511,7 @@ class _WidgetPreviewFocusBody extends StatelessWidget {
             _WidgetPreviewMetric(
               value: nextVal,
               label: WidgetUiCopy.focusTimerUnit,
-              color: cs.primary,
+              color: metricColor,
               inline: true,
             ),
           ];
@@ -3406,11 +3575,16 @@ class _WidgetPreviewFocusBody extends StatelessWidget {
           fontSize: 12,
           primary: true,
         );
-        final stateHeight =
-            (_widgetPreviewTextSize(context, stateLabel, 10).height + 8).clamp(
-              22.0,
-              40.0,
-            );
+        final stateHeight = math.max(
+          22.0,
+          _widgetPreviewTextSize(
+            context,
+            stateLabel,
+            10,
+            fontWeight: DesignTokens.fontWeightMedium,
+            tabular: true,
+          ).height + 6,
+        );
         final details = useRealData
             ? [
                 _WidgetPreviewLine(
@@ -3451,30 +3625,32 @@ class _WidgetPreviewFocusBody extends StatelessWidget {
                 ],
               ),
             ),
-            if (maxLines >= 2) ...[
-              _WidgetPreviewPart(
-                optional: true,
-                priority: 10,
-                height: stateHeight + 6,
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Row(
-                    children: [
-                      _WidgetPreviewStatusPill(
+            _WidgetPreviewPart(
+              optional: true,
+              priority: 10,
+              height: stateHeight + 8,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: _WidgetPreviewStatusPill(
                         label: stateLabel,
                         accentTone: focusState.isRunning,
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _WidgetPreviewProgressBar(
-                          progress: progressRatio,
-                          height: 5,
-                        ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _WidgetPreviewProgressBar(
+                        progress: progressRatio,
+                        focus: true,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
+            ),
+            if (maxLines >= 2) ...[
               _WidgetPreviewPart(
                 child: Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -3506,11 +3682,7 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final payload = _WidgetPreviewTheme.maybeOf(context);
-    final percentColor =
-        payload != null && _isOpaquePreviewMetricCandidate(payload)
-        ? appReadableForeground(payload.background, cs.primary)
-        : cs.primary;
+    final percentColor = _WidgetPreviewScope.of(context).metricColor;
     final maxLines = _WidgetPreviewDensityScope.maxLinesOf(context);
     final useRealData = _WidgetPreviewDataScope.isRealData(context);
     final locale = I18n.current;
@@ -3583,20 +3755,17 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
           label: WidgetUiCopy.habitCheckInButton,
         );
         final buttonHeight = button.heightFor(context, constraints.maxWidth);
-        final percentWidth = _widgetPreviewTextSize(
+        final percent = _widgetPreviewTextSize(
           context,
           percentText,
           14,
-        ).width;
-        final inlinePercent = percentWidth + 24 < constraints.maxWidth;
-        final percentHeight = _widgetPreviewTextSize(
-          context,
-          percentText,
-          14,
-        ).height;
+          fontWeight: DesignTokens.fontWeightSemibold,
+          tabular: true,
+        );
+        final inlinePercent = percent.width + 24 < constraints.maxWidth;
         const percentSpacing = 6.0;
         final reservedPercentWidth = inlinePercent
-            ? percentWidth + percentSpacing
+            ? percent.width + percentSpacing
             : 0.0;
         final titleWidth = (constraints.maxWidth - reservedPercentWidth).clamp(
           0.0,
@@ -3606,11 +3775,12 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
           context,
           WidgetUiCopy.habitTitle,
           11,
+          fontWeight: DesignTokens.fontWeightMedium,
           width: titleWidth,
           maxLines: null,
         ).height;
         final summaryHeight = inlinePercent
-            ? (titleHeight > percentHeight ? titleHeight : percentHeight)
+            ? math.max(titleHeight, percent.height)
             : titleHeight;
         final summary = _WidgetPreviewPart(
           priority: 1,
@@ -3626,7 +3796,7 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     color: cs.onSurfaceVariant,
-                    fontWeight: FontWeight.normal,
+                    fontWeight: DesignTokens.fontWeightMedium,
                   ),
                 ),
               ),
@@ -3637,7 +3807,8 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     color: percentColor,
-                    fontWeight: FontWeight.normal,
+                    fontWeight: DesignTokens.fontWeightSemibold,
+                    fontFeatures: _tabularFigures,
                   ),
                 ),
               ],
@@ -3656,10 +3827,14 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
           icon: Icons.self_improvement_outlined,
           text: firstLineText,
         );
-        final streak = _WidgetPreviewLine(
-          icon: Icons.local_fire_department_outlined,
-          text: streakLineText,
+        const hintPadding = EdgeInsets.symmetric(horizontal: 10, vertical: 6);
+        final hintFill = Color.alphaBlend(
+          cs.primary.withValues(
+            alpha: cs.brightness == Brightness.dark ? 0.14 : 0.07,
+          ),
+          _WidgetPreviewScope.of(context).background,
         );
+        final hintInk = _widgetReadableColor(hintFill, cs.primary);
         final chipHeight = checkChips.isEmpty
             ? 0.0
             : _widgetPreviewTextSize(
@@ -3668,11 +3843,16 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
                     10,
                   ).height +
                   6;
-        final progressSectionHeight =
-            5.0 + (checkChips.isNotEmpty ? 6.0 + chipHeight : 0.0);
         return _WidgetPreviewParts(
           parts: [
             summary,
+            _WidgetPreviewPart(
+              optional: true,
+              priority: 10,
+              height: _WidgetPreviewProgressBar.height,
+              gap: 8,
+              child: _WidgetPreviewProgressBar(progress: ratioValue),
+            ),
             _WidgetPreviewPart(
               priority: 2,
               child: first,
@@ -3682,39 +3862,66 @@ class _WidgetPreviewHabitBody extends StatelessWidget {
             if (maxLines >= 2)
               _WidgetPreviewPart(
                 priority: 3,
-                child: streak,
-                height: streak.heightFor(context, constraints.maxWidth),
-                gap: 6,
-              ),
-            _WidgetPreviewPart(
-              optional: true,
-              priority: 10,
-              height: progressSectionHeight,
-              gap: 6,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _WidgetPreviewProgressBar(progress: ratioValue, height: 5),
-                  if (checkChips.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        for (var i = 0; i < checkChips.length; i++) ...[
-                          if (i > 0) const SizedBox(width: 4),
-                          Flexible(
-                            child: _WidgetPreviewStatusPill(
-                              label: checkChips[i].label,
-                              accentTone: checkChips[i].done,
-                            ),
-                          ),
-                        ],
-                      ],
+                height: hintPadding.vertical +
+                    math.max(
+                      13.0,
+                      _widgetPreviewTextSize(
+                        context,
+                        streakLineText,
+                        11,
+                        width: constraints.maxWidth - hintPadding.horizontal - 19,
+                        maxLines: null,
+                      ).height,
                     ),
-                  ],
-                ],
+                gap: 8,
+                child: Container(
+                  padding: hintPadding,
+                  decoration: BoxDecoration(
+                    color: hintFill,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.local_fire_department_outlined,
+                        size: 13,
+                        color: hintInk,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          streakLineText,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: DesignTokens.fontWeightRegular,
+                            color: hintInk,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+            if (checkChips.isNotEmpty)
+              _WidgetPreviewPart(
+                optional: true,
+                priority: 11,
+                height: chipHeight,
+                gap: 8,
+                child: Row(
+                  children: [
+                    for (var i = 0; i < checkChips.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 4),
+                      Flexible(
+                        child: _WidgetPreviewStatusPill(
+                          label: checkChips[i].label,
+                          accentTone: checkChips[i].done,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             _WidgetPreviewPart(
               priority: 0,
               child: button,
@@ -3737,6 +3944,9 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
     final useRealData = _WidgetPreviewDataScope.isRealData(context);
     final locale = I18n.current;
     final prefsProvider = _watchOptionalProvider<PreferencesProvider>(context);
+    final calendar = useRealData
+        ? _watchOptionalProvider<CalendarProvider>(context)
+        : null;
     final firstDayOfWeek = CalendarDateNavigation.normalizeFirstDayOfWeek(
       prefsProvider?.firstDayOfWeek ?? 1,
     );
@@ -3776,8 +3986,10 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
       builder: (context, constraints) {
         final cellWidth = constraints.maxWidth / 7;
         final dateSizes = [
-          for (var day = 1; day <= daysInMonth; day++)
-            _widgetPreviewTextSize(context, '$day', 10),
+          // Tabular digits share an advance. Check the two-digit forms too
+          // for fonts that fall back to proportional numerals.
+          for (var digit = 0; digit < 10; digit++)
+            _widgetPreviewTextSize(context, '$digit$digit', 10, tabular: true),
         ];
         final labelSizes = [
           for (final label in weekLabels)
@@ -3795,6 +4007,7 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
               context,
               WidgetUiCopy.calendarToday,
               11,
+              fontWeight: DesignTokens.fontWeightMedium,
             ).width +
             20.9;
         final headerHeight = today.heightFor(context, todayWidth);
@@ -3849,7 +4062,7 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 11,
                           color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.normal,
+                          fontWeight: DesignTokens.fontWeightRegular,
                         ),
                       ),
                     ),
@@ -3859,8 +4072,29 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
             ],
           );
         }
-        final lunarTextHeight =
-            _widgetPreviewTextSize(context, lunarSummary, 10).height + 6;
+        final monthLabel = WidgetUiCopy.calendarMonthHeader(year, month);
+        final monthSize = _widgetPreviewTextSize(
+          context,
+          monthLabel,
+          11,
+          fontWeight: DesignTokens.fontWeightSemibold,
+        );
+        final lunarSize = _widgetPreviewTextSize(
+          context,
+          lunarSummary,
+          10,
+          fontWeight: DesignTokens.fontWeightMedium,
+          tabular: true,
+        );
+        final lunarPill = _WidgetPreviewStatusPill(
+          label: lunarSummary,
+          accentTone: true,
+        );
+        // Reserve both gaps and the badge insets without shrinking the month.
+        final inlineLunar = holidayBadge == null &&
+            lunarSize.height + 4 <= headerHeight &&
+            monthSize.width + todayWidth + lunarSize.width + 26 <=
+                constraints.maxWidth;
         return _WidgetPreviewParts(
           parts: [
             _WidgetPreviewPart(
@@ -3870,18 +4104,22 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      WidgetUiCopy.calendarMonthHeader(year, month),
+                      monthLabel,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 11,
-                        color: cs.onSurfaceVariant,
-                        fontWeight: FontWeight.normal,
+                        color: cs.onSurface,
+                        fontWeight: DesignTokens.fontWeightSemibold,
                       ),
                     ),
                   ),
                   const SizedBox(width: 6),
                   SizedBox(width: todayWidth, child: today),
+                  if (inlineLunar) ...[
+                    const SizedBox(width: 6),
+                    lunarPill,
+                  ],
                 ],
               ),
             ),
@@ -3899,7 +4137,7 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           color: cs.onSurfaceVariant,
-                          fontWeight: FontWeight.normal,
+                          fontWeight: DesignTokens.fontWeightRegular,
                         ),
                       ),
                     ),
@@ -3914,12 +4152,20 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
                 height: rowHeight,
                 gap: 3,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final day in monthWeeks[index])
                       Expanded(
                         child: _WidgetPreviewCalendarCell(
                           day: day,
                           isToday: day == todayDay,
+                          hasEvent: day != null &&
+                              (useRealData
+                                  ? calendar?.hasEventsOnDate(
+                                          DateTime(year, month, day),
+                                        ) ??
+                                        false
+                                  : const {6, 12, 15, 20, 26}.contains(day)),
                           isHoliday:
                               day != null &&
                               HolidayCalendar.isHoliday(
@@ -3935,34 +4181,27 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
                   ],
                 ),
               ),
-            _WidgetPreviewPart(
-              optional: true,
-              priority: 100,
-              height: lunarTextHeight,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      lunarSummary,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: cs.onSurfaceVariant,
-                        fontWeight: FontWeight.normal,
+            if (!inlineLunar)
+              _WidgetPreviewPart(
+                optional: true,
+                priority: 100,
+                height: lunarSize.height + 6,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Flexible(child: lunarPill),
+                    if (holidayBadge != null) ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: _WidgetPreviewStatusPill(
+                          label: holidayBadge,
+                          accentTone: true,
+                        ),
                       ),
-                    ),
-                  ),
-                  if (holidayBadge != null) ...[
-                    const SizedBox(width: 6),
-                    _WidgetPreviewStatusPill(
-                      label: holidayBadge,
-                      accentTone: true,
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
           ],
         );
       },
@@ -3973,72 +4212,53 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
 class _WidgetPreviewCalendarCell extends StatelessWidget {
   final int? day;
   final bool isToday;
+  final bool hasEvent;
   final bool isHoliday;
   final bool isMakeup;
 
   const _WidgetPreviewCalendarCell({
     required this.day,
     this.isToday = false,
+    this.hasEvent = false,
     this.isHoliday = false,
     this.isMakeup = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (day == null) return const SizedBox.shrink();
     final cs = Theme.of(context).colorScheme;
-    final payload = _WidgetPreviewTheme.maybeOf(context);
-    final cellRadius =
-        (payload?.controlRadiusDp.toDouble()) ??
-        _WidgetPreviewTheme.of(context).controlRadiusDp.toDouble();
-    final todayForeground =
-        payload != null &&
-            _isOpaquePreviewMetricCandidate(payload) &&
-            cs.primary.a == 1.0
-        ? appReadableForeground(cs.primary, cs.onPrimary)
-        : cs.onPrimary;
-    return Container(
-      constraints: const BoxConstraints(minHeight: 20),
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      alignment: Alignment.center,
+    final foreground = isToday ? cs.onPrimary : cs.onSurface;
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: isToday ? cs.primary : Colors.transparent,
-        borderRadius: BorderRadius.circular(cellRadius),
+        shape: BoxShape.circle,
       ),
       child: Stack(
         alignment: Alignment.center,
-        clipBehavior: Clip.none,
         children: [
           Text(
-            day == null ? '' : '$day',
+            '$day',
             maxLines: 1,
             style: TextStyle(
               fontSize: 10,
-              color: isToday ? todayForeground : cs.onSurface,
-              fontWeight: FontWeight.normal,
+              color: foreground,
+              fontWeight: DesignTokens.fontWeightRegular,
+              fontFeatures: _tabularFigures,
             ),
           ),
-          if (isToday)
+          if (hasEvent || isHoliday || isMakeup)
             Positioned(
-              bottom: -2,
+              bottom: 1,
               child: Container(
                 width: 3,
                 height: 3,
                 decoration: BoxDecoration(
-                  color: todayForeground,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            )
-          else if (isHoliday || isMakeup)
-            Positioned(
-              top: 0,
-              right: -4,
-              child: Container(
-                width: 3,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: isHoliday ? cs.primary : cs.secondary,
+                  color: isToday
+                      ? foreground
+                      : isMakeup
+                      ? cs.secondary
+                      : cs.primary,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -4112,7 +4332,10 @@ class _WidgetPreviewScheduleBody extends StatelessWidget {
     return _WidgetPreviewLineList(
       lines: [
         for (var i = 0; i < items.length; i++)
-          _WidgetPreviewLine(icon: icons[i % icons.length], text: items[i]),
+          _WidgetPreviewLine.event(
+            icon: icons[i % icons.length],
+            text: items[i],
+          ),
       ],
     );
   }
@@ -4218,7 +4441,10 @@ class _WidgetPreviewCourseBody extends StatelessWidget {
     return _WidgetPreviewLineList(
       lines: [
         for (var i = 0; i < items.length; i++)
-          _WidgetPreviewLine(icon: icons[i % icons.length], text: items[i]),
+          _WidgetPreviewLine.event(
+            icon: icons[i % icons.length],
+            text: items[i],
+          ),
       ],
     );
   }
@@ -4259,7 +4485,10 @@ class _WidgetPreviewNoteBody extends StatelessWidget {
     return _WidgetPreviewLineList(
       lines: [
         for (var i = 0; i < items.length; i++)
-          _WidgetPreviewLine(icon: icons[i % icons.length], text: items[i]),
+          _WidgetPreviewLine.event(
+            icon: icons[i % icons.length],
+            text: items[i],
+          ),
       ],
     );
   }
@@ -4300,7 +4529,11 @@ class _WidgetPreviewAnniversaryBody extends StatelessWidget {
     return _WidgetPreviewLineList(
       lines: [
         for (final text in items)
-          _WidgetPreviewLine(icon: Icons.event_available_outlined, text: text),
+          _WidgetPreviewLine.event(
+            icon: Icons.event_available_outlined,
+            text: text,
+            countdown: text.contains(' · '),
+          ),
       ],
     );
   }
@@ -4339,7 +4572,7 @@ class _WidgetPreviewDiaryBody extends StatelessWidget {
     return _WidgetPreviewLineList(
       lines: [
         for (final text in items)
-          _WidgetPreviewLine(icon: Icons.book_outlined, text: text),
+          _WidgetPreviewLine.event(icon: Icons.book_outlined, text: text),
       ],
     );
   }
@@ -4370,11 +4603,12 @@ class _WidgetPreviewLineList extends StatelessWidget {
           usedHeight += rowHeight;
         }
         // Content wins over navigation. Never shrink enlarged text to fit.
-        final navHeight = navigation?.heightFor(context, constraints.maxWidth);
+        final navHeight = navigation != null && visible.length == candidates.length
+            ? navigation.heightFor(context, constraints.maxWidth)
+            : double.infinity;
         final showNavigation =
             navigation != null &&
-            visible.length == candidates.length &&
-            usedHeight + 10 + navHeight! <= constraints.maxHeight;
+            usedHeight + 10 + navHeight <= constraints.maxHeight;
         final reservedNav = showNavigation ? 10.0 + navHeight : 0.0;
         final shownBars = progressItems != null &&
                 visible.length == candidates.length
@@ -4386,8 +4620,11 @@ class _WidgetPreviewLineList extends StatelessWidget {
                     context,
                     shownBars.first.badge,
                     10,
+                    fontWeight: DesignTokens.fontWeightSemibold,
+                    tabular: true,
                   ).height +
-                  15.0;
+                  12 +
+                  _WidgetPreviewProgressBar.height;
         final showProgressBars =
             shownBars.isNotEmpty &&
             usedHeight + reservedNav + badgeHeight <= constraints.maxHeight;
@@ -4396,7 +4633,7 @@ class _WidgetPreviewLineList extends StatelessWidget {
           children: [
             ...visible,
             if (showProgressBars) ...[
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   for (var i = 0; i < shownBars.length; i++) ...[
@@ -4412,26 +4649,14 @@ class _WidgetPreviewLineList extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 10,
-                              color: () {
-                                final payload = _WidgetPreviewTheme.maybeOf(
-                                  context,
-                                );
-                                final cs = Theme.of(context).colorScheme;
-                                return payload != null &&
-                                        _isOpaquePreviewMetricCandidate(payload)
-                                    ? appReadableForeground(
-                                        payload.background,
-                                        cs.primary,
-                                      )
-                                    : cs.primary;
-                              }(),
-                              fontWeight: FontWeight.normal,
+                              color: _WidgetPreviewScope.of(context).metricColor,
+                              fontWeight: DesignTokens.fontWeightSemibold,
+                              fontFeatures: _tabularFigures,
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 4),
                           _WidgetPreviewProgressBar(
                             progress: shownBars[i].progress,
-                            height: 5,
                           ),
                         ],
                       ),
@@ -4471,6 +4696,7 @@ class _WidgetPreviewQuickAdd extends StatelessWidget {
           fontSize,
           width: width - 20.9,
           maxLines: null,
+          fontWeight: DesignTokens.fontWeightMedium,
         ).height +
         10.9;
     return height > 24 ? height : 24;
@@ -4478,41 +4704,38 @@ class _WidgetPreviewQuickAdd extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final payload = _WidgetPreviewTheme.of(context);
-    final chipRadius = payload.controlRadiusDp.toDouble();
+    final scope = _WidgetPreviewScope.of(context);
     final cs = Theme.of(context).colorScheme;
-    final Color backgroundColor;
-    final Color foregroundColor;
-    if (primary) {
-      backgroundColor = cs.primary;
-      foregroundColor = appReadableForeground(backgroundColor, cs.onPrimary);
-    } else {
-      final chipTint = cs.primary.withValues(alpha: 0.1);
-      backgroundColor = chipTint;
-      final renderedBg = Color.alphaBlend(chipTint, payload.background);
-      foregroundColor = appReadableForeground(renderedBg, cs.primary);
-    }
+    final backgroundColor = primary
+        ? cs.primary
+        : Color.alphaBlend(
+            cs.primary.withValues(alpha: 0.11),
+            scope.background,
+          );
+    final foregroundColor = primary
+        ? cs.onPrimary
+        : _widgetReadableColor(backgroundColor, cs.primary);
     return Align(
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child: Container(
         constraints: const BoxConstraints(minHeight: 24),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        alignment: Alignment.center,
         decoration: BoxDecoration(
           color: backgroundColor,
-          borderRadius: BorderRadius.circular(chipRadius),
+          borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
           border: Border.all(
-            color: cs.primary.withValues(alpha: 0.28),
+            color: cs.primary.withValues(alpha: 0.18),
             width: 0.45,
           ),
         ),
         child: Text(
           label,
           softWrap: true,
+          textAlign: TextAlign.center,
           style: TextStyle(
             color: foregroundColor,
             fontSize: fontSize,
-            fontWeight: FontWeight.normal,
+            fontWeight: DesignTokens.fontWeightMedium,
           ),
         ),
       ),
@@ -4523,50 +4746,100 @@ class _WidgetPreviewQuickAdd extends StatelessWidget {
 class _WidgetPreviewLine extends StatelessWidget {
   final IconData icon;
   final String text;
+  final bool showMarker;
+  final bool countdown;
 
-  const _WidgetPreviewLine({required this.icon, required this.text});
+  const _WidgetPreviewLine({required this.icon, required this.text})
+    : showMarker = false,
+      countdown = false;
 
-  TextStyle _style(BuildContext context) => TextStyle(
-    fontSize: 11,
-    color: Theme.of(context).colorScheme.onSurfaceVariant,
-    fontWeight: FontWeight.normal,
-  );
+  const _WidgetPreviewLine.event({
+    required this.icon,
+    required this.text,
+    this.countdown = false,
+  }) : showMarker = true;
+
+  static const _markerInset = 9.0;
+  static const _pillPadding = EdgeInsets.symmetric(horizontal: 8);
 
   double heightFor(BuildContext context, double width) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: _widgetMeasurementStyle(
-          context,
-          DefaultTextStyle.of(context).style.merge(_style(context)),
-        ),
-      ),
+    final size = _widgetPreviewTextSize(
+      context,
+      text,
+      11,
+      width: width -
+          19 -
+          (showMarker ? _markerInset : 0) -
+          (countdown ? _pillPadding.horizontal : 0),
+      tabular: countdown,
       maxLines: null,
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      locale: Localizations.maybeLocaleOf(context),
-      textHeightBehavior:
-          DefaultTextStyle.of(context).textHeightBehavior ??
-          DefaultTextHeightBehavior.maybeOf(context),
-    )..layout(maxWidth: (width - 19).clamp(0.0, double.infinity));
-    final height = painter.height < 13 ? 13.0 : painter.height;
-    painter.dispose();
-    return height + 4;
+    );
+    return math.max(size.height, 13.0) + 4;
   }
 
   @override
   Widget build(BuildContext context) {
+    final scope = _WidgetPreviewScope.of(context);
     final cs = Theme.of(context).colorScheme;
+    final pill = countdown
+        ? Color.alphaBlend(cs.primary.withValues(alpha: 0.11), scope.background)
+        : null;
+    final label = Text(
+      text,
+      softWrap: true,
+      style: TextStyle(
+        fontSize: 11,
+        color: pill != null
+            ? _widgetReadableColor(pill, cs.primary)
+            : showMarker
+            ? cs.onSurface
+            : cs.onSurfaceVariant,
+        fontWeight: DesignTokens.fontWeightRegular,
+        fontFeatures: countdown ? _tabularFigures : null,
+      ),
+    );
+    final row = Row(
+      children: [
+        Icon(icon, size: 13, color: scope.metricColor),
+        const SizedBox(width: 6),
+        Expanded(
+          child: pill == null
+              ? label
+              : Container(
+                  padding: _pillPadding,
+                  decoration: BoxDecoration(
+                    color: pill,
+                    borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+                  ),
+                  child: label,
+                ),
+        ),
+      ],
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 13, color: cs.onSurfaceVariant),
-          const SizedBox(width: 6),
-          Expanded(child: Text(text, softWrap: true, style: _style(context))),
-        ],
-      ),
+      child: showMarker
+          ? Stack(
+              children: [
+                PositionedDirectional(
+                  start: 0,
+                  top: 1,
+                  bottom: 1,
+                  width: 2.5,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: cs.primary.withValues(alpha: 0.68),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: _markerInset),
+                  child: row,
+                ),
+              ],
+            )
+          : row,
     );
   }
 }
@@ -4600,9 +4873,6 @@ class _WidgetPreviewTodoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final boxRadius = _WidgetPreviewTheme.of(
-      context,
-    ).controlRadiusDp.toDouble();
     final controlSize = _controlSize(context);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4612,23 +4882,20 @@ class _WidgetPreviewTodoRow extends StatelessWidget {
           height: controlSize.height,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(boxRadius),
-            border: Border.all(
-              color: Theme.of(
-                context,
-              ).colorScheme.primary.withValues(alpha: 0.28),
-              width: 0.45,
-            ),
+            color: cs.primary.withValues(alpha: 0.08),
+            shape: BoxShape.circle,
           ),
           child: Text(
             '○',
             maxLines: 1,
             overflow: TextOverflow.clip,
             style: TextStyle(
-              color: Theme.of(context).colorScheme.primary,
+              foreground: Paint()
+                ..color = _WidgetPreviewScope.of(context).metricColor
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1.5,
               fontSize: 13,
-              fontWeight: FontWeight.normal,
+              fontWeight: DesignTokens.fontWeightRegular,
             ),
           ),
         ),
@@ -4640,7 +4907,7 @@ class _WidgetPreviewTodoRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 12,
               color: cs.onSurface,
-              fontWeight: FontWeight.normal,
+              fontWeight: DesignTokens.fontWeightRegular,
             ),
           ),
         ),
@@ -4662,8 +4929,16 @@ class _WidgetPreviewMetric extends StatelessWidget {
     this.inline = false,
   });
 
+  Size _valueSize(BuildContext context) => _widgetPreviewTextSize(
+    context,
+    value,
+    15,
+    fontWeight: DesignTokens.fontWeightSemibold,
+    tabular: true,
+  );
+
   double widthFor(BuildContext context) {
-    final valueWidth = _widgetPreviewTextSize(context, value, 13).width;
+    final valueWidth = _valueSize(context).width;
     final labelWidth = _widgetPreviewTextSize(context, label, 10).width;
     return inline
         ? valueWidth + 4 + labelWidth
@@ -4671,7 +4946,7 @@ class _WidgetPreviewMetric extends StatelessWidget {
   }
 
   double heightFor(BuildContext context, double width) {
-    final valueSize = _widgetPreviewTextSize(context, value, 13, width: width);
+    final valueSize = _valueSize(context);
     final labelWidth = inline
         ? (width - valueSize.width - 4).clamp(0.0, double.infinity)
         : width;
@@ -4684,34 +4959,30 @@ class _WidgetPreviewMetric extends StatelessWidget {
     ).height;
     return inline
         ? (valueSize.height > labelHeight ? valueSize.height : labelHeight)
-        : valueSize.height + labelHeight;
+        : valueSize.height + 2 + labelHeight;
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final payload = _WidgetPreviewTheme.maybeOf(context);
-    final effectiveColor =
-        payload != null && _isOpaquePreviewMetricCandidate(payload)
-        ? appReadableForeground(payload.background, color)
-        : color;
     final children = <Widget>[
       Text(
         value,
         style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.normal,
-          color: effectiveColor,
+          fontSize: 15,
+          fontWeight: DesignTokens.fontWeightSemibold,
+          fontFeatures: _tabularFigures,
+          color: color,
         ),
       ),
-      if (inline) const SizedBox(width: 4),
+      if (inline) const SizedBox(width: 4) else const SizedBox(height: 2),
       Text(
         label,
         softWrap: true,
         style: TextStyle(
           fontSize: 10,
           color: cs.onSurfaceVariant,
-          fontWeight: FontWeight.normal,
+          fontWeight: DesignTokens.fontWeightRegular,
         ),
       ),
     ];
@@ -4734,151 +5005,71 @@ class _WidgetPreviewNav extends StatelessWidget {
 
   const _WidgetPreviewNav({required this.selectedIndex, required this.accent});
 
+  static const _spacing = 4.0;
+  static const _padding = EdgeInsets.symmetric(horizontal: 7, vertical: 3);
+
   double heightFor(BuildContext context, double width) {
-    const spacing = DesignTokens.spaceSm;
-    const runSpacing = 4.0;
-    final availableWidth = (width - 0.9).clamp(0.0, double.infinity);
     var runWidth = 0.0;
     var runHeight = 0.0;
     var contentHeight = 0.0;
     for (final label in WidgetUiCopy.previewNavLabels) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: _widgetMeasurementStyle(
-            context,
-            DefaultTextStyle.of(context).style.merge(
-              const TextStyle(fontSize: 11, fontWeight: FontWeight.normal),
-            ),
-          ),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-        locale: Localizations.maybeLocaleOf(context),
-        textHeightBehavior:
-            DefaultTextStyle.of(context).textHeightBehavior ??
-            DefaultTextHeightBehavior.maybeOf(context),
-      )..layout();
-      final itemWidth = painter.width;
-      final itemHeight = painter.height;
-      // Container border insets reduce Wrap's width by 0.45 on each side.
-      if (runWidth > 0 && runWidth + spacing + itemWidth > availableWidth) {
-        contentHeight += runHeight + runSpacing;
-        runWidth = itemWidth;
-        runHeight = itemHeight;
-      } else {
-        runWidth += (runWidth > 0 ? spacing : 0.0) + itemWidth;
-        if (itemHeight > runHeight) runHeight = itemHeight;
+      final size = _widgetPreviewTextSize(context, label, 11);
+      final itemWidth = size.width + _padding.horizontal;
+      if (itemWidth > width) return double.infinity;
+      if (runWidth > 0 && runWidth + _spacing + itemWidth > width) {
+        contentHeight += runHeight + _spacing;
+        runWidth = 0;
+        runHeight = 0;
       }
-      painter.dispose();
+      runWidth += (runWidth > 0 ? _spacing : 0.0) + itemWidth;
+      runHeight = math.max(runHeight, size.height + _padding.vertical);
     }
-    contentHeight += runHeight + 10.9; // 5px padding + 0.45px border per side.
-    return contentHeight < 30 ? 30 : contentHeight;
-  }
-
-  static Color _resolveSelectedNavForeground({
-    required Color background,
-    required Color accent,
-    required Color unselectedForeground,
-  }) {
-    final effectiveAccent = Color.alphaBlend(accent, background);
-    if (appContrastRatio(background, effectiveAccent) >= 4.5 &&
-        effectiveAccent != unselectedForeground) {
-      return accent;
-    }
-
-    final darkContrast = appContrastRatio(background, Colors.black);
-    final lightContrast = appContrastRatio(background, Colors.white);
-    final primaryTarget =
-        darkContrast >= lightContrast ? Colors.black : Colors.white;
-    final secondaryTarget =
-        darkContrast >= lightContrast ? Colors.white : Colors.black;
-
-    // Prefer a readable darker shade of the brand accent on light backgrounds
-    // (or lighter shade on dark backgrounds).
-    for (var t = 0.05; t <= 0.95; t += 0.05) {
-      final candidate = Color.lerp(accent, primaryTarget, t)!;
-      final effectiveCandidate = Color.alphaBlend(candidate, background);
-      if (appContrastRatio(background, effectiveCandidate) >= 4.5 &&
-          effectiveCandidate != unselectedForeground) {
-        return candidate;
-      }
-    }
-
-    for (var t = 0.05; t <= 0.95; t += 0.05) {
-      final candidate = Color.lerp(accent, secondaryTarget, t)!;
-      final effectiveCandidate = Color.alphaBlend(candidate, background);
-      if (appContrastRatio(background, effectiveCandidate) >= 4.5 &&
-          effectiveCandidate != unselectedForeground) {
-        return candidate;
-      }
-    }
-
-    final fallback = appReadableForeground(background, accent);
-    if (fallback != unselectedForeground) {
-      return fallback;
-    }
-
-    // Boundary fallback: never silently lose selection to a same-color fallback.
-    return darkContrast >= lightContrast
-        ? (unselectedForeground == const Color(0xFF111827)
-            ? const Color(0xFF8B0000)
-            : const Color(0xFF111827))
-        : (unselectedForeground == Colors.white
-            ? const Color(0xFFFFB4AB)
-            : Colors.white);
+    return math.max(30.0, contentHeight + runHeight + 4);
   }
 
   @override
   Widget build(BuildContext context) {
     final labels = WidgetUiCopy.previewNavLabels;
     final cs = Theme.of(context).colorScheme;
-    final payload = _WidgetPreviewTheme.of(context);
-    final navRadius = payload.controlRadiusDp.toDouble();
-    final effectiveNavBg = Color.alphaBlend(
-      payload.navBackground,
-      payload.background,
+    final scope = _WidgetPreviewScope.of(context);
+    final fill = Color.alphaBlend(
+      scope.resolvedTheme.navBackground,
+      scope.background,
     );
-    final unselectedForeground = appReadableForeground(
-      effectiveNavBg,
-      cs.onSurfaceVariant,
+    final selectedFill = Color.alphaBlend(
+      accent.withValues(alpha: scope.resolvedTheme.dark ? 0.23 : 0.14),
+      fill,
     );
-    final selectedForeground = _resolveSelectedNavForeground(
-      background: effectiveNavBg,
-      accent: accent,
-      unselectedForeground: unselectedForeground,
-    );
+    final ink = _widgetReadableColor(fill, cs.onSurfaceVariant);
+    final selectedInk = _widgetReadableColor(selectedFill, accent);
     return Container(
       key: const ValueKey('widget_preview_navigation'),
       width: double.infinity,
       constraints: const BoxConstraints(minHeight: 30),
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      decoration: BoxDecoration(
-        color: payload.navBackground,
-        borderRadius: BorderRadius.circular(navRadius),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.18),
-          width: 0.45,
-        ),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: Wrap(
         alignment: WrapAlignment.spaceEvenly,
-        spacing: DesignTokens.spaceSm,
-        runSpacing: 4,
+        spacing: _spacing,
+        runSpacing: _spacing,
         children: [
           for (var i = 0; i < labels.length; i++)
             Semantics(
               selected: i == selectedIndex,
-              child: Text(
-                labels[i],
-                textAlign: TextAlign.center,
-                softWrap: false,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.normal,
-                  color: i == selectedIndex
-                      ? selectedForeground
-                      : unselectedForeground,
+              child: Container(
+                padding: _padding,
+                decoration: BoxDecoration(
+                  color: i == selectedIndex ? selectedFill : fill,
+                  borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+                ),
+                child: Text(
+                  labels[i],
+                  textAlign: TextAlign.center,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: DesignTokens.fontWeightRegular,
+                    color: i == selectedIndex ? selectedInk : ink,
+                  ),
                 ),
               ),
             ),
@@ -4926,23 +5117,19 @@ class _WidgetCatalogTile extends StatelessWidget {
     );
     final subtitleColor = _widgetReadableColor(
       cardBg,
-      cs.onSurface.withValues(alpha: 0.72),
+      cs.onSurfaceVariant,
       minRatio: 4.8,
     );
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 32,
-          height: 32,
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
-            color: color.withValues(alpha: isDark ? 0.16 : 0.10),
+            color: iconBg,
             borderRadius: BorderRadius.circular(
               surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
-            ),
-            border: Border.all(
-              color: color.withValues(alpha: isDark ? 0.24 : 0.16),
-              width: 0.5,
             ),
           ),
           child: Icon(icon, size: 18, color: iconFg),
@@ -4957,8 +5144,8 @@ class _WidgetCatalogTile extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    fontSize: DesignTokens.fontSizeBody,
-                    fontWeight: FontWeight.normal,
+                    fontSize: DesignTokens.fontSizeSection,
+                    fontWeight: DesignTokens.fontWeightSemibold,
                     color: titleColor,
                   ),
                 ),
@@ -4968,8 +5155,8 @@ class _WidgetCatalogTile extends StatelessWidget {
                 Text(
                   subtitle!,
                   style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.normal,
+                    fontSize: 12.5,
+                    fontWeight: DesignTokens.fontWeightRegular,
                     color: subtitleColor,
                   ),
                 ),

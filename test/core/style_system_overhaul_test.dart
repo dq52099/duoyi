@@ -76,7 +76,12 @@ void main() {
       );
 
       final cardShape = theme.cardTheme.shape as RoundedRectangleBorder;
-      expect(cardShape.side.width, 0.5, reason: '$label card border width');
+      final style = theme.extension<AppSurfaceStyle>()!;
+      expect(
+        cardShape.side.width,
+        style.cardBorder?.top.width ?? 0.5,
+        reason: '$label card border width should match AppSurfaceStyle',
+      );
 
       final dialogShape = theme.dialogTheme.shape as RoundedRectangleBorder;
       expect(dialogShape.side.width, 0.5, reason: '$label dark dialog border');

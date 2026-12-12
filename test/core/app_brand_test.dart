@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:duoyi/core/app_brand.dart';
 import 'package:duoyi/core/design_tokens.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,6 +30,147 @@ Color _resolveSelectedColor(
 }
 
 void main() {
+  test('all nine brands apply their surface and control shapes', () {
+    // Surface preset, control radius, FAB radius, navigation indicator radius.
+    final expected = <BrandStyle, (AppSurfaceStyle, double, double, double)>{
+      BrandStyle.defaultBrand: (AppSurfaceStyle.ios, 12, 16, 14),
+      BrandStyle.liquidGlass: (AppSurfaceStyle.liquidGlass, 12, 16, 999),
+      BrandStyle.re0: (AppSurfaceStyle.softJournal, 16, 18, 999),
+      BrandStyle.genshin: (AppSurfaceStyle.teyvatParchment, 10, 12, 10),
+      BrandStyle.starRail: (AppSurfaceStyle.starlightHud, 8, 10, 8),
+      BrandStyle.wuthering: (AppSurfaceStyle.tideMinimal, 8, 10, 10),
+      BrandStyle.zzz: (AppSurfaceStyle.urbanStreet, 6, 6, 6),
+      BrandStyle.yanyun: (AppSurfaceStyle.xuanScroll, 6, 8, 6),
+      BrandStyle.botw: (AppSurfaceStyle.sheikahSlate, 8, 8, 8),
+    };
+    final surfaces = <AppSurfaceStyle>{};
+    expect(AppBrands.all, hasLength(9));
+    for (final brand in AppBrands.all) {
+      final theme = brand.theme;
+      final style = theme.extension<AppSurfaceStyle>();
+      final (preset, control, fab, nav) = expected[brand.style]!;
+      expect(style, isNotNull, reason: brand.id);
+      expect(style, same(preset), reason: brand.id);
+      surfaces.add(style!);
+      final card = theme.cardTheme.shape as RoundedRectangleBorder;
+      expect(theme.cardTheme.color, style.cardFillColor, reason: brand.id);
+      expect(card.side, style.cardBorder!.top, reason: brand.id);
+      expect(card.borderRadius, BorderRadius.circular(style.cardRadius));
+
+      void checkRadius(ShapeBorder? shape, double radius) {
+        expect(
+          (shape as RoundedRectangleBorder).borderRadius,
+          BorderRadius.circular(radius),
+          reason: brand.id,
+        );
+      }
+
+      for (final button in [
+        theme.filledButtonTheme.style,
+        theme.elevatedButtonTheme.style,
+        theme.outlinedButtonTheme.style,
+        theme.textButtonTheme.style,
+        theme.segmentedButtonTheme.style,
+      ]) {
+        checkRadius(button!.shape!.resolve(const <WidgetState>{}), control);
+      }
+      checkRadius(theme.chipTheme.shape, control);
+      checkRadius(theme.dialogTheme.shape, control);
+      checkRadius(theme.floatingActionButtonTheme.shape, fab);
+      checkRadius(theme.navigationBarTheme.indicatorShape, nav);
+      checkRadius(theme.navigationRailTheme.indicatorShape, nav);
+    }
+    expect(surfaces, hasLength(9));
+    expect(
+      surfaces.map((style) => style.cardRadius).toSet(),
+      unorderedEquals([6, 8, 10, 12, 14, 16, 20]),
+    );
+    expect(
+      AppBrands.defaultBrand.darkTheme!.extension<AppSurfaceStyle>(),
+      same(AppSurfaceStyle.obsidian),
+    );
+  });
+
+  test('headers align left and only web sets the custom fallback list', () {
+    for (final brand in AppBrands.all) {
+      final theme = brand.theme;
+      final bar = theme.appBarTheme;
+      expect(bar.centerTitle, isFalse, reason: brand.id);
+      expect(bar.titleSpacing, 16);
+      expect(bar.titleTextStyle!.fontSize, 19);
+      expect(bar.titleTextStyle!.fontWeight, DesignTokens.fontWeightSemibold);
+      expect(bar.titleTextStyle!.letterSpacing, -0.3);
+      for (final style in [
+        theme.textTheme.bodyMedium,
+        bar.titleTextStyle,
+        theme.popupMenuTheme.textStyle,
+        theme.dropdownMenuTheme.textStyle,
+      ]) {
+        expect(
+          style!.fontFamilyFallback ?? const <String>[],
+          kIsWeb ? contains('MiSans') : isNot(contains('MiSans')),
+          reason: brand.id,
+        );
+      }
+    }
+  });
+
+  test('card text, selected controls and snackbar actions meet 4.5:1', () {
+    for (final brand in AppBrands.all) {
+      final theme = brand.theme;
+      void check(Color background, Color foreground, String role) {
+        expect(
+          _contrastRatio(background, Color.alphaBlend(foreground, background)),
+          greaterThanOrEqualTo(4.5),
+          reason: '${brand.id} $role',
+        );
+      }
+
+      // Use the least favorable wallpaper pixel behind the brand overlay.
+      final backdrops = [
+        theme.scaffoldBackgroundColor,
+        if (brand.backgroundAsset != null)
+          Color.alphaBlend(
+            brand.backgroundOverlay.withValues(
+              alpha: brand.backgroundOverlayOpacity,
+            ),
+            theme.brightness == Brightness.dark ? Colors.white : Colors.black,
+          ),
+        if (brand.style == BrandStyle.liquidGlass) const Color(0xFFCCDEF8),
+      ];
+      final action = _resolveColor(
+        theme.textButtonTheme.style!.foregroundColor,
+        brand.id,
+      );
+      for (final backdrop in backdrops) {
+        final card = Color.alphaBlend(theme.cardTheme.color!, backdrop);
+        check(card, theme.colorScheme.onSurface, 'card foreground');
+        check(card, theme.textTheme.bodyMedium!.color!, 'card body');
+        check(card, theme.textTheme.bodySmall!.color!, 'card caption');
+        check(card, action, 'card action');
+      }
+      final tab = theme.tabBarTheme;
+      check((tab.indicator! as BoxDecoration).color!, tab.labelColor!, 'tab');
+      final nav = theme.navigationBarTheme;
+      const selected = <WidgetState>{WidgetState.selected};
+      check(
+        nav.indicatorColor!,
+        nav.iconTheme!.resolve(selected)!.color!,
+        'navigation icon',
+      );
+      check(
+        Color.alphaBlend(nav.backgroundColor!, theme.scaffoldBackgroundColor),
+        nav.labelTextStyle!.resolve(selected)!.color!,
+        'navigation label',
+      );
+      final chip = theme.chipTheme;
+      check(chip.selectedColor!, chip.secondaryLabelStyle!.color!, 'chip');
+      final snack = theme.snackBarTheme;
+      check(snack.backgroundColor!, snack.actionTextColor!, 'snackbar action');
+      check(snack.backgroundColor!, snack.contentTextStyle!.color!, 'snackbar');
+    }
+  });
+
   test('三类卡面（Material Card / AppSurfaceCard / AppMetricCard）共用玻璃档', () {
     for (final brand in [AppBrands.defaultBrand, AppBrands.liquidGlass]) {
       final theme = brand.theme;

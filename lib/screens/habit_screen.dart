@@ -33,9 +33,9 @@ import '../widgets/habit_unit_field.dart';
 import '../widgets/habit_weekly_card.dart';
 import '../widgets/reminder_plan_editor.dart';
 import '../widgets/brand_background.dart';
-import '../widgets/empty_state.dart';
 import '../widgets/surface_components.dart';
 import 'habit_detail_screen.dart';
+import 'todo_screen.dart' show TaskEmptyCard;
 
 const int _habitHeatmapGroupPreviewLimit = 8;
 
@@ -875,7 +875,7 @@ class _HabitScreenState extends State<HabitScreen>
                       isEn ? 'Recommended Goals' : '推荐目标',
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight: FontWeight.normal,
+                        fontWeight: theme.textTheme.titleMedium?.fontWeight,
                         color: headingColor,
                       ),
                     ),
@@ -1164,9 +1164,9 @@ class _HabitScreenState extends State<HabitScreen>
                                   )
                                 : Text(
                                     isEn ? 'Start new habit' : '开启新习惯',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontSize: 13,
-                                      fontWeight: FontWeight.normal,
+                                      fontWeight: theme.textTheme.labelLarge?.fontWeight,
                                     ),
                                   ),
                           ),
@@ -1243,14 +1243,22 @@ class _HabitScreenState extends State<HabitScreen>
       _heatmapTabBuilt = true;
     }
     final isDark = theme.brightness == Brightness.dark;
+    final modeRadius = appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControlIos;
     final todayScrollView = CustomScrollView(
       key: const ValueKey('habit_today_scroll_view'),
+      // ignore: deprecated_member_use
+      cacheExtent: 600,
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
-        const SliverToBoxAdapter(child: HabitWeeklyCard()),
+        const SliverToBoxAdapter(
+          child: RepaintBoundary(child: HabitWeeklyCard()),
+        ),
         SliverToBoxAdapter(
           key: const ValueKey('habit_insight_before_today_list'),
-          child: _HabitInsightSection(habits: provider.habits),
+          child: RepaintBoundary(
+            child: _HabitInsightSection(habits: provider.habits),
+          ),
         ),
         if (allTags.isNotEmpty || selectedTag != null)
           SliverToBoxAdapter(
@@ -1288,14 +1296,13 @@ class _HabitScreenState extends State<HabitScreen>
         if (activeHabits.isEmpty)
           SliverToBoxAdapter(
             key: const ValueKey('habit_today_empty_state_sliver'),
-            child: EmptyState(
+            child: TaskEmptyCard(
               icon: Icons.repeat,
               message: provider.habits.isEmpty
                   ? s.habitEmpty
                   : MainUiCopy.habitNoScheduleToday,
               actionLabel: s.habitAddAction,
               onAction: _showAddDialog,
-              minCardHeight: EmptyState.defaultMinCardHeight,
             ),
           )
         else ...[
@@ -1357,7 +1364,7 @@ class _HabitScreenState extends State<HabitScreen>
                       color: isDark
                           ? cs.surfaceContainerHighest
                           : const Color(0xFFECEFF4),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(modeRadius),
                       border: Border.all(
                         color: cs.outlineVariant.withValues(alpha: 0.4),
                         width: 0.5,
@@ -1373,7 +1380,7 @@ class _HabitScreenState extends State<HabitScreen>
                           .copyWith(
                             fontSize: 13.5,
                             height: 1.1,
-                            fontWeight: DesignTokens.fontWeightRegular,
+                            fontWeight: Theme.of(context).textTheme.labelLarge?.fontWeight,
                           ),
                       unselectedLabelStyle: appSecondaryControlLabelStyle(context).copyWith(
                         fontSize: 13.5,
@@ -1384,7 +1391,7 @@ class _HabitScreenState extends State<HabitScreen>
                       unselectedLabelColor: cs.onSurfaceVariant,
                       indicator: BoxDecoration(
                         color: isDark ? cs.surfaceContainerHigh : Colors.white,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(modeRadius - 2),
                         border: Border.all(
                           color: cs.outlineVariant.withValues(alpha: 0.4),
                           width: 0.5,
@@ -1658,7 +1665,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
 
     return CustomScrollView(
       // ignore: deprecated_member_use
-      cacheExtent: 560,
+      cacheExtent: 600,
       slivers: [
         SliverToBoxAdapter(
           child: AppSurfaceCard(
@@ -1674,7 +1681,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                   widget.heading,
                   style: appSecondaryRouteTitleTextStyle(context).copyWith(
                     fontSize: 14.5,
-                    fontWeight: DesignTokens.fontWeightRegular,
+                    fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                     height: 1.12,
                   ),
                 ),
@@ -1691,12 +1698,11 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
         ),
         if (provider.habits.isEmpty)
           SliverToBoxAdapter(
-            child: EmptyState(
+            child: TaskEmptyCard(
               icon: Icons.folder_open,
               message: widget.emptyMessage,
               actionLabel: widget.actionLabel,
               onAction: widget.onAdd,
-              minCardHeight: EmptyState.defaultMinCardHeight,
             ),
           )
         else ...[
@@ -1822,7 +1828,13 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                       height: 48,
                       decoration: BoxDecoration(
                         color: cs.primary.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(14),
+                        borderRadius: BorderRadius.circular(
+                          surfaceStyle?.smallTileRadius ?? 14,
+                        ),
+                        border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.14),
+                          width: 0.5,
+                        ),
                       ),
                       child: Icon(
                         Icons.filter_alt_off_outlined,
@@ -1837,7 +1849,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                       style: TextStyle(
                         fontSize: 14,
                         color: cs.onSurface.withValues(alpha: 0.78),
-                        fontWeight: FontWeight.normal,
+                        fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                       ),
                     ),
                     if (hasActiveFilter) ...[
@@ -1937,7 +1949,6 @@ class _HabitTodaySummaryCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
       child: AppSurfaceCard(
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
         border: _habitConsistentCardBorder(context),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -2050,7 +2061,7 @@ class _HabitTodaySummaryCard extends StatelessWidget {
                         style: TextStyle(
                           color: cs.onSurface,
                           fontSize: 13,
-                          fontWeight: FontWeight.normal,
+                          fontWeight: DesignTokens.fontWeightSemibold,
                           height: 1.1,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -2118,7 +2129,7 @@ class _HabitGroupSection extends StatelessWidget {
                 : group.category,
             style: appSecondaryMenuItemTextStyle(context).copyWith(
               fontSize: 14,
-              fontWeight: DesignTokens.fontWeightRegular,
+              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
               color: cs.onSurface,
               height: 1.12,
             ),
@@ -2170,7 +2181,6 @@ class _HabitInsightCardState extends State<_HabitInsightCard> {
       key: const ValueKey('habit_insight_card'),
       margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
       border: _habitConsistentCardBorder(context),
       onTap: () => setState(() => _expanded = !_expanded),
       child: Column(
@@ -2188,7 +2198,7 @@ class _HabitInsightCardState extends State<_HabitInsightCard> {
                   style: appSecondaryControlLabelStyle(context).copyWith(
                     fontSize: 12.5,
                     color: cs.onSurface.withValues(alpha: 0.78),
-                    fontWeight: DesignTokens.fontWeightRegular,
+                    fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                   ),
                 ),
               ),
@@ -2242,7 +2252,7 @@ class _HabitInsightCardState extends State<_HabitInsightCard> {
                             style: TextStyle(
                               fontSize: 13,
                               color: cs.onSurface,
-                              fontWeight: DesignTokens.fontWeightRegular,
+                              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                             ),
                           ),
                           const SizedBox(height: 1),
@@ -2292,6 +2302,9 @@ class _HabitSummaryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final habitColor = Color(habit.colorValue);
+    final tileRadius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl,
+    );
     final streakUnit = habit.streakUnitLabel;
     final textScale = (MediaQuery.textScalerOf(context).scale(12) / 12).clamp(
       1.0,
@@ -2301,11 +2314,11 @@ class _HabitSummaryTile extends StatelessWidget {
       habit: habit,
       showEndAction: _habitCanEnd(habit),
       actionMargin: const EdgeInsets.symmetric(horizontal: 8),
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: tileRadius,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: tileRadius,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -2346,7 +2359,7 @@ class _HabitSummaryTile extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 14,
                             height: 1.08,
-                            fontWeight: DesignTokens.fontWeightRegular,
+                            fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                             color: cs.onSurface,
                           ),
                         ),
@@ -2709,7 +2722,6 @@ Widget _buildTodayCheckinSliver(
       final buttonTextStyle = (theme.textTheme.labelLarge ?? baseBodyStyle)
           .copyWith(
             fontSize: 12,
-            fontWeight: DesignTokens.fontWeightRegular,
             height: 1.15,
           );
 
@@ -2855,7 +2867,7 @@ class _HabitCheckinCard extends StatelessWidget {
         ? _habitReadableTintForeground(cardEffectiveBg, cs.error, isDark: isDark)
         : (isDone && !isNegative ? doneTitleColor : cs.onSurface);
     final titleStyle = baseBodyStyle.copyWith(
-      fontWeight: DesignTokens.fontWeightRegular,
+      fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
       fontSize: 15.5,
       height: 1.20,
       color: titleColor,
@@ -2879,7 +2891,6 @@ class _HabitCheckinCard extends StatelessWidget {
     final buttonTextStyle = (theme.textTheme.labelLarge ?? baseBodyStyle)
         .copyWith(
           fontSize: 12,
-          fontWeight: DesignTokens.fontWeightRegular,
           height: 1.15,
         );
     final disabledButtonBg = Color.alphaBlend(
@@ -2900,12 +2911,13 @@ class _HabitCheckinCard extends StatelessWidget {
     return _HabitSwipeActionWrapper(
       habit: habit,
       actionMargin: margin,
-      borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
+      borderRadius: BorderRadius.circular(
+        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+      ),
       child: AppSurfaceCard(
         key: ValueKey('habit_checkin_card_${habit.id}'),
         margin: margin,
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-        borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
@@ -3419,34 +3431,36 @@ class _HabitSwipeActionWrapperState extends State<_HabitSwipeActionWrapper> {
         children: [
           if (_swipeOffset > 0)
             Positioned.fill(
-              child: _HabitInlineSwipeActions(
-                margin: widget.actionMargin,
-                borderRadius: widget.borderRadius,
-                onEdit: () => _runAction(
-                  () => _handleHabitMenuAction(
-                    context,
-                    widget.habit,
-                    'edit',
-                    origin,
+              child: RepaintBoundary(
+                child: _HabitInlineSwipeActions(
+                  margin: widget.actionMargin,
+                  borderRadius: widget.borderRadius,
+                  onEdit: () => _runAction(
+                    () => _handleHabitMenuAction(
+                      context,
+                      widget.habit,
+                      'edit',
+                      origin,
+                    ),
                   ),
-                ),
-                onEnd: () => _runAction(
-                  () => _handleHabitMenuAction(
-                    context,
-                    widget.habit,
-                    'end',
-                    origin,
+                  onEnd: () => _runAction(
+                    () => _handleHabitMenuAction(
+                      context,
+                      widget.habit,
+                      'end',
+                      origin,
+                    ),
                   ),
-                ),
-                onDelete: () => _runAction(
-                  () => _handleHabitMenuAction(
-                    context,
-                    widget.habit,
-                    'delete',
-                    origin,
+                  onDelete: () => _runAction(
+                    () => _handleHabitMenuAction(
+                      context,
+                      widget.habit,
+                      'delete',
+                      origin,
+                    ),
                   ),
+                  showEndAction: widget.showEndAction,
                 ),
-                showEndAction: widget.showEndAction,
               ),
             ),
           AnimatedContainer(
@@ -3455,7 +3469,7 @@ class _HabitSwipeActionWrapperState extends State<_HabitSwipeActionWrapper> {
                 : const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
             transform: Matrix4.translationValues(-_swipeOffset, 0, 0),
-            child: widget.child,
+            child: RepaintBoundary(child: widget.child),
           ),
         ],
       ),

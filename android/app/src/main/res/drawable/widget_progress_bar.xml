@@ -3,23 +3,23 @@
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
             <corners android:radius="99dp" />
-            <solid android:color="#2264748B" />
+            <solid android:color="#1A0066D6" />
         </shape>
     </item>
     <item android:id="@android:id/secondaryProgress">
-        <clip>
+        <scale android:scaleWidth="100%">
             <shape android:shape="rectangle">
                 <corners android:radius="99dp" />
                 <solid android:color="#440066D6" />
             </shape>
-        </clip>
+        </scale>
     </item>
     <item android:id="@android:id/progress">
-        <clip>
+        <scale android:scaleWidth="100%">
             <shape android:shape="rectangle">
                 <corners android:radius="99dp" />
-                <solid android:color="#FF0066D6" />
+                <gradient android:angle="0" android:startColor="#FF0066D6" android:endColor="#FF2F8F83" />
             </shape>
-        </clip>
+        </scale>
     </item>
 </layer-list>

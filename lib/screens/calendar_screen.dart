@@ -2,6 +2,7 @@ import 'dart:collection';
 
 import '../widgets/app_date_format.dart';
 import 'package:flutter/material.dart';
+import '../core/almanac_locale_format.dart';
 import '../core/almanac_ui_copy.dart';
 import '../core/brand_strings.dart';
 import '../core/completion_visibility_policy.dart';
@@ -11,6 +12,7 @@ import '../core/design_tokens.dart';
 import '../core/desktop_tokens.dart';
 import '../core/i18n.dart';
 import '../core/i18n_date_format.dart';
+import '../core/lunar_calendar.dart';
 import '../core/main_ui_copy.dart';
 import '../services/account_local_data_cleaner.dart';
 import '../services/holiday_calendar.dart';
@@ -49,6 +51,7 @@ import '../widgets/brand_background.dart';
 import '../widgets/surface_components.dart';
 import 'ai_schedule_screen.dart';
 import 'almanac_screen.dart';
+import 'diary_screen.dart' show showDiaryEditor;
 import 'goal_edit_screen.dart';
 import 'todo_screen.dart';
 
@@ -640,7 +643,8 @@ class _CalendarScreenState extends State<CalendarScreen>
   }) {
     return SizedBox(
       key: const ValueKey('calendar_unified_filter_strip'),
-      height: 48,
+      height: (MediaQuery.textScalerOf(context).scale(12.5) * 1.2 + 16)
+          .clamp(44.0, double.infinity),
       child: DefaultTextStyle.merge(
         style: appSecondaryControlLabelStyle(context),
         child: ListView(
@@ -865,9 +869,6 @@ class _CalendarScreenState extends State<CalendarScreen>
     final routeBackground = Theme.of(context).brightness == Brightness.dark
         ? Theme.of(context).colorScheme.surface
         : Theme.of(context).colorScheme.surfaceContainerLowest;
-    final compactTabLabel =
-        MediaQuery.textScalerOf(context).scale(14) > 23 ||
-        MediaQuery.sizeOf(context).height < 400;
 
     return BrandScaffold(
       paintBackground: !widget.useShellBackground,
@@ -1075,44 +1076,15 @@ class _CalendarScreenState extends State<CalendarScreen>
                         : null,
                     onPickDate: _pickDate,
                   ),
-                  TabBar(
+                  _CalendarViewModes(
                     controller: _tabController,
-                    isScrollable: true,
-                    tabAlignment: TabAlignment.start,
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 2),
-                    labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-                    tabs: [
-                      Tab(height: 34, text: s.calendarTabMonth),
-                      Tab(height: 34, text: s.calendarTabWeek),
-                      Tab(height: 34, text: s.calendarTabDay),
-                      Tab(height: 34, text: CalendarUiCopy.tabThreeDay),
-                      Tab(height: 34, text: CalendarUiCopy.tabYear),
+                    labels: [
+                      s.calendarTabMonth,
+                      s.calendarTabWeek,
+                      s.calendarTabDay,
+                      CalendarUiCopy.tabThreeDay,
+                      CalendarUiCopy.tabYear,
                     ],
-                    labelStyle: appSecondaryMenuItemTextStyle(context).copyWith(
-                      fontSize: compactTabLabel ? 12 : null,
-                    ),
-                    unselectedLabelStyle:
-                        appSecondaryMenuItemTextStyle(context).copyWith(
-                          fontSize: compactTabLabel ? 12 : null,
-                        ),
-                    indicatorSize: TabBarIndicatorSize.tab,
-                    dividerColor: Colors.transparent,
-                    indicator: BoxDecoration(
-                      color: Color.alphaBlend(
-                        cs.primary.withValues(alpha: 0.10),
-                        cs.surface,
-                      ),
-                      borderRadius: BorderRadius.circular(
-                        appSurfaceStyleOf(context)?.smallTileRadius ??
-                            DesignTokens.radiusControl,
-                      ),
-                      border: Border.all(
-                        color: cs.primary.withValues(alpha: 0.18),
-                        width: 0.45,
-                      ),
-                    ),
-                    labelColor: cs.onSurface,
-                    unselectedLabelColor: cs.onSurfaceVariant,
                   ),
                   _calendarFilterStrip(
                     workspaceOptions: workspaceOptions,
@@ -1185,21 +1157,24 @@ class _CalendarScreenState extends State<CalendarScreen>
                         key: const ValueKey('calendar_month_detail_agenda'),
                         margin: EdgeInsets.zero,
                         padding: EdgeInsets.zero,
-                        child: CalendarDayAgenda(
-                          headerKey: const ValueKey(
-                            'calendar_month_meta_strip',
+                        child: _agendaPanel(
+                          context,
+                          CalendarDayAgenda(
+                            headerKey: const ValueKey(
+                              'calendar_month_meta_strip',
+                            ),
+                            date: _selectedDay,
+                            calendarProvider: calendarProvider,
+                            activeTypes: _activeTypes,
+                            projectKey: effectiveProjectKey,
+                            workspaceId: effectiveWorkspaceId,
+                            hasActiveFilters: hasActiveCalendarFilters,
+                            horizontalPadding: 8,
+                            scrollable: false,
+                            previewLimit: 8,
+                            compactEmptyDiary: true,
+                            onQuickAdd: () => _showQuickAddMenu(context),
                           ),
-                          date: _selectedDay,
-                          calendarProvider: calendarProvider,
-                          activeTypes: _activeTypes,
-                          projectKey: effectiveProjectKey,
-                          workspaceId: effectiveWorkspaceId,
-                          hasActiveFilters: hasActiveCalendarFilters,
-                          horizontalPadding: 8,
-                          scrollable: false,
-                          previewLimit: 8,
-                          compactEmptyDiary: true,
-                          onQuickAdd: () => _showQuickAddMenu(context),
                         ),
                       ),
                     );
@@ -1210,6 +1185,9 @@ class _CalendarScreenState extends State<CalendarScreen>
                           'calendar_month_global_scroll_view',
                         ),
                         primary: false,
+                        // ignore: deprecated_member_use
+                        cacheExtent: 600,
+                        addRepaintBoundaries: false,
                         padding: EdgeInsets.fromLTRB(
                           isWideMonth ? 16 : 12,
                           8,
@@ -1265,18 +1243,21 @@ class _CalendarScreenState extends State<CalendarScreen>
                         child: AppSurfaceCard(
                           key: const ValueKey('calendar_day_agenda_skin_card'),
                           padding: EdgeInsets.zero,
-                          child: CalendarDayAgenda(
-                            date: _selectedDay,
-                            calendarProvider: calendarProvider,
-                            activeTypes: _activeTypes,
-                            projectKey: effectiveProjectKey,
-                            workspaceId: effectiveWorkspaceId,
-                            hasActiveFilters: hasActiveCalendarFilters,
-                            horizontalPadding: 8,
-                            compactEmptyDiary: true,
-                            bottomPadding:
-                                108 + MediaQuery.paddingOf(context).bottom,
-                            onQuickAdd: () => _showQuickAddMenu(context),
+                          child: _agendaPanel(
+                            context,
+                            CalendarDayAgenda(
+                              date: _selectedDay,
+                              calendarProvider: calendarProvider,
+                              activeTypes: _activeTypes,
+                              projectKey: effectiveProjectKey,
+                              workspaceId: effectiveWorkspaceId,
+                              hasActiveFilters: hasActiveCalendarFilters,
+                              horizontalPadding: 8,
+                              compactEmptyDiary: true,
+                              bottomPadding:
+                                  108 + MediaQuery.paddingOf(context).bottom,
+                              onQuickAdd: () => _showQuickAddMenu(context),
+                            ),
                           ),
                         ),
                       ),
@@ -2676,7 +2657,7 @@ class _ProjectStat extends StatelessWidget {
             value,
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.normal,
+              fontWeight: DesignTokens.fontWeightSemibold,
               fontFeatures: const [FontFeature.tabularFigures()],
               color: cs.primary,
             ),
@@ -2687,6 +2668,304 @@ class _ProjectStat extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// Keep the full agenda for filtered views, diary previews and scheduled
+// content. A genuinely empty day needs no timeline or task lookup.
+Widget _agendaPanel(BuildContext context, CalendarDayAgenda agenda) {
+  final date = agenda.date;
+  if (agenda.hasActiveFilters == true ||
+      agenda.calendarProvider.hasEventsOnDate(date) ||
+      context.watch<DiaryProvider>().entryForDate(date) != null ||
+      context.watch<CourseProvider>().coursesOfDate(date).isNotEmpty ||
+      context.watch<AnniversaryProvider>().itemsAt(date).any(
+        (item) => DateUtils.isSameDay(item.nextOccurrenceForDate(date), date),
+      )) {
+    return agenda;
+  }
+  return _EmptyDayAgenda(
+    key: ValueKey(DateUtils.dateOnly(date)),
+    agenda: agenda,
+  );
+}
+
+class _EmptyDayAgenda extends StatefulWidget {
+  final CalendarDayAgenda agenda;
+
+  const _EmptyDayAgenda({super.key, required this.agenda});
+
+  @override
+  State<_EmptyDayAgenda> createState() => _EmptyDayAgendaState();
+}
+
+class _EmptyDayAgendaState extends State<_EmptyDayAgenda> {
+  late final _date = widget.agenda.date;
+  late final _lunar = LunarCalendar.fromSolar(_date);
+  late final _term = LunarCalendar.solarTerm(_date);
+  late final _solarFestival = LunarCalendar.solarFestival(_date);
+  late final _lunarFestival = LunarCalendar.lunarFestival(_lunar);
+
+  @override
+  Widget build(BuildContext context) {
+    final agenda = widget.agenda;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final showLunar = context.select<PreferencesProvider?, bool>(
+      (p) => p?.showLunar ?? true,
+    );
+    final holiday = HolidayCalendar.holidayName(_date);
+    final week = AlmanacUiCopy.isoWeekBadge(LunarCalendar.isoWeekNumber(_date));
+    var sign = '';
+    try {
+      sign = AlmanacLocaleFormat.formatXingZuo(LunarCalendar.xingZuo(_date));
+    } catch (_) {
+      // The almanac may not support this historical date.
+    }
+    final details = <String>[
+      if (showLunar)
+        "${I18n.tr('calendar.chinese_lunar_calendar')} ${AlmanacLocaleFormat.formatLunarDate(_lunar)}",
+      '${showLunar ? '· ' : ''}$week${sign.isEmpty ? '' : ' · $sign'}',
+      if (holiday != null) '${AlmanacUiCopy.holidayTag} · $holiday',
+      if (HolidayCalendar.isWorkMakeupDay(_date)) AlmanacUiCopy.makeupWorkdayBadge,
+      ?AlmanacLocaleFormat.formatSolarTerm(_term),
+      ?AlmanacLocaleFormat.formatFestival(_solarFestival),
+      ?AlmanacLocaleFormat.formatFestival(_lunarFestival),
+    ];
+    final controlRadius = appSurfaceStyleOf(context)?.smallTileRadius;
+    final actionInk = appReadableForeground(cs.surface, cs.primary);
+    final metaStyle = appSecondaryControlLabelStyle(context).copyWith(
+      color: appReadableForeground(cs.surface, cs.onSurfaceVariant),
+      height: 1.3,
+    );
+    final children = [
+      Padding(
+        key: agenda.headerKey,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Wrap(
+              spacing: 5,
+              runSpacing: 4,
+              children: [
+                for (final detail in details) Text(detail, style: metaStyle),
+              ],
+            ),
+            Wrap(
+              spacing: 6,
+              children: [
+                Semantics(
+                  button: true,
+                  label: I18n.tr('diary.write'),
+                  child: InkWell(
+                    key: const ValueKey('agenda_compact_write_diary_button'),
+                    borderRadius: BorderRadius.circular(controlRadius ?? 12),
+                    onTap: () => showDiaryEditor(context, initialDate: _date),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.edit_note_rounded, size: 16, color: actionInk),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              CalendarUiCopy.isEn ? 'Diary' : I18n.tr('diary.write'),
+                              style: metaStyle.copyWith(
+                                color: actionInk,
+                                fontWeight: DesignTokens.fontWeightMedium,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                Semantics(
+                  button: true,
+                  label: AlmanacUiCopy.openAlmanacLabel,
+                  child: InkWell(
+                    key: const ValueKey('agenda_open_almanac_chip'),
+                    borderRadius: BorderRadius.circular(controlRadius ?? 12),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BrandRouteSurface(
+                          child: AlmanacScreen(initialDate: _date),
+                        ),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              AlmanacUiCopy.openAlmanacLabel,
+                              style: metaStyle.copyWith(
+                                color: actionInk,
+                                fontWeight: DesignTokens.fontWeightMedium,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, size: 16, color: actionInk),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      Divider(height: 1, thickness: 0.5, color: cs.outlineVariant.withValues(alpha: 0.4)),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
+        child: Column(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: 0.08),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(Icons.event_available_outlined, size: 23, color: cs.primary),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              MainUiCopy.calendarNoEventsDay,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: cs.onSurface,
+                fontWeight: DesignTokens.fontWeightMedium,
+              ),
+            ),
+            if (agenda.onQuickAdd != null) ...[
+              const SizedBox(height: 6),
+              FilledButton.tonalIcon(
+                onPressed: agenda.onQuickAdd,
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(controlRadius ?? 14),
+                  ),
+                ),
+                icon: const Icon(Icons.add, size: 16),
+                label: Text(CalendarUiCopy.isEn ? 'Add schedule' : '添加安排'),
+              ),
+            ],
+          ],
+        ),
+      ),
+    ];
+    if (!agenda.scrollable) {
+      return Padding(
+        key: const ValueKey('calendar_day_agenda_inline_content'),
+        padding: EdgeInsets.symmetric(horizontal: agenda.horizontalPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: children,
+        ),
+      );
+    }
+    return Scrollbar(
+      child: ListView(
+        key: const ValueKey('calendar_day_agenda_scroll_view'),
+        primary: false,
+        // ignore: deprecated_member_use
+        cacheExtent: 600,
+        padding: EdgeInsets.fromLTRB(
+          agenda.horizontalPadding,
+          0,
+          agenda.horizontalPadding,
+          agenda.bottomPadding,
+        ),
+        children: children,
+      ),
+    );
+  }
+}
+
+class _CalendarViewModes extends StatelessWidget {
+  final TabController controller;
+  final List<String> labels;
+
+  const _CalendarViewModes({required this.controller, required this.labels});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final dark = cs.brightness == Brightness.dark;
+    final scaler = MediaQuery.textScalerOf(context);
+    final compact =
+        scaler.scale(14) > 23 || MediaQuery.sizeOf(context).height < 400;
+    final fontSize = compact ? 12.0 : 13.5;
+    final labelStyle = appSecondaryMenuItemTextStyle(context).copyWith(
+      fontSize: fontSize,
+      fontWeight: DesignTokens.fontWeightMedium,
+      height: 1.2,
+    );
+    final controlRadius = appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControlIos;
+    final radius = BorderRadius.circular(
+      controlRadius == DesignTokens.radiusControlIos ? 999 : controlRadius,
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Material(
+        color: dark ? const Color(0xFF1D2129) : const Color(0xFFECEFF4),
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Keep equal segments when possible. Long translated brand labels
+            // can scroll at their full size without squeezing adjacent modes.
+            final slot = constraints.maxWidth / labels.length;
+            final em = scaler.scale(fontSize);
+            final scrollable = labels.any(
+              (label) =>
+                  label.length * em * (CalendarUiCopy.isEn ? 0.72 : 1.0) + 10 >
+                  slot,
+            );
+            final height = (em * 1.2 + 12)
+                .clamp(40.0, double.infinity)
+                .toDouble();
+            return TabBar(
+              controller: controller,
+              isScrollable: scrollable,
+              tabAlignment: scrollable ? TabAlignment.start : TabAlignment.fill,
+              labelPadding: EdgeInsets.symmetric(
+                horizontal: scrollable ? 16 : 3,
+              ),
+              indicatorPadding: const EdgeInsets.all(3),
+              indicatorSize: TabBarIndicatorSize.tab,
+              indicator: BoxDecoration(
+                color: dark ? cs.surfaceContainerHigh : Colors.white,
+                borderRadius: radius,
+                boxShadow: DesignTokens.shadowXs,
+              ),
+              splashBorderRadius: radius,
+              dividerColor: Colors.transparent,
+              labelStyle: labelStyle,
+              unselectedLabelStyle: labelStyle.copyWith(
+                fontWeight: DesignTokens.fontWeightRegular,
+              ),
+              labelColor: cs.onSurface,
+              unselectedLabelColor: cs.onSurfaceVariant,
+              tabs: [
+                for (final label in labels) Tab(height: height, text: label),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -2785,7 +3064,7 @@ class _CalendarNavigationHeader extends StatelessWidget {
           return Padding(
             padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: compact ? 62 : 68),
+              constraints: BoxConstraints(minHeight: compact ? 48 : 52),
               child: DecoratedBox(
                 key: const ValueKey('calendar_navigation_header_bar'),
                 decoration: const BoxDecoration(),
@@ -2810,9 +3089,7 @@ class _CalendarNavigationHeader extends StatelessWidget {
                           backgroundColor: isLiquidGlass
                               ? cs.surface.withValues(alpha: 0.36)
                               : cs.surface,
-                          minimumSize: compact
-                              ? const Size(0, 52)
-                              : const Size(double.infinity, 56),
+                          minimumSize: const Size(0, 44),
                           padding: EdgeInsets.symmetric(
                             horizontal: compact ? 8 : 14,
                             vertical: 4,
@@ -2826,8 +3103,8 @@ class _CalendarNavigationHeader extends StatelessWidget {
                           ),
                           textStyle: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(
-                                fontSize: compact ? 12.5 : 13.5,
-                                fontWeight: FontWeight.normal,
+                                fontSize: compact ? 14 : 15,
+                                fontWeight: DesignTokens.fontWeightSemibold,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -3046,7 +3323,7 @@ class _ThreeDayLane extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 14.5,
-                      fontWeight: FontWeight.normal,
+                      fontWeight: DesignTokens.fontWeightRegular,
                       color: cs.onSurfaceVariant.withValues(alpha: 0.38),
                     ),
                   ),
@@ -3106,7 +3383,7 @@ class _ThreeDayLane extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 14.5,
-                    fontWeight: FontWeight.normal,
+                    fontWeight: DesignTokens.fontWeightMedium,
                   ),
                 ),
               ),
@@ -3128,17 +3405,20 @@ class _ThreeDayLane extends StatelessWidget {
               margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
               padding: EdgeInsets.zero,
               borderRadius: cardRadius,
-              child: CalendarDayAgenda(
-                date: targetDate,
-                calendarProvider: calendarProvider,
-                activeTypes: activeTypes,
-                projectKey: projectKey,
-                workspaceId: workspaceId,
-                hasActiveFilters: hasActiveFilters,
-                horizontalPadding: 8,
-                compactEmptyDiary: true,
-                bottomPadding: 108 + MediaQuery.paddingOf(context).bottom,
-                onQuickAdd: onQuickAdd,
+              child: _agendaPanel(
+                context,
+                CalendarDayAgenda(
+                  date: targetDate,
+                  calendarProvider: calendarProvider,
+                  activeTypes: activeTypes,
+                  projectKey: projectKey,
+                  workspaceId: workspaceId,
+                  hasActiveFilters: hasActiveFilters,
+                  horizontalPadding: 8,
+                  compactEmptyDiary: true,
+                  bottomPadding: 108 + MediaQuery.paddingOf(context).bottom,
+                  onQuickAdd: onQuickAdd,
+                ),
               ),
             ),
           ),
@@ -3336,7 +3616,7 @@ class _CalendarYearOverview extends StatelessWidget {
               text: text,
               style: TextStyle(
                 fontSize: fontSize,
-                fontWeight: FontWeight.normal,
+                fontWeight: DesignTokens.fontWeightMedium,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -3476,6 +3756,9 @@ class _CalendarYearOverview extends StatelessWidget {
         const emptyTypes = <CalendarEventType>[];
 
         return GridView.builder(
+          // ignore: deprecated_member_use
+          cacheExtent: 600,
+          addRepaintBoundaries: false,
           padding: EdgeInsets.fromLTRB(
             12,
             8,
@@ -3534,7 +3817,7 @@ class _CalendarYearOverview extends StatelessWidget {
                               CalendarUiCopy.yearMonthTitle(month),
                               style: TextStyle(
                                 fontSize: 15,
-                                fontWeight: FontWeight.normal,
+                                fontWeight: DesignTokens.fontWeightMedium,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
                                 ],
@@ -3640,7 +3923,7 @@ class _CalendarYearOverview extends StatelessWidget {
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   color: textColor,
-                                                  fontWeight: FontWeight.normal,
+                                                  fontWeight: DesignTokens.fontWeightRegular,
                                                   fontFeatures: const [
                                                     FontFeature.tabularFigures(),
                                                   ],

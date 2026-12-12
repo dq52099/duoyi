@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -30,16 +29,23 @@ const BorderRadius _standardSettingsSectionRadius = BorderRadius.all(
   Radius.circular(8),
 );
 
+// 常用档位直接复用常量，仍允许主题自定义圆角。
+BorderRadius _surfaceRadius(double radius) => switch (radius) {
+  DesignTokens.radiusLg => DesignTokens.borderRadiusLg,
+  DesignTokens.radiusCard => _standardCardRadius,
+  DesignTokens.radiusMd => _standardMetricTileRadius,
+  _ => BorderRadius.circular(radius),
+};
+
 class AppSurfaceCard extends StatelessWidget {
   static const int _maxAllocCacheEntries = 32;
-  static final LinkedHashMap<(int, int, bool), LinearGradient>
-  _defaultGradientCache = LinkedHashMap<(int, int, bool), LinearGradient>();
-  static final LinkedHashMap<(int, bool), WidgetStateProperty<Color?>>
-  _overlayColorCache =
-      LinkedHashMap<(int, bool), WidgetStateProperty<Color?>>();
+  static final Map<(int, int), LinearGradient> _defaultGradientCache = {};
+  static final Map<(int, bool), WidgetStateProperty<Color?>>
+  _overlayColorCache = {};
+  static final Map<(double, bool), List<BoxShadow>> _shadowCache = {};
 
-  static LinearGradient _cachedDefaultGradient(Color primary, Color surface, bool isDark) {
-    final key = (primary.toARGB32(), surface.toARGB32(), isDark);
+  static LinearGradient _cachedDefaultGradient(Color primary, Color surface) {
+    final key = (primary.toARGB32(), surface.toARGB32());
     final existing = _defaultGradientCache.remove(key);
     if (existing != null) {
       _defaultGradientCache[key] = existing;
@@ -47,7 +53,7 @@ class AppSurfaceCard extends StatelessWidget {
     }
     final gradient = LinearGradient(
       colors: [
-        Color.alphaBlend(primary.withValues(alpha: isDark ? 0.045 : 0.016), surface),
+        Color.alphaBlend(primary.withValues(alpha: 0.045), surface),
         surface,
       ],
       begin: Alignment.topLeft,
@@ -60,7 +66,40 @@ class AppSurfaceCard extends StatelessWidget {
     return gradient;
   }
 
-  static WidgetStateProperty<Color?> _cachedOverlayColor(Color primary, bool isDark) {
+  static List<BoxShadow> _cachedShadows(double elevation, bool isDark) {
+    final key = (elevation, isDark);
+    final existing = _shadowCache.remove(key);
+    if (existing != null) {
+      _shadowCache[key] = existing;
+      return existing;
+    }
+    final shadows = List<BoxShadow>.unmodifiable([
+      BoxShadow(
+        color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.035),
+        blurRadius: 5.5 + elevation,
+        offset: const Offset(0, 1.5),
+      ),
+    ]);
+    if (_shadowCache.length >= _maxAllocCacheEntries) {
+      _shadowCache.remove(_shadowCache.keys.first);
+    }
+    _shadowCache[key] = shadows;
+    return shadows;
+  }
+
+  static Border _defaultBorder(ColorScheme cs, bool isDark) {
+    final color = isDark
+        ? cs.outlineVariant.withValues(alpha: 0.18)
+        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                  DesignTokens.defaultBorder)
+              .withValues(alpha: 0.72);
+    return Border.all(color: color, width: 0.55);
+  }
+
+  static WidgetStateProperty<Color?> _cachedOverlayColor(
+    Color primary,
+    bool isDark,
+  ) {
     final key = (primary.toARGB32(), isDark);
     final existing = _overlayColorCache.remove(key);
     if (existing != null) {
@@ -116,55 +155,40 @@ class AppSurfaceCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
+    final surfaceStyle = theme.extension<AppSurfaceStyle>();
     final effectiveRadius =
         borderRadius ??
         (surfaceStyle == null
             ? _standardCardRadius
-            : BorderRadius.circular(surfaceStyle.cardRadius));
-    CardSkinReward? cardSkin;
-    try {
-      cardSkin = context.select<ThemeProvider, CardSkinReward>(
-        (provider) => provider.activeCardSkin,
-      );
-    } catch (_) {
-      cardSkin = null;
-    }
-    final useCardSkin =
-        cardSkin != null &&
-        cardSkin.id != ThemeProvider.defaultCardSkinId &&
-        color == null &&
-        gradient == null;
-    final surfaceColor = color ?? cs.surface;
-    // 液态玻璃主题：默认填充换成半透明白玻璃（调用方传 color 时豁免——
-    // 选中态 / 横幅等语义色优先；性能优先走伪玻璃填充，不做逐卡模糊）。
-    final effectiveFillColor =
-        (color == null ? surfaceStyle?.cardFillColor : null) ?? surfaceColor;
-    final defaultGradient =
-        color == null && !useCardSkin && surfaceStyle?.cardFillColor == null
-        ? _cachedDefaultGradient(cs.primary, surfaceColor, isDark)
-        : null;
-    final cardBorderColor = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.18)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.72);
-    final skinGradient = useCardSkin
-        ? LinearGradient(
-            colors: [
-              cardSkin.colors.first.withValues(alpha: isDark ? 0.22 : 0.18),
-              cardSkin.colors.last.withValues(alpha: isDark ? 0.18 : 0.12),
-              cs.surface.withValues(alpha: isDark ? 0.94 : 0.96),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            : _surfaceRadius(surfaceStyle.cardRadius));
+    final useThemeFill = color == null && gradient == null;
+    final cardSkin = useThemeFill
+        ? context.select<ThemeProvider?, CardSkinReward?>(
+            (provider) => provider?.activeCardSkin,
           )
         : null;
+    final useCardSkin =
+        cardSkin != null && cardSkin.id != ThemeProvider.defaultCardSkinId;
+    // 亮色卡片直接使用主题底色。只有未指定填充的深色主题使用默认渐变。
+    Gradient? effectiveGradient = gradient;
+    if (useCardSkin) {
+      effectiveGradient = LinearGradient(
+        colors: [
+          cardSkin.colors.first.withValues(alpha: isDark ? 0.22 : 0.18),
+          cardSkin.colors.last.withValues(alpha: isDark ? 0.18 : 0.12),
+          cs.surface.withValues(alpha: isDark ? 0.94 : 0.96),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      );
+    } else if (isDark && useThemeFill && surfaceStyle?.cardFillColor == null) {
+      effectiveGradient = _cachedDefaultGradient(cs.primary, cs.surface);
+    }
     final decoration = BoxDecoration(
-      color: gradient == null && skinGradient == null && defaultGradient == null
-          ? effectiveFillColor
+      color: effectiveGradient == null
+          ? color ?? surfaceStyle?.cardFillColor ?? cs.surface
           : null,
-      gradient: gradient ?? skinGradient ?? defaultGradient,
+      gradient: effectiveGradient,
       borderRadius: effectiveRadius,
       // 暖纸白卡无边框，黑曜卡片和液态玻璃保留各自的细边。
       border:
@@ -174,23 +198,15 @@ class AppSurfaceCard extends StatelessWidget {
                   color: cardSkin.colors.first.withValues(alpha: 0.10),
                   width: 0.55,
                 )
-              : surfaceStyle?.cardBorder ??
-                    Border.all(color: cardBorderColor, width: 0.55)),
+              : surfaceStyle?.cardBorder ?? _defaultBorder(cs, isDark)),
       boxShadow:
           boxShadow ??
           (elevation <= 0
-              ? (surfaceStyle?.cardShadow ?? const [])
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(
-                      alpha: isDark ? 0.12 : 0.035,
-                    ),
-                    blurRadius: 5.5 + elevation,
-                    offset: const Offset(0, 1.5),
-                  ),
-                ]),
+              ? (surfaceStyle?.cardShadow ?? const <BoxShadow>[])
+              : _cachedShadows(elevation, isDark)),
     );
 
+    // 静态卡片内也可能有 InkWell，装饰须与子项水波纹绘制在同一个 Material 上。
     final content = Ink(
       decoration: decoration,
       child: Padding(padding: padding, child: child),
@@ -421,17 +437,16 @@ class AppSecondaryControlTheme extends StatelessWidget {
       letterSpacing: 0.1,
     );
     final labelText = appSecondaryControlLabelStyle(context);
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final controlRadius =
-        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final surfaceStyle = theme.extension<AppSurfaceStyle>();
+    final controlRadius = _surfaceRadius(
+      surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
+    );
     final buttonShape = surfaceStyle == null
         ? null
-        : RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(surfaceStyle.smallTileRadius),
-          );
+        : RoundedRectangleBorder(borderRadius: controlRadius);
     OutlineInputBorder inputBorder(Color color, {double width = 0.35}) {
       return OutlineInputBorder(
-        borderRadius: BorderRadius.circular(controlRadius),
+        borderRadius: controlRadius,
         borderSide: BorderSide(color: color, width: width),
       );
     }
@@ -441,6 +456,11 @@ class AppSecondaryControlTheme extends StatelessWidget {
         : cs.outlineVariant;
     final subtleBorder = outlineVariant.withValues(
       alpha: isDark ? 0.12 : 0.16,
+    );
+    final controlSide = BorderSide(color: subtleBorder, width: 0.4);
+    final selectedSide = BorderSide(
+      color: cs.primary.withValues(alpha: isDark ? 0.34 : 0.30),
+      width: 0.4,
     );
     final isDefault =
         surfaceStyle == AppSurfaceStyle.ios ||
@@ -467,7 +487,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
         theme.cardTheme.shape is RoundedRectangleBorder &&
         (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius ==
             BorderRadius.circular(4);
-    final menuRadius = isBotw ? 8.0 : controlRadius;
+    final menuRadius = isBotw ? DesignTokens.borderRadiusSm : controlRadius;
     final menuSurface = isDark
         ? Color.alphaBlend(
             const Color(0xFFFFFFFF).withValues(alpha: 0.06),
@@ -622,7 +642,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
             elevation: WidgetStatePropertyAll(isDark ? 6 : 5),
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(menuRadius),
+                borderRadius: menuRadius,
                 side: BorderSide(color: menuBorderColor, width: 0.55),
               ),
             ),
@@ -645,7 +665,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
         popupMenuTheme: theme.popupMenuTheme.copyWith(
           color: menuSurface,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(menuRadius),
+            borderRadius: menuRadius,
             side: BorderSide(color: menuBorderColor, width: 0.55),
           ),
           elevation: isDark ? 6 : 5,
@@ -684,7 +704,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             visualDensity: VisualDensity.standard,
             tapTargetSize: MaterialTapTargetSize.padded,
-            side: BorderSide(color: subtleBorder, width: 0.4),
+            side: controlSide,
             shape: buttonShape,
           ),
         ),
@@ -715,10 +735,9 @@ class AppSecondaryControlTheme extends StatelessWidget {
               return Colors.transparent;
             }),
             side: WidgetStateProperty.resolveWith((states) {
-              final color = states.contains(WidgetState.selected)
-                  ? cs.primary.withValues(alpha: isDark ? 0.34 : 0.30)
-                  : subtleBorder;
-              return BorderSide(color: color, width: 0.4);
+              return states.contains(WidgetState.selected)
+                  ? selectedSide
+                  : controlSide;
             }),
             visualDensity: VisualDensity.standard,
             tapTargetSize: MaterialTapTargetSize.padded,
@@ -733,7 +752,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
           selectedColor: selectedControlBackground,
           checkmarkColor: selectedControlIcon,
           iconTheme: IconThemeData(size: 16, color: selectedControlIcon),
-          side: BorderSide(color: subtleBorder, width: 0.4),
+          side: controlSide,
         ),
       ),
       child: DefaultTextStyle.merge(style: controlText, child: child),
@@ -981,11 +1000,12 @@ class AppInfoBanner extends StatelessWidget {
       alpha: theme.brightness == Brightness.dark ? 0.16 : 0.08,
     );
     final bannerBg = Color.alphaBlend(bannerTint, cs.surface);
-    final iconBg = Color.alphaBlend(color.withValues(alpha: 0.14), bannerBg);
+    final iconTint = color.withValues(alpha: 0.14);
+    final iconBg = Color.alphaBlend(iconTint, bannerBg);
     final iconColor = _appReadableForeground(iconBg, color);
-    final titleColor = _appReadableForeground(bannerBg, cs.onSurface);
     final iconRadius =
-        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
+        theme.extension<AppSurfaceStyle>()?.smallTileRadius ??
+        DesignTokens.radiusControl;
     return AppSurfaceCard(
       margin: margin,
       padding: padding,
@@ -1000,8 +1020,8 @@ class AppInfoBanner extends StatelessWidget {
             height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.14),
-              borderRadius: BorderRadius.circular(iconRadius),
+              color: iconTint,
+              borderRadius: _surfaceRadius(iconRadius),
             ),
             child: Icon(icon, size: 18, color: iconColor),
           ),
@@ -1014,7 +1034,7 @@ class AppInfoBanner extends StatelessWidget {
                   Text(
                     title!,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: titleColor,
+                      color: _appReadableForeground(bannerBg, cs.onSurface),
                       fontWeight: DesignTokens.fontWeightMedium,
                     ),
                   ),
@@ -1024,7 +1044,7 @@ class AppInfoBanner extends StatelessWidget {
                   message,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: appReadableForeground(bannerBg, cs.onSurfaceVariant),
-                    fontWeight: FontWeight.normal,
+                    fontWeight: DesignTokens.fontWeightRegular,
                   ),
                 ),
               ],
@@ -1531,7 +1551,7 @@ class AppSettingsSection extends StatelessWidget {
       // 默认主题 iOS 档取卡片圆角 16，其余主题沿用既有 8。
       borderRadius: surfaceStyle == null
           ? _standardSettingsSectionRadius
-          : BorderRadius.circular(surfaceStyle.cardRadius),
+          : _surfaceRadius(surfaceStyle.cardRadius),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2038,7 +2058,7 @@ class AppListTileCard extends StatelessWidget {
         color: Colors.transparent,
         borderRadius: surfaceStyle == null
             ? _standardCardRadius
-            : BorderRadius.circular(surfaceStyle.cardRadius),
+            : _surfaceRadius(surfaceStyle.cardRadius),
         clipBehavior: Clip.antiAlias,
         child: ListTile(
           dense: dense,

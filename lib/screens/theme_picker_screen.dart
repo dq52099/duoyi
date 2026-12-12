@@ -29,10 +29,6 @@ class ThemePickerScreen extends StatefulWidget
 class _ThemePickerScreenState extends State<ThemePickerScreen> {
   bool _shopBusy = false;
 
-  Color _accentColor(AppBrand brand) {
-    return brand.theme.colorScheme.primary;
-  }
-
   Color _hairlineBorderColor(ColorScheme cs, {required bool isDark}) {
     return isDark
         ? cs.outlineVariant.withValues(alpha: 0.26)
@@ -248,6 +244,21 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
   }
 
   String _styleName(AppBrand brand) => brand.localizedName;
+
+  String _styleTag(BrandStyle style, AppLocale locale) {
+    final (zh, en) = switch (style) {
+      BrandStyle.defaultBrand => ('暖纸极简', 'Warm Paper'),
+      BrandStyle.liquidGlass => ('液态玻璃', 'Liquid Glass'),
+      BrandStyle.re0 => ('柔光手账', 'Soft Journal'),
+      BrandStyle.genshin => ('提瓦特金纹', 'Gold Parchment'),
+      BrandStyle.starRail => ('星海 HUD', 'Starlight HUD'),
+      BrandStyle.wuthering => ('潮汐极简', 'Tide Minimal'),
+      BrandStyle.zzz => ('街头机能', 'Urban Street'),
+      BrandStyle.yanyun => ('宣纸墨韵', 'Xuan Scroll'),
+      BrandStyle.botw => ('希卡石板', 'Sheikah Slate'),
+    };
+    return locale == AppLocale.en ? en : zh;
+  }
 
   Widget _swatch(Color color, ColorScheme cs) {
     return Container(
@@ -853,6 +864,142 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
     );
   }
 
+  Widget _brandOption(
+    BuildContext context, {
+    required AppBrand brand,
+    required AppLocale locale,
+    required bool isActive,
+    required bool isUnlocked,
+    required int cost,
+    required VoidCallback? onTap,
+  }) {
+    final preview = brand.theme;
+    final style = preview.extension<AppSurfaceStyle>()!;
+    final cs = preview.colorScheme;
+    final isDark = preview.brightness == Brightness.dark;
+    final accent = cs.primary;
+    // 先叠在品牌自己的底色上，避免当前主题的明暗和卡片皮肤改变预览对比度。
+    final base = Color.alphaBlend(
+      style.cardFillColor ?? cs.surface,
+      preview.scaffoldBackgroundColor,
+    );
+    final surface = isActive
+        ? Color.alphaBlend(accent.withValues(alpha: isDark ? 0.14 : 0.08), base)
+        : base;
+    final tagColor = Color.alphaBlend(
+      accent.withValues(alpha: isDark ? 0.16 : 0.10),
+      surface,
+    );
+    final name = _styleName(brand);
+    final tag = _styleTag(brand.style, locale);
+    final text = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(style.cardRadius);
+    final card = AppSurfaceCard(
+      padding: const EdgeInsets.all(14),
+      color: surface,
+      borderRadius: radius,
+      border: style.cardBorder,
+      boxShadow: const [],
+      onTap: onTap,
+      child: _ThemeOptionRow(
+        preview: BrandBackgroundThumbnail(
+          key: ValueKey('theme_card_bg_${brand.id}'),
+          brand: brand,
+          fallback: Icon(
+            Icons.palette_outlined,
+            color: appReadableForeground(
+              Color.alphaBlend(accent.withValues(alpha: 0.15), surface),
+              accent,
+            ),
+            size: 24,
+          ),
+        ),
+        details: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                // 液态玻璃等主题的名称与风格相同时，只展示一次。
+                if (name != tag)
+                  Text(
+                    name,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: DesignTokens.fontWeightMedium,
+                      color: cs.onSurface,
+                    ),
+                  ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tagColor,
+                    borderRadius: BorderRadius.circular(
+                      DesignTokens.radiusPill,
+                    ),
+                  ),
+                  child: Text(
+                    tag,
+                    style: (name == tag ? text.titleMedium : text.labelSmall)
+                        ?.copyWith(
+                          fontWeight: DesignTokens.fontWeightMedium,
+                          color: appReadableForeground(tagColor, accent),
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _styleDescription(brand.style),
+              style: text.bodySmall?.copyWith(
+                fontWeight: DesignTokens.fontWeightRegular,
+                color: _descriptionForegroundColor(
+                  surfaces: [surface],
+                  cs: cs,
+                  isDark: isDark,
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _swatch(cs.primary, cs),
+                _swatch(cs.secondary, cs),
+                _swatch(cs.tertiary, cs),
+              ],
+            ),
+          ],
+        ),
+        trailing: _buildOptionTrailing(
+          isActive: isActive,
+          isUnlocked: isUnlocked,
+          cost: cost,
+          accent: accent,
+          activeSurface: surface,
+          unselectedCardSurfaces: [base],
+          cs: cs,
+          isDark: isDark,
+        ),
+      ),
+    );
+    // 点击时 AppSurfaceCard 会裁剪水波纹，阴影绘制在裁剪区域之外。
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        boxShadow: style.cardShadow,
+      ),
+      child: card,
+    );
+  }
+
   Widget _buildOptionTrailing({
     required bool isActive,
     required bool isUnlocked,
@@ -908,7 +1055,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                   isDark: isDark,
                 ),
                 fontSize: 11,
-                fontWeight: FontWeight.normal,
+                fontWeight: DesignTokens.fontWeightRegular,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -946,7 +1093,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
       minContrast: 4.85,
     );
     final labelStyle = appSecondaryMenuItemTextStyle(context).copyWith(
-      fontWeight: FontWeight.normal,
+      fontWeight: DesignTokens.fontWeightRegular,
       color: selected ? selectedForeground : unselectedForeground,
     );
     return LayoutBuilder(
@@ -1019,7 +1166,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                 : _hairlineBorderColor(cs, isDark: isDark),
             width: _kThemeHairlineWidth,
           ),
-          shape: const StadiumBorder(),
           showCheckmark: false,
           visualDensity: VisualDensity.comfortable,
           materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -1117,13 +1263,16 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                       DataSettingsUiCopy.widgetThemeTitle,
                       style: appSecondaryRouteTitleTextStyle(
                         context,
-                      ).copyWith(fontSize: 14, fontWeight: FontWeight.normal),
+                      ).copyWith(
+                        fontSize: 14,
+                        fontWeight: DesignTokens.fontWeightRegular,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       DataSettingsUiCopy.widgetThemeSubtitle,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.normal,
+                        fontWeight: DesignTokens.fontWeightRegular,
                         color: _descriptionForegroundColor(
                           surfaces: surfaces,
                           cs: cs,
@@ -1146,7 +1295,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           Text(
             DataSettingsUiCopy.widgetBackgroundLabel,
             style: appSecondaryControlTextStyle(context).copyWith(
-              fontWeight: FontWeight.normal,
+              fontWeight: DesignTokens.fontWeightRegular,
               color: _widgetLabelForegroundColor(
                 surfaces: surfaces,
                 cs: cs,
@@ -1175,7 +1324,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           Text(
             DataSettingsUiCopy.widgetCardSkinLabel,
             style: appSecondaryControlTextStyle(context).copyWith(
-              fontWeight: FontWeight.normal,
+              fontWeight: DesignTokens.fontWeightRegular,
               color: _widgetLabelForegroundColor(
                 surfaces: surfaces,
                 cs: cs,
@@ -1312,7 +1461,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           backgroundColor: isLiquidGlass ? Colors.transparent : routeBackground,
           appBar: AppBar(
             title: Text(I18n.tr('theme.title')),
-            titleTextStyle: appSecondaryRouteTitleTextStyle(context),
             backgroundColor: routeBackground.withValues(alpha: 0.96),
             surfaceTintColor: Colors.transparent,
             scrolledUnderElevation: 0,
@@ -1335,7 +1483,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
               builder: (context) {
                 final useTwoColumns = MediaQuery.sizeOf(context).width >= 760;
                 return ListView(
-                  padding: EdgeInsets.fromLTRB(12, 12, 12, bottomPadding),
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPadding),
                   children: _wrapDesktopWidth([
                     // Summary hero card (sole AppSurfaceCard with gradient != null
                     // to preserve summaryCardFinder() contract).
@@ -1386,7 +1534,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   _styleName(currentBrand),
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
-                                        fontWeight: FontWeight.normal,
+                                        fontWeight:
+                                            DesignTokens.fontWeightRegular,
                                         color: cs.onSurface,
                                       ),
                                 ),
@@ -1395,7 +1544,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   _styleDescription(currentBrand.style),
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
-                                        fontWeight: FontWeight.normal,
+                                        fontWeight:
+                                            DesignTokens.fontWeightRegular,
                                         color: _descriptionForegroundColor(
                                           surfaces: topCardSurfaces,
                                           cs: cs,
@@ -1428,7 +1578,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                             .textTheme
                                             .bodySmall
                                             ?.copyWith(
-                                              fontWeight: FontWeight.normal,
+                                              fontWeight:
+                                                  DesignTokens.fontWeightRegular,
                                               fontFeatures: const [
                                                 FontFeature.tabularFigures(),
                                               ],
@@ -1458,28 +1609,13 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                     const SizedBox(height: 8),
                     ..._buildOptionGridRows(
                       themeProvider.brands.map((brand) {
-                        final isActive = brand.style == currentBrand.style;
-                        final isUnlocked = themeProvider.isBrandUnlocked(
-                          brand.id,
-                        );
-                        final cost = themeProvider.brandCost(brand.id);
-                        final accent = _accentColor(brand);
-                        final activeSurface = Color.alphaBlend(
-                          accent.withValues(alpha: isDark ? 0.14 : 0.08),
-                          standardCardBase,
-                        );
-                        return AppSurfaceCard(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(14),
-                          elevation: 0,
-                          boxShadow: const [],
-                          color: isActive ? activeSurface : null,
-                          border: Border.all(
-                            color: isActive
-                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
-                                : hairlineColor,
-                            width: _kThemeHairlineWidth,
-                          ),
+                        return _brandOption(
+                          context,
+                          brand: brand,
+                          locale: locale,
+                          isActive: brand.style == currentBrand.style,
+                          isUnlocked: themeProvider.isBrandUnlocked(brand.id),
+                          cost: themeProvider.brandCost(brand.id),
                           onTap: _shopBusy
                               ? null
                               : () => _handleBrandTap(
@@ -1488,77 +1624,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   achievementProvider,
                                   brand,
                                 ),
-                          child: _ThemeOptionRow(
-                            preview: BrandBackgroundThumbnail(
-                              key: ValueKey('theme_card_bg_${brand.id}'),
-                              brand: brand,
-                              fallback: Icon(
-                                Icons.palette_outlined,
-                                color: appReadableForeground(
-                                  standardCardBase,
-                                  accent,
-                                ),
-                                size: 24,
-                              ),
-                            ),
-                            details: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _styleName(brand),
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.normal,
-                                        color: cs.onSurface,
-                                      ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  _styleDescription(brand.style),
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.normal,
-                                        color: _descriptionForegroundColor(
-                                          surfaces: isActive
-                                              ? [activeSurface]
-                                              : unselectedCardSurfaces,
-                                          cs: cs,
-                                          isDark: isDark,
-                                        ),
-                                      ),
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 6,
-                                  runSpacing: 6,
-                                  children: [
-                                    _swatch(
-                                      brand.theme.colorScheme.primary,
-                                      cs,
-                                    ),
-                                    _swatch(
-                                      brand.theme.colorScheme.secondary,
-                                      cs,
-                                    ),
-                                    _swatch(
-                                      brand.theme.colorScheme.tertiary,
-                                      cs,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            trailing: _buildOptionTrailing(
-                              isActive: isActive,
-                              isUnlocked: isUnlocked,
-                              cost: cost,
-                              accent: accent,
-                              activeSurface: activeSurface,
-                              unselectedCardSurfaces: unselectedCardSurfaces,
-                              cs: cs,
-                              isDark: isDark,
-                            ),
-                          ),
                         );
                       }).toList(growable: false),
                       useTwoColumns,
@@ -1619,7 +1684,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   ),
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
-                                        fontWeight: FontWeight.normal,
+                                        fontWeight:
+                                            DesignTokens.fontWeightRegular,
                                         color: cs.onSurface,
                                       ),
                                 ),
@@ -1693,7 +1759,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   ),
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
-                                        fontWeight: FontWeight.normal,
+                                        fontWeight:
+                                            DesignTokens.fontWeightRegular,
                                         color: cs.onSurface,
                                       ),
                                 ),
@@ -1767,7 +1834,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                   ),
                                   style: Theme.of(context).textTheme.titleMedium
                                       ?.copyWith(
-                                        fontWeight: FontWeight.normal,
+                                        fontWeight:
+                                            DesignTokens.fontWeightRegular,
                                         color: cs.onSurface,
                                       ),
                                 ),
@@ -1802,7 +1870,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                           DataSettingsUiCopy.widgetSyncNoticeSubtitle,
                           style: appSecondaryControlLabelStyle(context)
                               .copyWith(
-                                fontWeight: FontWeight.normal,
+                                fontWeight: DesignTokens.fontWeightRegular,
                                 color: _syncNoticeSubtitleForegroundColor(
                                   context: context,
                                   routeSurfaces: routeSurfaces,

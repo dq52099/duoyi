@@ -65,17 +65,17 @@ void main() {
           final probe = RouteRenderProbe(tester, boundary, name);
           final rows = <Map<String, Object?>>[];
           final capture = priority && large && locale == AppLocale.zh;
-          final controlRadius = priority ? 12.0 : 10.0;
-          final cardRadius = priority ? 16.0 : 12.0;
           final context = tester.element(find.byType(WidgetScreen));
-          expect(
-            Theme.of(context).extension<AppSurfaceStyle>(),
-            brand.id == 'defaultBrand'
-                ? same(AppSurfaceStyle.ios)
-                : brand.id == 'liquidGlass'
-                ? same(AppSurfaceStyle.liquidGlass)
-                : isNull,
-          );
+          final style = Theme.of(context).extension<AppSurfaceStyle>();
+          expect(style, isNotNull, reason: brand.id);
+          final expected = switch (brand.style) {
+            BrandStyle.defaultBrand => AppSurfaceStyle.ios,
+            BrandStyle.liquidGlass => AppSurfaceStyle.liquidGlass,
+            _ => brand.theme.extension<AppSurfaceStyle>(),
+          };
+          expect(style, same(expected), reason: brand.id);
+          final controlRadius = style!.smallTileRadius;
+          final cardRadius = style.cardRadius;
           // Read the border used by Flutter's painter, rather than inferring
           // the result from the ThemeExtension alone.
           Future<void> inspectSegment<T>(String role) async {
@@ -115,11 +115,8 @@ void main() {
           );
           final decoration = ink.decoration! as BoxDecoration;
           expect(decoration.borderRadius, BorderRadius.circular(cardRadius));
-          if (priority) {
-            final style = brand.theme.extension<AppSurfaceStyle>()!;
-            expect(decoration.color, style.cardFillColor);
-            expect(decoration.border, style.cardBorder);
-          }
+          expect(decoration.color, style.cardFillColor);
+          expect(decoration.border, style.cardBorder);
           rows.add({'role': 'display-card', 'radius': cardRadius});
           final banner = find.ancestor(
             of: find.text(WidgetUiCopy.pinSupportSupportedTitle),

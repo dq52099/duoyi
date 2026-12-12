@@ -209,8 +209,7 @@ class DesignTokens {
 
 /// 表面 / 控件的"观感档位"（ThemeExtension）。
 ///
-/// 默认主题和液态玻璃主题通过此扩展统一卡片表面、控件圆角和导航效果。
-/// 未注册此扩展的主题（re0..botw）在调用点取各自的默认值。
+/// 每个品牌的 Material Card、自绘卡片、底部弹层和导航共用同一份样式。
 class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
   final double cardRadius;
 
@@ -280,6 +279,100 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     cardShadow: DesignTokens.shadowXs,
     sheetTopRadius: DesignTokens.sheetIosTopRadius,
     navBarBlurSigma: DesignTokens.navBarIosBlurSigma,
+  );
+
+  static const AppSurfaceStyle softJournal = AppSurfaceStyle(
+    cardRadius: 20,
+    smallTileRadius: 14,
+    cardFillColor: Color(0xE0FFFDFB),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: Color(0x38D9468F), width: 0.9),
+    ),
+    cardShadow: [
+      BoxShadow(color: Color(0x12B93160), blurRadius: 12, offset: Offset(0, 3)),
+    ],
+    sheetTopRadius: 26,
+    navBarBlurSigma: 14,
+  );
+
+  static const AppSurfaceStyle teyvatParchment = AppSurfaceStyle(
+    cardRadius: 14,
+    smallTileRadius: 10,
+    cardFillColor: Color(0xE8FCF8EE),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: Color(0x66C59B4E), width: 1.0),
+    ),
+    cardShadow: [
+      BoxShadow(color: Color(0x148B6B2E), blurRadius: 10, offset: Offset(0, 2)),
+    ],
+    sheetTopRadius: 20,
+    navBarBlurSigma: 12,
+  );
+
+  static const AppSurfaceStyle starlightHud = AppSurfaceStyle(
+    cardRadius: 10,
+    smallTileRadius: 8,
+    cardFillColor: Color(0xDC11192E),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: Color(0x555BC0F8), width: 1.0),
+    ),
+    cardShadow: [
+      BoxShadow(color: Color(0x1E38BDF8), blurRadius: 12, offset: Offset(0, 2)),
+    ],
+    sheetTopRadius: 16,
+    navBarBlurSigma: 14,
+  );
+
+  static const AppSurfaceStyle tideMinimal = AppSurfaceStyle(
+    cardRadius: 12,
+    smallTileRadius: 8,
+    cardFillColor: Color(0xE8F6F9FC),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: Color(0x4D64748B), width: 0.8),
+    ),
+    cardShadow: [],
+    sheetTopRadius: 16,
+    navBarBlurSigma: 10,
+  );
+
+  static const AppSurfaceStyle urbanStreet = AppSurfaceStyle(
+    cardRadius: 6,
+    smallTileRadius: 6,
+    cardFillColor: Color(0xEB181A20),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: Color(0x99E4FF1A), width: 1.4),
+    ),
+    cardShadow: [
+      BoxShadow(color: Color(0x59000000), blurRadius: 0, offset: Offset(3, 3)),
+    ],
+    sheetTopRadius: 10,
+    navBarBlurSigma: 0,
+  );
+
+  static const AppSurfaceStyle xuanScroll = AppSurfaceStyle(
+    cardRadius: 8,
+    smallTileRadius: 6,
+    cardFillColor: Color(0xEBFAF4E8),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: Color(0x4D6B4E3D), width: 1.0),
+    ),
+    cardShadow: [],
+    sheetTopRadius: 12,
+    navBarBlurSigma: 0,
+  );
+
+  static const AppSurfaceStyle sheikahSlate = AppSurfaceStyle(
+    cardRadius: 8,
+    smallTileRadius: 6,
+    cardFillColor: Color(0xE6151D20),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: Color(0x6638D9F5), width: 1.0),
+    ),
+    cardShadow: [
+      BoxShadow(color: Color(0x1C38D9F5), blurRadius: 10, offset: Offset(0, 2)),
+    ],
+    sheetTopRadius: 12,
+    navBarBlurSigma: 10,
   );
 
   @override

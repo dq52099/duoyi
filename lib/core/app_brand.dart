@@ -24,6 +24,7 @@ const List<String> _cnFontFallback = [
   'DejaVu Sans',
   'DroidSansFallbackFull',
 ];
+const List<String>? _platformFontFallback = kIsWeb ? _cnFontFallback : null;
 
 enum BrandStyle {
   defaultBrand,
@@ -109,7 +110,7 @@ TextTheme _textTheme({
   }) {
     return TextStyle(
       fontFamily: _platformFontFamily,
-      fontFamilyFallback: _cnFontFallback,
+      fontFamilyFallback: _platformFontFallback,
       fontSize: size,
       height: height,
       fontWeight: weight,
@@ -179,23 +180,35 @@ Color _highContrastForeground(Color background, Color preferred) {
       : Colors.white;
 }
 
-Color _buttonActionBackground(Color primary, {required bool isDark}) {
+Color _buttonActionBackground(
+  Color primary, {
+  required bool isDark,
+  required Color surface,
+  required Color cardSurface,
+}) {
   final preferredForeground = isDark ? const Color(0xFF111827) : Colors.white;
-  if (_contrastRatio(primary, preferredForeground) >= 4.5) return primary;
+  // 同一颜色既是实心按钮的底色，也是页面和卡片上文字按钮的前景色。
+  bool readable(Color color) =>
+      _contrastRatio(color, preferredForeground) >= 4.5 &&
+      _contrastRatio(color, surface) >= 4.5 &&
+      // 给半透明卡片下的壁纸和玻璃渐变留出对比度余量。
+      _contrastRatio(color, cardSurface) >= 4.9;
+  if (readable(primary)) return primary;
 
   final target = isDark ? Colors.white : const Color(0xFF111827);
   for (final amount in const <double>[0.08, 0.14, 0.20, 0.26, 0.32, 0.38]) {
     final candidate = Color.lerp(primary, target, amount)!;
-    if (_contrastRatio(candidate, preferredForeground) >= 4.5) {
-      return candidate;
-    }
+    if (readable(candidate)) return candidate;
   }
   return Color.lerp(primary, target, isDark ? 0.42 : 0.44)!;
 }
 
-/// 默认主题与液态玻璃主题共用较宽松的触控尺寸和半透明底导航。
+/// 品牌的卡面与控件尺寸一起配置，小卡片与按钮可以使用不同圆角。
 class _SharedFeel {
+  final AppSurfaceStyle surfaceStyle;
   final double controlRadius;
+  final double fabRadius;
+  final double navIndicatorRadius;
   final double buttonMinHeight;
   final double inputVerticalPadding;
   final double navBarAlphaLight;
@@ -203,43 +216,58 @@ class _SharedFeel {
   final double dividerAlphaDark;
 
   const _SharedFeel({
-    this.controlRadius = DesignTokens.radiusControl,
+    required this.surfaceStyle,
+    required this.controlRadius,
+    double? fabRadius,
+    double? navIndicatorRadius,
     this.buttonMinHeight = 38,
     this.inputVerticalPadding = 9,
     this.navBarAlphaLight = 0.96,
     this.dividerAlphaLight = 0.64,
     this.dividerAlphaDark = 0.52,
-  });
+  }) : fabRadius = fabRadius ?? controlRadius + 2,
+       navIndicatorRadius = navIndicatorRadius ?? controlRadius;
 
   /// iOS 档：更大圆角、更宽松控件内边距、更柔和分隔、
   /// 半透明底导航（毛玻璃模糊由 [AppSurfaceStyle.ios.navBarBlurSigma] 驱动）。
-  static const _SharedFeel ios = _SharedFeel(
-    controlRadius: DesignTokens.radiusControlIos,
-    buttonMinHeight: DesignTokens.buttonIosMinHeight,
-    inputVerticalPadding: DesignTokens.inputIosVerticalPadding,
-    navBarAlphaLight: DesignTokens.navBarIosBackgroundAlpha,
-    dividerAlphaLight: DesignTokens.dividerIosAlpha,
-    dividerAlphaDark: DesignTokens.dividerIosDarkAlpha,
-  );
+  const _SharedFeel.ios(
+    AppSurfaceStyle surfaceStyle, {
+    double navIndicatorRadius = 14,
+  }) : this(
+         surfaceStyle: surfaceStyle,
+         controlRadius: DesignTokens.radiusControlIos,
+         fabRadius: 16,
+         navIndicatorRadius: navIndicatorRadius,
+         buttonMinHeight: DesignTokens.buttonIosMinHeight,
+         inputVerticalPadding: DesignTokens.inputIosVerticalPadding,
+         navBarAlphaLight: DesignTokens.navBarIosBackgroundAlpha,
+         dividerAlphaLight: DesignTokens.dividerIosAlpha,
+         dividerAlphaDark: DesignTokens.dividerIosDarkAlpha,
+       );
 }
 
-ThemeData _withSharedControls(
-  ThemeData theme, {
-  _SharedFeel feel = const _SharedFeel(),
-}) {
+ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
   final cs = theme.colorScheme;
   final isDark = theme.brightness == Brightness.dark;
   final surface = cs.surface;
+  final surfaceStyle = feel.surfaceStyle;
+  final cardSurface = Color.alphaBlend(
+    surfaceStyle.cardFillColor ?? surface,
+    theme.scaffoldBackgroundColor,
+  );
   final primaryForeground = _highContrastForeground(cs.primary, cs.onPrimary);
-  final actionBackground = _buttonActionBackground(cs.primary, isDark: isDark);
+  final actionBackground = _buttonActionBackground(
+    cs.primary,
+    isDark: isDark,
+    surface: surface,
+    cardSurface: cardSurface,
+  );
   final actionForeground = _highContrastForeground(
     actionBackground,
     isDark ? const Color(0xFF111827) : Colors.white,
   );
   const surfaceTint = Colors.transparent;
-  final surfaceStyle = theme.extension<AppSurfaceStyle>();
   final isLiquidGlass = !isDark && surfaceStyle == AppSurfaceStyle.liquidGlass;
-  final hasSurfaceStyle = surfaceStyle != null;
   final isDefault =
       surfaceStyle == AppSurfaceStyle.ios ||
       surfaceStyle == AppSurfaceStyle.obsidian;
@@ -253,13 +281,11 @@ ThemeData _withSharedControls(
   final fill = cs.surfaceContainerLow;
   final fillForeground = _highContrastForeground(fill, cs.onSurfaceVariant);
   final buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(14),
+    borderRadius: BorderRadius.circular(feel.controlRadius),
   );
   final sheetShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.vertical(
-      top: Radius.circular(
-        surfaceStyle?.sheetTopRadius ?? DesignTokens.sheetIosTopRadius,
-      ),
+      top: Radius.circular(surfaceStyle.sheetTopRadius),
     ),
     side: hairline,
   );
@@ -267,7 +293,7 @@ ThemeData _withSharedControls(
       ? const Color(0xFF2C2C30)
       : const Color(0xFF2C2825);
   final dialogShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(DesignTokens.dialogIosRadius),
+    borderRadius: buttonShape.borderRadius,
     side: isDark && !isDefault
         ? BorderSide(
             color: cs.outlineVariant.withValues(alpha: 0.34),
@@ -279,10 +305,10 @@ ThemeData _withSharedControls(
   final appBarTitleText = (theme.textTheme.titleMedium ?? const TextStyle())
       .copyWith(
         color: appBarForeground,
-        fontSize: DesignTokens.fontSizeMd,
+        fontSize: 19,
         fontWeight: DesignTokens.fontWeightSemibold,
         height: 1.25,
-        letterSpacing: -0.2,
+        letterSpacing: -0.3,
       );
   final appBarToolbarText = (theme.textTheme.bodyMedium ?? const TextStyle())
       .copyWith(
@@ -326,26 +352,28 @@ ThemeData _withSharedControls(
     cs.primary,
   );
   final selectedNavigationBackground = Color.alphaBlend(
-    cs.primary.withValues(alpha: isDark ? 0.18 : 0.10),
+    cs.primary.withValues(alpha: isDark ? 0.14 : 0.07),
     surface,
   );
   final selectedNavigationForeground = _highContrastForeground(
     selectedNavigationBackground,
     cs.primary,
   );
+  final inactiveNavColor = _highContrastForeground(
+    surface,
+    cs.onSurfaceVariant,
+  );
+  final navigationIndicatorShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(feel.navIndicatorRadius),
+  );
   OutlineInputBorder fieldBorder(Color color, {double width = 0.6}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(feel.controlRadius),
       borderSide: BorderSide(color: color, width: width),
     );
   }
 
-  final isBotw =
-      isDark &&
-      theme.cardTheme.shape is RoundedRectangleBorder &&
-      (theme.cardTheme.shape! as RoundedRectangleBorder).borderRadius ==
-          BorderRadius.circular(4);
-  final menuRadius = isBotw ? 8.0 : feel.controlRadius;
+  final isBotw = surfaceStyle == AppSurfaceStyle.sheikahSlate;
   final menuSurface = isDark
       ? Color.alphaBlend(Colors.white.withValues(alpha: 0.06), surface)
       : surface;
@@ -355,22 +383,21 @@ ThemeData _withSharedControls(
             : const Color(0xFFFFFFFF).withValues(alpha: 0.14))
       : (isLiquidGlass ? const Color(0xFFDCE2EC) : outline);
   final menuShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.circular(menuRadius),
+    borderRadius: buttonShape.borderRadius,
     side: BorderSide(color: menuBorderColor, width: 0.55),
   );
   final menuShadowColor = Colors.black.withValues(alpha: isDark ? 0.32 : 0.10);
-  final isPriorityTheme = isDefault || isLiquidGlass;
-  final floatingLabelColor = isPriorityTheme
-      ? _highContrastForeground(
-          surfaceStyle?.cardFillColor != null
-              ? Color.alphaBlend(
-                  surfaceStyle!.cardFillColor!,
-                  theme.scaffoldBackgroundColor,
-                )
-              : surface,
-          cs.primary,
-        )
-      : cs.primary;
+  final menuText = (secondaryControlText ?? const TextStyle()).copyWith(
+    fontFamily: _platformFontFamily,
+    fontFamilyFallback: _platformFontFallback,
+    color: cs.onSurface,
+    fontWeight: DesignTokens.fontWeightRegular,
+  );
+  final useCupertinoTransitions = isDefault || isLiquidGlass;
+  final floatingLabelColor = _highContrastForeground(
+    cardSurface,
+    actionBackground,
+  );
 
   final inputTheme = InputDecorationThemeData(
     filled: true,
@@ -395,7 +422,7 @@ ThemeData _withSharedControls(
       // nominal size under 12 so 2x text scaling retains >=4.5:1 AA check.
       fontSize: 11.5,
       color: floatingLabelColor,
-      fontWeight: FontWeight.normal,
+      fontWeight: DesignTokens.fontWeightRegular,
     ),
     prefixIconColor: WidgetStateColor.resolveWith((states) {
       if (states.contains(WidgetState.disabled)) {
@@ -414,12 +441,9 @@ ThemeData _withSharedControls(
 
   return theme.copyWith(
     materialTapTargetSize: MaterialTapTargetSize.padded,
-    cardTheme: theme.cardTheme.copyWith(
-      elevation: 0,
-      surfaceTintColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-    ),
     appBarTheme: theme.appBarTheme.copyWith(
+      centerTitle: false,
+      titleSpacing: 16,
       elevation: 0,
       scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
@@ -481,7 +505,7 @@ ThemeData _withSharedControls(
       ),
       elevation: 4,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: buttonShape.borderRadius,
         side: BorderSide(
           color: outlineVariant.withValues(alpha: isDark ? 0.32 : 0.45),
           width: 0.45,
@@ -497,29 +521,12 @@ ThemeData _withSharedControls(
       shadowColor: menuShadowColor,
       surfaceTintColor: surfaceTint,
       menuPadding: const EdgeInsets.symmetric(vertical: 6),
-      textStyle: (secondaryControlText ?? const TextStyle()).copyWith(
-        fontFamily: _platformFontFamily,
-        fontFamilyFallback: _cnFontFallback,
-        color: cs.onSurface,
-        fontWeight: FontWeight.normal,
-      ),
-      labelTextStyle: WidgetStatePropertyAll(
-        (secondaryControlText ?? const TextStyle()).copyWith(
-          fontFamily: _platformFontFamily,
-          fontFamilyFallback: _cnFontFallback,
-          color: cs.onSurface,
-          fontWeight: FontWeight.normal,
-        ),
-      ),
+      textStyle: menuText,
+      labelTextStyle: WidgetStatePropertyAll(menuText),
       iconColor: cs.onSurfaceVariant,
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
-      textStyle: (secondaryControlText ?? const TextStyle()).copyWith(
-        fontFamily: _platformFontFamily,
-        fontFamilyFallback: _cnFontFallback,
-        color: cs.onSurface,
-        fontWeight: FontWeight.normal,
-      ),
+      textStyle: menuText,
       inputDecorationTheme: inputTheme,
       menuStyle: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(menuSurface),
@@ -632,11 +639,7 @@ ThemeData _withSharedControls(
           }
           return hairline;
         }),
-        shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(feel.controlRadius),
-          ),
-        ),
+        shape: WidgetStatePropertyAll(buttonShape),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         ),
@@ -653,9 +656,7 @@ ThemeData _withSharedControls(
       style: IconButton.styleFrom(
         minimumSize: const Size(36, 36),
         padding: const EdgeInsets.all(8),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(feel.controlRadius),
-        ),
+        shape: buttonShape,
       ),
     ),
     chipTheme: ChipThemeData(
@@ -668,7 +669,7 @@ ThemeData _withSharedControls(
       labelStyle: theme.textTheme.labelMedium?.copyWith(
         fontSize: 12.5,
         color: cs.onSurface,
-        fontWeight: FontWeight.normal,
+        fontWeight: DesignTokens.fontWeightRegular,
       ),
       secondaryLabelStyle: theme.textTheme.labelMedium?.copyWith(
         fontSize: 12.5,
@@ -677,7 +678,7 @@ ThemeData _withSharedControls(
       ),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       side: hairline,
-      shape: const StadiumBorder(),
+      shape: buttonShape,
       showCheckmark: false,
       iconTheme: IconThemeData(size: 18, color: cs.onSurfaceVariant),
       surfaceTintColor: surfaceTint,
@@ -777,7 +778,7 @@ ThemeData _withSharedControls(
       valueIndicatorColor: cs.primary,
       valueIndicatorTextStyle: theme.textTheme.bodySmall?.copyWith(
         color: primaryForeground,
-        fontWeight: FontWeight.normal,
+        fontWeight: DesignTokens.fontWeightRegular,
       ),
       trackHeight: 4,
       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
@@ -802,14 +803,14 @@ ThemeData _withSharedControls(
       titleTextStyle: theme.textTheme.bodyLarge,
       subtitleTextStyle: bodyMuted,
       tileColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: buttonShape,
     ),
     tabBarTheme: TabBarThemeData(
       dividerColor: Colors.transparent,
       indicatorSize: TabBarIndicatorSize.tab,
       indicator: BoxDecoration(
         color: selectedTabBackground,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: navigationIndicatorShape.borderRadius,
       ),
       labelColor: selectedTabForeground,
       unselectedLabelColor: cs.onSurfaceVariant,
@@ -831,21 +832,24 @@ ThemeData _withSharedControls(
         alpha: isDark ? 0.92 : feel.navBarAlphaLight,
       ),
       indicatorColor: selectedNavigationBackground,
+      indicatorShape: navigationIndicatorShape,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
         final selected = states.contains(WidgetState.selected);
         return theme.textTheme.labelSmall?.copyWith(
           fontSize: DesignTokens.fontSizeBottomNavLabel,
-          color: selected ? selectedNavigationForeground : cs.onSurfaceVariant,
-          fontWeight: DesignTokens.fontWeightRegular,
+          color: selected ? selectedNavigationForeground : inactiveNavColor,
+          fontWeight: selected
+              ? DesignTokens.fontWeightSemibold
+              : DesignTokens.fontWeightRegular,
           letterSpacing: 0,
         );
       }),
       iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
         final selected = states.contains(WidgetState.selected);
         return IconThemeData(
-          color: selected ? selectedNavigationForeground : cs.onSurfaceVariant,
-          size: 24,
+          color: selected ? selectedNavigationForeground : inactiveNavColor,
+          size: selected ? 23 : 22,
         );
       }),
     ),
@@ -854,9 +858,7 @@ ThemeData _withSharedControls(
       elevation: 0,
       useIndicator: true,
       indicatorColor: selectedNavigationBackground,
-      indicatorShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+      indicatorShape: navigationIndicatorShape,
       selectedIconTheme: IconThemeData(
         color: selectedNavigationForeground,
         size: 22,
@@ -876,11 +878,13 @@ ThemeData _withSharedControls(
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: actionBackground,
       foregroundColor: actionForeground,
-      elevation: 0,
-      focusElevation: 0,
-      hoverElevation: 0,
-      highlightElevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      elevation: 2,
+      focusElevation: 2,
+      hoverElevation: 3,
+      highlightElevation: 4,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(feel.fabRadius),
+      ),
       extendedTextStyle: label,
     ),
     datePickerTheme: DatePickerThemeData(
@@ -897,7 +901,7 @@ ThemeData _withSharedControls(
       headerHelpStyle: bodyMuted?.copyWith(color: actionForeground),
       weekdayStyle: theme.textTheme.bodySmall?.copyWith(
         color: cs.onSurfaceVariant,
-        fontWeight: FontWeight.normal,
+        fontWeight: DesignTokens.fontWeightRegular,
       ),
       dayStyle: theme.textTheme.bodySmall?.copyWith(color: cs.onSurface),
       dayForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
@@ -979,9 +983,7 @@ ThemeData _withSharedControls(
         }
         return fill;
       }),
-      dayPeriodShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      dayPeriodShape: buttonShape,
       dayPeriodTextColor: WidgetStateColor.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
           return selectedControlForeground;
@@ -1004,9 +1006,7 @@ ThemeData _withSharedControls(
         }
         return fill;
       }),
-      hourMinuteShape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      hourMinuteShape: buttonShape,
       hourMinuteTextColor: WidgetStateColor.resolveWith((states) {
         if (states.contains(WidgetState.selected)) {
           return selectedControlForeground;
@@ -1015,7 +1015,7 @@ ThemeData _withSharedControls(
       }),
       helpTextStyle: theme.textTheme.bodyMedium?.copyWith(
         color: cs.onSurfaceVariant,
-        fontWeight: FontWeight.normal,
+        fontWeight: DesignTokens.fontWeightRegular,
       ),
       confirmButtonStyle: FilledButton.styleFrom(
         backgroundColor: actionBackground,
@@ -1046,16 +1046,16 @@ ThemeData _withSharedControls(
       builders: <TargetPlatform, PageTransitionsBuilder>{
         TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
         TargetPlatform.macOS: const CupertinoPageTransitionsBuilder(),
-        TargetPlatform.android: hasSurfaceStyle
+        TargetPlatform.android: useCupertinoTransitions
             ? const CupertinoPageTransitionsBuilder()
             : const FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.fuchsia: hasSurfaceStyle
+        TargetPlatform.fuchsia: useCupertinoTransitions
             ? const CupertinoPageTransitionsBuilder()
             : const FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.windows: hasSurfaceStyle
+        TargetPlatform.windows: useCupertinoTransitions
             ? const CupertinoPageTransitionsBuilder()
             : const FadeForwardsPageTransitionsBuilder(),
-        TargetPlatform.linux: hasSurfaceStyle
+        TargetPlatform.linux: useCupertinoTransitions
             ? const CupertinoPageTransitionsBuilder()
             : const FadeForwardsPageTransitionsBuilder(),
       },
@@ -1063,13 +1063,62 @@ ThemeData _withSharedControls(
   );
 }
 
+ThemeData _surfaceTheme({
+  required _SharedFeel feel,
+  required ColorScheme scheme,
+  required Color background,
+  Color? body,
+  Color? muted,
+  Color? heading,
+  Color? appBarForeground,
+  Color? canvas,
+}) {
+  final surfaceStyle = feel.surfaceStyle;
+  final theme = ThemeData(
+    useMaterial3: true,
+    fontFamily: _platformFontFamily,
+    fontFamilyFallback: _platformFontFallback,
+    textTheme: _textTheme(
+      bodyColor: body ?? scheme.onSurface,
+      mutedColor: muted ?? scheme.onSurfaceVariant,
+      headingColor: heading ?? scheme.onSurface,
+    ),
+    colorScheme: scheme,
+    extensions: <ThemeExtension<dynamic>>[surfaceStyle],
+    scaffoldBackgroundColor: background,
+    canvasColor: canvas,
+    cardTheme: CardThemeData(
+      color: surfaceStyle.cardFillColor,
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(surfaceStyle.cardRadius),
+        side: surfaceStyle.cardBorder?.top ?? BorderSide.none,
+      ),
+    ),
+    appBarTheme: AppBarThemeData(
+      backgroundColor: Colors.transparent,
+      foregroundColor: appBarForeground ?? scheme.onSurface,
+    ),
+  );
+  return _withSharedControls(theme, feel);
+}
+
+// 浅色壁纸上的半透明卡片需要略深的说明文字。
+const _lightWallpaperMuted = Color(0xFF60687B);
+
 ThemeData _lightTheme({
+  required _SharedFeel feel,
   required Color primary,
   required Color secondary,
   required Color surface,
   required Color background,
 }) {
   return _surfaceTheme(
+    feel: feel,
     scheme: ColorScheme.light(
       primary: primary,
       secondary: secondary,
@@ -1078,62 +1127,13 @@ ThemeData _lightTheme({
       onSurface: DesignTokens.defaultText,
     ),
     background: background,
-    muted: DesignTokens.defaultTextMuted,
+    muted: _lightWallpaperMuted,
     appBarForeground: const Color(0xFF1E2532),
   );
 }
 
-ThemeData _surfaceTheme({
-  required ColorScheme scheme,
-  required Color background,
-  Color? muted,
-  Color? appBarForeground,
-  AppSurfaceStyle? surfaceStyle,
-}) {
-  final theme = ThemeData(
-    useMaterial3: true,
-    fontFamily: _platformFontFamily,
-    fontFamilyFallback: _cnFontFallback,
-    textTheme: _textTheme(
-      bodyColor: scheme.onSurface,
-      mutedColor: muted ?? scheme.onSurfaceVariant,
-      headingColor: scheme.onSurface,
-    ),
-    colorScheme: scheme,
-    extensions: <ThemeExtension<dynamic>>[?surfaceStyle],
-    scaffoldBackgroundColor: background,
-    canvasColor: surfaceStyle == null ? null : background,
-    cardTheme: CardThemeData(
-      color: scheme.surface,
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      shadowColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(
-          surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-        ),
-        side:
-            surfaceStyle?.cardBorder?.top ??
-            BorderSide(
-              color: DesignTokens.defaultBorder.withValues(alpha: 0.72),
-              width: 0.55,
-            ),
-      ),
-    ),
-    appBarTheme: AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-      foregroundColor: appBarForeground ?? scheme.onSurface,
-    ),
-  );
-  return _withSharedControls(
-    theme,
-    feel: surfaceStyle == null ? const _SharedFeel() : _SharedFeel.ios,
-  );
-}
-
 ThemeData _darkTheme({
+  required _SharedFeel feel,
   required Color primary,
   required Color secondary,
   required Color surface,
@@ -1170,17 +1170,13 @@ ThemeData _darkTheme({
     const Color(0xFFF3F6FA),
   );
 
-  final theme = ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.dark,
-    fontFamily: _platformFontFamily,
-    fontFamilyFallback: _cnFontFallback,
-    textTheme: _textTheme(
-      bodyColor: const Color(0xFFF3F6FA),
-      mutedColor: const Color(0xFF9CA8BC),
-      headingColor: const Color(0xFFFFFFFF),
-    ),
-    colorScheme: ColorScheme.dark(
+  return _surfaceTheme(
+    feel: feel,
+    background: background,
+    body: const Color(0xFFF3F6FA),
+    muted: const Color(0xFF9CA8BC),
+    heading: Colors.white,
+    scheme: ColorScheme.dark(
       primary: primary,
       primaryContainer: primaryContainer,
       onPrimaryContainer: onPrimaryContainer,
@@ -1194,66 +1190,32 @@ ThemeData _darkTheme({
       outline: outline,
       error: error,
     ),
-    scaffoldBackgroundColor: background,
-    cardTheme: CardThemeData(
-      color: surface,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-        side: BorderSide(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 0.5,
-        ),
-      ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-      foregroundColor: Colors.white,
-    ),
   );
-  return _withSharedControls(theme);
 }
 
-final _re0Theme = _withSharedControls(
-  ThemeData(
-    useMaterial3: true,
-    fontFamily: _platformFontFamily,
-    fontFamilyFallback: _cnFontFallback,
-    textTheme: _textTheme(
-      bodyColor: const Color(0xFF243244),
-      mutedColor: const Color(0xFF6F7C8F),
-      headingColor: const Color(0xFF1C2D46),
-    ),
-    colorScheme: const ColorScheme.light(
-      primary: Color(0xFF4682B4),
-      secondary: Color(0xFFE6E6FA),
-      surface: Color(0xFFFDFDFD),
-      error: Color(0xFFA23535),
-    ),
-    scaffoldBackgroundColor: const Color(0xFFFDFDFD),
-    cardTheme: CardThemeData(
-      color: Colors.white.withValues(alpha: 0.9),
-      elevation: 0,
-      shadowColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-        side: BorderSide(
-          color: const Color(0xFF4682B4).withValues(alpha: 0.14),
-          width: 0.55,
-        ),
-      ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-    ),
+final _re0Theme = _surfaceTheme(
+  feel: const _SharedFeel(
+    surfaceStyle: AppSurfaceStyle.softJournal,
+    controlRadius: 16,
+    navIndicatorRadius: DesignTokens.radiusPill,
   ),
+  body: const Color(0xFF243244),
+  muted: _lightWallpaperMuted,
+  heading: const Color(0xFF1C2D46),
+  scheme: const ColorScheme.light(
+    primary: Color(0xFF4682B4),
+    secondary: Color(0xFFE6E6FA),
+    surface: Color(0xFFFDFDFD),
+    error: Color(0xFFA23535),
+  ),
+  background: const Color(0xFFFDFDFD),
 );
 
 final _genshinTheme = _lightTheme(
+  feel: const _SharedFeel(
+    surfaceStyle: AppSurfaceStyle.teyvatParchment,
+    controlRadius: 10,
+  ),
   primary: const Color(0xFF2E8B57),
   secondary: const Color(0xFFC5892F),
   surface: const Color(0xFFFFFFFF),
@@ -1261,6 +1223,10 @@ final _genshinTheme = _lightTheme(
 );
 
 final _starRailTheme = _darkTheme(
+  feel: const _SharedFeel(
+    surfaceStyle: AppSurfaceStyle.starlightHud,
+    controlRadius: 8,
+  ),
   primary: const Color(0xFF7EA2FF),
   secondary: const Color(0xFFD0A43A),
   surface: const Color(0xFF161C30),
@@ -1268,6 +1234,11 @@ final _starRailTheme = _darkTheme(
 );
 
 final _wutheringTheme = _lightTheme(
+  feel: const _SharedFeel(
+    surfaceStyle: AppSurfaceStyle.tideMinimal,
+    controlRadius: 8,
+    navIndicatorRadius: 10,
+  ),
   primary: const Color(0xFF1B8C8F),
   secondary: const Color(0xFFE6A73A),
   surface: const Color(0xFFFFFFFF),
@@ -1275,6 +1246,11 @@ final _wutheringTheme = _lightTheme(
 );
 
 final _zzzTheme = _darkTheme(
+  feel: const _SharedFeel(
+    surfaceStyle: AppSurfaceStyle.urbanStreet,
+    controlRadius: 6,
+    fabRadius: 6,
+  ),
   primary: const Color(0xFFE6C229),
   secondary: const Color(0xFFFF6B35),
   surface: const Color(0xFF181818),
@@ -1282,50 +1258,37 @@ final _zzzTheme = _darkTheme(
 );
 
 final _yanyunTheme = _lightTheme(
+  feel: const _SharedFeel(
+    surfaceStyle: AppSurfaceStyle.xuanScroll,
+    controlRadius: 6,
+  ),
   primary: const Color(0xFF7D4E2D),
   secondary: const Color(0xFFB86F32),
   surface: const Color(0xFFFFFCF6),
   background: const Color(0xFFF5F0E8),
 );
 
-final _botwTheme = _withSharedControls(
-  ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.dark,
-    fontFamily: _platformFontFamily,
-    fontFamilyFallback: _cnFontFallback,
-    scaffoldBackgroundColor: const Color(0xFF121212),
-    colorScheme: const ColorScheme.dark(
-      primary: Color(0xFF00D2FF),
-      secondary: Color(0xFFFF9600),
-      surface: Color(0xFF2A2A2A),
-      surfaceContainerLowest: Color(0xFF1F1F1F),
-      surfaceContainerLow: Color(0xFF2E2E2E),
-      surfaceContainer: Color(0xFF323232),
-      surfaceContainerHigh: Color(0xFF3B3B3B),
-      surfaceContainerHighest: Color(0xFF444444),
-      outline: Color(0xFF474E57),
-      error: Color(0xFFFF6961),
-    ),
-    textTheme: _textTheme(
-      bodyColor: Colors.white70,
-      mutedColor: Colors.white54,
-      headingColor: const Color(0xFF7DEBFF),
-    ),
-    cardTheme: CardThemeData(
-      color: const Color(0xFF2A2A2A).withValues(alpha: 0.8),
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(4),
-        side: const BorderSide(color: Color(0xFF00D2FF), width: 0.5),
-      ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-      foregroundColor: Colors.white,
-    ),
+final _botwTheme = _surfaceTheme(
+  feel: const _SharedFeel(
+    surfaceStyle: AppSurfaceStyle.sheikahSlate,
+    controlRadius: 8,
+    fabRadius: 8,
+  ),
+  background: const Color(0xFF121212),
+  body: Colors.white70,
+  muted: Colors.white54,
+  heading: const Color(0xFF7DEBFF),
+  scheme: const ColorScheme.dark(
+    primary: Color(0xFF00D2FF),
+    secondary: Color(0xFFFF9600),
+    surface: Color(0xFF2A2A2A),
+    surfaceContainerLowest: Color(0xFF1F1F1F),
+    surfaceContainerLow: Color(0xFF2E2E2E),
+    surfaceContainer: Color(0xFF323232),
+    surfaceContainerHigh: Color(0xFF3B3B3B),
+    surfaceContainerHighest: Color(0xFF444444),
+    outline: Color(0xFF474E57),
+    error: Color(0xFFFF6961),
   ),
 );
 
@@ -1371,10 +1334,11 @@ ThemeData _defaultTheme(Brightness brightness) {
     onError: dark ? const Color(0xFF111827) : Colors.white,
   );
   return _surfaceTheme(
+    feel: _SharedFeel.ios(surfaceStyle),
     scheme: scheme,
     background: canvas,
+    canvas: canvas,
     muted: dark ? null : DesignTokens.paperTextMuted,
-    surfaceStyle: surfaceStyle,
   );
 }
 
@@ -1383,55 +1347,23 @@ ThemeData _defaultTheme(Brightness brightness) {
 /// 卡片走"半透明白填充 + 白高光描边"伪玻璃（由 AppSurfaceStyle.liquidGlass
 /// 驱动，列表内不做逐卡 BackdropFilter）；底部导航启用真模糊。无背景图，
 /// overlay 为浅色近白纯色。控件层复用 iOS 档（_SharedFeel.ios）。
-final _liquidGlassTheme = _withSharedControls(
-  ThemeData(
-    useMaterial3: true,
-    fontFamily: _platformFontFamily,
-    fontFamilyFallback: _cnFontFallback,
-    textTheme: _textTheme(
-      bodyColor: const Color(0xFF17233B),
-      mutedColor: const Color(0xFF5B6B82),
-      headingColor: const Color(0xFF101B2D),
-    ),
-    colorScheme: const ColorScheme.light(
-      // iOS 蓝系（#0A84FF 同色相深阶）：保证按钮前景对 surface 对比 ≥4.5。
-      primary: Color(0xFF0A6CDB),
-      secondary: Color(0xFF5AC8FA),
-      surface: Color(0xFFF7F9FC),
-      error: Color(0xFFC64747),
-      onSurface: Color(0xFF17233B),
-    ),
-    extensions: <ThemeExtension<dynamic>>[AppSurfaceStyle.liquidGlass],
-    scaffoldBackgroundColor: const Color(0xFFE9EEF6),
-    cardTheme: CardThemeData(
-      // 白玻璃填充：与 AppSurfaceCard / AppMetricCard 共用同一档
-      // （DesignTokens.glassFillLightAlpha），保证三类卡面质感一致。
-      color: Colors.white.withValues(alpha: DesignTokens.glassFillLightAlpha),
-      elevation: 0,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      shadowColor: Colors.transparent,
-      // 白高光描边与 AppSurfaceStyle.liquidGlass.cardBorder 同源
-      // （Colors.white@glassHighlightAlpha、0.55），三类卡面同屏同质感。
-      shape: RoundedRectangleBorder(
-        borderRadius: const BorderRadius.all(
-          Radius.circular(DesignTokens.radiusCardIos),
-        ),
-        side: BorderSide(
-          color: Colors.white.withValues(
-            alpha: DesignTokens.glassHighlightAlpha,
-          ),
-          width: 0.55,
-        ),
-      ),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      centerTitle: true,
-      foregroundColor: Color(0xFF101B2D),
-    ),
+final _liquidGlassTheme = _surfaceTheme(
+  feel: _SharedFeel.ios(
+    AppSurfaceStyle.liquidGlass,
+    navIndicatorRadius: DesignTokens.radiusPill,
   ),
-  feel: _SharedFeel.ios,
+  muted: const Color(0xFF5B6B82),
+  heading: const Color(0xFF101B2D),
+  appBarForeground: const Color(0xFF101B2D),
+  scheme: const ColorScheme.light(
+    // iOS 蓝系（#0A84FF 同色相深阶）：保证按钮前景对 surface 对比 ≥4.5。
+    primary: Color(0xFF0A6CDB),
+    secondary: Color(0xFF5AC8FA),
+    surface: Color(0xFFF7F9FC),
+    error: Color(0xFFC64747),
+    onSurface: Color(0xFF17233B),
+  ),
+  background: const Color(0xFFE9EEF6),
 );
 
 class AppBrands {

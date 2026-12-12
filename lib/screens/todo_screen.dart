@@ -1804,7 +1804,7 @@ class _TodoScreenState extends State<TodoScreen> {
                       controller: _listScrollController,
                       padding: bottomListPadding,
                       // ignore: deprecated_member_use
-                      cacheExtent: 640,
+                      cacheExtent: 600,
                       itemCount: listRows.length,
                       itemBuilder: itemBuilder,
                     );
@@ -1814,7 +1814,7 @@ class _TodoScreenState extends State<TodoScreen> {
                     scrollController: _listScrollController,
                     padding: bottomListPadding,
                     // ignore: deprecated_member_use
-                    cacheExtent: 640,
+                    cacheExtent: 600,
                     buildDefaultDragHandles: false,
                     itemCount: listRows.length,
                     itemBuilder: itemBuilder,
@@ -1977,11 +1977,9 @@ class _TodoScreenState extends State<TodoScreen> {
       ],
     ];
 
-    final titleStyle = Theme.of(context).appBarTheme.titleTextStyle ??
-        const TextStyle(
-          fontSize: DesignTokens.fontSizeMd,
-          fontWeight: FontWeight.normal,
-        );
+    final titleStyle = (Theme.of(context).appBarTheme.titleTextStyle ??
+            appSecondaryRouteTitleTextStyle(context))
+        .copyWith(fontWeight: DesignTokens.fontWeightSemibold);
     final titlePainter = TextPainter(
       text: TextSpan(
         text: appBarTitleText,
@@ -2055,6 +2053,7 @@ class _TodoScreenState extends State<TodoScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         toolbarHeight: effectiveToolbarHeight,
+        titleTextStyle: titleStyle,
         leading: _batchMode
             ? IconButton(
                 tooltip: TodoBoardUiCopy.exitBatchModeTooltip,
@@ -2092,12 +2091,11 @@ class _TodoScreenState extends State<TodoScreen> {
                 if (!_batchMode && cloudSyncNotice != null)
                   _TodoCloudSyncNoticeBanner(notice: cloudSyncNotice),
                 Expanded(
-                  child: EmptyState(
+                  child: TaskEmptyCard(
                     icon: Icons.check_circle_outline,
                     message: s.todoEmpty,
                     actionLabel: s.todoAddAction,
                     onAction: _showAddDialog,
-                    minCardHeight: EmptyState.defaultMinCardHeight,
                   ),
                 ),
               ],
@@ -2462,7 +2460,9 @@ class _TodoViewSwitcher extends StatelessWidget {
                 ),
                 shape: WidgetStatePropertyAll(
                   RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(11),
+                    borderRadius: BorderRadius.circular(
+                      appSurfaceStyleOf(context)?.smallTileRadius ?? 11,
+                    ),
                   ),
                 ),
                 elevation: const WidgetStatePropertyAll<double?>(0.0),
@@ -2604,7 +2604,6 @@ class _TodoTodaySummaryCard extends StatelessWidget {
       key: const ValueKey('todo_today_summary_card'),
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      borderRadius: BorderRadius.circular(12),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact =
@@ -2620,7 +2619,7 @@ class _TodoTodaySummaryCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   color: cs.onSurface,
-                  fontWeight: FontWeight.normal,
+                  fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                 ),
               ),
               const SizedBox(height: 1),
@@ -2633,7 +2632,7 @@ class _TodoTodaySummaryCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 11.5,
                   color: appSecondaryDescriptionColor(context),
-                  fontWeight: FontWeight.normal,
+                  fontWeight: DesignTokens.fontWeightRegular,
                 ),
               ),
             ],
@@ -2823,7 +2822,7 @@ class _TodoSummaryChip extends StatelessWidget {
               style: theme.textTheme.labelMedium?.copyWith(
                 fontSize: 12,
                 color: cs.onSurface,
-                fontWeight: FontWeight.normal,
+                fontWeight: DesignTokens.fontWeightSemibold,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
@@ -3395,6 +3394,96 @@ class _TodoFilterOption<T> {
   String get label => labelBuilder();
 }
 
+/// Shared by the Todo and Habit tabs. Scope the card and button treatment to
+/// the empty panel so the editor and the rest of each tab keep the brand theme.
+class TaskEmptyCard extends StatelessWidget {
+  final IconData icon;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const TaskEmptyCard({
+    super.key,
+    required this.icon,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final dark = cs.brightness == Brightness.dark;
+    final surface = appSurfaceStyleOf(context) ??
+        const AppSurfaceStyle(
+          cardRadius: DesignTokens.radiusCardIos,
+          smallTileRadius: DesignTokens.radiusControlIos,
+          cardShadow: [],
+          sheetTopRadius: DesignTokens.sheetIosTopRadius,
+        );
+    // EmptyState sets a regular weight explicitly. Inherit the brand's
+    // medium weight axis on variable fonts, including the tonal action.
+    final medium = theme.textTheme.titleMedium?.fontWeight;
+    final variations = medium == null || MediaQuery.boldTextOf(context)
+        ? null
+        : [FontVariation.weight(medium.value.toDouble())];
+    final actionFill = Color.alphaBlend(
+      cs.primary.withValues(alpha: dark ? 0.16 : 0.09),
+      cs.surface,
+    );
+    return RepaintBoundary(
+      child: Theme(
+        data: theme.copyWith(
+          textTheme: theme.textTheme.copyWith(
+            bodyMedium: theme.textTheme.bodyMedium?.copyWith(
+              fontVariations: variations,
+            ),
+          ),
+          extensions: [
+            for (final extension in theme.extensions.values)
+              if (extension is! AppSurfaceStyle) extension,
+            surface.copyWith(
+              smallTileRadius: surface.smallTileRadius == DesignTokens.radiusControlIos
+                  ? 14
+                  : surface.smallTileRadius,
+              cardShadow: [
+                BoxShadow(
+                  color: cs.shadow.withValues(alpha: dark ? 0.10 : 0.035),
+                  offset: const Offset(0, 3),
+                  blurRadius: 12,
+                ),
+              ],
+            ),
+          ],
+          filledButtonTheme: FilledButtonThemeData(
+            style: FilledButton.styleFrom(
+              backgroundColor: actionFill,
+              foregroundColor: appReadableForeground(actionFill, cs.primary),
+              elevation: 0,
+              minimumSize: const Size(44, 44),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              textStyle: theme.textTheme.labelLarge?.copyWith(
+                height: 1.25,
+                fontVariations: variations,
+              ),
+            ),
+          ),
+        ),
+        child: EmptyState(
+          icon: icon,
+          // EmptyState supplies the adaptive tonal background and hairline.
+          iconWidget: Icon(icon, size: 30, color: cs.primary),
+          message: message,
+          actionLabel: actionLabel,
+          onAction: onAction,
+          minCardHeight: EmptyState.defaultMinCardHeight,
+        ),
+      ),
+    );
+  }
+}
+
 class _TodoNoMatches extends StatelessWidget {
   final VoidCallback onClear;
 
@@ -3465,9 +3554,13 @@ class _TodoNoMatches extends StatelessWidget {
                         width: iconSize,
                         height: iconSize,
                         decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.1),
+                          color: cs.primary.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(
                             compact ? 14 : 20,
+                          ),
+                          border: Border.all(
+                            color: cs.primary.withValues(alpha: 0.14),
+                            width: 0.5,
                           ),
                         ),
                         child: Icon(
@@ -3483,7 +3576,7 @@ class _TodoNoMatches extends StatelessWidget {
                         style: TextStyle(
                           fontSize: compact ? 14.5 : 15.5,
                           color: cs.onSurface,
-                          fontWeight: FontWeight.normal,
+                          fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -3494,7 +3587,7 @@ class _TodoNoMatches extends StatelessWidget {
                           fontSize: compact ? 13 : 14,
                           color: cs.onSurface.withValues(alpha: 0.72),
                           height: 1.4,
-                          fontWeight: FontWeight.normal,
+                          fontWeight: DesignTokens.fontWeightRegular,
                         ),
                       ),
                       SizedBox(height: gap),
@@ -3503,6 +3596,11 @@ class _TodoNoMatches extends StatelessWidget {
                         child: OutlinedButton.icon(
                           onPressed: onClear,
                           style: OutlinedButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                surfaceStyle?.smallTileRadius ?? 14,
+                              ),
+                            ),
                             side: BorderSide(
                               color: cs.outlineVariant.withValues(alpha: 0.45),
                               width: 0.5,
@@ -3584,7 +3682,7 @@ class _TodoBatchActionBar extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 14,
                       color: cs.primary,
-                      fontWeight: FontWeight.normal,
+                      fontWeight: Theme.of(context).textTheme.labelLarge?.fontWeight,
                     ),
                   ),
                 ),
@@ -3757,7 +3855,10 @@ class _BatchMenuButton extends StatelessWidget {
                 label,
                 style: appSecondaryControlTextStyle(
                   context,
-                ).copyWith(color: color, fontWeight: FontWeight.normal),
+                ).copyWith(
+                  color: color,
+                  fontWeight: Theme.of(context).textTheme.labelLarge?.fontWeight,
+                ),
               ),
               const SizedBox(width: 2),
               Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: color),
@@ -4259,7 +4360,7 @@ class _TodoKanbanView extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
               // ignore: deprecated_member_use
-              cacheExtent: 560,
+              cacheExtent: 600,
               itemCount: columns.length,
               itemBuilder: (context, index) {
                 final column = columns[index];
@@ -4528,7 +4629,7 @@ class _KanbanColumn extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 15,
                           color: cs.onSurface,
-                          fontWeight: FontWeight.normal,
+                          fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                         ),
                       ),
                     ),
@@ -4593,7 +4694,7 @@ class _KanbanColumn extends StatelessWidget {
                                     style: TextStyle(
                                       fontSize: 14,
                                       color: cs.onSurface.withValues(alpha: 0.62),
-                                      fontWeight: FontWeight.normal,
+                                      fontWeight: DesignTokens.fontWeightRegular,
                                     ),
                                   ),
                                 ],
@@ -4611,7 +4712,7 @@ class _KanbanColumn extends StatelessWidget {
                               bottom: batchMode ? 8.0 : 108.0,
                             ),
                             // ignore: deprecated_member_use
-                            cacheExtent: 560,
+                            cacheExtent: 600,
                             itemCount: listEntries.length,
                             itemBuilder: (context, index) {
                               final entry = listEntries[index];
@@ -4634,7 +4735,7 @@ class _KanbanColumn extends StatelessWidget {
                                             color: cs.onSurface.withValues(
                                               alpha: 0.62,
                                             ),
-                                            fontWeight: FontWeight.normal,
+                                            fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                                           ),
                                         ),
                                       ),
@@ -4950,7 +5051,7 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                         decoration: isCompleted
                             ? TextDecoration.lineThrough
                             : null,
-                        fontWeight: FontWeight.normal,
+                        fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                       ),
                     ),
                   ),
@@ -5096,7 +5197,7 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
         ),
       ),
     );
-    if (!canEdit || widget.batchMode) return card;
+    if (!canEdit || widget.batchMode) return RepaintBoundary(child: card);
 
     final swipeCard = GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -5951,7 +6052,7 @@ class _ListGroupHeader extends StatelessWidget {
             '${todos.length}',
             style: TextStyle(
               color: cs.primary,
-              fontWeight: FontWeight.normal,
+              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
             ),
           ),
         ),
@@ -5973,16 +6074,15 @@ class _ListGroupHeader extends StatelessWidget {
         key: key,
         margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         padding: EdgeInsets.zero,
-        borderRadius: BorderRadius.circular(18),
         child: ListTile(
           leading: leadingWidget,
           title: Text(
             displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14.5,
-              fontWeight: FontWeight.normal,
+              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
             ),
           ),
           subtitle: subtitleWidget,
@@ -5995,15 +6095,14 @@ class _ListGroupHeader extends StatelessWidget {
     final textScaler = MediaQuery.textScalerOf(context);
     final titleStyle = Theme.of(context).textTheme.bodyLarge?.copyWith(
           fontSize: 13.0,
-          fontWeight: FontWeight.normal,
+          fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
         ) ??
-        const TextStyle(fontSize: 13.0, fontWeight: FontWeight.normal);
+        const TextStyle(fontSize: 13.0);
 
     return AppSurfaceCard(
       key: key,
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(18),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final titlePainter = TextPainter(
@@ -6038,7 +6137,9 @@ class _ListGroupHeader extends StatelessWidget {
 
           return InkWell(
             onTap: onToggle,
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(
+              appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
               child: Row(
@@ -6116,7 +6217,6 @@ class _ListGroupTileState extends State<_ListGroupTile> {
     return AppSurfaceCard(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(18),
       child: Column(
         children: [
           ListTile(
@@ -6136,9 +6236,9 @@ class _ListGroupTileState extends State<_ListGroupTile> {
               _todoListDisplayName(widget.groupName, widget.todos),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14.5,
-                fontWeight: FontWeight.normal,
+                fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
               ),
             ),
             subtitle: workspace == null
@@ -6168,7 +6268,7 @@ class _ListGroupTileState extends State<_ListGroupTile> {
                     '${widget.todos.length}',
                     style: TextStyle(
                       color: cs.primary,
-                      fontWeight: FontWeight.normal,
+                      fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
                     ),
                   ),
                 ),
@@ -6195,6 +6295,8 @@ class _ListGroupTileState extends State<_ListGroupTile> {
     }
 
     return ReorderableListView.builder(
+      // ignore: deprecated_member_use
+      cacheExtent: 600,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
@@ -6526,7 +6628,7 @@ class _TodoTileState extends State<_TodoTile> {
       ),
     );
 
-    if (widget.batchMode) return content;
+    if (widget.batchMode) return RepaintBoundary(child: content);
 
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -6763,6 +6865,7 @@ class _TitleRow extends StatelessWidget {
             style: TextStyle(
               fontSize: DesignTokens.fontSizeBase,
               color: titleColor,
+              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
               decoration: isCompleted ? TextDecoration.lineThrough : null,
             ),
           ),
@@ -7540,7 +7643,7 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
         ],
       ),
       body: todos.isEmpty
-          ? EmptyState(
+          ? TaskEmptyCard(
               icon: Icons.inbox_outlined,
               message: TodoBoardUiCopy.quadrantDetailEmpty,
               actionLabel: widget.onCreateTodo != null
@@ -7550,7 +7653,6 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
               onAction: widget.onCreateTodo != null
                   ? () => widget.onCreateTodo!(widget.quadrant)
                   : null,
-              minCardHeight: EmptyState.defaultMinCardHeight,
             )
           : NotificationListener<ScrollNotification>(
               onNotification: _dismissSwipeActionsOnScroll,
@@ -7561,7 +7663,7 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
                       )
                     : null,
                 // ignore: deprecated_member_use
-                cacheExtent: 640,
+                cacheExtent: 600,
                 itemCount: todos.length,
                 itemBuilder: (context, index) {
                   final todo = todos[index];
