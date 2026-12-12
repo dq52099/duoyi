@@ -38,6 +38,10 @@ class DesignTokens {
   static const Color defaultWarning = Color(0xFFB7791F);
   static const Color defaultError = Color(0xFFC64747);
 
+  // 暖纸界面的不透明说明文字和控件细边，独立于原生小组件的混色基准。
+  static const Color paperTextMuted = Color(0xFF706C66);
+  static const Color paperHairline = Color(0xFFECE9E3);
+
   // ----- Radius -----
   static const double radiusXs = 4;
   static const double radiusSm = 8;

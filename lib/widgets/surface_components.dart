@@ -9,6 +9,7 @@ import 'package:provider/provider.dart';
 import '../core/app_brand.dart';
 import '../core/design_tokens.dart';
 import '../core/i18n.dart';
+import '../core/web_target.dart';
 import '../providers/theme_provider.dart';
 
 /// 当前主题的表面观感档位。
@@ -259,7 +260,7 @@ TextStyle _secondarySubtitleStyle(BuildContext context) {
   );
 }
 
-/// 默认主题的说明文字直接使用暖灰墨色。玻璃卡片按实际底色调整透明度。
+/// 暖纸白卡用暖灰说明文字，渐变页头和玻璃卡片用正文色叠加。
 Color appSecondaryDescriptionColor(
   BuildContext context, {
   bool isHero = false,
@@ -268,10 +269,12 @@ Color appSecondaryDescriptionColor(
   final isDark = theme.brightness == Brightness.dark;
   final surfaceStyle = appSurfaceStyleOf(context);
   final cs = theme.colorScheme;
-  if (surfaceStyle == AppSurfaceStyle.ios ||
-      surfaceStyle == AppSurfaceStyle.obsidian) {
-    return cs.onSurfaceVariant;
+  if (surfaceStyle == AppSurfaceStyle.ios) {
+    return isHero
+        ? cs.onSurface.withValues(alpha: 0.74)
+        : DesignTokens.paperTextMuted;
   }
+  if (surfaceStyle == AppSurfaceStyle.obsidian) return cs.onSurfaceVariant;
   if (isDark || surfaceStyle == null) {
     return cs.onSurface.withValues(alpha: isHero ? 0.66 : 0.62);
   }
@@ -279,11 +282,9 @@ Color appSecondaryDescriptionColor(
   try {
     final themeProvider = Provider.of<ThemeProvider>(context, listen: false);
     final brandId = themeProvider.brand.id;
-    final isSupportedBrand =
-        brandId == 'defaultBrand' || brandId == 'liquidGlass';
     final isPlainSkin =
         themeProvider.activeCardSkin.id == ThemeProvider.defaultCardSkinId;
-    if (isSupportedBrand && isPlainSkin) {
+    if (brandId == 'liquidGlass' && isPlainSkin) {
       return cs.onSurface.withValues(alpha: isHero ? 0.74 : 0.72);
     }
   } catch (_) {
@@ -435,7 +436,10 @@ class AppSecondaryControlTheme extends StatelessWidget {
       );
     }
 
-    final subtleBorder = cs.outlineVariant.withValues(
+    final outlineVariant = surfaceStyle == AppSurfaceStyle.ios
+        ? DesignTokens.paperHairline
+        : cs.outlineVariant;
+    final subtleBorder = outlineVariant.withValues(
       alpha: isDark ? 0.12 : 0.16,
     );
     final isDefault =
@@ -476,7 +480,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
               : const Color(0xFFFFFFFF).withValues(alpha: 0.14))
         : (surfaceStyle == AppSurfaceStyle.liquidGlass
               ? const Color(0xFFDCE2EC)
-              : cs.outlineVariant.withValues(alpha: isDefault ? 1 : 0.42));
+              : outlineVariant.withValues(alpha: isDefault ? 1 : 0.42));
     final selectedControlBackground = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.14 : 0.09),
       cs.surface,
@@ -523,8 +527,20 @@ class AppSecondaryControlTheme extends StatelessWidget {
               ? cs.primary
               : _appReadableForeground(lowestContrastBg, cs.primary))
         : cs.primary;
+    // 宽屏二级页的标题跟随返回按钮，给中间的滚动内容留出空间。
+    final alignTitleStart =
+        isPriorityTheme &&
+        WebTarget.isWidescreenLayout(
+          MediaQuery.maybeSizeOf(context)?.width ?? 0,
+        );
+    final descriptionColor = surfaceStyle == AppSurfaceStyle.ios
+        ? DesignTokens.paperTextMuted
+        : cs.onSurfaceVariant;
     return Theme(
       data: theme.copyWith(
+        appBarTheme: alignTitleStart
+            ? theme.appBarTheme.copyWith(centerTitle: false)
+            : theme.appBarTheme,
         visualDensity: VisualDensity.standard,
         materialTapTargetSize: MaterialTapTargetSize.padded,
         textTheme: theme.textTheme.copyWith(
@@ -538,7 +554,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
           ),
           bodyLarge: controlText.copyWith(color: cs.onSurface),
           bodyMedium: controlText.copyWith(color: cs.onSurface),
-          bodySmall: labelText.copyWith(color: cs.onSurfaceVariant),
+          bodySmall: labelText.copyWith(color: descriptionColor),
           labelLarge: labelText.copyWith(
             color: cs.onSurface,
             fontWeight: DesignTokens.fontWeightMedium,
@@ -578,7 +594,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
           border: inputBorder(subtleBorder),
           enabledBorder: inputBorder(subtleBorder),
           disabledBorder: inputBorder(
-            cs.outlineVariant.withValues(alpha: isDark ? 0.045 : 0.06),
+            outlineVariant.withValues(alpha: isDark ? 0.045 : 0.06),
           ),
           focusedBorder: inputBorder(
             cs.primary.withValues(alpha: 0.48),
@@ -593,7 +609,7 @@ class AppSecondaryControlTheme extends StatelessWidget {
         listTileTheme: theme.listTileTheme.copyWith(
           dense: true,
           titleTextStyle: controlText.copyWith(color: cs.onSurface),
-          subtitleTextStyle: labelText.copyWith(color: cs.onSurfaceVariant),
+          subtitleTextStyle: labelText.copyWith(color: descriptionColor),
         ),
         dropdownMenuTheme: theme.dropdownMenuTheme.copyWith(
           textStyle: controlText.copyWith(color: cs.onSurface),

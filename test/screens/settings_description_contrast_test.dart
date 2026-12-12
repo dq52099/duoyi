@@ -407,7 +407,19 @@ Future<void> _measure(
   );
   expect(paragraph.didExceedMaxLines, isFalse);
   expect(paragraph.text.toPlainText(), text);
-  expect(paragraph.text.style!.fontWeight, FontWeight.normal);
+  // Section headings use the medium tier. Navigation rows and all
+  // descriptions, including subtitles inside AppSectionHeader, stay regular.
+  final sectionHeading =
+      role == 'heading-control' &&
+      find
+          .ancestor(of: finder, matching: find.byType(AppSectionHeader))
+          .evaluate()
+          .isNotEmpty;
+  expect(
+    paragraph.text.style!.fontWeight,
+    sectionHeading ? FontWeight.w500 : FontWeight.normal,
+    reason: '$name ${locale.name} $role',
+  );
   final foreground = paragraph.text.style!.color!;
   final raster = (await tester.runAsync(() async {
     final picture = await boundary.toImage(pixelRatio: 1);

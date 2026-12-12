@@ -67,8 +67,11 @@ class AppBrand {
     return _baseTheme;
   }
 
-  Color get backgroundOverlay =>
-      _backgroundOverlay ?? theme.scaffoldBackgroundColor;
+  Color get backgroundOverlay {
+    final active = theme;
+    if (identical(active, darkTheme)) return active.scaffoldBackgroundColor;
+    return _backgroundOverlay ?? active.scaffoldBackgroundColor;
+  }
 
   String get id => style.name;
 
@@ -240,9 +243,12 @@ ThemeData _withSharedControls(
   final isDefault =
       surfaceStyle == AppSurfaceStyle.ios ||
       surfaceStyle == AppSurfaceStyle.obsidian;
+  final outlineVariant = surfaceStyle == AppSurfaceStyle.ios
+      ? DesignTokens.paperHairline
+      : cs.outlineVariant;
   final outline = isDefault
-      ? cs.outlineVariant
-      : cs.outlineVariant.withValues(alpha: isDark ? 0.12 : 0.14);
+      ? outlineVariant
+      : outlineVariant.withValues(alpha: isDark ? 0.12 : 0.14);
   final hairline = BorderSide(color: outline, width: 0.6);
   final fill = cs.surfaceContainerLow;
   final fillForeground = _highContrastForeground(fill, cs.onSurfaceVariant);
@@ -287,7 +293,9 @@ ThemeData _withSharedControls(
 
   final body = theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface);
   final bodyMuted = theme.textTheme.bodySmall?.copyWith(
-    color: cs.onSurfaceVariant,
+    color: surfaceStyle == AppSurfaceStyle.ios
+        ? DesignTokens.paperTextMuted
+        : cs.onSurfaceVariant,
   );
   final label = theme.textTheme.labelLarge;
   final secondaryControlText = theme.textTheme.bodySmall?.copyWith(
@@ -375,7 +383,7 @@ ThemeData _withSharedControls(
     border: fieldBorder(outline),
     enabledBorder: fieldBorder(outline),
     disabledBorder: fieldBorder(
-      cs.outlineVariant.withValues(alpha: isDark ? 0.08 : 0.10),
+      outlineVariant.withValues(alpha: isDark ? 0.08 : 0.10),
     ),
     focusedBorder: fieldBorder(cs.primary, width: 1.2),
     errorBorder: fieldBorder(cs.error),
@@ -456,7 +464,7 @@ ThemeData _withSharedControls(
       shadowColor: Colors.black.withValues(alpha: isDark ? 0.22 : 0.08),
       shape: sheetShape,
       showDragHandle: true,
-      dragHandleColor: cs.outlineVariant,
+      dragHandleColor: outlineVariant,
       dragHandleSize: const Size(36, 4),
       clipBehavior: Clip.antiAlias,
       constraints: const BoxConstraints(maxWidth: 720),
@@ -475,7 +483,7 @@ ThemeData _withSharedControls(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.45),
+          color: outlineVariant.withValues(alpha: isDark ? 0.32 : 0.45),
           width: 0.45,
         ),
       ),
@@ -781,7 +789,7 @@ ThemeData _withSharedControls(
       circularTrackColor: cs.primary.withValues(alpha: 0.16),
     ),
     dividerTheme: DividerThemeData(
-      color: cs.outlineVariant.withValues(
+      color: outlineVariant.withValues(
         alpha: isDark ? feel.dividerAlphaDark : feel.dividerAlphaLight,
       ),
       thickness: 0.5,
@@ -944,7 +952,7 @@ ThemeData _withSharedControls(
       rangePickerBackgroundColor: surface,
       rangePickerSurfaceTintColor: surfaceTint,
       rangePickerShape: dialogShape,
-      dividerColor: cs.outlineVariant.withValues(alpha: 0.52),
+      dividerColor: outlineVariant.withValues(alpha: 0.52),
       cancelButtonStyle: TextButton.styleFrom(
         foregroundColor: cs.onSurfaceVariant,
         textStyle: label,
@@ -1345,24 +1353,27 @@ ThemeData _defaultTheme(Brightness brightness) {
     surfaceContainerLow: dark
         ? const Color(0xFF1C1C1F)
         : const Color(0xFFF3F1EC),
-    surfaceContainer: dark ? const Color(0xFF242428) : const Color(0xFFEEECE6),
+    surfaceContainer: dark ? const Color(0xFF242428) : const Color(0xFFF1EFEA),
     surfaceContainerHigh: dark
         ? const Color(0xFF2C2C32)
-        : const Color(0xFFE7E4DC),
+        : const Color(0xFFEFEDE8),
+    // 未登录标签在白卡上以 50% 叠加此色，文字为 65% 的正文色。
     surfaceContainerHighest: dark
         ? const Color(0xFF34343A)
-        : const Color(0xFFE4DFD6),
-    // 浅色正文也用于原生小组件，与账号重置时的默认文字色保持一致。
+        : const Color(0xFFECE9E3),
+    // 时轴与单位提示按 72% 不透明度叠色，必须从完整墨色开始。
+    // 原生卡片皮肤也以这两个文字色和不透明黑色计算发布色板。
     onSurface: dark ? const Color(0xFFF5F1EB) : DesignTokens.defaultText,
-    onSurfaceVariant: dark ? const Color(0xFFA7A39E) : const Color(0xFF706C66),
+    onSurfaceVariant: dark ? const Color(0xFFA7A39E) : DesignTokens.defaultText,
     outline: dark ? const Color(0xFF7A7670) : const Color(0xFF9E9A92),
-    outlineVariant: dark ? const Color(0xFF333336) : const Color(0xFFECE9E3),
+    outlineVariant: dark ? const Color(0xFF333336) : Colors.black,
     error: dark ? const Color(0xFFFF6961) : const Color(0xFFB33939),
     onError: dark ? const Color(0xFF111827) : Colors.white,
   );
   return _surfaceTheme(
     scheme: scheme,
     background: canvas,
+    muted: dark ? null : DesignTokens.paperTextMuted,
     surfaceStyle: surfaceStyle,
   );
 }
@@ -1429,6 +1440,8 @@ class AppBrands {
     name: '多仪',
     theme: _defaultTheme(Brightness.light),
     darkTheme: _defaultTheme(Brightness.dark),
+    // 浅色卡片皮肤以原生小组件发布时的背景色为混色基底。
+    backgroundOverlay: DesignTokens.defaultPageBackground,
     backgroundOverlayOpacity: 1.0,
   );
   static final re0 = AppBrand(
