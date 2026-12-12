@@ -315,7 +315,13 @@ class CalendarMonthGrid extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const verticalPadding = 12.0;
+        final horizontalPadding = constraints.maxWidth < 360 ? 6.0 : 14.0;
+        final gridPadding = EdgeInsets.fromLTRB(
+          horizontalPadding,
+          10,
+          horizontalPadding,
+          8,
+        );
         final textScaler = MediaQuery.textScalerOf(context);
         final textDirection =
             Directionality.maybeOf(context) ?? TextDirection.ltr;
@@ -323,7 +329,6 @@ class CalendarMonthGrid extends StatelessWidget {
         final datePattern = AppDateFormat.patternOf(context);
         final scale = textScaler.scale(14) / 14;
         final weekdayHeight = (textScaler.scale(12) * 1.3).clamp(20.0, 48.0);
-        const weekdayGap = 4.0;
         final scaledMaxRowHeight = (maxRowHeight * scale).clamp(
           maxRowHeight,
           140.0,
@@ -343,31 +348,23 @@ class CalendarMonthGrid extends StatelessWidget {
           scaledMaxRowHeight,
         );
 
-        final minTotalHeight =
-            verticalPadding +
-            weekdayHeight +
-            weekdayGap +
-            (rows * minComfortableRowHeight);
-        final needsScroll = bounded && constraints.maxHeight < minTotalHeight;
-
-        final availableRowHeight = bounded && !needsScroll
-            ? (constraints.maxHeight -
-                      verticalPadding -
-                      weekdayHeight -
-                      weekdayGap) /
-                  rows
-            : scaledPreferredRowHeight;
-        final rowSlotHeight = needsScroll
+        // Try the larger gap first. Give the space back to compact cells so
+        // scaled day numbers and event dots can still share a row.
+        double gapFor(double cellHeight) => cellHeight >= 38 ? 8.0 : 4.0;
+        final rowsAndGapHeight =
+            constraints.maxHeight - gridPadding.vertical - weekdayHeight;
+        final boundedGap = gapFor((rowsAndGapHeight - 8.0) / rows - 4.0);
+        final availableRowHeight = (rowsAndGapHeight - boundedGap) / rows;
+        final needsScroll =
+            bounded && availableRowHeight < minComfortableRowHeight;
+        final rowSlotHeight = !bounded || needsScroll
             ? scaledPreferredRowHeight
-            : (bounded
-                  ? availableRowHeight.clamp(
-                      minComfortableRowHeight,
-                      scaledMaxRowHeight,
-                    )
-                  : scaledPreferredRowHeight);
+            : availableRowHeight.clamp(
+                minComfortableRowHeight,
+                scaledMaxRowHeight,
+              );
         final cellHeight = (rowSlotHeight - 4).clamp(24.0, scaledMaxRowHeight);
-
-        final horizontalPadding = constraints.maxWidth < 360 ? 6.0 : 12.0;
+        final weekdayGap = needsScroll ? gapFor(cellHeight) : boundedGap;
 
         final dayFontSize = cellHeight < 14
             ? (cellHeight * 0.72).clamp(6.0, 9.0).toDouble()
@@ -375,6 +372,8 @@ class CalendarMonthGrid extends StatelessWidget {
             ? 11.0
             : cellHeight < 36
             ? 12.0
+            : cellHeight >= 46
+            ? 14.0
             : 13.0;
 
         final dayTextHeight =
@@ -776,33 +775,17 @@ class CalendarMonthGrid extends StatelessWidget {
           ),
         );
 
-        if (needsScroll) {
-          return Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: horizontalPadding,
-              vertical: 6.0,
-            ),
-            child: Column(
-              children: [
-                weekdayHeader,
-                const SizedBox(height: weekdayGap),
-                Expanded(child: SingleChildScrollView(child: monthRows)),
-              ],
-            ),
-          );
-        }
-
         return Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: horizontalPadding,
-            vertical: 6.0,
-          ),
+          padding: gridPadding,
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            mainAxisSize: needsScroll ? MainAxisSize.max : MainAxisSize.min,
             children: [
               weekdayHeader,
-              const SizedBox(height: weekdayGap),
-              monthRows,
+              SizedBox(height: weekdayGap),
+              if (needsScroll)
+                Expanded(child: SingleChildScrollView(child: monthRows))
+              else
+                monthRows,
             ],
           ),
         );

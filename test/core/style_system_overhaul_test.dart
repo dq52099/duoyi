@@ -95,10 +95,22 @@ void main() {
       final isDark = theme.brightness == Brightness.dark;
       final label = brand.id;
 
-      expect(tt.displayLarge?.letterSpacing, -0.3, reason: label);
-      expect(tt.headlineLarge?.letterSpacing, -0.3, reason: label);
-      expect(tt.bodySmall?.letterSpacing, 0.15, reason: label);
-      expect(tt.labelSmall?.letterSpacing, 0.15, reason: label);
+      final isEditorialSerif =
+          brand.style == BrandStyle.re0 ||
+          brand.style == BrandStyle.genshin ||
+          brand.style == BrandStyle.yanyun;
+      expect(
+        tt.displayLarge?.letterSpacing,
+        isEditorialSerif ? 0.45 : -0.5,
+        reason: label,
+      );
+      expect(
+        tt.headlineLarge?.letterSpacing,
+        isEditorialSerif ? 0.45 : -0.4,
+        reason: label,
+      );
+      expect(tt.bodySmall?.letterSpacing, 0.1, reason: label);
+      expect(tt.labelSmall?.letterSpacing, 0.2, reason: label);
 
       final textStyles = <TextStyle?>[
         tt.displayLarge,

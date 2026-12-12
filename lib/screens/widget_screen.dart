@@ -776,6 +776,7 @@ class _WidgetScreenState extends State<WidgetScreen>
     ColorScheme screenCs,
     bool isDark,
   ) {
+    final isNarrow = MediaQuery.sizeOf(context).width < 350;
     final accent = item.colorFor(screenCs, isDark);
     return RepaintBoundary(
       child: AppSurfaceCard(
@@ -783,7 +784,7 @@ class _WidgetScreenState extends State<WidgetScreen>
         borderRadius: BorderRadius.circular(
           appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
         ),
-        padding: const EdgeInsets.all(DesignTokens.spaceMd),
+        padding: EdgeInsets.all(isNarrow ? 12 : 16),
         boxShadow: const [],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -794,7 +795,7 @@ class _WidgetScreenState extends State<WidgetScreen>
               subtitle: item.subtitle,
               color: accent,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             _WidgetShowcaseStage(
               kind: item.kind,
               child: item.previewBuilder(
@@ -804,7 +805,7 @@ class _WidgetScreenState extends State<WidgetScreen>
                     : TargetPlatform.iOS,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             ListenableBuilder(
               listenable: _pinRevisions[item.kind]!,
               builder: (context, _) => _AddWidgetButton(
@@ -860,6 +861,10 @@ class _WidgetScreenState extends State<WidgetScreen>
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final screenCs = Theme.of(context).colorScheme;
+    final hPad = MediaQuery.sizeOf(context).width < 350 ? 12.0 : 16.0;
+    final compact = MediaQuery.sizeOf(context).shortestSide < 350;
+    final panelGap = compact ? 12.0 : 14.0;
+    final catalogGap = compact ? 16.0 : 18.0;
     final filteredCatalog = _selectedCategory == _WidgetCategory.all
         ? _widgetCatalog
         : _widgetCatalog
@@ -896,10 +901,10 @@ class _WidgetScreenState extends State<WidgetScreen>
                 : ListView.builder(
                     addRepaintBoundaries: false,
                     padding: EdgeInsets.fromLTRB(
+                      hPad,
                       12,
-                      8,
-                      12,
-                      36 + MediaQuery.paddingOf(context).bottom,
+                      hPad,
+                      40 + MediaQuery.paddingOf(context).bottom,
                     ),
                     itemCount: 7 + filteredCatalog.length * 2,
                     itemBuilder: (context, index) {
@@ -925,7 +930,7 @@ class _WidgetScreenState extends State<WidgetScreen>
                               : (mode) => _setDisplayMode(mode, settingsOrigin),
                         );
                       }
-                      if (index == 1) return const SizedBox(height: 12);
+                      if (index == 1) return SizedBox(height: panelGap);
                       if (index == 2) {
                         return _WidgetPinSupportBanner(
                           hostPlatform: _hostPlatform,
@@ -941,7 +946,7 @@ class _WidgetScreenState extends State<WidgetScreen>
                               _openWidgetSettings(settingsOrigin),
                         );
                       }
-                      if (index == 3) return const SizedBox(height: 12);
+                      if (index == 3) return SizedBox(height: panelGap);
                       if (index == 4) {
                         return _WidgetCategoryFilter(
                           selected: _selectedCategory,
@@ -951,10 +956,10 @@ class _WidgetScreenState extends State<WidgetScreen>
                         );
                       }
                       if (filteredCatalog.isEmpty) {
-                        if (index == 5) return const SizedBox(height: 12);
+                        if (index == 5) return SizedBox(height: panelGap);
                         return _buildPreviewToolbar(context);
                       }
-                      if (index == 5) return const SizedBox(height: 16);
+                      if (index == 5) return SizedBox(height: catalogGap);
                       if (index == 6) {
                         return _buildCatalogCard(
                           filteredCatalog.first,
@@ -962,13 +967,15 @@ class _WidgetScreenState extends State<WidgetScreen>
                           isDark,
                         );
                       }
-                      if (index == 7) return const SizedBox(height: 12);
+                      if (index == 7) return SizedBox(height: panelGap);
                       if (index == 8) {
                         return _buildPreviewToolbar(context);
                       }
                       final catalogIndex = (index - 9) ~/ 2 + 1;
                       if ((index - 9).isEven) {
-                        return SizedBox(height: catalogIndex == 1 ? 12 : 16);
+                        return SizedBox(
+                          height: catalogIndex == 1 ? panelGap : catalogGap,
+                        );
                       }
                       return _buildCatalogCard(
                         filteredCatalog[catalogIndex],
@@ -1022,6 +1029,7 @@ class _WidgetShowcaseStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isNarrow = MediaQuery.sizeOf(context).width < 350;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final colors = switch (kind) {
       DuoyiWidgetKind.focus || DuoyiWidgetKind.goal => dark
@@ -1048,7 +1056,10 @@ class _WidgetShowcaseStage extends StatelessWidget {
           colors: colors,
         ),
       ),
-      child: Padding(padding: const EdgeInsets.all(14), child: child),
+      child: Padding(
+        padding: EdgeInsets.all(isNarrow ? 12 : 16),
+        child: child,
+      ),
     );
   }
 }

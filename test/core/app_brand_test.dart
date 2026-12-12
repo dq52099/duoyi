@@ -91,26 +91,104 @@ void main() {
     );
   });
 
-  test('headers align left and only web sets the custom fallback list', () {
-    for (final brand in AppBrands.all) {
-      final theme = brand.theme;
+  test('headers align left and only editorial headings use serif', () {
+    const editorial = {BrandStyle.yanyun, BrandStyle.genshin, BrandStyle.re0};
+    const semibold = DesignTokens.fontWeightSemibold;
+    const sans = [
+      'HarmonyOS Sans SC',
+      'MiSans',
+      'Roboto',
+      'PingFang SC',
+      'Noto Sans SC',
+      'Noto Sans CJK SC',
+      'sans-serif',
+      if (kIsWeb) ...['Microsoft YaHei', 'Hiragino Sans GB'],
+    ];
+    const serif = [
+      'Noto Serif SC',
+      'Noto Serif CJK SC',
+      'Source Han Serif CN',
+      'Songti SC',
+      'STSong',
+      'Georgia',
+      'serif',
+    ];
+    for (final (brand, theme) in [
+      for (final brand in AppBrands.all) (brand, brand.theme),
+      (AppBrands.defaultBrand, AppBrands.defaultBrand.darkTheme!),
+    ]) {
+      final text = theme.textTheme;
       final bar = theme.appBarTheme;
-      expect(bar.centerTitle, isFalse, reason: brand.id);
-      expect(bar.titleSpacing, 16);
-      expect(bar.titleTextStyle!.fontSize, 19);
-      expect(bar.titleTextStyle!.fontWeight, DesignTokens.fontWeightSemibold);
-      expect(bar.titleTextStyle!.letterSpacing, -0.3);
+      final inputs = theme.inputDecorationTheme;
+      final useSerif = editorial.contains(brand.style);
+      final fallback = useSerif ? serif : sans;
+      final reason = '${brand.id} ${theme.brightness.name}';
+      expect(bar.centerTitle, isFalse, reason: reason);
+      expect(bar.titleSpacing, 16, reason: reason);
+      for (final (style, size, height, spacing) in [
+        (bar.titleTextStyle!, 18, 1.28, useSerif ? 0.5 : -0.2),
+        (text.displayLarge!, 36, 1.2, useSerif ? 0.45 : -0.5),
+        (text.displayMedium!, 32, 1.2, useSerif ? 0.45 : -0.5),
+        (text.displaySmall!, 28, 1.22, useSerif ? 0.45 : -0.4),
+        (text.headlineLarge!, 26, 1.22, useSerif ? 0.45 : -0.4),
+        (text.headlineMedium!, 24, 1.25, useSerif ? 0.45 : -0.35),
+        (text.headlineSmall!, 20, 1.28, useSerif ? 0.45 : -0.25),
+        (text.titleLarge!, 18.5, 1.3, useSerif ? 0.45 : -0.2),
+      ]) {
+        expect(style.fontSize, size, reason: reason);
+        expect(style.height, height, reason: reason);
+        expect(style.letterSpacing, spacing, reason: reason);
+        expect(style.fontWeight, semibold, reason: reason);
+        if (useSerif) {
+          expect(style.fontFamily, 'serif', reason: reason);
+        } else {
+          expect(style.fontFamily, isNot('serif'), reason: reason);
+        }
+        expect(style.fontFamilyFallback, fallback, reason: reason);
+      }
       for (final style in [
-        theme.textTheme.bodyMedium,
-        bar.titleTextStyle,
+        text.titleMedium,
+        text.titleSmall,
+        text.bodyLarge,
+        text.bodyMedium,
+        text.bodySmall,
+        text.labelLarge,
+        text.labelMedium,
+        text.labelSmall,
+        bar.toolbarTextStyle,
+        theme.listTileTheme.titleTextStyle,
+        inputs.hintStyle,
+        inputs.labelStyle,
         theme.popupMenuTheme.textStyle,
         theme.dropdownMenuTheme.textStyle,
       ]) {
-        expect(
-          style!.fontFamilyFallback ?? const <String>[],
-          kIsWeb ? contains('MiSans') : isNot(contains('MiSans')),
-          reason: brand.id,
-        );
+        expect(style!.fontFamily, isNot('serif'), reason: reason);
+        expect(style.fontFamilyFallback, sans, reason: reason);
+      }
+      expect(inputs.hintStyle!.height, 1.32, reason: reason);
+      expect(inputs.labelStyle!.height, 1.26, reason: reason);
+    }
+  });
+
+  test('body, card titles and labels use the shared reading scale', () {
+    const regular = DesignTokens.fontWeightRegular;
+    const medium = DesignTokens.fontWeightMedium;
+    for (final brand in AppBrands.all) {
+      final text = brand.theme.textTheme;
+      for (final (style, size, weight, height, spacing) in [
+        (text.titleMedium!, 15.5, medium, 1.36, -0.1),
+        (text.titleSmall!, 14, medium, 1.36, 0),
+        (text.bodyLarge!, 15.5, regular, 1.52, 0),
+        (text.bodyMedium!, 14, regular, 1.48, 0),
+        (text.bodySmall!, 12, regular, 1.42, 0.1),
+        (text.labelLarge!, 14, medium, 1.3, 0.1),
+        (text.labelMedium!, 12.5, regular, 1.3, 0),
+        (text.labelSmall!, 11, regular, 1.3, 0.2),
+      ]) {
+        expect(style.fontSize, size, reason: brand.id);
+        expect(style.fontWeight, weight, reason: brand.id);
+        expect(style.height, height, reason: brand.id);
+        expect(style.letterSpacing, spacing, reason: brand.id);
       }
     }
   });

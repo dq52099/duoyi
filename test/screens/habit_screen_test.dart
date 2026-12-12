@@ -203,13 +203,13 @@ void main() {
     final iconRect = tester.getRect(
       find.byKey(const ValueKey('habit_weekly_overview_icon_box')),
     );
-    expect(iconRect.width, closeTo(30, 0.001));
-    expect(iconRect.height, closeTo(30, 0.001));
+    expect(iconRect.width, closeTo(34, 0.001));
+    expect(iconRect.height, closeTo(34, 0.001));
 
     final progress = tester.widget<LinearProgressIndicator>(
       find.byKey(const ValueKey('habit_weekly_overview_progress_bar')),
     );
-    expect(progress.minHeight, 3);
+    expect(progress.minHeight, 5);
 
     final todayIndex = DateTime.now().weekday - 1;
     final dayRect = tester.getRect(

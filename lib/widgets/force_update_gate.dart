@@ -84,7 +84,6 @@ class _ForceUpdateGateState extends State<ForceUpdateGate> {
           style: theme.textTheme.titleLarge?.copyWith(
             fontSize: DesignTokens.fontSizeXl,
             fontWeight: DesignTokens.fontWeightSemibold,
-            letterSpacing: -0.3,
             height: 1.28,
           ),
         ),
@@ -483,6 +482,138 @@ class UpdateVersionCard extends StatelessWidget {
   }
 }
 
+final _versionHeading = RegExp(r'^#\s+[vV]?\d+(?:\.\d+)+(?:[-+][\w.+-]+)?$');
+final _changelogFooter = RegExp(
+  r'^(?:\*\*Full Changelog\*\*|Full Changelog):',
+  caseSensitive: false,
+);
+final _notesRule = RegExp(r'^(?:-{3,}|\*{3,})$');
+final _notesHeading = RegExp(r'^(#{1,6})\s+(.+?)(?:\s+#+)?$');
+final _notesBullet = RegExp(r'^[-*•]\s+');
+final _notesInline = RegExp(
+  r'(\*\*|__)(?<strong>.+?)\1'
+  r'|`(?<code>[^`]+)`'
+  r'|\[(?<label>[^\[\]]+)\]\((?:[^()]|\([^()]*\))+\)',
+);
+
+/// Keep the whole changelog selectable, including headings and list markers.
+TextSpan _buildReleaseNotesSpan(
+  String raw, {
+  required TextStyle baseStyle,
+  required Color headingColor,
+  required Color accentColor,
+  required Color mutedColor,
+  required Color codeBg,
+}) {
+  final lines = raw.replaceAll('\r\n', '\n').split('\n').map((line) {
+    final text = line.trim();
+    return _notesRule.hasMatch(text) ? '' : text;
+  }).toList();
+
+  bool hasText(String line) => line.isNotEmpty;
+  var first = lines.indexWhere(hasText);
+  if (first < 0) return const TextSpan();
+  var last = lines.lastIndexWhere(hasText);
+  // Remove only redundant metadata. Keep a version or footer on its own.
+  while (last > first && _changelogFooter.hasMatch(lines[last])) {
+    last = lines.lastIndexWhere(hasText, last - 1);
+  }
+  if (first < last && _versionHeading.hasMatch(lines[first])) first++;
+
+  final spans = <TextSpan>[];
+  void appendInline(String text, TextStyle style) {
+    var start = 0;
+    for (final match in _notesInline.allMatches(text)) {
+      if (match.start > start) {
+        spans.add(
+          TextSpan(text: text.substring(start, match.start), style: style),
+        );
+      }
+      final strong = match.namedGroup('strong');
+      final code = match.namedGroup('code');
+      if (strong != null) {
+        appendInline(
+          strong,
+          style.copyWith(
+            fontWeight: DesignTokens.fontWeightSemibold,
+            color: headingColor,
+          ),
+        );
+      } else if (code != null) {
+        spans.add(
+          TextSpan(
+            text: code,
+            style: style.copyWith(
+              fontWeight: DesignTokens.fontWeightMedium,
+              color: accentColor,
+              backgroundColor: codeBg,
+            ),
+          ),
+        );
+      } else {
+        appendInline(
+          match.namedGroup('label')!,
+          style.copyWith(color: accentColor),
+        );
+      }
+      start = match.end;
+    }
+    if (start < text.length) {
+      spans.add(TextSpan(text: text.substring(start), style: style));
+    }
+  }
+
+  final bullet = TextSpan(
+    text: '• ',
+    style: baseStyle.copyWith(
+      color: accentColor,
+      fontWeight: DesignTokens.fontWeightSemibold,
+    ),
+  );
+  final paragraphGap = TextSpan(
+    text: '\n',
+    style: baseStyle.copyWith(height: 0.5),
+  );
+  for (var i = first; i <= last; i++) {
+    final line = lines[i];
+    if (line.isEmpty) continue;
+    final heading = _notesHeading.firstMatch(line);
+    if (spans.isNotEmpty) {
+      spans.add(const TextSpan(text: '\n'));
+      if (heading != null || lines[i - 1].isEmpty) {
+        spans.add(paragraphGap);
+      }
+    }
+    if (heading != null) {
+      final headingSize = switch (heading[1]!.length) {
+        1 => DesignTokens.fontSizeLg,
+        2 => DesignTokens.fontSizeMd,
+        _ => DesignTokens.fontSizeSection,
+      };
+      appendInline(
+        heading[2]!,
+        baseStyle.copyWith(
+          fontSize: headingSize,
+          fontWeight: DesignTokens.fontWeightSemibold,
+          color: headingColor,
+          height: 1.45,
+        ),
+      );
+    } else if (_notesBullet.firstMatch(line) case final bulletMatch?) {
+      spans.add(bullet);
+      appendInline(line.substring(bulletMatch.end), baseStyle);
+    } else {
+      appendInline(
+        line,
+        _changelogFooter.hasMatch(line)
+            ? baseStyle.copyWith(color: mutedColor)
+            : baseStyle,
+      );
+    }
+  }
+  return TextSpan(style: baseStyle, children: spans);
+}
+
 class UpdateReleaseNotes extends StatelessWidget {
   const UpdateReleaseNotes({
     super.key,
@@ -501,6 +632,21 @@ class UpdateReleaseNotes extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
+    final content = _buildReleaseNotesSpan(
+      notes,
+      baseStyle: theme.textTheme.bodyMedium!.copyWith(
+        fontSize: DesignTokens.fontSizeBase,
+        fontWeight: DesignTokens.fontWeightRegular,
+        height: compact ? 1.58 : 1.62,
+        color: cs.onSurface,
+      ),
+      headingColor: cs.onSurface,
+      // Keep the accent readable even on the tinted inline code background.
+      accentColor: Color.lerp(cs.primary, cs.onSurface, 0.20)!,
+      mutedColor: cs.onSurfaceVariant,
+      codeBg: cs.primary.withValues(alpha: 0.06),
+    );
+    if (content.children == null) return const SizedBox.shrink();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -522,9 +668,9 @@ class UpdateReleaseNotes extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: compact ? 220 : 240),
+          constraints: BoxConstraints(maxHeight: compact ? 240 : 260),
           child: AppSurfaceCard(
-            padding: EdgeInsets.all(compact ? 12 : 16),
+            padding: EdgeInsets.all(compact ? 14 : 16),
             borderRadius: _cardRadius,
             border: _hairline(context),
             elevation: 1,
@@ -541,15 +687,7 @@ class UpdateReleaseNotes extends StatelessWidget {
                 child: SingleChildScrollView(
                   controller: controller,
                   padding: const EdgeInsetsDirectional.only(end: 6),
-                  child: SelectableText(
-                    notes,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: DesignTokens.fontSizeBase,
-                      fontWeight: DesignTokens.fontWeightRegular,
-                      height: compact ? 1.55 : 1.6,
-                      color: cs.onSurface,
-                    ),
-                  ),
+                  child: SelectableText.rich(content),
                 ),
               ),
             ),

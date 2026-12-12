@@ -6674,12 +6674,10 @@ class _DuoyiAppState extends State<DuoyiApp> with WidgetsBindingObserver {
     }
     if (_criticalStorageAdmitted) {
       archive.bind(
-        todos: context.select<TodoProvider, TodoProvider>((source) => source),
-        preferences: context.select<PreferencesProvider, PreferencesProvider>(
-          (source) => source,
-        ),
-        auth: context.select<AuthProvider, AuthProvider>((source) => source),
-        goals: context.select<GoalProvider, GoalProvider>((source) => source),
+        todos: context.read<TodoProvider>(),
+        preferences: context.read<PreferencesProvider>(),
+        auth: context.read<AuthProvider>(),
+        goals: context.read<GoalProvider>(),
       );
     }
     final brand = context.watch<ThemeProvider>().brand;
@@ -7054,13 +7052,16 @@ class MainShellState extends State<MainShell> {
     required bool showingHiddenTab,
     required List<NavigationDestination> destinations,
   }) {
-    // 底部导航"液态玻璃"：仅主题带非纯色背景（backgroundAsset != null 或
-    // liquidGlass 渐变底）且注册了 navBarBlurSigma > 0 时启用 BackdropFilter；
-    // 纯色背景（如 defaultBrand #F6F7F9）跳过 GPU 模糊改用干净实底容器。
-    final navBarBlurSigma = appSurfaceStyleOf(context)?.navBarBlurSigma ?? 0;
-    final hasTexturedBackdrop =
-        activeBrand.backgroundAsset != null ||
-        activeBrand.style == BrandStyle.liquidGlass;
+    // 仅液态玻璃让背景延伸到导航条下实时模糊，其他主题用混色底避免滚动时逐帧回读。
+    final navBarBlurSigma = appSurfaceStyleOf(context)?.navBarBlurSigma ?? 0.0;
+    final glassNavBarActive =
+        activeBrand.style == BrandStyle.liquidGlass &&
+        navBarBlurSigma > 0 &&
+        !showingHiddenTab;
+    final navBarBlurEffectiveSigma = math.min(
+      navBarBlurSigma,
+      DesignTokens.navBarWebBlurSigma,
+    );
     final navBar = NavigationBar(
       selectedIndex: selectedNavIndex < 0 ? 0 : selectedNavIndex,
       onDestinationSelected: (i) => setState(() {
@@ -7072,20 +7073,6 @@ class MainShellState extends State<MainShell> {
       destinations: destinations,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
     );
-    // 液态玻璃需要真实内容垫在导航条下：Scaffold 默认（extendBody=false）
-    // 的 body 不延伸到 bottomNavigationBar 之下，BackdropFilter 无内容可
-    // 模糊；仅对带非纯色纹理的玻璃主题开启 extendBody，让背景铺到条下；
-    // 页面内容用与导航条等高的内层 Padding 避让，并修正内层 MediaQuery
-    // 底部 padding / viewInsets。
-    final glassNavBarActive =
-        navBarBlurSigma > 0 && !showingHiddenTab && hasTexturedBackdrop;
-    // web 渲染器下 BackdropFilter 逐帧回读像素、开销显著高于原生：模糊
-    // 降到轻量档（毛玻璃观感保留、像素回读量减半），原生保持全档。
-    final navBarBlurEffectiveSigma =
-        WebTarget.shouldReduceNavBarBlur &&
-            navBarBlurSigma > DesignTokens.navBarWebBlurSigma
-        ? DesignTokens.navBarWebBlurSigma
-        : navBarBlurSigma;
     final bottomViewPadding = MediaQuery.viewPaddingOf(context).bottom;
     final windowSize = MediaQuery.sizeOf(context);
     final textScaler = MediaQuery.textScalerOf(context);
@@ -7176,7 +7163,9 @@ class MainShellState extends State<MainShell> {
             : navBarBlurSigma > 0
             ? ColoredBox(
                 color: Color.alphaBlend(
-                  theme.colorScheme.surface.withValues(alpha: 0.94),
+                  theme.colorScheme.surface.withValues(
+                    alpha: activeBrand.backgroundAsset != null ? 0.90 : 0.95,
+                  ),
                   theme.scaffoldBackgroundColor,
                 ),
                 child: outlinedNavBar,

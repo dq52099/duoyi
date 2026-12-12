@@ -82,14 +82,44 @@ class _CalendarScreenState extends State<CalendarScreen>
   String? _activeWorkspaceId;
   bool _calendarRebuildScheduled = false;
   Object? _lastCalendarInputSignature;
-  int? _cachedTodoSigRevision;
-  int? _cachedTodoSigLength;
-  Object? _cachedTodoSigValue;
-  int? _cachedHabitSigRevision;
-  int? _cachedHabitSigLength;
-  Object? _cachedHabitSigValue;
-  List<DiaryEntry>? _cachedDiaryRef;
-  Object? _cachedDiarySigValue;
+  late final _cachedTodoSignature = _CalendarListSignature(_todoSignature);
+  late final _cachedHabitSignature = _CalendarListSignature(_habitSignature);
+  late final _cachedPomodoroSignature = _CalendarListSignature(
+    _pomodoroSignature,
+  );
+  late final _cachedAnniversarySignature = _CalendarListSignature(
+    _anniversarySignature,
+  );
+  late final _cachedCountdownSignature = _CalendarListSignature(
+    _countdownSignature,
+  );
+  late final _cachedCourseSignature = _CalendarListSignature(_courseSignature);
+  late final _cachedDiarySignature = _CalendarListSignature(_diarySignature);
+  late final _cachedGoalSignature = _CalendarListSignature(_goalSignature);
+  late final _cachedTimeEntrySignature = _CalendarListSignature(
+    _timeEntrySignature,
+  );
+
+  final _anniversaries = _CalendarListSnapshot(
+    (AnniversaryProvider provider) => provider.items,
+  );
+  final _countdowns = _CalendarListSnapshot(
+    (CountdownProvider provider) => provider.items,
+  );
+  final _courses = _CalendarListSnapshot(
+    (CourseProvider provider) => provider.courses,
+  );
+  final _goals = _CalendarListSnapshot(
+    (GoalProvider provider) => provider.goals,
+  );
+  final _timeEntries = _CalendarListSnapshot(
+    (TimeAuditProvider provider) => provider.entries,
+  );
+  final _workspaces = _CalendarListSnapshot(
+    (ShareProvider provider) => provider.workspaces,
+  );
+  Object? _filterCacheKey;
+  late _CalendarFilters _cachedFilters;
   late final _CallerLifecycleNotifier _callerLifecycleNotifier;
 
   @override
@@ -122,6 +152,12 @@ class _CalendarScreenState extends State<CalendarScreen>
   @override
   void dispose() {
     _callerLifecycleNotifier.notifyCallerDisposed();
+    _anniversaries.dispose();
+    _countdowns.dispose();
+    _courses.dispose();
+    _goals.dispose();
+    _timeEntries.dispose();
+    _workspaces.dispose();
     I18n.localeListenable.removeListener(_onLocaleChanged);
     _tabController.removeListener(_handleTabControllerChanged);
     _tabController.dispose();
@@ -133,7 +169,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     required HabitProvider habitProvider,
     required PomodoroProvider pomodoroProvider,
     required CalendarProvider calendarProvider,
-    required AnniversaryProvider anniversaryProvider,
+    required List<Anniversary> anniversaries,
     required CountdownProvider countdownProvider,
     required CourseProvider courseProvider,
     required DiaryProvider diaryProvider,
@@ -147,7 +183,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       habitProvider: habitProvider,
       pomodoroProvider: pomodoroProvider,
       calendarProvider: calendarProvider,
-      anniversaryProvider: anniversaryProvider,
+      anniversaries: anniversaries,
       countdownProvider: countdownProvider,
       courseProvider: courseProvider,
       diaryProvider: diaryProvider,
@@ -165,7 +201,10 @@ class _CalendarScreenState extends State<CalendarScreen>
       final habitProvider = context.read<HabitProvider>();
       final pomodoroProvider = context.read<PomodoroProvider>();
       final calendarProvider = context.read<CalendarProvider>();
-      final anniversaryProvider = context.read<AnniversaryProvider>();
+      final anniversaries = _anniversaries.read(
+        context.read<AnniversaryProvider>(),
+        day: DateUtils.dateOnly(DateTime.now()),
+      );
       final countdownProvider = context.read<CountdownProvider>();
       final courseProvider = context.read<CourseProvider>();
       final diaryProvider = context.read<DiaryProvider>();
@@ -176,7 +215,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         habitProvider: habitProvider,
         pomodoroProvider: pomodoroProvider,
         calendarProvider: calendarProvider,
-        anniversaryProvider: anniversaryProvider,
+        anniversaries: anniversaries,
         countdownProvider: countdownProvider,
         courseProvider: courseProvider,
         diaryProvider: diaryProvider,
@@ -189,13 +228,13 @@ class _CalendarScreenState extends State<CalendarScreen>
         habitProvider.habits,
         pomodoroProvider.sessions,
         cs,
-        anniversaries: anniversaryProvider.items,
-        courses: courseProvider.courses,
+        anniversaries: anniversaries,
+        courses: _courses.read(courseProvider),
         courseSettings: courseProvider.settings,
         diaries: diaryProvider.entries,
-        countdowns: countdownProvider.items,
-        goals: goalProvider.goals,
-        timeEntries: timeAuditProvider.entries,
+        countdowns: _countdowns.read(countdownProvider),
+        goals: _goals.read(goalProvider),
+        timeEntries: _timeEntries.read(timeAuditProvider),
       );
     });
   }
@@ -205,7 +244,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     required HabitProvider habitProvider,
     required PomodoroProvider pomodoroProvider,
     required CalendarProvider calendarProvider,
-    required AnniversaryProvider anniversaryProvider,
+    required List<Anniversary> anniversaries,
     required CountdownProvider countdownProvider,
     required CourseProvider courseProvider,
     required DiaryProvider diaryProvider,
@@ -213,66 +252,37 @@ class _CalendarScreenState extends State<CalendarScreen>
     required TimeAuditProvider timeAuditProvider,
     required ColorScheme colorScheme,
   }) {
-    final now = DateTime.now();
-    final todayKey = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    ).millisecondsSinceEpoch;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final settings = courseProvider.settings;
     return Object.hashAll([
-      todayKey,
+      today.millisecondsSinceEpoch,
       colorScheme.primary,
+      calendarProvider,
       calendarProvider.sourceRevision,
-      _cachedTodoSignature(todoProvider),
-      _cachedHabitSignature(habitProvider),
-      _pomodoroSignature(pomodoroProvider.sessions),
-      _anniversarySignature(anniversaryProvider.items),
-      _countdownSignature(countdownProvider.items),
-      _courseSignature(courseProvider.courses, courseProvider.settings),
+      _cachedTodoSignature(todoProvider.todos, revision: todoProvider.revision),
+      _cachedHabitSignature(
+        habitProvider.habits,
+        revision: habitProvider.revision,
+      ),
+      _cachedPomodoroSignature(
+        pomodoroProvider.sessions,
+        revision: pomodoroProvider.persistedRevision,
+      ),
+      _cachedAnniversarySignature(anniversaries),
+      _cachedCountdownSignature(_countdowns.read(countdownProvider)),
+      _cachedCourseSignature(_courses.read(courseProvider)),
+      // Settings are mutable. Compare their values without walking the courses.
+      settings.termStart.millisecondsSinceEpoch,
+      settings.totalWeeks,
+      settings.sessionsPerDay,
+      settings.sessionMinutes,
+      settings.firstSessionHour,
+      settings.firstSessionMinute,
+      settings.breakMinutes,
       _cachedDiarySignature(diaryProvider.entries),
-      _goalSignature(goalProvider.goals),
-      _timeEntrySignature(timeAuditProvider.entries),
+      _cachedGoalSignature(_goals.read(goalProvider)),
+      _cachedTimeEntrySignature(_timeEntries.read(timeAuditProvider)),
     ]);
-  }
-
-  Object _cachedTodoSignature(TodoProvider todoProvider) {
-    final rev = todoProvider.revision;
-    final todos = todoProvider.todos;
-    if (_cachedTodoSigRevision == rev &&
-        _cachedTodoSigLength == todos.length &&
-        _cachedTodoSigValue != null) {
-      return _cachedTodoSigValue!;
-    }
-    final sig = _todoSignature(todos);
-    _cachedTodoSigRevision = rev;
-    _cachedTodoSigLength = todos.length;
-    _cachedTodoSigValue = sig;
-    return sig;
-  }
-
-  Object _cachedHabitSignature(HabitProvider habitProvider) {
-    final rev = habitProvider.revision;
-    final habits = habitProvider.habits;
-    if (_cachedHabitSigRevision == rev &&
-        _cachedHabitSigLength == habits.length &&
-        _cachedHabitSigValue != null) {
-      return _cachedHabitSigValue!;
-    }
-    final sig = _habitSignature(habits);
-    _cachedHabitSigRevision = rev;
-    _cachedHabitSigLength = habits.length;
-    _cachedHabitSigValue = sig;
-    return sig;
-  }
-
-  Object _cachedDiarySignature(List<DiaryEntry> entries) {
-    if (identical(_cachedDiaryRef, entries) && _cachedDiarySigValue != null) {
-      return _cachedDiarySigValue!;
-    }
-    final sig = _diarySignature(entries);
-    _cachedDiaryRef = entries;
-    _cachedDiarySigValue = sig;
-    return sig;
   }
 
   Object _todoSignature(List<TodoItem> todos) => Object.hashAll([
@@ -349,17 +359,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       ),
   ]);
 
-  Object _courseSignature(
-    List<CourseItem> courses,
-    ScheduleSettings settings,
-  ) => Object.hashAll([
-    settings.termStart.millisecondsSinceEpoch,
-    settings.totalWeeks,
-    settings.sessionsPerDay,
-    settings.sessionMinutes,
-    settings.firstSessionHour,
-    settings.firstSessionMinute,
-    settings.breakMinutes,
+  Object _courseSignature(List<CourseItem> courses) => Object.hashAll([
     courses.length,
     for (final item in courses)
       Object.hash(
@@ -526,7 +526,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     int rows,
   ) {
     final minGridHeight = rows >= 6 ? 288.0 : (rows == 5 ? 260.0 : 236.0);
-    final preferredGridHeight = rows >= 6 ? 318.0 : (rows == 5 ? 292.0 : 268.0);
+    final preferredGridHeight = rows >= 6 ? 334.0 : (rows == 5 ? 304.0 : 276.0);
     final textScaler = MediaQuery.textScalerOf(context);
     final scale = textScaler.scale(14) / 14;
     if (scale > 1.05) {
@@ -566,7 +566,7 @@ class _CalendarScreenState extends State<CalendarScreen>
     final isLiquidGlass =
         appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass;
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.only(right: 6),
       child: FilterChip(
         avatar: avatar,
         label: label,
@@ -609,7 +609,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   }) {
     final cs = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
+      padding: const EdgeInsets.only(right: 6),
       child: ActionChip(
         avatar: avatar,
         label: label,
@@ -635,6 +635,7 @@ class _CalendarScreenState extends State<CalendarScreen>
   }
 
   Widget _calendarFilterStrip({
+    required double hPad,
     required List<_CalendarWorkspaceOption> workspaceOptions,
     required String? effectiveWorkspaceId,
     required List<_CalendarProjectOption> projectOptions,
@@ -649,7 +650,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         style: appSecondaryControlLabelStyle(context),
         child: ListView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: EdgeInsets.symmetric(horizontal: hPad),
           children: [
             _calendarFilterChip(
               label: Text(CalendarUiCopy.filterAll),
@@ -761,6 +762,7 @@ class _CalendarScreenState extends State<CalendarScreen>
 
   @override
   Widget build(BuildContext context) {
+    final hPad = MediaQuery.widthOf(context) < 350 ? 12.0 : 16.0;
     final todoProvider = context.watch<TodoProvider>();
     final habitProvider = context.watch<HabitProvider>();
     context.select<PomodoroProvider, int>(
@@ -792,7 +794,10 @@ class _CalendarScreenState extends State<CalendarScreen>
             calendarMenuParts[1].isNotEmpty
         ? calendarMenuParts[1].split(',').toSet()
         : const <String>{};
-    final anniversaryProvider = context.watch<AnniversaryProvider>();
+    final anniversaries = _anniversaries.read(
+      context.watch<AnniversaryProvider>(),
+      day: DateUtils.dateOnly(DateTime.now()),
+    );
     final countdownProvider = context.watch<CountdownProvider>();
     final courseProvider = context.watch<CourseProvider>();
     final diaryProvider = context.watch<DiaryProvider>();
@@ -809,7 +814,7 @@ class _CalendarScreenState extends State<CalendarScreen>
       habitProvider: habitProvider,
       pomodoroProvider: pomodoroProvider,
       calendarProvider: calendarProvider,
-      anniversaryProvider: anniversaryProvider,
+      anniversaries: anniversaries,
       countdownProvider: countdownProvider,
       courseProvider: courseProvider,
       diaryProvider: diaryProvider,
@@ -818,39 +823,24 @@ class _CalendarScreenState extends State<CalendarScreen>
       colorScheme: cs,
     );
 
-    final workspaceOptions = _workspaceOptions(
-      todoProvider.todos,
-      goalProvider.goals,
-      calendarProvider.localEvents,
-      shareProvider.workspaces,
+    final (
+      :workspaceOptions,
+      :effectiveWorkspaceId,
+      :workspaceTodos,
+      :projectOptions,
+      :effectiveProjectKey,
+      :dateTypes,
+      :dateCounts,
+    ) = _calendarFilters(
+      todoProvider,
+      goalProvider,
+      calendarProvider,
+      shareProvider,
     );
-    final effectiveWorkspaceId =
-        workspaceOptions.any((option) => option.id == _activeWorkspaceId)
-        ? _activeWorkspaceId
-        : null;
-    final workspaceTodos = _workspaceTodos(
-      todoProvider.todos,
-      effectiveWorkspaceId,
-    );
-    final projectOptions = _projectOptions(workspaceTodos);
-    final effectiveProjectKey =
-        projectOptions.any((option) => option.key == _activeProjectKey)
-        ? _activeProjectKey
-        : null;
     final hasActiveCalendarFilters =
         _activeTypes != null ||
         effectiveProjectKey != null ||
         effectiveWorkspaceId != null;
-    final dateTypes = calendarProvider.filteredDateEventTypes(
-      _activeTypes,
-      projectKey: effectiveProjectKey,
-      workspaceId: effectiveWorkspaceId,
-    );
-    final dateCounts = calendarProvider.filteredDateEventCounts(
-      _activeTypes,
-      projectKey: effectiveProjectKey,
-      workspaceId: effectiveWorkspaceId,
-    );
     final monthLabel = CalendarUiCopy.monthHeader(_focusedMonth);
     final weekSlots = CalendarDateNavigation.weekDays(
       _selectedDay,
@@ -986,6 +976,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _CalendarNavigationHeader(
+                    hPad: hPad,
                     tabIndex: _tabController.index,
                     monthLabel: monthLabel,
                     weekLabel: weekLabel,
@@ -1076,22 +1067,30 @@ class _CalendarScreenState extends State<CalendarScreen>
                         : null,
                     onPickDate: _pickDate,
                   ),
-                  _CalendarViewModes(
-                    controller: _tabController,
-                    labels: [
-                      s.calendarTabMonth,
-                      s.calendarTabWeek,
-                      s.calendarTabDay,
-                      CalendarUiCopy.tabThreeDay,
-                      CalendarUiCopy.tabYear,
-                    ],
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: _CalendarViewModes(
+                      hPad: hPad,
+                      controller: _tabController,
+                      labels: [
+                        s.calendarTabMonth,
+                        s.calendarTabWeek,
+                        s.calendarTabDay,
+                        CalendarUiCopy.tabThreeDay,
+                        CalendarUiCopy.tabYear,
+                      ],
+                    ),
                   ),
-                  _calendarFilterStrip(
-                    workspaceOptions: workspaceOptions,
-                    effectiveWorkspaceId: effectiveWorkspaceId,
-                    projectOptions: projectOptions,
-                    effectiveProjectKey: effectiveProjectKey,
-                    workspaceTodos: workspaceTodos,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: _calendarFilterStrip(
+                      hPad: hPad,
+                      workspaceOptions: workspaceOptions,
+                      effectiveWorkspaceId: effectiveWorkspaceId,
+                      projectOptions: projectOptions,
+                      effectiveProjectKey: effectiveProjectKey,
+                      workspaceTodos: workspaceTodos,
+                    ),
                   ),
                 ],
               ),
@@ -1169,12 +1168,15 @@ class _CalendarScreenState extends State<CalendarScreen>
                             projectKey: effectiveProjectKey,
                             workspaceId: effectiveWorkspaceId,
                             hasActiveFilters: hasActiveCalendarFilters,
-                            horizontalPadding: 8,
+                            horizontalPadding: isWideMonth
+                                ? 14
+                                : (MediaQuery.widthOf(context) < 350 ? 8 : 14),
                             scrollable: false,
                             previewLimit: 8,
                             compactEmptyDiary: true,
                             onQuickAdd: () => _showQuickAddMenu(context),
                           ),
+                          anniversaries: anniversaries,
                         ),
                       ),
                     );
@@ -1185,16 +1187,14 @@ class _CalendarScreenState extends State<CalendarScreen>
                           'calendar_month_global_scroll_view',
                         ),
                         primary: false,
-                        // ignore: deprecated_member_use
-                        cacheExtent: 600,
                         addRepaintBoundaries: false,
                         padding: EdgeInsets.fromLTRB(
-                          isWideMonth ? 16 : 12,
-                          8,
-                          isWideMonth ? 16 : 12,
+                          isWideMonth ? 16 : hPad,
+                          12,
+                          isWideMonth ? 16 : hPad,
                           isWideMonth
                               ? 24
-                              : 108 + MediaQuery.paddingOf(context).bottom,
+                              : 112 + MediaQuery.paddingOf(context).bottom,
                         ),
                         children: isWideMonth
                             ? [
@@ -1209,7 +1209,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                               ]
                             : [
                                 monthGridCard,
-                                const SizedBox(height: 10),
+                                const SizedBox(height: 14),
                                 detailAgendaCard,
                               ],
                       ),
@@ -1258,6 +1258,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                                   108 + MediaQuery.paddingOf(context).bottom,
                               onQuickAdd: () => _showQuickAddMenu(context),
                             ),
+                            anniversaries: anniversaries,
                           ),
                         ),
                       ),
@@ -1309,6 +1310,72 @@ class _CalendarScreenState extends State<CalendarScreen>
         child: const Icon(Icons.add),
       ),
     );
+  }
+
+  _CalendarFilters _calendarFilters(
+    TodoProvider todoProvider,
+    GoalProvider goalProvider,
+    CalendarProvider calendarProvider,
+    ShareProvider shareProvider,
+  ) {
+    final todos = todoProvider.todos;
+    final goals = _goals.read(goalProvider);
+    final workspaces = _workspaces.read(shareProvider);
+    final key = (
+      todoProvider.revision,
+      goals.length,
+      calendarProvider.sourceRevision,
+      workspaces.length,
+      _activeTypes,
+      _activeWorkspaceId,
+      _activeProjectKey,
+      // Replacements and same-size edits can change labels or membership.
+      todos,
+      todos.length,
+      goals,
+      workspaces,
+      I18n.current,
+      // The post-frame event rebuild can advance the index independently.
+      calendarProvider,
+      calendarProvider.cacheEpoch,
+    );
+    if (_filterCacheKey == key) return _cachedFilters;
+
+    final workspaceOptions = _workspaceOptions(
+      todos,
+      goals,
+      calendarProvider.localEvents,
+      workspaces,
+    );
+    final effectiveWorkspaceId =
+        workspaceOptions.any((option) => option.id == _activeWorkspaceId)
+        ? _activeWorkspaceId
+        : null;
+    final workspaceTodos = _workspaceTodos(todos, effectiveWorkspaceId);
+    final projectOptions = _projectOptions(workspaceTodos);
+    final effectiveProjectKey =
+        projectOptions.any((option) => option.key == _activeProjectKey)
+        ? _activeProjectKey
+        : null;
+    _cachedFilters = (
+      workspaceOptions: workspaceOptions,
+      effectiveWorkspaceId: effectiveWorkspaceId,
+      workspaceTodos: workspaceTodos,
+      projectOptions: projectOptions,
+      effectiveProjectKey: effectiveProjectKey,
+      dateTypes: calendarProvider.filteredDateEventTypes(
+        _activeTypes,
+        projectKey: effectiveProjectKey,
+        workspaceId: effectiveWorkspaceId,
+      ),
+      dateCounts: calendarProvider.filteredDateEventCounts(
+        _activeTypes,
+        projectKey: effectiveProjectKey,
+        workspaceId: effectiveWorkspaceId,
+      ),
+    );
+    _filterCacheKey = key;
+    return _cachedFilters;
   }
 
   List<_CalendarProjectOption> _projectOptions(List<TodoItem> todos) {
@@ -1609,6 +1676,68 @@ class _CalendarScreenState extends State<CalendarScreen>
     );
   }
 }
+
+// These providers return a new list (often sorted or deep-copied) on every
+// read. Keep one snapshot until the watched provider publishes a change.
+class _CalendarListSnapshot<P extends Listenable, T> {
+  _CalendarListSnapshot(this._read);
+
+  final List<T> Function(P) _read;
+  P? _provider;
+  DateTime? _day;
+  List<T>? _items;
+
+  List<T> read(P provider, {DateTime? day}) {
+    if (!identical(_provider, provider)) {
+      _provider?.removeListener(_invalidate);
+      _provider = provider;
+      provider.addListener(_invalidate);
+      _invalidate();
+    }
+    // Anniversary order also depends on the current civil day.
+    if (_day != day) {
+      _day = day;
+      _invalidate();
+    }
+    return _items ??= _read(provider);
+  }
+
+  void _invalidate() => _items = null;
+
+  void dispose() => _provider?.removeListener(_invalidate);
+}
+
+class _CalendarListSignature<T> {
+  _CalendarListSignature(this._compute);
+
+  final Object Function(List<T>) _compute;
+  List<T>? _items;
+  int? _length;
+  int? _revision;
+  late Object _signature;
+
+  Object call(List<T> items, {int? revision}) {
+    if (!identical(_items, items) ||
+        _length != items.length ||
+        _revision != revision) {
+      _signature = _compute(items);
+      _items = items;
+      _length = items.length;
+      _revision = revision;
+    }
+    return _signature;
+  }
+}
+
+typedef _CalendarFilters = ({
+  List<_CalendarWorkspaceOption> workspaceOptions,
+  String? effectiveWorkspaceId,
+  List<TodoItem> workspaceTodos,
+  List<_CalendarProjectOption> projectOptions,
+  String? effectiveProjectKey,
+  Map<String, List<CalendarEventType>> dateTypes,
+  Map<String, int> dateCounts,
+});
 
 class _CallerLifecycleNotifier implements Listenable {
   final List<VoidCallback> _listeners = [];
@@ -2675,13 +2804,17 @@ class _ProjectStat extends StatelessWidget {
 
 // Keep the full agenda for filtered views, diary previews and scheduled
 // content. A genuinely empty day needs no timeline or task lookup.
-Widget _agendaPanel(BuildContext context, CalendarDayAgenda agenda) {
+Widget _agendaPanel(
+  BuildContext context,
+  CalendarDayAgenda agenda, {
+  List<Anniversary>? anniversaries,
+}) {
   final date = agenda.date;
   if (agenda.hasActiveFilters == true ||
       agenda.calendarProvider.hasEventsOnDate(date) ||
       context.watch<DiaryProvider>().entryForDate(date) != null ||
       context.watch<CourseProvider>().coursesOfDate(date).isNotEmpty ||
-      context.watch<AnniversaryProvider>().itemsAt(date).any(
+      (anniversaries ?? context.watch<AnniversaryProvider>().itemsAt(date)).any(
         (item) => DateUtils.isSameDay(item.nextOccurrenceForDate(date), date),
       )) {
     return agenda;
@@ -2895,10 +3028,15 @@ class _EmptyDayAgendaState extends State<_EmptyDayAgenda> {
 }
 
 class _CalendarViewModes extends StatelessWidget {
+  final double hPad;
   final TabController controller;
   final List<String> labels;
 
-  const _CalendarViewModes({required this.controller, required this.labels});
+  const _CalendarViewModes({
+    required this.hPad,
+    required this.controller,
+    required this.labels,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2919,7 +3057,7 @@ class _CalendarViewModes extends StatelessWidget {
       controlRadius == DesignTokens.radiusControlIos ? 999 : controlRadius,
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: EdgeInsets.symmetric(horizontal: hPad),
       child: Material(
         color: dark ? const Color(0xFF1D2129) : const Color(0xFFECEFF4),
         borderRadius: radius,
@@ -2972,6 +3110,7 @@ class _CalendarViewModes extends StatelessWidget {
 }
 
 class _CalendarNavigationHeader extends StatelessWidget {
+  final double hPad;
   final int tabIndex;
   final String monthLabel;
   final String weekLabel;
@@ -2991,6 +3130,7 @@ class _CalendarNavigationHeader extends StatelessWidget {
   final VoidCallback onPickDate;
 
   const _CalendarNavigationHeader({
+    required this.hPad,
     required this.tabIndex,
     required this.monthLabel,
     required this.weekLabel,
@@ -3062,7 +3202,7 @@ class _CalendarNavigationHeader extends StatelessWidget {
         builder: (context, constraints) {
           final compact = constraints.maxWidth < 390;
           return Padding(
-            padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+            padding: EdgeInsets.symmetric(horizontal: hPad),
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: compact ? 48 : 52),
               child: DecoratedBox(

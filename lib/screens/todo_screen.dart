@@ -105,6 +105,33 @@ class TodoScreen extends StatefulWidget implements LocaleStatePreservingRoute {
 
 enum _TodoViewMode { matrix, list, kanban }
 
+abstract final class _TodoTextWidths {
+  static const _capacity = 64;
+  static final _cache = <(String, TextStyle, double, TextDirection), double>{};
+
+  static double measure(BuildContext context, String text, TextStyle style) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    // Keep typeface and letter spacing as well as font size and weight.
+    final key = (text, style, scaler.scale(style.fontSize ?? 14), direction);
+    final cached = _cache.remove(key);
+    if (cached != null) {
+      _cache[key] = cached;
+      return cached;
+    }
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    if (_cache.length >= _capacity) _cache.remove(_cache.keys.first);
+    _cache[key] = width;
+    return width;
+  }
+}
+
 /// 待办页派生数据（过滤 + 分组 + 标签聚合）的 memo 缓存。
 /// 这些计算都是 O(n) 且每次 build 都会执行；滚动起手的 setState、
 /// 其他 Provider 通知都会触发重建，缓存命中时可整块跳过。
@@ -160,36 +187,7 @@ class _TodoScreenState extends State<TodoScreen> {
   final ScrollController _listScrollController = ScrollController();
   final Set<String> _collapsedListGroups = <String>{};
   final Set<String> _selectedTodoIds = <String>{};
-  bool _swipeDismissedForGesture = false;
   bool _scrollDismissScheduled = false;
-  bool _scrollDismissNeedsRebuild = false;
-
-  void _triggerSwipeDismiss({bool rebuild = false}) {
-    if (!mounted) return;
-    if (rebuild) _scrollDismissNeedsRebuild = true;
-    if (_scrollDismissScheduled) return;
-
-    final isFrameBusy =
-        SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks;
-
-    if (isFrameBusy) {
-      _scrollDismissScheduled = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollDismissScheduled = false;
-        final shouldRebuild = _scrollDismissNeedsRebuild;
-        _scrollDismissNeedsRebuild = false;
-        if (!mounted) return;
-        _swipeDismissSerial.value++;
-        if (shouldRebuild) setState(() {});
-      });
-    } else {
-      final shouldRebuild = _scrollDismissNeedsRebuild;
-      _scrollDismissNeedsRebuild = false;
-      _swipeDismissSerial.value++;
-      if (shouldRebuild && mounted) setState(() {});
-    }
-  }
 
   _TodoDerivedData? _derived;
   TodoProvider? _derivedProvider;
@@ -338,7 +336,6 @@ class _TodoScreenState extends State<TodoScreen> {
   @override
   void initState() {
     super.initState();
-    _listScrollController.addListener(_onListScroll);
     I18n.localeListenable.addListener(_onLocaleChanged);
     AccountLocalDataCleaner.accountDataGenerationListenable.addListener(
       _onKanbanAccountBoundary,
@@ -443,12 +440,6 @@ class _TodoScreenState extends State<TodoScreen> {
   void _onLocaleChanged() {
     _derived = null;
     if (mounted) setState(() {});
-  }
-
-  void _onListScroll() {
-    if (_listScrollController.hasClients) {
-      _triggerSwipeDismiss(rebuild: false);
-    }
   }
 
   Future<void> _loadKanbanConfig(
@@ -589,33 +580,31 @@ class _TodoScreenState extends State<TodoScreen> {
 
   @override
   void dispose() {
-    _scrollDismissScheduled = false;
-    _scrollDismissNeedsRebuild = false;
     _kanbanAuth?.removeListener(_onKanbanAuthChanged);
     AccountLocalDataCleaner.accountDataGenerationListenable.removeListener(
       _onKanbanAccountBoundary,
     );
     I18n.localeListenable.removeListener(_onLocaleChanged);
-    _listScrollController.removeListener(_onListScroll);
     _listScrollController.dispose();
     _swipeDismissSerial.dispose();
     super.dispose();
   }
 
   bool _dismissSwipeActionsOnScroll(ScrollNotification notification) {
-    if (notification is ScrollStartNotification ||
-        notification is UserScrollNotification ||
-        notification is ScrollEndNotification) {
-      if (notification is ScrollEndNotification) {
-        _swipeDismissedForGesture = false;
-        return false;
-      }
-      if (_swipeDismissedForGesture) return false;
-      // Close rows once per gesture. The list itself remains lazy; retaining
-      // this single start-time rebuild keeps legacy swipe rows in sync without
-      // rebuilding the page on every scroll tick.
-      _swipeDismissedForGesture = true;
-      _triggerSwipeDismiss(rebuild: true);
+    // Signal once at scroll start. Listening to pixel changes would invalidate
+    // the list throughout the drag and the subsequent ballistic scroll.
+    if (notification is! ScrollStartNotification || _scrollDismissScheduled) {
+      return false;
+    }
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      _scrollDismissScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _scrollDismissScheduled = false;
+        if (mounted) _swipeDismissSerial.value++;
+      });
+    } else if (mounted) {
+      _swipeDismissSerial.value++;
     }
     return false;
   }
@@ -1680,10 +1669,10 @@ class _TodoScreenState extends State<TodoScreen> {
         editableVisibleIds.isNotEmpty &&
         editableVisibleIds.every(_selectedTodoIds.contains);
 
-    final isWidescreen =
-        MediaQuery.widthOf(context) >= DesktopTokens.breakpointTwoColumn;
-    final isWidestTier =
-        MediaQuery.widthOf(context) >= DesktopTokens.breakpointThreeColumn;
+    final screenWidth = MediaQuery.widthOf(context);
+    final hInset = screenWidth < 350 ? 12.0 : 16.0;
+    final isWidescreen = screenWidth >= DesktopTokens.breakpointTwoColumn;
+    final isWidestTier = screenWidth >= DesktopTokens.breakpointThreeColumn;
     final viewContent = filteredTodos.isEmpty
         ? _TodoNoMatches(
             onClear: () {
@@ -1696,9 +1685,9 @@ class _TodoScreenState extends State<TodoScreen> {
         : switch (_viewMode) {
             _TodoViewMode.matrix => SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                12,
-                8,
-                12,
+                hInset,
+                10,
+                hInset,
                 _batchMode ? 16.0 : 108.0 + MediaQuery.paddingOf(context).bottom,
               ),
               // Matrix card height follows text scale. Allow two 44px controls
@@ -1752,9 +1741,8 @@ class _TodoScreenState extends State<TodoScreen> {
             ),
             _TodoViewMode.list => NotificationListener<ScrollNotification>(
               onNotification: _dismissSwipeActionsOnScroll,
-              child: ValueListenableBuilder<int>(
-                valueListenable: _swipeDismissSerial,
-                builder: (context, swipeSerial, _) {
+              child: Builder(
+                builder: (context) {
                   Widget itemBuilder(BuildContext context, int index) {
                     final row = listRows[index];
                     if (row.isHeader) {
@@ -1781,7 +1769,6 @@ class _TodoScreenState extends State<TodoScreen> {
                       selected: _selectedTodoIds.contains(todo.id),
                       onToggleSelection: _toggleSelection,
                       onEnterBatchMode: (id) => _enterBatchMode(todoId: id),
-                      swipeDismissSerial: swipeSerial,
                       swipeDismissListenable: _swipeDismissSerial,
                       trailing: canReorderList
                           ? ReorderableDragStartListener(
@@ -1803,8 +1790,6 @@ class _TodoScreenState extends State<TodoScreen> {
                       key: const ValueKey('todo_list_scroll'),
                       controller: _listScrollController,
                       padding: bottomListPadding,
-                      // ignore: deprecated_member_use
-                      cacheExtent: 600,
                       itemCount: listRows.length,
                       itemBuilder: itemBuilder,
                     );
@@ -1813,8 +1798,6 @@ class _TodoScreenState extends State<TodoScreen> {
                     key: const ValueKey('todo_list_scroll'),
                     scrollController: _listScrollController,
                     padding: bottomListPadding,
-                    // ignore: deprecated_member_use
-                    cacheExtent: 600,
                     buildDefaultDragHandles: false,
                     itemCount: listRows.length,
                     itemBuilder: itemBuilder,
@@ -1913,7 +1896,6 @@ class _TodoScreenState extends State<TodoScreen> {
       ],
     );
     final textScaler = MediaQuery.textScalerOf(context);
-    final screenWidth = MediaQuery.sizeOf(context).width;
 
     final appBarTitleText = _batchMode
         ? TodoBoardUiCopy.batchModeSelected(_selectedTodoIds.length)
@@ -1980,16 +1962,11 @@ class _TodoScreenState extends State<TodoScreen> {
     final titleStyle = (Theme.of(context).appBarTheme.titleTextStyle ??
             appSecondaryRouteTitleTextStyle(context))
         .copyWith(fontWeight: DesignTokens.fontWeightSemibold);
-    final titlePainter = TextPainter(
-      text: TextSpan(
-        text: appBarTitleText,
-        style: titleStyle,
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: textScaler,
-    )..layout();
-    final titleWidth = titlePainter.width;
-    titlePainter.dispose();
+    final titleWidth = _TodoTextWidths.measure(
+      context,
+      appBarTitleText,
+      titleStyle,
+    );
 
     double estimatedActionsWidth = 0;
     if (_batchMode) {
@@ -2005,25 +1982,18 @@ class _TodoScreenState extends State<TodoScreen> {
         final postponeTextStyle =
             (textTheme.labelLarge ?? const TextStyle(fontSize: 14))
                 .merge(textButtonResolvedStyle);
-        final postponePainter = TextPainter(
-          text: TextSpan(
-            text: TodoBoardUiCopy.postponeAction,
-            style: postponeTextStyle,
-          ),
-          textDirection: Directionality.of(context),
-          textScaler: textScaler,
-        )..layout();
+        final labelWidth = _TodoTextWidths.measure(
+          context,
+          TodoBoardUiCopy.postponeAction,
+          postponeTextStyle,
+        );
         final buttonPadding =
             textButtonThemeStyle?.padding?.resolve(const <WidgetState>{});
         final buttonPaddingHorizontal = buttonPadding?.horizontal ?? 28.0;
         const iconWidth = 18.0;
         const iconSpacing = 8.0;
-        final postponeWidth = postponePainter.width +
-            iconWidth +
-            iconSpacing +
-            buttonPaddingHorizontal;
-        postponePainter.dispose();
-        estimatedActionsWidth += postponeWidth;
+        estimatedActionsWidth +=
+            labelWidth + iconWidth + iconSpacing + buttonPaddingHorizontal;
       }
     }
 
@@ -2369,6 +2339,16 @@ class _TodoQuickFocusButton extends StatelessWidget {
   }
 }
 
+EdgeInsets _todoHeaderInsets(
+  BuildContext context, {
+  double top = 0,
+  double bottom = 8,
+}) {
+  final screenWidth = MediaQuery.widthOf(context);
+  final hInset = screenWidth < 350 ? 12.0 : 16.0;
+  return EdgeInsets.fromLTRB(hInset, top, hInset, bottom);
+}
+
 class _TodoViewSwitcher extends StatelessWidget {
   final _TodoViewMode selected;
   final ValueChanged<_TodoViewMode> onChanged;
@@ -2418,7 +2398,7 @@ class _TodoViewSwitcher extends StatelessWidget {
           : unselectedForeground;
     });
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+      padding: _todoHeaderInsets(context, top: 4),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final labels = [
@@ -2431,13 +2411,10 @@ class _TodoViewSwitcher extends StatelessWidget {
               const TextStyle(fontSize: 14);
           var labelWidth = 0.0;
           for (final label in labels) {
-            final painter = TextPainter(
-              text: TextSpan(text: label, style: textStyle),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context),
-            )..layout();
-            if (painter.width > labelWidth) labelWidth = painter.width;
-            painter.dispose();
+            labelWidth = math.max(
+              labelWidth,
+              _TodoTextWidths.measure(context, label, textStyle),
+            );
           }
           final showIcons = constraints.maxWidth >= (labelWidth + 46) * 3;
           final horizontalPadding = showIcons ? 8.0 : 4.0;
@@ -2602,8 +2579,8 @@ class _TodoTodaySummaryCard extends StatelessWidget {
 
     return AppSurfaceCard(
       key: const ValueKey('todo_today_summary_card'),
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      margin: _todoHeaderInsets(context, bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final compact =
@@ -2638,8 +2615,8 @@ class _TodoTodaySummaryCard extends StatelessWidget {
             ],
           );
           final chipRow = Wrap(
-            spacing: 4,
-            runSpacing: 4,
+            spacing: 6,
+            runSpacing: 6,
             children: chips
                 .map((chip) => _TodoSummaryChip(data: chip))
                 .toList(),
@@ -2647,7 +2624,7 @@ class _TodoTodaySummaryCard extends StatelessWidget {
           if (compact) {
             final compactColumn = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [header, const SizedBox(height: 6), chipRow],
+              children: [header, const SizedBox(height: 8), chipRow],
             );
             return constraints.hasBoundedWidth
                 ? SizedBox(width: constraints.maxWidth, child: compactColumn)
@@ -2721,7 +2698,7 @@ class _TodoCloudSyncNoticeBanner extends StatelessWidget {
       ),
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+      padding: _todoHeaderInsets(context, bottom: 10),
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: background,
@@ -2908,7 +2885,7 @@ class _TodoFilterBar extends StatelessWidget {
 
     return AppSecondaryControlTheme(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+        padding: _todoHeaderInsets(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2961,7 +2938,7 @@ class _TodoFilterBar extends StatelessWidget {
                   );
                 },
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
             ],
             _TodoSearchAndSortStrip(
               query: filter.query,
@@ -2969,7 +2946,7 @@ class _TodoFilterBar extends StatelessWidget {
               onQueryChanged: (q) => onChanged(filter.copyWith(query: q)),
               onSortChanged: (s) => onChanged(filter.copyWith(sortOrder: s)),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -4335,7 +4312,7 @@ class _TodoKanbanView extends StatelessWidget {
       children: [
         if (config.groupMode != TodoKanbanGroupMode.none)
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            padding: _todoHeaderInsets(context),
             child: Row(
               children: [
                 Icon(Icons.account_tree_outlined, size: 16, color: cs.primary),
@@ -4353,14 +4330,12 @@ class _TodoKanbanView extends StatelessWidget {
         Expanded(
           child: NotificationListener<ScrollNotification>(
             onNotification: (notification) {
-              onScrollStart(notification);
+              if (notification.depth == 0) onScrollStart(notification);
               return false;
             },
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-              // ignore: deprecated_member_use
-              cacheExtent: 600,
+              padding: _todoHeaderInsets(context, bottom: 16),
               itemCount: columns.length,
               itemBuilder: (context, index) {
                 final column = columns[index];
@@ -4711,8 +4686,6 @@ class _KanbanColumn extends StatelessWidget {
                             padding: EdgeInsets.only(
                               bottom: batchMode ? 8.0 : 108.0,
                             ),
-                            // ignore: deprecated_member_use
-                            cacheExtent: 600,
                             itemCount: listEntries.length,
                             itemBuilder: (context, index) {
                               final entry = listEntries[index];
@@ -4949,10 +4922,11 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    context.watch<TodoProvider>();
     final todo = widget.todo;
     final deleteOrigin = _TodoActionOrigin(context, todo);
-    final canEdit = context.watch<ShareProvider>().canEdit(todo.workspaceId);
+    final canEdit = context.select<ShareProvider, bool>(
+      (s) => s.canEdit(todo.workspaceId),
+    );
     final visual = CompletionVisibilityPolicy.visualState(todo);
     final stateColor = CompletionVisibilityPolicy.colorFor(visual);
     final isCompleted = visual == TodoVisualState.completed;
@@ -4992,7 +4966,7 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
             : () => _openDetails(context),
         onLongPress: canEdit ? () => widget.onEnterBatchMode(todo.id) : null,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -5114,7 +5088,7 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -5223,30 +5197,32 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
             ? _swipeActionWidth
             : 0;
       }),
-      child: Stack(
-        clipBehavior: Clip.hardEdge,
-        children: [
-          if (_swipeActive)
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: _TodoInlineSwipeActions(
-                  margin: EdgeInsets.zero,
-                  onToggleCompletion: () => _toggleCompletion(context),
-                  onDelete: () => _confirmDelete(deleteOrigin),
-                  completed: todo.isCompleted,
+      child: !_swipeActive && !_dragging && _swipeOffset == 0
+          ? RepaintBoundary(child: card)
+          : Stack(
+              clipBehavior: Clip.hardEdge,
+              children: [
+                if (_swipeActive)
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: _TodoInlineSwipeActions(
+                        margin: EdgeInsets.zero,
+                        onToggleCompletion: () => _toggleCompletion(context),
+                        onDelete: () => _confirmDelete(deleteOrigin),
+                        completed: todo.isCompleted,
+                      ),
+                    ),
+                  ),
+                AnimatedContainer(
+                  duration: _dragging
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  transform: Matrix4.translationValues(-_swipeOffset, 0, 0),
+                  child: RepaintBoundary(child: card),
                 ),
-              ),
+              ],
             ),
-          AnimatedContainer(
-            duration: _dragging
-                ? Duration.zero
-                : const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            transform: Matrix4.translationValues(-_swipeOffset, 0, 0),
-            child: RepaintBoundary(child: card),
-          ),
-        ],
-      ),
     );
 
     return LongPressDraggable<String>(
@@ -6009,6 +5985,19 @@ class _ListGroupHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isNarrow = MediaQuery.widthOf(context) < 350;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        isNarrow ? 12 : 16,
+        14,
+        isNarrow ? 12 : 16,
+        8,
+      ),
+      child: _buildCard(context),
+    );
+  }
+
+  Widget _buildCard(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final todoProvider = context.watch<TodoProvider>();
     final shareProvider = context.watch<ShareProvider>();
@@ -6072,7 +6061,6 @@ class _ListGroupHeader extends StatelessWidget {
     if (!isUngrouped) {
       return AppSurfaceCard(
         key: key,
-        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         padding: EdgeInsets.zero,
         child: ListTile(
           leading: leadingWidget,
@@ -6092,7 +6080,6 @@ class _ListGroupHeader extends StatelessWidget {
       );
     }
 
-    final textScaler = MediaQuery.textScalerOf(context);
     final titleStyle = Theme.of(context).textTheme.bodyLarge?.copyWith(
           fontSize: 13.0,
           fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
@@ -6101,17 +6088,14 @@ class _ListGroupHeader extends StatelessWidget {
 
     return AppSurfaceCard(
       key: key,
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       padding: EdgeInsets.zero,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final titlePainter = TextPainter(
-            text: TextSpan(text: displayName, style: titleStyle),
-            textDirection: Directionality.of(context),
-            textScaler: textScaler,
-          )..layout();
-          final titleWidth = titlePainter.width;
-          titlePainter.dispose();
+          final titleWidth = _TodoTextWidths.measure(
+            context,
+            displayName,
+            titleStyle,
+          );
 
           final trailingWidth =
               (workspace != null ? 18.0 : 0.0) + 48.0 + 32.0;
@@ -6295,8 +6279,6 @@ class _ListGroupTileState extends State<_ListGroupTile> {
     }
 
     return ReorderableListView.builder(
-      // ignore: deprecated_member_use
-      cacheExtent: 600,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       buildDefaultDragHandles: false,
@@ -6480,9 +6462,10 @@ class _TodoTileState extends State<_TodoTile> {
       return const SizedBox.shrink();
     }
 
-    context.watch<TodoProvider>();
     final deleteOrigin = _TodoActionOrigin(context, todo);
-    final canEdit = context.watch<ShareProvider>().canEdit(todo.workspaceId);
+    final canEdit = context.select<ShareProvider, bool>(
+      (s) => s.canEdit(todo.workspaceId),
+    );
     final cs = Theme.of(context).colorScheme;
     final qColor = _quadrantColor(todo.quadrant);
     final stateColor = CompletionVisibilityPolicy.colorFor(visual);
@@ -6519,11 +6502,13 @@ class _TodoTileState extends State<_TodoTile> {
         width: 0.5,
       ),
     };
+    final isNarrow = MediaQuery.widthOf(context) < 350;
+    final margin = EdgeInsets.symmetric(
+      horizontal: isNarrow ? 10 : 16,
+      vertical: 5,
+    );
     final content = Container(
-      margin: const EdgeInsets.symmetric(
-        horizontal: DesignTokens.spaceMd,
-        vertical: DesignTokens.spaceSm,
-      ),
+      margin: margin,
       decoration: BoxDecoration(
         color: widget.selected
             ? cs.primary.withValues(alpha: 0.08)
@@ -6561,12 +6546,7 @@ class _TodoTileState extends State<_TodoTile> {
                     ? () => widget.onEnterBatchMode(todo.id)
                     : null,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    DesignTokens.spaceSm + 4,
-                    DesignTokens.spaceSm,
-                    DesignTokens.spaceSm,
-                    DesignTokens.spaceSm,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -6598,13 +6578,13 @@ class _TodoTileState extends State<_TodoTile> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: DesignTokens.spaceXs),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _TitleRow(todo: todo, visual: visual),
-                            const SizedBox(height: DesignTokens.spaceXxs),
+                            const SizedBox(height: 6),
                             _MetaRow(
                               todo: todo,
                               quadrantColor: qColor,
@@ -6630,75 +6610,64 @@ class _TodoTileState extends State<_TodoTile> {
 
     if (widget.batchMode) return RepaintBoundary(child: content);
 
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification is ScrollStartNotification ||
-            notification is UserScrollNotification ||
-            notification is ScrollUpdateNotification) {
-          _closeSwipe();
-        }
-        return false;
-      },
-      child: GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        onHorizontalDragStart: canEdit
-            ? (_) => setState(() => _dragging = true)
-            : null,
-        onHorizontalDragUpdate: canEdit
-            ? (details) {
-                final next = (_swipeOffset - details.delta.dx).clamp(
-                  0.0,
-                  _swipeActionWidth,
-                );
-                if (next == _swipeOffset) return;
-                setState(() => _swipeOffset = next);
-              }
-            : null,
-        onHorizontalDragEnd: canEdit
-            ? (_) {
-                final shouldOpen = _swipeOffset >= _swipeOpenThreshold;
-                setState(() {
-                  _dragging = false;
-                  _swipeOffset = shouldOpen ? _swipeActionWidth : 0;
-                });
-              }
-            : null,
-        onHorizontalDragCancel: canEdit
-            ? () => setState(() {
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragStart: canEdit
+          ? (_) => setState(() => _dragging = true)
+          : null,
+      onHorizontalDragUpdate: canEdit
+          ? (details) {
+              final next = (_swipeOffset - details.delta.dx).clamp(
+                0.0,
+                _swipeActionWidth,
+              );
+              if (next == _swipeOffset) return;
+              setState(() => _swipeOffset = next);
+            }
+          : null,
+      onHorizontalDragEnd: canEdit
+          ? (_) {
+              final shouldOpen = _swipeOffset >= _swipeOpenThreshold;
+              setState(() {
                 _dragging = false;
-                _swipeOffset = _swipeOffset >= _swipeOpenThreshold
-                    ? _swipeActionWidth
-                    : 0;
-              })
-            : null,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            if (_swipeActive)
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: _TodoInlineSwipeActions(
-                    margin: const EdgeInsets.symmetric(
-                      horizontal: DesignTokens.spaceMd,
-                      vertical: DesignTokens.spaceSm,
+                _swipeOffset = shouldOpen ? _swipeActionWidth : 0;
+              });
+            }
+          : null,
+      onHorizontalDragCancel: canEdit
+          ? () => setState(() {
+              _dragging = false;
+              _swipeOffset = _swipeOffset >= _swipeOpenThreshold
+                  ? _swipeActionWidth
+                  : 0;
+            })
+          : null,
+      child: !_swipeActive && !_dragging && _swipeOffset == 0
+          ? RepaintBoundary(child: content)
+          : Stack(
+              clipBehavior: Clip.hardEdge,
+              children: [
+                if (_swipeActive)
+                  Positioned.fill(
+                    child: RepaintBoundary(
+                      child: _TodoInlineSwipeActions(
+                        margin: margin,
+                        onToggleCompletion: () => _toggleCompletion(context),
+                        onDelete: () => _confirmDelete(deleteOrigin),
+                        completed: todo.isCompleted,
+                      ),
                     ),
-                    onToggleCompletion: () => _toggleCompletion(context),
-                    onDelete: () => _confirmDelete(deleteOrigin),
-                    completed: todo.isCompleted,
                   ),
+                AnimatedContainer(
+                  duration: _dragging
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                  transform: Matrix4.translationValues(-_swipeOffset, 0, 0),
+                  child: RepaintBoundary(child: content),
                 ),
-              ),
-            AnimatedContainer(
-              duration: _dragging
-                  ? Duration.zero
-                  : const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              transform: Matrix4.translationValues(-_swipeOffset, 0, 0),
-              child: RepaintBoundary(child: content),
+              ],
             ),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -6900,7 +6869,6 @@ class _MetaRow extends StatelessWidget {
       color,
     );
     final chips = <Widget>[];
-    final shareProvider = context.watch<ShareProvider>();
 
     if (todo.priority != TodoPriority.none) {
       final c = priorityColor(todo.priority);
@@ -7184,7 +7152,9 @@ class _MetaRow extends StatelessWidget {
       );
     }
 
-    final assigneeName = _assigneeName(shareProvider, todo);
+    final assigneeName = context.select<ShareProvider, String?>(
+      (s) => _assigneeName(s, todo),
+    );
     if (assigneeName != null) {
       final assigneeColor = cs.tertiary;
       final assigneeFg = pillForeground(assigneeColor);
@@ -7219,8 +7189,8 @@ class _MetaRow extends StatelessWidget {
 
     if (chips.isEmpty) return const SizedBox.shrink();
     return Wrap(
-      spacing: DesignTokens.spaceXs,
-      runSpacing: DesignTokens.spaceXxs,
+      spacing: 6,
+      runSpacing: 6,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: chips,
     );
@@ -7662,8 +7632,6 @@ class _QuadrantListScreenState extends State<QuadrantListScreen> {
                         bottom: 108.0 + MediaQuery.paddingOf(context).bottom,
                       )
                     : null,
-                // ignore: deprecated_member_use
-                cacheExtent: 600,
                 itemCount: todos.length,
                 itemBuilder: (context, index) {
                   final todo = todos[index];

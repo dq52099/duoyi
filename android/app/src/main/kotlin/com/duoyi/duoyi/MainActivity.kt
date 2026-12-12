@@ -23,6 +23,10 @@ import android.provider.Settings
 import android.provider.OpenableColumns
 import android.util.Log
 import android.view.Display
+import android.view.Surface
+import android.view.SurfaceView
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.core.content.FileProvider
 import com.duoyi.duoyi.services.FocusSoundForegroundService
@@ -61,9 +65,17 @@ class MainActivity : FlutterActivity() {
     private var lastWidgetRestoreAtMillis = 0L
     private var refreshDisplayManager: DisplayManager? = null
     private val refreshDisplayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) = applyPreferredHighRefreshRate()
-        override fun onDisplayRemoved(displayId: Int) = applyPreferredHighRefreshRate()
-        override fun onDisplayChanged(displayId: Int) = applyPreferredHighRefreshRate()
+        override fun onDisplayAdded(displayId: Int) {
+            runCatching { applyPreferredHighRefreshRate() }
+        }
+
+        override fun onDisplayRemoved(displayId: Int) {
+            runCatching { applyPreferredHighRefreshRate() }
+        }
+
+        override fun onDisplayChanged(displayId: Int) {
+            runCatching { applyPreferredHighRefreshRate() }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,7 +89,13 @@ class MainActivity : FlutterActivity() {
                 refreshDisplayListener, widgetRestoreHandler,
             )
         }
-        applyPreferredHighRefreshRate()
+        runCatching { applyPreferredHighRefreshRate() }
+        // Flutter's surface may only become valid after the first window traversal.
+        runCatching {
+            window.decorView.post {
+                if (!isDestroyed) runCatching { applyPreferredHighRefreshRate() }
+            }
+        }
         stopReminderRingtoneIfRequested(intent)
         pendingInitialDeepLink = duoyiDeepLinkFrom(intent)
         pendingInitialOAuthLink = oauthDeepLinkFrom(intent)
@@ -86,46 +104,78 @@ class MainActivity : FlutterActivity() {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        applyPreferredHighRefreshRate()
+        runCatching { applyPreferredHighRefreshRate() }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) runCatching { applyPreferredHighRefreshRate() }
     }
 
     override fun onResume() {
         super.onResume()
-        applyPreferredHighRefreshRate()
+        runCatching { applyPreferredHighRefreshRate() }
         scheduleWidgetRestoreAfterResume()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyPreferredHighRefreshRate()
+        runCatching { applyPreferredHighRefreshRate() }
     }
 
     private fun applyPreferredHighRefreshRate() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        runCatching {
-            @Suppress("DEPRECATION")
-            val activeDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                display ?: windowManager.defaultDisplay
-            } else {
-                windowManager.defaultDisplay
+        @Suppress("DEPRECATION")
+        val activeDisplay: Display? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            display ?: windowManager.defaultDisplay
+        } else {
+            windowManager.defaultDisplay
+        }
+        val currentMode = activeDisplay?.mode ?: return
+        val bestMode = activeDisplay.supportedModes
+            .filter {
+                it.physicalWidth == currentMode.physicalWidth &&
+                    it.physicalHeight == currentMode.physicalHeight
             }
-            val currentMode = activeDisplay?.mode ?: return
-            val bestMode = activeDisplay.supportedModes
-                .filter {
-                    it.physicalWidth == currentMode.physicalWidth &&
-                        it.physicalHeight == currentMode.physicalHeight
+            .maxByOrNull { it.refreshRate }
+            ?: return
+        val params = window.attributes ?: WindowManager.LayoutParams()
+        if (params.preferredDisplayModeId != bestMode.modeId ||
+            params.preferredRefreshRate != bestMode.refreshRate
+        ) {
+            params.preferredDisplayModeId = bestMode.modeId
+            params.preferredRefreshRate = bestMode.refreshRate
+            window.attributes = params
+        }
+
+        // A recreated surface needs its own hint even when the window mode is unchanged.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        fun applySurfaceFrameRate(view: View) {
+            when (view) {
+                is SurfaceView -> runCatching {
+                    val surface = view.holder.surface
+                    if (!surface.isValid) return@runCatching
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        surface.setFrameRate(
+                            bestMode.refreshRate,
+                            Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                            Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS,
+                        )
+                    } else {
+                        surface.setFrameRate(
+                            bestMode.refreshRate,
+                            Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        )
+                    }
                 }
-                .maxByOrNull { it.refreshRate }
-                ?: return
-            val params = window.attributes ?: WindowManager.LayoutParams()
-            if (params.preferredDisplayModeId != bestMode.modeId ||
-                params.preferredRefreshRate != bestMode.refreshRate
-            ) {
-                params.preferredDisplayModeId = bestMode.modeId
-                params.preferredRefreshRate = bestMode.refreshRate
-                window.attributes = params
+                is ViewGroup -> {
+                    for (index in 0 until view.childCount) {
+                        applySurfaceFrameRate(view.getChildAt(index))
+                    }
+                }
             }
         }
+        applySurfaceFrameRate(window.decorView)
     }
 
     override fun onDestroy() {

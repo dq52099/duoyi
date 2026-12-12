@@ -9,22 +9,28 @@ import 'design_tokens.dart';
 import 'i18n.dart';
 
 // Web 保留通用字体入口，原生端由 Flutter 按平台选择系统字体。
-const String _cnFontFamily = 'sans-serif';
-const String? _platformFontFamily = kIsWeb ? _cnFontFamily : null;
-const List<String> _cnFontFallback = [
-  'PingFang SC',
+const String? _platformFontFamily = kIsWeb ? 'sans-serif' : null;
+const List<String> _sansFontFallback = [
   'HarmonyOS Sans SC',
   'MiSans',
-  'Hiragino Sans GB',
+  'Roboto',
+  'PingFang SC',
   'Noto Sans SC',
   'Noto Sans CJK SC',
-  'Source Han Sans SC',
-  'Microsoft YaHei',
-  'WenQuanYi Micro Hei',
-  'DejaVu Sans',
-  'DroidSansFallbackFull',
+  'sans-serif',
 ];
-const List<String>? _platformFontFallback = kIsWeb ? _cnFontFallback : null;
+const List<String> _platformFontFallback = kIsWeb
+    ? [..._sansFontFallback, 'Microsoft YaHei', 'Hiragino Sans GB']
+    : _sansFontFallback;
+const List<String> _serifDisplayFallback = [
+  'Noto Serif SC',
+  'Noto Serif CJK SC',
+  'Source Han Serif CN',
+  'Songti SC',
+  'STSong',
+  'Georgia',
+  'serif',
+];
 
 enum BrandStyle {
   defaultBrand,
@@ -100,6 +106,7 @@ TextTheme _textTheme({
   required Color bodyColor,
   required Color mutedColor,
   required Color headingColor,
+  bool editorialSerifDisplay = false,
 }) {
   TextStyle style(
     double size,
@@ -107,15 +114,17 @@ TextTheme _textTheme({
     double height = 1.3,
     double letterSpacing = 0,
     FontWeight weight = DesignTokens.fontWeightRegular,
+    bool serif = false,
   }) {
     return TextStyle(
-      fontFamily: _platformFontFamily,
-      fontFamilyFallback: _platformFontFallback,
+      fontFamily: serif ? 'serif' : _platformFontFamily,
+      fontFamilyFallback: serif ? _serifDisplayFallback : _platformFontFallback,
       fontSize: size,
       height: height,
       fontWeight: weight,
       letterSpacing: letterSpacing,
       color: color,
+      decoration: TextDecoration.none,
     );
   }
 
@@ -123,34 +132,35 @@ TextTheme _textTheme({
     size,
     headingColor,
     height: height,
-    letterSpacing: spacing,
+    letterSpacing: editorialSerifDisplay ? 0.45 : spacing,
     weight: DesignTokens.fontWeightSemibold,
+    serif: editorialSerifDisplay,
   );
 
   return TextTheme(
-    displayLarge: heading(38, 1.22, -0.3),
-    displayMedium: heading(32, 1.22, -0.3),
-    displaySmall: heading(30, 1.22, -0.4),
-    headlineLarge: heading(27, 1.22, -0.3),
-    headlineMedium: heading(24, 1.25, -0.4),
-    headlineSmall: heading(20, 1.3, -0.3),
-    titleLarge: heading(19, 1.3, -0.2),
+    displayLarge: heading(36, 1.2, -0.5),
+    displayMedium: heading(32, 1.2, -0.5),
+    displaySmall: heading(28, 1.22, -0.4),
+    headlineLarge: heading(26, 1.22, -0.4),
+    headlineMedium: heading(24, 1.25, -0.35),
+    headlineSmall: heading(20, 1.28, -0.25),
+    titleLarge: heading(18.5, 1.3, -0.2),
     titleMedium: style(
       15.5,
       headingColor,
-      height: 1.35,
+      height: 1.36,
       letterSpacing: -0.1,
       weight: DesignTokens.fontWeightMedium,
     ),
     titleSmall: style(
       14,
       headingColor,
-      height: 1.35,
+      height: 1.36,
       weight: DesignTokens.fontWeightMedium,
     ),
-    bodyLarge: style(15.5, bodyColor, height: 1.5),
-    bodyMedium: style(14.5, bodyColor, height: 1.46),
-    bodySmall: style(12.5, mutedColor, height: 1.4, letterSpacing: 0.15),
+    bodyLarge: style(15.5, bodyColor, height: 1.52),
+    bodyMedium: style(14, bodyColor, height: 1.48),
+    bodySmall: style(12, mutedColor, height: 1.42, letterSpacing: 0.1),
     labelLarge: style(
       14,
       bodyColor,
@@ -158,7 +168,7 @@ TextTheme _textTheme({
       weight: DesignTokens.fontWeightMedium,
     ),
     labelMedium: style(12.5, bodyColor),
-    labelSmall: style(11.5, mutedColor, letterSpacing: 0.15),
+    labelSmall: style(11, mutedColor, letterSpacing: 0.2),
   );
 }
 
@@ -206,6 +216,7 @@ Color _buttonActionBackground(
 /// 品牌的卡面与控件尺寸一起配置，小卡片与按钮可以使用不同圆角。
 class _SharedFeel {
   final AppSurfaceStyle surfaceStyle;
+  final bool editorialSerifDisplay;
   final double controlRadius;
   final double fabRadius;
   final double navIndicatorRadius;
@@ -218,6 +229,7 @@ class _SharedFeel {
   const _SharedFeel({
     required this.surfaceStyle,
     required this.controlRadius,
+    this.editorialSerifDisplay = false,
     double? fabRadius,
     double? navIndicatorRadius,
     this.buttonMinHeight = 38,
@@ -302,14 +314,12 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
         : hairline,
   );
   final appBarForeground = theme.appBarTheme.foregroundColor ?? cs.onSurface;
-  final appBarTitleText = (theme.textTheme.titleMedium ?? const TextStyle())
-      .copyWith(
-        color: appBarForeground,
-        fontSize: 19,
-        fontWeight: DesignTokens.fontWeightSemibold,
-        height: 1.25,
-        letterSpacing: -0.3,
-      );
+  final appBarTitleText = theme.textTheme.titleLarge!.copyWith(
+    color: appBarForeground,
+    fontSize: 18,
+    height: 1.28,
+    letterSpacing: feel.editorialSerifDisplay ? 0.5 : -0.2,
+  );
   final appBarToolbarText = (theme.textTheme.bodyMedium ?? const TextStyle())
       .copyWith(
         color: appBarForeground,
@@ -326,13 +336,13 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
   final label = theme.textTheme.labelLarge;
   final secondaryControlText = theme.textTheme.bodySmall?.copyWith(
     fontSize: 14,
-    height: 1.2,
+    height: 1.32,
     fontWeight: DesignTokens.fontWeightRegular,
     color: cs.onSurface,
   );
   final secondaryLabelText = theme.textTheme.labelSmall?.copyWith(
     fontSize: 12.5,
-    height: 1.16,
+    height: 1.26,
     fontWeight: DesignTokens.fontWeightRegular,
   );
   final selectedControlBackground = Color.alphaBlend(
@@ -502,6 +512,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       closeIconColor: Colors.white,
       contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
         color: Colors.white,
+        height: 1.4,
       ),
       elevation: 4,
       shape: RoundedRectangleBorder(
@@ -1082,6 +1093,7 @@ ThemeData _surfaceTheme({
       bodyColor: body ?? scheme.onSurface,
       mutedColor: muted ?? scheme.onSurfaceVariant,
       headingColor: heading ?? scheme.onSurface,
+      editorialSerifDisplay: feel.editorialSerifDisplay,
     ),
     colorScheme: scheme,
     extensions: <ThemeExtension<dynamic>>[surfaceStyle],
@@ -1196,6 +1208,7 @@ ThemeData _darkTheme({
 final _re0Theme = _surfaceTheme(
   feel: const _SharedFeel(
     surfaceStyle: AppSurfaceStyle.softJournal,
+    editorialSerifDisplay: true,
     controlRadius: 16,
     navIndicatorRadius: DesignTokens.radiusPill,
   ),
@@ -1214,6 +1227,7 @@ final _re0Theme = _surfaceTheme(
 final _genshinTheme = _lightTheme(
   feel: const _SharedFeel(
     surfaceStyle: AppSurfaceStyle.teyvatParchment,
+    editorialSerifDisplay: true,
     controlRadius: 10,
   ),
   primary: const Color(0xFF2E8B57),
@@ -1260,6 +1274,7 @@ final _zzzTheme = _darkTheme(
 final _yanyunTheme = _lightTheme(
   feel: const _SharedFeel(
     surfaceStyle: AppSurfaceStyle.xuanScroll,
+    editorialSerifDisplay: true,
     controlRadius: 6,
   ),
   primary: const Color(0xFF7D4E2D),

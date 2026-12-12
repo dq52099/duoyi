@@ -22,10 +22,91 @@ bool _habitExistsOnDate(Habit h, DateTime date) {
   return !day.isBefore(start);
 }
 
-class HabitWeeklyCard extends StatelessWidget {
+typedef _HabitWeekDay = ({
+  DateTime date,
+  double progress,
+  bool scheduled,
+  bool allCompleted,
+});
+
+typedef _HabitWeekSummary = ({
+  List<_HabitWeekDay> days,
+  double? average,
+  int activeToday,
+  int completedToday,
+});
+
+class HabitWeeklyCard extends StatefulWidget {
   static const _weekdayLabels = ['一', '二', '三', '四', '五', '六', '日'];
 
   const HabitWeeklyCard({super.key});
+
+  @override
+  State<HabitWeeklyCard> createState() => _HabitWeeklyCardState();
+}
+
+class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
+  (HabitProvider, int, int)? _summaryKey;
+  late _HabitWeekSummary _summary;
+
+  _HabitWeekSummary _summaryFor(HabitProvider provider, DateTime today) {
+    final key = (provider, provider.revision, today.millisecondsSinceEpoch);
+    if (_summaryKey == key) return _summary;
+
+    final habits = provider.habits;
+    final progress = provider.currentWeekProgress();
+    final todayIndex = today.weekday - 1;
+    var activeToday = 0;
+    var completedToday = 0;
+    var scheduledDays = 0;
+    var total = 0.0;
+    final days = List<_HabitWeekDay>.generate(7, (i) {
+      final date = DateTime(
+        today.year,
+        today.month,
+        today.day - todayIndex + i,
+      );
+      final isToday = i == todayIndex;
+      var scheduled = false;
+      var allCompleted = true;
+      for (final habit in habits) {
+        if (!habit.activeForDate(date)) continue;
+        // Today's status follows the check-in list. The week also excludes
+        // dates before a habit was created when it has no explicit start.
+        final exists = _habitExistsOnDate(habit, date);
+        if (!isToday && !exists) continue;
+        final completed = habit.isCompletedForDate(date);
+        if (isToday) {
+          activeToday++;
+          if (completed) completedToday++;
+        }
+        if (!exists) continue;
+        scheduled = true;
+        if (!completed) {
+          allCompleted = false;
+          if (!isToday) break;
+        }
+      }
+      if (scheduled && i <= todayIndex) {
+        scheduledDays++;
+        total += progress[i];
+      }
+      return (
+        date: date,
+        progress: progress[i],
+        scheduled: scheduled,
+        allCompleted: scheduled && allCompleted,
+      );
+    }, growable: false);
+    _summary = (
+      days: days,
+      average: scheduledDays == 0 ? null : total / scheduledDays,
+      activeToday: activeToday,
+      completedToday: completedToday,
+    );
+    _summaryKey = key;
+    return _summary;
+  }
 
   void _showDayDetail(BuildContext context, DateTime date) {
     final habitProvider = context.read<HabitProvider>();
@@ -42,7 +123,13 @@ class HabitWeeklyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<HabitProvider>();
     final s = context.watch<ThemeProvider>().brand.strings;
-    final data = provider.currentWeekProgress();
+    final isNarrow = MediaQuery.sizeOf(context).width < 350;
+    final today = _habitDateOnly(DateTime.now());
+    final todayDOW = today.weekday - 1;
+    final summary = _summaryFor(provider, today);
+    final weekAverage = summary.average ?? 0.0;
+    final activeToday = summary.activeToday;
+    final completedToday = summary.completedToday;
     final labels = [
       I18n.tr('habit.weekday.1'),
       I18n.tr('habit.weekday.2'),
@@ -52,30 +139,10 @@ class HabitWeeklyCard extends StatelessWidget {
       I18n.tr('habit.weekday.6'),
       I18n.tr('habit.weekday.7'),
     ];
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final todayDOW = now.weekday - 1;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = cs.primary;
-    final scheduledProgress = <double>[];
-    for (var i = 0; i <= todayDOW; i++) {
-      final date = DateTime(today.year, today.month, today.day - todayDOW + i);
-      if (provider.habits.any(
-        (habit) => _habitExistsOnDate(habit, date) && habit.activeForDate(date),
-      )) {
-        scheduledProgress.add(data[i]);
-      }
-    }
-    final weekAverage = scheduledProgress.isEmpty
-        ? 0.0
-        : scheduledProgress.fold<double>(0, (sum, value) => sum + value) /
-              scheduledProgress.length;
-    final activeToday = provider.habits.where((h) => h.isActiveToday()).length;
-    final completedToday = provider.habits
-        .where((h) => h.isActiveToday() && h.isCompletedToday())
-        .length;
     final weekPercent = (weekAverage * 100).round();
     final todayStatusText = provider.habits.isEmpty
         ? MainUiCopy.habitNoHabits
@@ -87,8 +154,12 @@ class HabitWeeklyCard extends StatelessWidget {
 
     return AppSurfaceCard(
       key: const ValueKey('habit_weekly_overview_card'),
-      margin: const EdgeInsets.fromLTRB(10, 4, 10, 4),
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 7),
+      margin: isNarrow
+          ? const EdgeInsets.fromLTRB(10, 4, 10, 4)
+          : const EdgeInsets.fromLTRB(16, 8, 16, 10),
+      padding: isNarrow
+          ? const EdgeInsets.fromLTRB(8, 6, 8, 7)
+          : const EdgeInsets.fromLTRB(16, 14, 16, 14),
       borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
       color: cs.surface,
       border: Border.all(
@@ -105,8 +176,8 @@ class HabitWeeklyCard extends StatelessWidget {
             children: [
               Container(
                 key: const ValueKey('habit_weekly_overview_icon_box'),
-                width: 30,
-                height: 30,
+                width: isNarrow ? 30 : 34,
+                height: isNarrow ? 30 : 34,
                 decoration: BoxDecoration(
                   color: primaryColor.withValues(alpha: isDark ? 0.18 : 0.11),
                   borderRadius: BorderRadius.circular(DesignTokens.radiusMd),
@@ -121,7 +192,7 @@ class HabitWeeklyCard extends StatelessWidget {
                   color: primaryColor,
                 ),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: isNarrow ? 8 : 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -129,18 +200,20 @@ class HabitWeeklyCard extends StatelessWidget {
                     Text(
                       s.habitWeekOverview,
                       style: appSecondaryRouteTitleTextStyle(context).copyWith(
-                        fontSize: 13,
-                        fontWeight: DesignTokens.fontWeightRegular,
-                        height: 1.12,
+                        fontSize: isNarrow ? 13 : 14.5,
+                        fontWeight: isNarrow
+                            ? DesignTokens.fontWeightRegular
+                            : DesignTokens.fontWeightMedium,
+                        height: isNarrow ? 1.12 : 1.25,
                       ),
                     ),
-                    const SizedBox(height: 3),
+                    SizedBox(height: isNarrow ? 3 : 4),
                     Text(
                       todayStatusText,
                       style: appSecondaryControlLabelStyle(context).copyWith(
-                        fontSize: DesignTokens.fontSizeCaption,
+                        fontSize: isNarrow ? DesignTokens.fontSizeCaption : 12,
                         color: cs.onSurface.withValues(alpha: 0.58),
-                        height: 1.12,
+                        height: isNarrow ? 1.12 : 1.25,
                       ),
                     ),
                   ],
@@ -161,7 +234,7 @@ class HabitWeeklyCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      scheduledProgress.isEmpty ? '—' : '$weekPercent%',
+                      summary.average == null ? '—' : '$weekPercent%',
                       key: const ValueKey('habit_weekly_overview_percent'),
                       style: TextStyle(
                         color: primaryColor,
@@ -185,42 +258,30 @@ class HabitWeeklyCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 7),
+          SizedBox(height: isNarrow ? 7 : 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
               key: const ValueKey('habit_weekly_overview_progress_bar'),
               value: weekAverage.clamp(0.0, 1.0).toDouble(),
-              minHeight: 3,
+              minHeight: isNarrow ? 3 : 5,
               backgroundColor: cs.surfaceContainerHighest.withValues(
                 alpha: isDark ? 0.20 : 0.42,
               ),
               color: primaryColor,
             ),
           ),
-          const SizedBox(height: 7),
+          SizedBox(height: isNarrow ? 7 : 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List.generate(7, (i) {
-              final val = data[i];
+              final day = summary.days[i];
+              final val = day.progress;
               final isToday = i == todayDOW;
               final isFuture = i > todayDOW;
-              final dayDate = DateTime(
-                today.year,
-                today.month,
-                today.day - (todayDOW - i),
-              );
-              final activeOnDay = provider.habits
-                  .where(
-                    (h) =>
-                        _habitExistsOnDate(h, dayDate) &&
-                        h.activeForDate(dayDate),
-                  )
-                  .toList();
-              final hasNoHabits = activeOnDay.isEmpty;
-              final allCompletedOnDay =
-                  !hasNoHabits &&
-                  activeOnDay.every((h) => h.isCompletedForDate(dayDate));
+              final dayDate = day.date;
+              final hasNoHabits = !day.scheduled;
+              final allCompletedOnDay = day.allCompleted;
               final ringColor = val >= 1.0 || allCompletedOnDay
                   ? DesignTokens.defaultSuccess
                   : cs.primary;

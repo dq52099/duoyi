@@ -64,9 +64,8 @@ class DesignTokens {
   static const double dividerIosDarkAlpha = 0.44; // 暗色分隔线（更柔和）
   static const double navBarIosBackgroundAlpha = 0.72; // 底部导航半透明底色
   static const double navBarIosBlurSigma = 18; // 底部导航毛玻璃模糊半径
-  // web 渲染器 BackdropFilter 开销高（逐帧回读像素）：底导航模糊在 web 端
-  // 降到的轻量档（由 WebTarget.shouldReduceNavBarBlur 接线，原生不变）。
-  static const double navBarWebBlurSigma = 10; // web 底部导航降级模糊档
+  // 移动端液态玻璃底栏和 Web 导航共用的轻量模糊上限。
+  static const double navBarWebBlurSigma = 10;
 
   // ----- 液态玻璃（liquidGlass 主题）档位 -----
   //
@@ -289,7 +288,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
       BorderSide(color: Color(0x38D9468F), width: 0.9),
     ),
     cardShadow: [
-      BoxShadow(color: Color(0x12B93160), blurRadius: 12, offset: Offset(0, 3)),
+      BoxShadow(color: Color(0x12B93160), blurRadius: 6, offset: Offset(0, 3)),
     ],
     sheetTopRadius: 26,
     navBarBlurSigma: 14,
@@ -303,7 +302,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
       BorderSide(color: Color(0x66C59B4E), width: 1.0),
     ),
     cardShadow: [
-      BoxShadow(color: Color(0x148B6B2E), blurRadius: 10, offset: Offset(0, 2)),
+      BoxShadow(color: Color(0x148B6B2E), blurRadius: 5, offset: Offset(0, 2)),
     ],
     sheetTopRadius: 20,
     navBarBlurSigma: 12,
@@ -317,7 +316,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
       BorderSide(color: Color(0x555BC0F8), width: 1.0),
     ),
     cardShadow: [
-      BoxShadow(color: Color(0x1E38BDF8), blurRadius: 12, offset: Offset(0, 2)),
+      BoxShadow(color: Color(0x1E38BDF8), blurRadius: 5, offset: Offset(0, 2)),
     ],
     sheetTopRadius: 16,
     navBarBlurSigma: 14,

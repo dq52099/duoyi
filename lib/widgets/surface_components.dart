@@ -37,12 +37,49 @@ BorderRadius _surfaceRadius(double radius) => switch (radius) {
   _ => BorderRadius.circular(radius),
 };
 
+typedef _CardSkinDecoration = ({LinearGradient gradient, Border border});
+
 class AppSurfaceCard extends StatelessWidget {
   static const int _maxAllocCacheEntries = 32;
   static final Map<(int, int), LinearGradient> _defaultGradientCache = {};
+  static final Map<(Color, Color, Color, bool), _CardSkinDecoration>
+  _cardSkinCache = {};
+  static final Map<(Color, bool), Border> _defaultBorderCache = {};
   static final Map<(int, bool), WidgetStateProperty<Color?>>
   _overlayColorCache = {};
   static final Map<(double, bool), List<BoxShadow>> _shadowCache = {};
+
+  static V _store<K, V>(Map<K, V> cache, K key, V value) {
+    if (cache.length >= _maxAllocCacheEntries) {
+      cache.remove(cache.keys.first);
+    }
+    cache[key] = value;
+    return value;
+  }
+
+  static _CardSkinDecoration _cachedCardSkin(
+    CardSkinReward skin,
+    Color surface,
+    bool isDark,
+  ) {
+    final first = skin.colors.first;
+    final last = skin.colors.last;
+    final key = (first, last, surface, isDark);
+    final existing = _cardSkinCache[key];
+    if (existing != null) return existing;
+    return _store(_cardSkinCache, key, (
+      gradient: LinearGradient(
+        colors: [
+          first.withValues(alpha: isDark ? 0.22 : 0.18),
+          last.withValues(alpha: isDark ? 0.18 : 0.12),
+          surface.withValues(alpha: isDark ? 0.94 : 0.96),
+        ],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      border: Border.all(color: first.withValues(alpha: 0.10), width: 0.55),
+    ));
+  }
 
   static LinearGradient _cachedDefaultGradient(Color primary, Color surface) {
     final key = (primary.toARGB32(), surface.toARGB32());
@@ -59,11 +96,7 @@ class AppSurfaceCard extends StatelessWidget {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
     );
-    if (_defaultGradientCache.length >= _maxAllocCacheEntries) {
-      _defaultGradientCache.remove(_defaultGradientCache.keys.first);
-    }
-    _defaultGradientCache[key] = gradient;
-    return gradient;
+    return _store(_defaultGradientCache, key, gradient);
   }
 
   static List<BoxShadow> _cachedShadows(double elevation, bool isDark) {
@@ -80,20 +113,20 @@ class AppSurfaceCard extends StatelessWidget {
         offset: const Offset(0, 1.5),
       ),
     ]);
-    if (_shadowCache.length >= _maxAllocCacheEntries) {
-      _shadowCache.remove(_shadowCache.keys.first);
-    }
-    _shadowCache[key] = shadows;
-    return shadows;
+    return _store(_shadowCache, key, shadows);
   }
 
   static Border _defaultBorder(ColorScheme cs, bool isDark) {
+    final key = (cs.outlineVariant, isDark);
+    final existing = _defaultBorderCache[key];
+    if (existing != null) return existing;
     final color = isDark
         ? cs.outlineVariant.withValues(alpha: 0.18)
         : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
                   DesignTokens.defaultBorder)
               .withValues(alpha: 0.72);
-    return Border.all(color: color, width: 0.55);
+    final border = Border.all(color: color, width: 0.55);
+    return _store(_defaultBorderCache, key, border);
   }
 
   static WidgetStateProperty<Color?> _cachedOverlayColor(
@@ -116,11 +149,7 @@ class AppSurfaceCard extends StatelessWidget {
       }
       return Colors.transparent;
     });
-    if (_overlayColorCache.length >= _maxAllocCacheEntries) {
-      _overlayColorCache.remove(_overlayColorCache.keys.first);
-    }
-    _overlayColorCache[key] = property;
-    return property;
+    return _store(_overlayColorCache, key, property);
   }
 
   final Widget child;
@@ -171,16 +200,11 @@ class AppSurfaceCard extends StatelessWidget {
         cardSkin != null && cardSkin.id != ThemeProvider.defaultCardSkinId;
     // 亮色卡片直接使用主题底色。只有未指定填充的深色主题使用默认渐变。
     Gradient? effectiveGradient = gradient;
+    Border? effectiveBorder = border;
     if (useCardSkin) {
-      effectiveGradient = LinearGradient(
-        colors: [
-          cardSkin.colors.first.withValues(alpha: isDark ? 0.22 : 0.18),
-          cardSkin.colors.last.withValues(alpha: isDark ? 0.18 : 0.12),
-          cs.surface.withValues(alpha: isDark ? 0.94 : 0.96),
-        ],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
+      final skin = _cachedCardSkin(cardSkin, cs.surface, isDark);
+      effectiveGradient = skin.gradient;
+      effectiveBorder ??= skin.border;
     } else if (isDark && useThemeFill && surfaceStyle?.cardFillColor == null) {
       effectiveGradient = _cachedDefaultGradient(cs.primary, cs.surface);
     }
@@ -192,13 +216,9 @@ class AppSurfaceCard extends StatelessWidget {
       borderRadius: effectiveRadius,
       // 暖纸白卡无边框，黑曜卡片和液态玻璃保留各自的细边。
       border:
-          border ??
-          (useCardSkin
-              ? Border.all(
-                  color: cardSkin.colors.first.withValues(alpha: 0.10),
-                  width: 0.55,
-                )
-              : surfaceStyle?.cardBorder ?? _defaultBorder(cs, isDark)),
+          effectiveBorder ??
+          surfaceStyle?.cardBorder ??
+          _defaultBorder(cs, isDark),
       boxShadow:
           boxShadow ??
           (elevation <= 0
@@ -235,7 +255,7 @@ TextStyle appSecondaryControlTextStyle(BuildContext context) {
   return (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
     fontSize: 14,
     fontWeight: FontWeight.normal,
-    height: 1.2,
+    height: 1.32,
   );
 }
 
@@ -244,7 +264,7 @@ TextStyle appSecondaryControlLabelStyle(BuildContext context) {
   return (theme.textTheme.labelMedium ?? const TextStyle()).copyWith(
     fontSize: 12.5,
     fontWeight: DesignTokens.fontWeightRegular,
-    height: 1.16,
+    height: 1.26,
   );
 }
 
@@ -253,7 +273,7 @@ TextStyle appSecondaryMenuItemTextStyle(BuildContext context) {
   return (theme.textTheme.bodyMedium ?? const TextStyle()).copyWith(
     fontSize: 14,
     fontWeight: FontWeight.normal,
-    height: 1.18,
+    height: 1.32,
   );
 }
 
@@ -1163,7 +1183,8 @@ class AppMetricCard extends StatelessWidget {
                           height: 1.1,
                         ),
                   ),
-                  const SizedBox(height: 2),
+                  // 先给标题和数值留足空间，限高时只收窄间距。
+                  const Flexible(child: SizedBox(height: 6)),
                   Text.rich(
                     TextSpan(
                       children: [

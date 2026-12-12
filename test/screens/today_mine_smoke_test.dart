@@ -1601,7 +1601,7 @@ void main() {
 
     expect(today, contains('class _TodaySummaryBar extends StatelessWidget'));
     expect(today, contains("ValueKey('today_summary_bar')"));
-    expect(today, contains('IntrinsicHeight('));
+    expect(today, isNot(contains('IntrinsicHeight(')));
     expect(mine, contains('class _MineStatsGrid extends StatelessWidget'));
     expect(mine, contains("ValueKey('mine_stats_stable_grid')"));
     expect(mine, contains('RepaintBoundary('));

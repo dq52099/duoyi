@@ -145,8 +145,27 @@ class TodayScreen extends StatefulWidget
   State<TodayScreen> createState() => _TodayScreenState();
 }
 
+typedef _TodayOverview = ({
+  List<TodoItem> todayTodos,
+  int completedTodayCount,
+  int noDueTodayCount,
+  List<Habit> activeTodayHabits,
+  int habitDoneTodayCount,
+  List<CalendarEvent> todayScheduleEvents,
+  List<CourseItem> todayCourses,
+  _TodayReminderGroups reminderGroups,
+  List<SmartScheduleSuggestion> suggestions,
+});
+
 class _TodayScreenState extends State<TodayScreen> {
-  (int, int, int, int, int, DateTime)? _reportCacheKey;
+  (int, int, int?, int, DateTime, String?)? _overviewCacheKey;
+  (TodoProvider, HabitProvider, CalendarProvider?, int?, AppLocale)?
+  _overviewSources;
+  _TodayOverview? _cachedOverview;
+  CourseProvider? _listenedCourses;
+  int? _courseCount;
+  TimeAuditProvider? _listenedTimeAudit;
+  (int, int, int, int, DateTime)? _reportCacheKey;
   ReportComparison? _cachedReportComparison;
   DateTime? _lunarDay;
   late LunarDate _lunar;
@@ -164,6 +183,125 @@ class _TodayScreenState extends State<TodayScreen> {
     _lunarDay = todayKey;
   }
 
+  void _onCoursesChanged() {
+    _courseCount = null;
+    _cachedOverview = null;
+  }
+
+  void _onTimeAuditChanged() => _cachedReportComparison = null;
+
+  @override
+  void dispose() {
+    _listenedTimeAudit?.removeListener(_onTimeAuditChanged);
+    _listenedCourses?.removeListener(_onCoursesChanged);
+    super.dispose();
+  }
+
+  _TodayOverview _resolveOverview({
+    required TodoProvider todoP,
+    required HabitProvider habitP,
+    required CalendarProvider? calendarP,
+    required CourseProvider courseP,
+    required DateTime now,
+    required DateTime todayKey,
+    required String? datePattern,
+    required AppLocale locale,
+  }) {
+    // Editing a course or its section times can leave the course count intact.
+    if (!identical(_listenedCourses, courseP)) {
+      _listenedCourses?.removeListener(_onCoursesChanged);
+      _listenedCourses = courseP;
+      courseP.addListener(_onCoursesChanged);
+      _onCoursesChanged();
+    }
+    // The courses getter copies the list, even for a length read.
+    final courseCount = _courseCount ??= courseP.courses.length;
+    final key = (
+      todoP.revision,
+      habitP.revision,
+      calendarP?.sourceRevision,
+      courseCount,
+      todayKey,
+      datePattern,
+    );
+    // The merged calendar index may finish rebuilding after its source changes.
+    final sources = (todoP, habitP, calendarP, calendarP?.cacheEpoch, locale);
+    final cached = _cachedOverview;
+    final nextChange = cached?.reminderGroups.nextChange;
+    if (cached != null &&
+        _overviewCacheKey == key &&
+        _overviewSources == sources &&
+        (nextChange == null || !now.isAfter(nextChange))) {
+      return cached;
+    }
+
+    final todayTodos = _visibleTodayOverviewTodos(todoP.todos, now);
+    final completedTodayCount = todoP.todos.where((todo) {
+      final completedAt = todo.completedAt;
+      if (!todo.isCompleted || completedAt == null) return false;
+      return completedAt.year == todayKey.year &&
+          completedAt.month == todayKey.month &&
+          completedAt.day == todayKey.day;
+    }).length;
+    todayTodos.sort((a, b) {
+      if (a.isCompleted != b.isCompleted) {
+        return a.isCompleted ? 1 : -1;
+      }
+      final dueA = a.dueDate;
+      final dueB = b.dueDate;
+      if (dueA != null && dueB != null) return dueA.compareTo(dueB);
+      if (dueA != null) return -1;
+      if (dueB != null) return 1;
+      return a.quadrant.index.compareTo(b.quadrant.index);
+    });
+
+    final activeTodayHabits = habitP.activeHabits
+        .where((h) => h.isActiveToday())
+        .toList(growable: false);
+    final habitDoneTodayCount = activeTodayHabits
+        .where((h) => h.isCompletedToday())
+        .length;
+
+    final todayScheduleEvents = _collectTodayScheduleEvents(
+      calendarP,
+      todayKey,
+    );
+
+    final todayCourses = courseP.todayCourses
+      ..sort((a, b) => a.startSection.compareTo(b.startSection));
+    final reminderGroups = _TodayReminderGroups.build(
+      datePattern: datePattern,
+      todos: todoP.todos,
+      courses: todayCourses,
+      courseSettings: courseP.settings,
+      now: now,
+      todayKey: todayKey,
+    );
+
+    final suggestions = SmartScheduleAdvisor.suggestToday(
+      todoP.todos.where(
+        (todo) => !CompletionVisibilityPolicy.shouldShowInToday(todo, now),
+      ),
+      now: now,
+      limit: 5,
+    );
+    final overview = (
+      todayTodos: todayTodos,
+      completedTodayCount: completedTodayCount,
+      noDueTodayCount: todayTodos.where((todo) => todo.dueDate == null).length,
+      activeTodayHabits: activeTodayHabits,
+      habitDoneTodayCount: habitDoneTodayCount,
+      todayScheduleEvents: todayScheduleEvents,
+      todayCourses: todayCourses,
+      reminderGroups: reminderGroups,
+      suggestions: suggestions,
+    );
+    _overviewCacheKey = key;
+    _overviewSources = sources;
+    _cachedOverview = overview;
+    return overview;
+  }
+
   void _openStatistics() => _go(context, const StatisticsScreen());
 
   ReportComparison _resolveProductivityComparison({
@@ -173,15 +311,20 @@ class _TodayScreenState extends State<TodayScreen> {
     required int pomodoroRevision,
     required int pomodoroCount,
     required TimeAuditProvider timeAudit,
-    required int timeAuditRevision,
     required DateTime todayKey,
   }) {
+    // Keep invalidation active while the lazy summary is out of the viewport.
+    if (!identical(_listenedTimeAudit, timeAudit)) {
+      _listenedTimeAudit?.removeListener(_onTimeAuditChanged);
+      _listenedTimeAudit = timeAudit;
+      timeAudit.addListener(_onTimeAuditChanged);
+      _onTimeAuditChanged();
+    }
     final key = (
       todoP.revision,
       habitP.revision,
       pomodoroRevision,
       pomodoroCount,
-      timeAuditRevision,
       todayKey,
     );
     final cached = _cachedReportComparison;
@@ -229,10 +372,7 @@ class _TodayScreenState extends State<TodayScreen> {
           (provider) => (provider.todayFocusMinutes, provider.sessionCountToday),
         );
     final calendarP = context.watch<CalendarProvider?>();
-    final diaryP = context.watch<DiaryProvider>();
-    final anniP = context.watch<AnniversaryProvider>();
     final courseP = context.watch<CourseProvider>();
-    final goalP = context.watch<GoalProvider>();
     final user = context.watch<UserProvider>();
     final showLunar = context.select<PreferencesProvider?, bool>(
       (p) => p?.showLunar ?? true,
@@ -260,69 +400,27 @@ class _TodayScreenState extends State<TodayScreen> {
         _resolveLunarDay(todayKey);
         final lunar = _lunar;
 
-        final todayTodos = _visibleTodayOverviewTodos(todoP.todos, now);
-        final todayTodosCount = todayTodos.length;
-        final completedTodayCount = todoP.todos.where((todo) {
-          final completedAt = todo.completedAt;
-          if (!todo.isCompleted || completedAt == null) return false;
-          return completedAt.year == todayKey.year &&
-              completedAt.month == todayKey.month &&
-              completedAt.day == todayKey.day;
-        }).length;
-        final noDueTodayTodos = todayTodos.where(
-          (todo) => todo.dueDate == null,
-        );
-        todayTodos.sort((a, b) {
-          if (a.isCompleted != b.isCompleted) {
-            return a.isCompleted ? 1 : -1;
-          }
-          final dueA = a.dueDate;
-          final dueB = b.dueDate;
-          if (dueA != null && dueB != null) return dueA.compareTo(dueB);
-          if (dueA != null) return -1;
-          if (dueB != null) return 1;
-          return a.quadrant.index.compareTo(b.quadrant.index);
-        });
-
-        final activeTodayHabits = habitP.activeHabits
-            .where((h) => h.isActiveToday())
-            .toList(growable: false);
-        final habitDoneTodayCount = activeTodayHabits
-            .where((h) => h.isCompletedToday())
-            .length;
-
-        final todayScheduleEvents = _collectTodayScheduleEvents(
-          calendarP,
-          todayKey,
-        );
-
-        final todayCourses = courseP.todayCourses
-          ..sort((a, b) => a.startSection.compareTo(b.startSection));
-        final reminderGroups = _TodayReminderGroups.build(
-          datePattern: AppDateFormat.patternOf(context),
-          todos: todoP.todos,
-          courses: todayCourses,
-          courseSettings: courseP.settings,
+        final (
+          :todayTodos,
+          :completedTodayCount,
+          :noDueTodayCount,
+          :activeTodayHabits,
+          :habitDoneTodayCount,
+          :todayScheduleEvents,
+          :todayCourses,
+          :reminderGroups,
+          :suggestions,
+        ) = _resolveOverview(
+          todoP: todoP,
+          habitP: habitP,
+          calendarP: calendarP,
+          courseP: courseP,
           now: now,
           todayKey: todayKey,
+          datePattern: AppDateFormat.patternOf(context),
+          locale: locale,
         );
-
-        // 最近的 3 个纪念日
-        final upcomingAnni = [...anniP.items]
-          ..sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
-        final soon = upcomingAnni
-            .where((a) => a.daysRemaining >= 0)
-            .take(3)
-            .toList();
-
-        final activeGoals = goalP.activeGoals.take(2).toList();
-        final suggestions = SmartScheduleAdvisor.suggestToday(
-          todoP.todos.where(
-            (todo) => !CompletionVisibilityPolicy.shouldShowInToday(todo, now),
-          ),
-          now: now,
-          limit: 5,
-        );
+        final todayTodosCount = todayTodos.length;
         final showReminderSection =
             !reminderGroups.isEmpty || suggestions.isNotEmpty;
 
@@ -334,7 +432,7 @@ class _TodayScreenState extends State<TodayScreen> {
             : rawUsername;
         final greeting =
             '${s.greetingFor(now)}${I18n.tr('greeting.separator')}$displayUsername';
-        final dateStrip = _TodayDateStrip(
+        Widget dateStrip() => _TodayDateStrip(
           now: now,
           lunar: lunar,
           term: _solarTerm,
@@ -344,13 +442,8 @@ class _TodayScreenState extends State<TodayScreen> {
           isWorkMakeupDay: HolidayCalendar.isWorkMakeupDay(now),
           onTap: () => _go(context, AlmanacScreen(initialDate: now)),
         );
-        final desktopProductivityCard = _TodayProductivitySection(
-          onTap: _openStatistics,
-          resolveComparison: _resolveProductivityComparison,
-          compactCell: false,
-        );
 
-        Widget summaryBar({required bool desktop}) {
+        Widget summaryBar(BuildContext context, {required bool desktop}) {
           final theme = Theme.of(context);
           final cs = theme.colorScheme;
           final focusUnit = I18n.current == AppLocale.en ? 'm' : '分';
@@ -395,7 +488,7 @@ class _TodayScreenState extends State<TodayScreen> {
             if (desktop)
               _TodaySummaryMetricData(
                 title: I18n.tr('today.diary'),
-                value: diaryP.entryForDate(now) == null
+                value: context.watch<DiaryProvider>().entryForDate(now) == null
                     ? I18n.tr('today.diary.unwritten')
                     : I18n.tr('today.diary.written'),
                 icon: Icons.book_outlined,
@@ -416,7 +509,7 @@ class _TodayScreenState extends State<TodayScreen> {
           );
         }
 
-        Widget todosSection({int maxItems = 6}) {
+        Widget todosSection(BuildContext context, {int maxItems = 6}) {
           final theme = Theme.of(context);
           final cs = theme.colorScheme;
           final visibleTodos = todayTodos.take(maxItems).toList();
@@ -424,7 +517,7 @@ class _TodayScreenState extends State<TodayScreen> {
           return _section(
             I18n.tr('today.todos'),
             subtitle:
-                "$todayTodosCount ${I18n.tr('today.unit.item')} · ${I18n.tr('today.completed')} $completedTodayCount · ${I18n.tr('today.no_due')} ${noDueTodayTodos.length}",
+                "$todayTodosCount ${I18n.tr('today.unit.item')} · ${I18n.tr('today.completed')} $completedTodayCount · ${I18n.tr('today.no_due')} $noDueTodayCount",
             onMore: () =>
                 TodayDetailRouter.open(context, TodaySectionKind.todos),
             child: Column(
@@ -520,7 +613,7 @@ class _TodayScreenState extends State<TodayScreen> {
                       Divider(
                         height: 1,
                         thickness: 0.5,
-                        indent: 56,
+                        indent: MediaQuery.widthOf(context) < 300 ? 56 : 64,
                         endIndent: 16,
                         color: dividerColor,
                       ),
@@ -677,7 +770,10 @@ class _TodayScreenState extends State<TodayScreen> {
           );
         }
 
-        Widget? anniversariesSection() {
+        Widget? anniversariesSection(BuildContext context) {
+          final upcoming = [...context.watch<AnniversaryProvider>().items]
+            ..sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
+          final soon = upcoming.where((a) => a.daysRemaining >= 0).take(3);
           if (soon.isEmpty) return null;
           return Builder(
             builder: (context) {
@@ -735,7 +831,8 @@ class _TodayScreenState extends State<TodayScreen> {
           );
         }
 
-        Widget? goalsSection() {
+        Widget? goalsSection(BuildContext context) {
+          final activeGoals = context.watch<GoalProvider>().activeGoals.take(2);
           if (activeGoals.isEmpty) return null;
           return Builder(
             builder: (context) {
@@ -801,80 +898,89 @@ class _TodayScreenState extends State<TodayScreen> {
           );
         }
 
-        final isDesktopLayout = MediaQuery.sizeOf(context).width >= 1100;
-        final habits = habitsSection();
-        final schedule = scheduleSection();
-        final reminder = reminderSection();
-        final courses = coursesSection();
-        final anniversaries = anniversariesSection();
-        final goals = goalsSection();
-        if (isDesktopLayout) {
+        final width = MediaQuery.widthOf(context);
+        if (width >= 1100) {
           return _TodayDesktopDashboard(
             greeting: greeting,
             dateText: showLunar
                 ? '${I18nDateFormat.monthDayWithWeekday(now)} · ${AlmanacLocaleFormat.formatLunarDate(lunar)}'
                 : I18nDateFormat.monthDayWithWeekday(now),
             onOpenAlmanac: () => _go(context, AlmanacScreen(initialDate: now)),
-            productivityCard: desktopProductivityCard,
-            metricsGrid: summaryBar(desktop: true),
-            todosSection: todosSection(maxItems: 8),
-            habitsSection: habits,
-            scheduleSection: schedule,
-            reminderSection: reminder,
-            goalsSection: goals,
-            coursesSection: courses,
-            anniversariesSection: anniversaries,
+            productivityCard: _TodayProductivitySection(
+              onTap: _openStatistics,
+              resolveComparison: _resolveProductivityComparison,
+              compactCell: false,
+            ),
+            metricsGrid: summaryBar(context, desktop: true),
+            todosSection: todosSection(context, maxItems: 8),
+            habitsSection: habitsSection(),
+            scheduleSection: scheduleSection(),
+            reminderSection: reminderSection(),
+            goalsSection: goalsSection(context),
+            coursesSection: coursesSection(),
+            anniversariesSection: anniversariesSection(context),
           );
         }
 
-        final isUltraNarrow = MediaQuery.sizeOf(context).width < 240;
+        final isUltraNarrow = width < 240;
+        final hPad = isUltraNarrow ? 4.0 : (width < 350 ? 12.0 : 16.0);
+        final items = <WidgetBuilder>[
+          (_) => RepaintBoundary(child: dateStrip()),
+          (_) => const SizedBox(height: 12),
+          (context) => RepaintBoundary(
+            child: summaryBar(context, desktop: false),
+          ),
+          (_) => const SizedBox(height: 16),
+          (context) => RepaintBoundary(child: todosSection(context)),
+          if (activeTodayHabits.isNotEmpty)
+            (_) => RepaintBoundary(child: habitsSection()),
+          if (todayScheduleEvents.isNotEmpty)
+            (_) => RepaintBoundary(child: scheduleSection()),
+        ];
+        // Keep the panel's state when an earlier optional section comes or goes.
+        const reminderKey = ValueKey('today_reminder_panel');
+        final reminderIndex = showReminderSection ? items.length : null;
+        if (showReminderSection) {
+          items.add(
+            (_) => RepaintBoundary(key: reminderKey, child: reminderSection()),
+          );
+        }
+        items.addAll([
+          (_) => RepaintBoundary(
+            child: Builder(
+              builder: (context) =>
+                  goalsSection(context) ?? const SizedBox.shrink(),
+            ),
+          ),
+          if (todayCourses.isNotEmpty)
+            (_) => RepaintBoundary(child: coursesSection()),
+          (_) => RepaintBoundary(
+            child: Builder(
+              builder: (context) =>
+                  anniversariesSection(context) ?? const SizedBox.shrink(),
+            ),
+          ),
+        ]);
+
         return Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(
             title: Text(greeting),
             centerTitle: false,
             titleSpacing: 16,
-            toolbarHeight: 48,
+            toolbarHeight: 54,
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
           ),
-          body: ListView(
+          body: ListView.builder(
             key: const ValueKey('today_screen_list'),
             restorationId: 'today_screen_list',
-            // ignore: deprecated_member_use
-            cacheExtent: 600,
             addRepaintBoundaries: false,
-            padding: EdgeInsets.fromLTRB(
-              isUltraNarrow ? 4 : 12,
-              0,
-              isUltraNarrow ? 4 : 12,
-              112,
-            ),
-            children: [
-              dateStrip,
-              const SizedBox(height: 6),
-              RepaintBoundary(child: summaryBar(desktop: false)),
-              const SizedBox(height: 12),
-              // Keep expanded reminders and the inline editor mounted together
-              // across scrolling, language changes and text reflow.
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  RepaintBoundary(child: todosSection()),
-                  if (habits != null) RepaintBoundary(child: habits),
-                  if (schedule != null) RepaintBoundary(child: schedule),
-                  if (reminder != null)
-                    RepaintBoundary(
-                      key: const ValueKey('today_reminder_panel'),
-                      child: reminder,
-                    ),
-                  if (goals != null) RepaintBoundary(child: goals),
-                  if (courses != null) RepaintBoundary(child: courses),
-                  if (anniversaries != null)
-                    RepaintBoundary(child: anniversaries),
-                ],
-              ),
-            ],
+            padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 116),
+            itemCount: items.length,
+            findChildIndexCallback: (key) =>
+                key == reminderKey ? reminderIndex : null,
+            itemBuilder: (context, index) => items[index](context),
           ),
         );
       },
@@ -889,7 +995,7 @@ class _TodayScreenState extends State<TodayScreen> {
     String? actionLabel,
   }) {
     return AppSurfaceCard(
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 14),
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -903,7 +1009,7 @@ class _TodayScreenState extends State<TodayScreen> {
             onAction: onMore,
           ),
           child,
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -1813,89 +1919,44 @@ class _TodaySummaryBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final activeCardSkin = context.select<ThemeProvider?, CardSkinReward?>(
-      (provider) => provider?.activeCardSkin,
-    );
-    final hasCardSkin =
-        activeCardSkin != null &&
-        activeCardSkin.id != ThemeProvider.defaultCardSkinId;
-    final themeBorder = surfaceStyle?.cardBorder;
-    // AppSurfaceStyle.ios suppresses cardBorder because it relies on cardShadow;
-    // supply a hairline border here so the flat summary bar keeps a crisp edge.
-    final hasEmptyThemeBorder =
-        themeBorder != null &&
-        themeBorder.top == BorderSide.none &&
-        themeBorder.right == BorderSide.none &&
-        themeBorder.bottom == BorderSide.none &&
-        themeBorder.left == BorderSide.none;
-    final flatBorderColor = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.18)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.72);
-    final flatBorder = !hasCardSkin && hasEmptyThemeBorder
-        ? Border.all(color: flatBorderColor, width: 0.5)
-        : null;
-    final dividerColor = cs.outlineVariant.withValues(alpha: isDark ? 0.5 : 0.4);
     final cells = <Widget>[
       for (final metric in metrics) _TodaySummaryMetricTile(data: metric),
       ?trailingCustomCell,
     ];
-    final columns = MediaQuery.sizeOf(context).width < 520 ? 2 : 4;
+    final columns = MediaQuery.widthOf(context) < 520 ? 2 : 4;
+    const gap = 10.0;
 
-    return AppSurfaceCard(
+    return Column(
       key: const ValueKey('today_summary_bar'),
-      margin: EdgeInsets.zero,
-      padding: EdgeInsets.zero,
-      border: flatBorder,
-      elevation: 0,
-      boxShadow: const [],
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var start = 0; start < cells.length; start += columns) ...[
-            if (start > 0)
-              Divider(
-                height: 0.5,
-                thickness: 0.5,
-                indent: 14,
-                endIndent: 14,
-                color: dividerColor,
-              ),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final cell in cells.skip(start).take(columns)) ...[
-                    if (cell != cells[start])
-                      VerticalDivider(
-                        width: 0.5,
-                        thickness: 0.5,
-                        indent: 12,
-                        endIndent: 12,
-                        color: dividerColor,
-                      ),
-                    Expanded(child: cell),
-                  ],
-                ],
-              ),
-            ),
-          ],
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var start = 0; start < cells.length; start += columns) ...[
+          if (start > 0) const SizedBox(height: gap),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < columns && start + i < cells.length; i++) ...[
+                if (i > 0) const SizedBox(width: gap),
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 84),
+                    child: cells[start + i],
+                  ),
+                ),
+              ],
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
 class _TodaySummaryMetricTile extends StatelessWidget {
   final _TodaySummaryMetricData data;
-  final Widget? trend;
+  final Widget Function(Color surface)? trendBuilder;
 
-  const _TodaySummaryMetricTile({required this.data, this.trend});
+  const _TodaySummaryMetricTile({required this.data, this.trendBuilder});
 
   @override
   Widget build(BuildContext context) {
@@ -1903,21 +1964,38 @@ class _TodaySummaryMetricTile extends StatelessWidget {
     final cs = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
-    final surface = Color.alphaBlend(
+    final skin = context.select<ThemeProvider?, CardSkinReward?>(
+      (provider) => provider?.activeCardSkin,
+    );
+    final cardFill = Color.alphaBlend(
       surfaceStyle?.cardFillColor ?? cs.surface,
       cs.surface,
     );
-    final tint = data.accent.withValues(alpha: dark ? 0.16 : 0.10);
+    final base = skin != null && skin.id != ThemeProvider.defaultCardSkinId
+        ? Color.alphaBlend(skin.colors.first.withValues(alpha: 0.10), cardFill)
+        : cardFill;
+    final surface = Color.alphaBlend(
+      data.accent.withValues(alpha: dark ? 0.10 : 0.055),
+      base,
+    );
+    final badgeFill = Color.alphaBlend(
+      data.accent.withValues(alpha: dark ? 0.16 : 0.10),
+      surface,
+    );
     final badge = Container(
       width: 26,
       height: 26,
       decoration: BoxDecoration(
-        color: tint,
+        color: badgeFill,
         borderRadius: BorderRadius.circular(
           (surfaceStyle?.smallTileRadius ?? 12) * 2 / 3,
         ),
       ),
-      child: Icon(data.icon, size: 16, color: data.accent),
+      child: Icon(
+        data.icon,
+        size: 16,
+        color: appReadableForeground(badgeFill, data.accent),
+      ),
     );
     final label = Text(
       data.title,
@@ -1929,49 +2007,51 @@ class _TodaySummaryMetricTile extends StatelessWidget {
         height: 1.25,
       ),
     );
-    return InkWell(
+    return AppSurfaceCard(
       onTap: data.onTap,
-      borderRadius: BorderRadius.circular(
-        surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [badge, label],
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 3,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  data.value,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 22,
-                    color: appReadableForeground(surface, cs.onSurface),
-                    fontWeight: DesignTokens.fontWeightSemibold,
-                    height: 1.15,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+      color: surface,
+      boxShadow: const [],
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [badge, label],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 3,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                data.value,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 23,
+                  color: appReadableForeground(surface, cs.onSurface),
+                  fontWeight: DesignTokens.fontWeightSemibold,
+                  height: 1.15,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-                ?trend,
-              ],
-            ),
-          ],
-        ),
+              ),
+              ?trendBuilder?.call(surface),
+            ],
+          ),
+        ],
       ),
     );
   }
 }
+
+EdgeInsets _todayRowPadding(BuildContext context) =>
+    MediaQuery.widthOf(context) < 300
+        ? const EdgeInsets.all(8)
+        : const EdgeInsets.symmetric(horizontal: 16, vertical: 10);
 
 class _TodayQuickAddRow extends StatefulWidget {
   final DateTime todayKey;
@@ -1982,7 +2062,8 @@ class _TodayQuickAddRow extends StatefulWidget {
   State<_TodayQuickAddRow> createState() => _TodayQuickAddRowState();
 }
 
-class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
+class _TodayQuickAddRowState extends State<_TodayQuickAddRow>
+    with AutomaticKeepAliveClientMixin<_TodayQuickAddRow> {
   final TextEditingController _ctrl = TextEditingController();
   final FocusNode _focusNode = FocusNode();
   bool _editing = false;
@@ -1990,6 +2071,9 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
   AuthProvider? _draftAuth;
   Object? _draftAccount;
   SettingsActionOrigin? _draftOrigin;
+
+  @override
+  bool get wantKeepAlive => _editing;
 
   @override
   void didChangeDependencies() {
@@ -2007,6 +2091,7 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
       _draftOrigin = null;
       _ctrl.clear();
       _editing = false;
+      updateKeepAlive();
       _submitting = false;
       _focusNode.unfocus();
     }
@@ -2022,6 +2107,7 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
   void _openEditor() {
     _draftOrigin = SettingsActionOrigin(context);
     setState(() => _editing = true);
+    updateKeepAlive();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _editing) _focusNode.requestFocus();
     });
@@ -2029,7 +2115,9 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
 
   void _cancel() {
     _ctrl.clear();
-    if (mounted) setState(() => _editing = false);
+    if (!mounted) return;
+    setState(() => _editing = false);
+    updateKeepAlive();
   }
 
   Future<void> _submit() async {
@@ -2093,8 +2181,7 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
           !AccountLocalDataCleaner.isCurrentAccountDataGeneration(generation)) {
         return;
       }
-      _ctrl.clear();
-      setState(() => _editing = false);
+      _cancel();
     } catch (error, stack) {
       debugPrint('[Today] quick add failed: $error\n$stack');
       if (!mounted || !origin.isCurrent()) return;
@@ -2115,6 +2202,8 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    final rowPadding = _todayRowPadding(context);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final addPrompt = I18n.current == AppLocale.en
@@ -2130,7 +2219,7 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
       );
       final radius = _todayActionRadius(context);
       return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+        padding: rowPadding,
         child: Align(
           alignment: AlignmentDirectional.centerStart,
           child: InkWell(
@@ -2167,70 +2256,78 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow> {
       );
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 8, 6),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              key: const ValueKey('today_todo_quick_add_field'),
-              controller: _ctrl,
-              focusNode: _focusNode,
-              enabled: !_submitting,
-              textInputAction: TextInputAction.done,
-              onSubmitted: (_) => _submit(),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14,
-                fontWeight: DesignTokens.fontWeightRegular,
-              ),
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                hintText: I18n.tr('quick.todo.hint'),
-                hintStyle: TextStyle(
-                  fontSize: 13,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.65),
-                ),
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              ),
-            ),
-          ),
-          IconButton(
-            onPressed: _submitting ? null : _cancel,
-            tooltip: I18n.tr('action.cancel'),
-            icon: Icon(
-              Icons.close_rounded,
-              size: 18,
-              color: cs.onSurfaceVariant,
-            ),
-            constraints: const BoxConstraints.tightFor(width: 44, height: 44),
-            padding: EdgeInsets.zero,
-          ),
-          TextButton(
-            onPressed: _submitting ? null : _submit,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(44, 44),
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              foregroundColor: cs.primary,
-            ),
-            child: _submitting
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(
-                    submitLabel,
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      fontWeight: DesignTokens.fontWeightMedium,
-                    ),
-                  ),
-          ),
-        ],
+    final field = TextField(
+      key: const ValueKey('today_todo_quick_add_field'),
+      controller: _ctrl,
+      focusNode: _focusNode,
+      enabled: !_submitting,
+      textInputAction: TextInputAction.done,
+      onSubmitted: (_) => _submit(),
+      style: theme.textTheme.bodyMedium?.copyWith(
+        fontSize: 14,
+        fontWeight: DesignTokens.fontWeightRegular,
       ),
+      decoration: InputDecoration(
+        isDense: true,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        hintText: I18n.tr('quick.todo.hint'),
+        hintStyle: TextStyle(
+          fontSize: 13,
+          color: cs.onSurfaceVariant.withValues(alpha: 0.65),
+        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+      ),
+    );
+    final actions = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        IconButton(
+          onPressed: _submitting ? null : _cancel,
+          tooltip: I18n.tr('action.cancel'),
+          icon: Icon(
+            Icons.close_rounded,
+            size: 18,
+            color: cs.onSurfaceVariant,
+          ),
+          constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+          padding: EdgeInsets.zero,
+        ),
+        TextButton(
+          onPressed: _submitting ? null : _submit,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(44, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            foregroundColor: cs.primary,
+          ),
+          child: _submitting
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Text(
+                  submitLabel,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: DesignTokens.fontWeightMedium,
+                  ),
+                ),
+        ),
+      ],
+    );
+    final stackActions =
+        MediaQuery.widthOf(context) < 100 + MediaQuery.textScalerOf(context).scale(90);
+    return Padding(
+      padding: rowPadding,
+      child: stackActions
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [field, actions],
+            )
+          : Row(children: [Expanded(child: field), actions]),
     );
   }
 }
@@ -2285,7 +2382,7 @@ class _TodayHabitsSection extends StatelessWidget {
 
     return AppSurfaceCard(
       key: const ValueKey('today_habits_section'),
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 14),
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2307,12 +2404,12 @@ class _TodayHabitsSection extends StatelessWidget {
               Divider(
                 height: 1,
                 thickness: 0.5,
-                indent: 56,
+                indent: 62,
                 endIndent: 16,
                 color: dividerColor,
               ),
           ],
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -2369,15 +2466,73 @@ class _TodayHabitCheckInRow extends StatelessWidget {
         : cs.outlineVariant.withValues(alpha: 0.28);
     final actionForeground = isDone && !isNegative ? cs.primary : cs.onSurface;
 
+    final stackAction = MediaQuery.widthOf(context) <
+        100 + MediaQuery.textScalerOf(context).scale(156);
+    final action = Semantics(
+      button: true,
+      label: '${habit.name} $checkLabel',
+      child: InkWell(
+        key: ValueKey('today_habit_checkin_${habit.id}'),
+        onTap:
+            !isNegative &&
+                habit.hasFlexRule &&
+                !isDone &&
+                todayCount >= habit.targetCount
+            ? null
+            : onCheckIn,
+        borderRadius: BorderRadius.circular(999),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5,
+              ),
+              decoration: BoxDecoration(
+                color: actionFill,
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: actionBorder, width: 0.55),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isDone && !isNegative
+                        ? Icons.check_circle_rounded
+                        : Icons.check_rounded,
+                    size: 14,
+                    color: actionForeground,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      checkLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: actionForeground,
+                        fontWeight: DesignTokens.fontWeightMedium,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return InkWell(
       onTap: onOpen,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 7, 12, 7),
+        padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
         child: Row(
           children: [
             Container(
-              width: 30,
-              height: 30,
+              width: 34,
+              height: 34,
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: 0.12),
@@ -2389,7 +2544,7 @@ class _TodayHabitCheckInRow extends StatelessWidget {
                 color: readableAccent,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2408,7 +2563,7 @@ class _TodayHabitCheckInRow extends StatelessWidget {
                     ),
                   ),
                   if (metaText.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 4),
                     Text(
                       metaText,
                       maxLines: 1,
@@ -2420,62 +2575,17 @@ class _TodayHabitCheckInRow extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (stackAction) ...[
+                    const SizedBox(height: 6),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: action,
+                    ),
+                  ],
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Semantics(
-              button: true,
-              label: '${habit.name} $checkLabel',
-              child: InkWell(
-                key: ValueKey('today_habit_checkin_${habit.id}'),
-                onTap:
-                    !isNegative &&
-                        habit.hasFlexRule &&
-                        !isDone &&
-                        todayCount >= habit.targetCount
-                    ? null
-                    : onCheckIn,
-                borderRadius: BorderRadius.circular(999),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-                  child: Center(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: actionFill,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: actionBorder, width: 0.55),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            isDone && !isNegative
-                                ? Icons.check_circle_rounded
-                                : Icons.check_rounded,
-                            size: 14,
-                            color: actionForeground,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            checkLabel,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: actionForeground,
-                              fontWeight: DesignTokens.fontWeightMedium,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+            if (!stackAction) ...[const SizedBox(width: 8), action],
           ],
         ),
       ),
@@ -2567,7 +2677,7 @@ class _TodaySectionHeader extends StatelessWidget {
             ),
           );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 10, 6),
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (action == null) return titleColumn;
@@ -2624,10 +2734,26 @@ class _TodayScheduleSection extends StatelessWidget {
     final cs = theme.colorScheme;
     final isEn = I18n.current == AppLocale.en;
     final visible = events.take(5).toList(growable: false);
+    final rowPadding = _todayRowPadding(context);
+
+    final stackTime = MediaQuery.widthOf(context) <
+        100 + MediaQuery.textScalerOf(context).scale(120);
+    Widget timeLabel(CalendarEvent event) => Text(
+      event.time != null
+          ? I18nDateFormat.timeOfDay(
+              hour: event.time!.hour,
+              minute: event.time!.minute,
+            )
+          : (isEn ? 'All day' : '全天'),
+      style: theme.textTheme.labelSmall?.copyWith(
+        color: cs.onSurfaceVariant,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
 
     return AppSurfaceCard(
       key: const ValueKey('today_schedule_section'),
-      margin: const EdgeInsets.only(bottom: 10),
+      margin: const EdgeInsets.only(bottom: 14),
       padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2641,6 +2767,7 @@ class _TodayScheduleSection extends StatelessWidget {
           for (final event in visible)
             ListTile(
               dense: true,
+              contentPadding: rowPadding,
               leading: SizedBox(
                 width: 24,
                 child: Center(
@@ -2665,39 +2792,35 @@ class _TodayScheduleSection extends StatelessWidget {
                   fontWeight: DesignTokens.fontWeightMedium,
                 ),
               ),
-              subtitle: event.subtitle != null && event.subtitle!.isNotEmpty
-                  ? Text(
-                      event.subtitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: cs.onSurfaceVariant,
-                      ),
+              subtitle: stackTime || (event.subtitle?.isNotEmpty ?? false)
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (event.subtitle?.isNotEmpty ?? false)
+                          Text(
+                            event.subtitle!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        if (stackTime) timeLabel(event),
+                      ],
                     )
                   : null,
-              trailing: Text(
-                event.time != null
-                    ? I18nDateFormat.timeOfDay(
-                        hour: event.time!.hour,
-                        minute: event.time!.minute,
-                      )
-                    : (isEn ? 'All day' : '全天'),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: cs.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
+              trailing: stackTime ? null : timeLabel(event),
               onTap: onOpenCalendar,
             ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
         ],
       ),
     );
   }
 }
 
-class _TodayProductivitySection extends StatefulWidget {
+class _TodayProductivitySection extends StatelessWidget {
   final VoidCallback onTap;
   final ReportComparison Function({
     required TodoProvider todoP,
@@ -2706,7 +2829,6 @@ class _TodayProductivitySection extends StatefulWidget {
     required int pomodoroRevision,
     required int pomodoroCount,
     required TimeAuditProvider timeAudit,
-    required int timeAuditRevision,
     required DateTime todayKey,
   }) resolveComparison;
   final bool compactCell;
@@ -2718,57 +2840,31 @@ class _TodayProductivitySection extends StatefulWidget {
   });
 
   @override
-  State<_TodayProductivitySection> createState() =>
-      _TodayProductivitySectionState();
-}
-
-class _TodayProductivitySectionState extends State<_TodayProductivitySection> {
-  TimeAuditProvider? _listenedTimeAudit;
-  int _timeAuditRevision = 0;
-
-  void _onTimeAuditChanged() {
-    _timeAuditRevision++;
-  }
-
-  @override
-  void dispose() {
-    _listenedTimeAudit?.removeListener(_onTimeAuditChanged);
-    _listenedTimeAudit = null;
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     final todoP = context.watch<TodoProvider>();
     final habitP = context.watch<HabitProvider>();
-    final (pomoRevision, pomoCount) = context.select<PomodoroProvider, (int, int)>(
-      (provider) => (provider.persistedRevision, provider.sessions.length),
-    );
+    final (pomoRevision, pomoCount) =
+        context.select<PomodoroProvider, (int, int)>(
+          (provider) => (provider.persistedRevision, provider.sessions.length),
+        );
     final pomoP = context.read<PomodoroProvider>();
     final timeAudit = context.watch<TimeAuditProvider>();
-    if (!identical(_listenedTimeAudit, timeAudit)) {
-      _listenedTimeAudit?.removeListener(_onTimeAuditChanged);
-      _listenedTimeAudit = timeAudit;
-      timeAudit.addListener(_onTimeAuditChanged);
-      _timeAuditRevision++;
-    }
 
     final now = DateTime.now();
     final todayKey = DateTime(now.year, now.month, now.day);
-    final comparison = widget.resolveComparison(
+    final comparison = resolveComparison(
       todoP: todoP,
       habitP: habitP,
       pomoP: pomoP,
       pomodoroRevision: pomoRevision,
       pomodoroCount: pomoCount,
       timeAudit: timeAudit,
-      timeAuditRevision: _timeAuditRevision,
       todayKey: todayKey,
     );
     return _TodayProductivityCard(
       comparison: comparison,
-      onTap: widget.onTap,
-      compactCell: widget.compactCell,
+      onTap: onTap,
+      compactCell: compactCell,
     );
   }
 }
@@ -2797,11 +2893,6 @@ class _TodayProductivityCard extends StatelessWidget {
     final scoreText = comparison.current.productivityScore.toString();
 
     if (compactCell) {
-      final surface = Color.alphaBlend(
-        appSurfaceStyleOf(context)?.cardFillColor ?? cs.surface,
-        cs.surface,
-      );
-      final trendInk = appReadableForeground(surface, trendColor);
       return _TodaySummaryMetricTile(
         data: _TodaySummaryMetricData(
           title: I18n.tr('today.productivity.score'),
@@ -2812,29 +2903,32 @@ class _TodayProductivityCard extends StatelessWidget {
               : const Color(0xFF4F5BD5),
           onTap: onTap,
         ),
-        trend: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              _trendIcon(comparison.productivityScore.direction),
-              color: trendInk,
-              size: 14,
-            ),
-            const SizedBox(width: 2),
-            Flexible(
-              child: Text(
-                trendText,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: trendInk,
-                  fontWeight: DesignTokens.fontWeightMedium,
-                  height: 1.2,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+        trendBuilder: (surface) {
+          final trendInk = appReadableForeground(surface, trendColor);
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                _trendIcon(comparison.productivityScore.direction),
+                color: trendInk,
+                size: 14,
+              ),
+              const SizedBox(width: 2),
+              Flexible(
+                child: Text(
+                  trendText,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: trendInk,
+                    fontWeight: DesignTokens.fontWeightMedium,
+                    height: 1.2,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       );
     }
 
@@ -3006,9 +3100,11 @@ class _TodoTodaySubtitle extends StatelessWidget {
           children: [
             Icon(Icons.schedule_rounded, size: 12, color: dueColor),
             const SizedBox(width: 3),
-            Text(
-              I18nDateFormat.time(due),
-              style: TextStyle(fontSize: 12, color: dueColor),
+            Flexible(
+              child: Text(
+                I18nDateFormat.time(due),
+                style: TextStyle(fontSize: 12, color: dueColor),
+              ),
             ),
           ],
         )
@@ -3122,7 +3218,12 @@ class _TodayTodoStatusPill extends StatelessWidget {
           children: [
             Icon(icon, size: 10, color: foreground),
             const SizedBox(width: 3),
-            Text(label, style: TextStyle(fontSize: 10, color: foreground)),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(fontSize: 10, color: foreground),
+              ),
+            ),
           ],
         ),
       ),
@@ -3681,7 +3782,8 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
     final effectiveTitleColor = todo.isCompleted
         ? widget.completedTextColor ?? cs.onSurface.withValues(alpha: 0.52)
         : widget.titleColor ?? (isOverdue ? cs.error : null);
-    final compact = MediaQuery.sizeOf(context).width < 360;
+    final compact = MediaQuery.widthOf(context) < 360;
+    final rowPadding = _todayRowPadding(context);
     final leadingWidget =
         widget.leading ??
         _TodayTodoLeading(
@@ -3705,21 +3807,19 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
             constraints.maxWidth.isFinite && constraints.maxWidth < 210;
         final trailingLayoutWidth = widget.trailingLayoutWidth;
         if (trailingLayoutWidth != null && trailingWidget != null) {
-          final horizontalPad = compact ? 16.0 : 24.0;
-          final leadingAndGap =
-              (widget.leading == null ? _TodayTodoLeading.width : 30.0) + 8.0;
+          const leadingAndGap = _TodayTodoLeading.width + 8.0;
           final minTitleReserve =
               27.0 + MediaQuery.textScalerOf(context).scale(14.0) * 4.5;
           final fitsInline = !narrowTile &&
               (!constraints.maxWidth.isFinite ||
                   (constraints.maxWidth -
-                          horizontalPad -
+                          rowPadding.horizontal -
                           leadingAndGap -
                           trailingLayoutWidth) >=
                       minTitleReserve);
           if (!fitsInline) {
             final tileInnerWidth = constraints.maxWidth.isFinite
-                ? constraints.maxWidth - 18.0
+                ? constraints.maxWidth - rowPadding.horizontal
                 : double.infinity;
             final canShareLeadingRow =
                 narrowTile &&
@@ -3747,7 +3847,7 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
                 borderRadius: BorderRadius.circular(12),
                 onTap: _swipeOpen ? _closeSwipe : widget.onOpen,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 10, 10),
+                  padding: rowPadding,
                   child: narrowTile
                       ? Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3825,7 +3925,7 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
               borderRadius: BorderRadius.circular(12),
               onTap: _swipeOpen ? _closeSwipe : widget.onOpen,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 10, 10),
+                padding: rowPadding,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -3882,7 +3982,7 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
           child: ListTile(
             dense: true,
             visualDensity: VisualDensity.standard,
-            contentPadding: EdgeInsets.symmetric(horizontal: compact ? 8 : 12),
+            contentPadding: rowPadding,
             horizontalTitleGap: 4,
             minLeadingWidth: widget.leading == null
                 ? _TodayTodoLeading.width
@@ -4139,11 +4239,13 @@ class _TodayReminderGroups {
   final List<_TodayReminderItem> dueToday;
   final List<_TodayReminderItem> upcoming;
   final List<_TodayReminderItem> overdue;
+  final DateTime? nextChange;
 
   const _TodayReminderGroups({
     required this.dueToday,
     required this.upcoming,
     required this.overdue,
+    required this.nextChange,
   });
 
   bool get isEmpty => dueToday.isEmpty && upcoming.isEmpty && overdue.isEmpty;
@@ -4160,12 +4262,38 @@ class _TodayReminderGroups {
     final upcoming = <_TodayReminderItem>[];
     final overdue = <_TodayReminderItem>[];
     final completedToday = <_TodayReminderItem>[];
-    final soonLimit = now.add(const Duration(hours: 6));
+    const upcomingWindow = Duration(hours: 6);
+    const courseWindow = Duration(minutes: 30);
+    final soonLimit = now.add(upcomingWindow);
+
+    // A rebuild after a deadline must refresh even without a provider write.
+    DateTime? nextChange;
+    void consider(DateTime time) {
+      final next = nextChange;
+      if (!time.isBefore(now) && (next == null || time.isBefore(next))) {
+        nextChange = time;
+      }
+    }
 
     for (final todo in todos) {
       if (todo.isArchivedAfterRollover) continue;
       final trigger = _todoTriggerTime(todo);
       if (trigger == null) continue;
+      consider(trigger);
+      if (todo.isCompleted) {
+        if (!_sameDay(todo.completedAt ?? trigger, todayKey)) continue;
+      } else {
+        final due = todo.dueDate;
+        if (due != null && !due.isBefore(now)) {
+          consider(due);
+          // SmartScheduleAdvisor promotes tasks three hours before they are due.
+          consider(due.subtract(const Duration(hours: 3)));
+        }
+        if (!_sameDay(trigger, todayKey) && !trigger.isBefore(soonLimit)) {
+          consider(trigger.subtract(upcomingWindow));
+          continue;
+        }
+      }
       final item = _TodayReminderItem(
         kind: _TodayReminderKind.todo,
         id: todo.id,
@@ -4176,14 +4304,12 @@ class _TodayReminderGroups {
         completed: todo.isCompleted,
       );
       if (todo.isCompleted) {
-        if (_sameDay(todo.completedAt ?? trigger, todayKey)) {
-          completedToday.add(item);
-        }
+        completedToday.add(item);
       } else if (trigger.isBefore(now)) {
         overdue.add(item);
       } else if (_sameDay(trigger, todayKey)) {
         dueToday.add(item);
-      } else if (trigger.isBefore(soonLimit)) {
+      } else {
         upcoming.add(item);
       }
     }
@@ -4204,9 +4330,11 @@ class _TodayReminderGroups {
             '${I18n.tr('today.course.period_prefix')}${course.startSection}-${course.endSection}${I18n.tr('today.course.period_suffix')}${course.location.isEmpty ? '' : ' · ${course.location}'}${course.teacher.isEmpty ? '' : ' · ${course.teacher}'}',
         accentColor: Color(course.colorValue),
       );
+      consider(start.subtract(courseWindow));
+      consider(end);
       if (end.isBefore(now)) {
         overdue.add(item);
-      } else if (start.isBefore(now.add(const Duration(minutes: 30)))) {
+      } else if (start.isBefore(now.add(courseWindow))) {
         dueToday.add(item);
       } else {
         upcoming.add(item);
@@ -4224,6 +4352,7 @@ class _TodayReminderGroups {
       dueToday: [...dueToday, ...completedToday],
       upcoming: upcoming,
       overdue: overdue,
+      nextChange: nextChange,
     );
   }
 
@@ -4282,11 +4411,21 @@ class _TodayReminderSection extends StatefulWidget {
   State<_TodayReminderSection> createState() => _TodayReminderSectionState();
 }
 
-class _TodayReminderSectionState extends State<_TodayReminderSection> {
+class _TodayReminderSectionState extends State<_TodayReminderSection>
+    with AutomaticKeepAliveClientMixin<_TodayReminderSection> {
   bool _expanded = false;
 
   @override
+  bool get wantKeepAlive => _expanded;
+
+  void _toggleExpanded() {
+    setState(() => _expanded = !_expanded);
+    updateKeepAlive();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    super.build(context);
     final total =
         widget.groups.dueToday.length +
         widget.groups.upcoming.length +
@@ -4301,7 +4440,7 @@ class _TodayReminderSectionState extends State<_TodayReminderSection> {
       padding: const EdgeInsets.only(top: 6),
       child: AppSurfaceCard(
         key: const ValueKey('today_reminder_section_collapsed_by_default'),
-        margin: const EdgeInsets.only(bottom: 10),
+        margin: const EdgeInsets.only(bottom: 14),
         padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -4407,7 +4546,7 @@ class _TodayReminderSectionState extends State<_TodayReminderSection> {
                     borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(DesignTokens.radiusCard),
                     ),
-                    onTap: () => setState(() => _expanded = !_expanded),
+                    onTap: _toggleExpanded,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
                       child: Row(
@@ -4436,7 +4575,7 @@ class _TodayReminderSectionState extends State<_TodayReminderSection> {
                       borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(DesignTokens.radiusCard),
                       ),
-                      onTap: () => setState(() => _expanded = !_expanded),
+                      onTap: _toggleExpanded,
                       child: Padding(
                         padding: canFitChevronBesideTitle
                             ? const EdgeInsets.fromLTRB(16, 12, 8, 4)
@@ -4515,7 +4654,7 @@ class _TodayReminderSectionState extends State<_TodayReminderSection> {
                 onOpenTodo: widget.onOpenTodo,
                 onAddToday: widget.onAddToday,
               ),
-            SizedBox(height: _expanded ? 4 : 8),
+            const SizedBox(height: 8),
           ],
         ),
       ),
@@ -4883,9 +5022,37 @@ class _TodayReminderTile extends StatelessWidget {
         showStatusDecoration: true,
       );
     }
+    final stackTime = MediaQuery.widthOf(context) <
+        140 + MediaQuery.textScalerOf(context).scale(100);
+    final time = Text(
+      I18nDateFormat.time(item.time),
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: overdue
+            ? overdueTitleColor
+            : completed
+            ? completedColor
+            : cs.onSurfaceVariant,
+      ),
+    );
+    final subtitle = Text(
+      overdue
+          ? '${item.subtitle} · ${_pastStatusLabel(item, now)}'
+          : item.subtitle,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 12.5,
+        color: overdue
+            ? overdueSubtitleColor
+            : completed
+            ? completedColor.withValues(alpha: 0.82)
+            : cs.onSurfaceVariant,
+      ),
+    );
     Widget tile = ListTile(
       dense: true,
-      visualDensity: VisualDensity.compact,
+      contentPadding: _todayRowPadding(context),
+      visualDensity: VisualDensity.standard,
       leading: const SizedBox(width: 4),
       minLeadingWidth: 4,
       horizontalTitleGap: 4,
@@ -4900,31 +5067,13 @@ class _TodayReminderTile extends StatelessWidget {
           Expanded(child: title),
         ],
       ),
-      subtitle: Text(
-        overdue
-            ? '${item.subtitle} · ${_pastStatusLabel(item, now)}'
-            : item.subtitle,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          fontSize: 12.5,
-          color: overdue
-              ? overdueSubtitleColor
-              : completed
-              ? completedColor.withValues(alpha: 0.82)
-              : cs.onSurfaceVariant,
-        ),
-      ),
-      trailing: Text(
-        I18nDateFormat.time(item.time),
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: overdue
-              ? overdueTitleColor
-              : completed
-              ? completedColor
-              : cs.onSurfaceVariant,
-        ),
-      ),
+      subtitle: stackTime
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [subtitle, time],
+            )
+          : subtitle,
+      trailing: stackTime ? null : time,
       onTap: onOpenCourses,
     );
     if (overdue && !isTodo) {

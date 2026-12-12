@@ -41,6 +41,18 @@ const int _habitHeatmapGroupPreviewLimit = 8;
 
 enum _HabitArchiveFilter { all, active, archived }
 
+// A replacement provider can have the same revision as the previous account.
+typedef _HabitDayKey = ({HabitProvider provider, int revision, DateTime today});
+
+_HabitDayKey _habitDayKey(HabitProvider provider) {
+  final now = DateTime.now();
+  return (
+    provider: provider,
+    revision: provider.revision,
+    today: DateTime(now.year, now.month, now.day),
+  );
+}
+
 List<String> _parseHabitScreenTags(String raw) {
   final seen = <String>{};
   for (final part in raw.split(RegExp(r'[,，\s]+'))) {
@@ -63,38 +75,10 @@ class _HabitScreenState extends State<HabitScreen>
   bool _heatmapTabBuilt = false;
   String? _selectedTag;
   _HabitArchiveFilter _archiveFilter = _HabitArchiveFilter.all;
-  int? _todayHabitsFingerprint;
-  int? _todayHabitsDayKey;
-  String? _todayHabitsTag;
-  List<Habit>? _cachedActiveHabits;
+  (_HabitDayKey, String?)? _todayHabitsKey;
+  List<Habit> _cachedActiveHabits = const [];
   int _cachedCompletedTodayCount = 0;
-
-  static int _habitsFingerprint(List<Habit> habits) {
-    var fp = habits.length;
-    for (final h in habits) {
-      fp = Object.hash(
-        fp,
-        identityHashCode(h),
-        h.id,
-        h.name,
-        h.category,
-        h.updatedAt.microsecondsSinceEpoch,
-        h.endDate?.millisecondsSinceEpoch,
-        h.startDate?.millisecondsSinceEpoch,
-        h.targetCount,
-        h.flexTarget,
-        h.flexPeriod,
-        h.currentStreak,
-        h.bestStreak,
-        h.sortOrder,
-        Object.hashAll(h.tags),
-        Object.hashAllUnordered(
-          h.completions.entries.map((e) => Object.hash(e.key, e.value)),
-        ),
-      );
-    }
-    return fp;
-  }
+  double _cachedTodayProgress = 0;
 
   @override
   void initState() {
@@ -1200,35 +1184,27 @@ class _HabitScreenState extends State<HabitScreen>
         (_selectedTag != null && allTags.contains(_selectedTag))
         ? _selectedTag
         : null;
-    final now = DateTime.now();
-    final dayKey = now.year * 10000 + now.month * 100 + now.day;
-    final habitsFp = _habitsFingerprint(provider.habits);
-    List<Habit> activeHabits;
-    int completedTodayCount;
-    if (_cachedActiveHabits != null &&
-        _todayHabitsFingerprint == habitsFp &&
-        _todayHabitsDayKey == dayKey &&
-        _todayHabitsTag == selectedTag) {
-      activeHabits = _cachedActiveHabits!;
-      completedTodayCount = _cachedCompletedTodayCount;
-    } else {
-      final filtered = provider.habits
-          .where(
-            (h) =>
-                h.isActiveToday() &&
-                (selectedTag == null || h.tags.contains(selectedTag)),
-          )
-          .toList(growable: false);
-      activeHabits = List<Habit>.unmodifiable(filtered);
-      completedTodayCount = activeHabits
-          .where((h) => h.isCompletedToday())
-          .length;
-      _todayHabitsFingerprint = habitsFp;
-      _todayHabitsDayKey = dayKey;
-      _todayHabitsTag = selectedTag;
-      _cachedActiveHabits = activeHabits;
-      _cachedCompletedTodayCount = completedTodayCount;
+    final dayKey = _habitDayKey(provider);
+    final todayHabitsKey = (dayKey, selectedTag);
+    if (_todayHabitsKey != todayHabitsKey) {
+      final filtered = <Habit>[];
+      var completed = 0;
+      var progress = 0.0;
+      for (final habit in provider.habits) {
+        if (!habit.activeForDate(dayKey.today) ||
+            (selectedTag != null && !habit.tags.contains(selectedTag))) {
+          continue;
+        }
+        filtered.add(habit);
+        if (habit.isCompletedForDate(dayKey.today)) completed++;
+        progress += habit.progressForDate(dayKey.today);
+      }
+      _cachedActiveHabits = List<Habit>.unmodifiable(filtered);
+      _cachedCompletedTodayCount = completed;
+      _cachedTodayProgress = filtered.isEmpty ? 0 : progress / filtered.length;
+      _todayHabitsKey = todayHabitsKey;
     }
+    final activeHabits = _cachedActiveHabits;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final routeBackground = theme.brightness == Brightness.dark
@@ -1237,8 +1213,10 @@ class _HabitScreenState extends State<HabitScreen>
     // 宽屏桌面档（与 today 桌面仪表盘同款纯宽度判定）：打卡列与热力图
     // 双栏并置，替代窄屏的 TabBar 切换；标记已构建，缩回窄屏时热力图
     // 不再退回占位。
-    final isWidescreen =
-        MediaQuery.widthOf(context) >= DesktopTokens.breakpointTwoColumn;
+    final width = MediaQuery.widthOf(context);
+    final isNarrow = width < 350;
+    final hInset = isNarrow ? 10.0 : 16.0;
+    final isWidescreen = width >= DesktopTokens.breakpointTwoColumn;
     if (isWidescreen) {
       _heatmapTabBuilt = true;
     }
@@ -1247,8 +1225,6 @@ class _HabitScreenState extends State<HabitScreen>
         DesignTokens.radiusControlIos;
     final todayScrollView = CustomScrollView(
       key: const ValueKey('habit_today_scroll_view'),
-      // ignore: deprecated_member_use
-      cacheExtent: 600,
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 8)),
         const SliverToBoxAdapter(
@@ -1257,14 +1233,14 @@ class _HabitScreenState extends State<HabitScreen>
         SliverToBoxAdapter(
           key: const ValueKey('habit_insight_before_today_list'),
           child: RepaintBoundary(
-            child: _HabitInsightSection(habits: provider.habits),
+            child: _HabitInsightSection(dayKey: dayKey),
           ),
         ),
         if (allTags.isNotEmpty || selectedTag != null)
           SliverToBoxAdapter(
             key: const ValueKey('habit_today_tag_filter_sliver'),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+              padding: EdgeInsets.fromLTRB(hInset, 4, hInset, 8),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -1277,7 +1253,7 @@ class _HabitScreenState extends State<HabitScreen>
                       onSelected: (_) => setState(() => _selectedTag = null),
                     ),
                     for (final tag in allTags) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       _HabitTagFilterChip(
                         label: '#$tag',
                         selected: selectedTag == tag,
@@ -1308,15 +1284,9 @@ class _HabitScreenState extends State<HabitScreen>
         else ...[
           SliverToBoxAdapter(
             child: _HabitTodaySummaryCard(
-              completedCount: completedTodayCount,
+              completedCount: _cachedCompletedTodayCount,
               totalCount: activeHabits.length,
-              progress: activeHabits.isEmpty
-                  ? 0
-                  : activeHabits.fold<double>(
-                          0,
-                          (sum, habit) => sum + habit.todayProgress(),
-                        ) /
-                        activeHabits.length,
+              progress: _cachedTodayProgress,
               longestStreak: provider.longestCurrentStreak,
               doneLabel: s.habitTodayDone,
               streakLabel: s.habitStreakLabel,
@@ -1356,9 +1326,16 @@ class _HabitScreenState extends State<HabitScreen>
         bottom: isWidescreen
             ? null
             : PreferredSize(
-                preferredSize: const Size.fromHeight(56),
+                preferredSize: Size.fromHeight(
+                  isNarrow ? 56 : kTextTabBarHeight + 12,
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  padding: EdgeInsets.fromLTRB(
+                    hInset,
+                    isNarrow ? 2 : 4,
+                    hInset,
+                    isNarrow ? 6 : 8,
+                  ),
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: isDark
@@ -1576,51 +1553,30 @@ class _HabitHeatmapTab extends StatefulWidget {
 }
 
 class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
-  int? _heatmapFp;
-  int? _heatmapDayKey;
-  Map<String, int>? _cachedHeatmapData;
+  _HabitDayKey? _heatmapKey;
+  late Map<String, int> _cachedHeatmapData;
 
-  int? _groupsFp;
-  int? _groupsDayKey;
-  _HabitArchiveFilter? _groupsFilter;
-  String? _groupsTag;
-  List<HabitGroup>? _cachedGroups;
+  (_HabitDayKey, _HabitArchiveFilter, String?)? _groupsKey;
+  late List<HabitGroup> _cachedGroups;
 
   @override
   Widget build(BuildContext context) {
     final provider = widget.provider;
     final cs = Theme.of(context).colorScheme;
     final isEn = I18n.current == AppLocale.en;
-    final heatmapToday = DateTime.now();
-    final dayKey =
-        heatmapToday.year * 10000 +
-        heatmapToday.month * 100 +
-        heatmapToday.day;
-    final habitsFp = _HabitScreenState._habitsFingerprint(provider.habits);
-
-    Map<String, int> heatmapData;
-    if (_cachedHeatmapData != null &&
-        _heatmapFp == habitsFp &&
-        _heatmapDayKey == dayKey) {
-      heatmapData = _cachedHeatmapData!;
-    } else {
-      heatmapData = provider.combinedHeatmap(12, today: heatmapToday);
-      _heatmapFp = habitsFp;
-      _heatmapDayKey = dayKey;
-      _cachedHeatmapData = heatmapData;
+    final dayKey = _habitDayKey(provider);
+    final heatmapToday = dayKey.today;
+    if (_heatmapKey != dayKey) {
+      _cachedHeatmapData = provider.combinedHeatmap(12, today: heatmapToday);
+      _heatmapKey = dayKey;
     }
+    final heatmapData = _cachedHeatmapData;
 
     final endedCount = provider.endedHabits.length;
     final allTags = provider.allTags;
-    List<HabitGroup> habitGroups;
-    if (_cachedGroups != null &&
-        _groupsFp == habitsFp &&
-        _groupsDayKey == dayKey &&
-        _groupsFilter == widget.archiveFilter &&
-        _groupsTag == widget.selectedTag) {
-      habitGroups = _cachedGroups!;
-    } else {
-      habitGroups = groupHabitsByCategory(provider.habits)
+    final groupsKey = (dayKey, widget.archiveFilter, widget.selectedTag);
+    if (_groupsKey != groupsKey) {
+      _cachedGroups = groupHabitsByCategory(provider.habits)
           .map((group) {
             final filtered = group.habits
                 .where((h) {
@@ -1646,12 +1602,9 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
           })
           .where((group) => group.habits.isNotEmpty)
           .toList(growable: false);
-      _groupsFp = habitsFp;
-      _groupsDayKey = dayKey;
-      _groupsFilter = widget.archiveFilter;
-      _groupsTag = widget.selectedTag;
-      _cachedGroups = habitGroups;
+      _groupsKey = groupsKey;
     }
+    final habitGroups = _cachedGroups;
 
     final showHeatmapSummary = MediaQuery.sizeOf(context).height >= 720;
     final surfaceStyle = appSurfaceStyleOf(context);
@@ -1893,16 +1846,32 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
   }
 }
 
-class _HabitInsightSection extends StatelessWidget {
-  final List<Habit> habits;
+class _HabitInsightSection extends StatefulWidget {
+  final _HabitDayKey dayKey;
 
-  const _HabitInsightSection({required this.habits});
+  const _HabitInsightSection({required this.dayKey});
+
+  @override
+  State<_HabitInsightSection> createState() => _HabitInsightSectionState();
+}
+
+class _HabitInsightSectionState extends State<_HabitInsightSection> {
+  _HabitDayKey? _cachedKey;
+  late List<HabitInsight> _insights;
 
   @override
   Widget build(BuildContext context) {
-    final insights = HabitInsightEngine.buildInsights(habits, limit: 3);
-    if (insights.isEmpty) return const SizedBox.shrink();
-    return _HabitInsightCard(insights: insights);
+    final key = widget.dayKey;
+    if (_cachedKey != key) {
+      _insights = HabitInsightEngine.buildInsights(
+        key.provider.habits,
+        today: key.today,
+        limit: 3,
+      );
+      _cachedKey = key;
+    }
+    if (_insights.isEmpty) return const SizedBox.shrink();
+    return _HabitInsightCard(insights: _insights);
   }
 }
 
@@ -1925,6 +1894,9 @@ class _HabitTodaySummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final width = MediaQuery.widthOf(context);
+    final isNarrow = width < 350;
+    final hInset = width < 350 ? 10.0 : 16.0;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -1946,9 +1918,14 @@ class _HabitTodaySummaryCard extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 2, 10, 6),
+      padding: EdgeInsets.fromLTRB(hInset, 4, hInset, 12),
       child: AppSurfaceCard(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        padding: EdgeInsets.fromLTRB(
+          isNarrow ? 12 : 16,
+          isNarrow ? 8 : 14,
+          isNarrow ? 12 : 16,
+          isNarrow ? 8 : 14,
+        ),
         border: _habitConsistentCardBorder(context),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -2177,9 +2154,12 @@ class _HabitInsightCardState extends State<_HabitInsightCard> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final insights = widget.insights;
+    final width = MediaQuery.widthOf(context);
+    final isNarrow = width < 350;
+    final hInset = isNarrow ? 10.0 : 16.0;
     return AppSurfaceCard(
       key: const ValueKey('habit_insight_card'),
-      margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+      margin: EdgeInsets.fromLTRB(hInset, 2, hInset, 4),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       border: _habitConsistentCardBorder(context),
       onTap: () => setState(() => _expanded = !_expanded),
@@ -2418,12 +2398,26 @@ const double _habitSwipeActionWidth =
     _habitSwipeButtonSize * 3 +
     _habitSwipeButtonGap * 2;
 const double _habitSwipeOpenThreshold = 36;
-const double _habitCardHorizontalChrome = 10.0 + 10.0 + 1.1;
+const double _habitCardBorderWidth = 0.5;
 const double _habitCardIconAndGap = 24.0 + 9.0;
 const double _habitCardActionGap = 6.0;
 const double _habitPaddedTargetDim = 48.0;
 const double _habitFeedbackBadgeChromeW = 12.0 + 0.9 + 10.0 + 3.0;
 const double _habitStreakBadgeChromeW = 12.0 + 0.9 + 11.0 + 3.0;
+
+EdgeInsets _habitCardPadding(bool isNarrow, {bool compactVertical = false}) =>
+    isNarrow
+    ? const EdgeInsets.fromLTRB(10, 8, 10, 8)
+    : EdgeInsets.fromLTRB(16, compactVertical ? 8 : 12, 14, compactVertical ? 8 : 12);
+
+// Only subtract this when estimating from the outside of the card. Ink and
+// Padding already account for both edges before the inner LayoutBuilder runs.
+double _habitCardHorizontalChrome(EdgeInsets padding) =>
+    padding.horizontal + 2 * _habitCardBorderWidth;
+
+const _habitTextCacheLimit = 192;
+final _habitTextSizes =
+    <(String, TextStyle, double, double, TextDirection, double), Size>{};
 
 Size _measureHabitText(
   String text,
@@ -2432,6 +2426,21 @@ Size _measureHabitText(
   required TextDirection textDirection,
   double maxWidth = double.infinity,
 }) {
+  // TextStyle includes size, height, weight and font features. Wrapping and
+  // nonlinear scaling can both change the result for the same text and style.
+  final key = (
+    text,
+    style,
+    textScaler.scale(14),
+    textScaler.scale(style.fontSize ?? 14),
+    textDirection,
+    maxWidth,
+  );
+  final cached = _habitTextSizes.remove(key);
+  if (cached != null) {
+    _habitTextSizes[key] = cached;
+    return cached;
+  }
   final painter = TextPainter(
     text: TextSpan(text: text, style: style),
     textDirection: textDirection,
@@ -2439,6 +2448,10 @@ Size _measureHabitText(
   )..layout(maxWidth: maxWidth);
   final size = painter.size;
   painter.dispose();
+  if (_habitTextSizes.length >= _habitTextCacheLimit) {
+    _habitTextSizes.remove(_habitTextSizes.keys.first);
+  }
+  _habitTextSizes[key] = size;
   return size;
 }
 
@@ -2686,15 +2699,18 @@ Widget _buildTodayCheckinSliver(
   required List<Habit> activeHabits,
   required bool isWidescreen,
 }) {
+  final width = MediaQuery.widthOf(context);
+  final isNarrow = width < 350;
+  final hInset = width < 350 ? 10.0 : 16.0;
+  final spacing = isNarrow ? 6.0 : 10.0;
+  final margin = EdgeInsets.fromLTRB(hInset, 0, hInset, spacing);
+
   Widget buildSingleColumnSliver() => SliverList.builder(
     key: const ValueKey('habit_today_checkin_sliver'),
     itemCount: activeHabits.length,
-    itemBuilder: (context, index) => Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: _HabitCheckinCard(
-        habit: activeHabits[index],
-        margin: const EdgeInsets.symmetric(horizontal: 10),
-      ),
+    itemBuilder: (context, index) => _HabitCheckinCard(
+      habit: activeHabits[index],
+      margin: margin,
     ),
   );
 
@@ -2705,12 +2721,10 @@ Widget _buildTodayCheckinSliver(
   return SliverLayoutBuilder(
     builder: (context, constraints) {
       final paneWidth = constraints.crossAxisExtent;
-      const horizontalOuterPadding = 10.0;
-      const spacing = DesignTokens.spaceSm;
-      final twoColTileWidth =
-          (paneWidth - horizontalOuterPadding * 2 - spacing) / 2.0;
+      final twoColTileWidth = (paneWidth - hInset * 2 - spacing) / 2.0;
+      final cardPadding = _habitCardPadding(isNarrow);
       final twoColCardInnerWidth =
-          twoColTileWidth - _habitCardHorizontalChrome;
+          twoColTileWidth - _habitCardHorizontalChrome(cardPadding);
       final twoColStackedInfoWidth =
           twoColCardInnerWidth - _habitCardIconAndGap;
 
@@ -2753,9 +2767,7 @@ Widget _buildTodayCheckinSliver(
       // uniform-grid slack while preserving two-column layout where tiles fit.
       final rowCount = (activeHabits.length + 1) ~/ 2;
       return SliverPadding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: horizontalOuterPadding,
-        ),
+        padding: EdgeInsets.symmetric(horizontal: hInset),
         sliver: SliverList.builder(
           key: const ValueKey('habit_today_checkin_sliver'),
           itemCount: rowCount,
@@ -2763,7 +2775,7 @@ Widget _buildTodayCheckinSliver(
             final leftIndex = rowIndex * 2;
             final rightIndex = leftIndex + 1;
             return Padding(
-              padding: const EdgeInsets.only(bottom: spacing),
+              padding: EdgeInsets.only(bottom: spacing),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2773,7 +2785,7 @@ Widget _buildTodayCheckinSliver(
                       margin: EdgeInsets.zero,
                     ),
                   ),
-                  const SizedBox(width: spacing),
+                  SizedBox(width: spacing),
                   Expanded(
                     child: rightIndex < activeHabits.length
                         ? _HabitCheckinCard(
@@ -2816,12 +2828,19 @@ class _HabitCheckinCard extends StatelessWidget {
 
   const _HabitCheckinCard({
     required this.habit,
-    this.margin = const EdgeInsets.fromLTRB(10, 0, 10, 6),
+    required this.margin,
   });
 
   @override
   Widget build(BuildContext context) {
     final origin = HabitActionOrigin.capture(context);
+    final isNarrow = MediaQuery.widthOf(context) < 350;
+    final compactVertical =
+        isNarrow || MediaQuery.textScalerOf(context).scale(14) >= 24.0;
+    final padding = _habitCardPadding(
+      isNarrow,
+      compactVertical: compactVertical,
+    );
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -2917,7 +2936,7 @@ class _HabitCheckinCard extends StatelessWidget {
       child: AppSurfaceCard(
         key: ValueKey('habit_checkin_card_${habit.id}'),
         margin: margin,
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        padding: padding,
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
@@ -2932,7 +2951,7 @@ class _HabitCheckinCard extends StatelessWidget {
                   alpha: isDark ? 0.30 : 0.24,
                 )
               : cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
-          width: 0.5,
+          width: _habitCardBorderWidth,
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -2941,7 +2960,7 @@ class _HabitCheckinCard extends StatelessWidget {
             final textScaler = MediaQuery.textScalerOf(context);
             final cardInnerWidth = constraints.hasBoundedWidth
                 ? constraints.maxWidth
-                : 360.0 - _habitCardHorizontalChrome;
+                : 360.0 - _habitCardHorizontalChrome(padding);
             final layout = _resolveHabitCheckinCardLayout(
               habit: habit,
               presentation: presentation,
@@ -3046,7 +3065,7 @@ class _HabitCheckinCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 titleBlock,
-                const SizedBox(height: 2),
+                SizedBox(height: isNarrow ? 2 : 4),
                 metaBlock,
                 if (showProgressBar) ...[
                   const SizedBox(height: 5),

@@ -33,6 +33,87 @@ void main() {
     await _pumpForceUpdateGate(tester, size: const Size(320, 700));
   });
 
+  for (final size in const [Size(390, 844), Size(320, 700)]) {
+    testWidgets('强制更新页在 $size 下将 GitHub 发布说明渲染为可选择的富文本', (tester) async {
+      const notes =
+          '# v1.1.52\n'
+          '## 本次更新重点\n'
+          '- **Android 120Hz 双字段锁定**：优化 `MainActivity` 刷新率。\n'
+          '**Full Changelog**: https://example.test';
+      final updater = _ForceUpdateGateUpdaterFixture(
+        literalReleaseNotes: notes,
+        observedRequests: [],
+      );
+      await _pumpGateWithUpdater(tester, updater, size: size);
+
+      final text = tester.widget<SelectableText>(find.byType(SelectableText));
+      final span = text.textSpan!;
+      final plain = span.toPlainText();
+      expect(plain, contains('本次更新重点'));
+      expect(plain, contains('Android 120Hz 双字段锁定'));
+      expect(plain, contains('MainActivity'));
+      expect(plain, contains('• '));
+      for (final marker in ['v1.1.52', '**', '##', '`', 'Full Changelog']) {
+        expect(plain, isNot(contains(marker)));
+      }
+
+      TextStyle styleOf(String value) => span.children!
+          .whereType<TextSpan>()
+          .singleWhere((part) => part.text == value)
+          .style!;
+
+      final heading = styleOf('本次更新重点');
+      expect(heading.height, 1.45);
+      expect(heading.fontSize, greaterThan(span.style!.fontSize!));
+      expect(heading.fontWeight, DesignTokens.fontWeightSemibold);
+      expect(styleOf('Android 120Hz 双字段锁定').fontWeight, heading.fontWeight);
+      expect(styleOf('• ').fontWeight, DesignTokens.fontWeightSemibold);
+      expect(styleOf('MainActivity').fontWeight, DesignTokens.fontWeightMedium);
+      expect(styleOf('MainActivity').color, styleOf('• ').color);
+      expect(span.style!.height, 1.62);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('紧凑更新说明保留单行内容，并支持混合标记和段落', (tester) async {
+    final controller = ScrollController();
+    addTearDown(controller.dispose);
+
+    Future<String> render(String notes) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UpdateReleaseNotes(
+              heading: '更新内容',
+              notes: notes,
+              controller: controller,
+              compact: true,
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final text = tester.widget<SelectableText>(find.byType(SelectableText));
+      expect(text.textSpan!.style!.height, 1.58);
+      return text.textSpan!.toPlainText();
+    }
+
+    expect(await render('# v1.1.52\r\n\r\n'), 'v1.1.52');
+    expect(
+      await render('**Full Changelog**: https://example.test'),
+      'Full Changelog: https://example.test',
+    );
+    final plain = await render(
+      '### __新版__ `Android` ###\r\n'
+      '  * **查看 [详情](https://example.test/v1)** 或 __帮助__\r\n'
+      '  • 2 * 3 和 *Markdown*\r\n'
+      '---\r\n\r\n***\r\n'
+      '更多 [说明](https://example.test/docs_(new))\r\n'
+      'Full Changelog: https://example.test\r\n',
+    );
+    expect(plain, '新版 Android\n• 查看 详情 或 帮助\n• 2 * 3 和 *Markdown*\n\n更多 说明');
+  });
+
   testWidgets('强制更新页挂载后 zh→en→zh 切换只更新界面文案', (tester) async {
     const size = Size(320, 700);
     const textScaler = TextScaler.linear(1.8);
@@ -81,19 +162,19 @@ void main() {
       ),
     );
 
-    _expectForceUpdateLocale(tester, AppLocale.zh, releaseNotes);
+    _expectForceUpdateLocale(tester, AppLocale.zh);
     expect(fakeUpdater.mustUpdate, isTrue);
     expect(_policyState(fakeUpdater), initialPolicyState);
 
     I18n.setLocale(AppLocale.en);
     await tester.pump();
-    _expectForceUpdateLocale(tester, AppLocale.en, releaseNotes);
+    _expectForceUpdateLocale(tester, AppLocale.en);
     expect(fakeUpdater.mustUpdate, isTrue);
     expect(_policyState(fakeUpdater), initialPolicyState);
 
     I18n.setLocale(AppLocale.zh);
     await tester.pump();
-    _expectForceUpdateLocale(tester, AppLocale.zh, releaseNotes);
+    _expectForceUpdateLocale(tester, AppLocale.zh);
     expect(fakeUpdater.mustUpdate, isTrue);
     expect(_policyState(fakeUpdater), initialPolicyState);
     expect(renderedLocales, containsAll([AppLocale.zh, AppLocale.en]));
@@ -194,10 +275,6 @@ Future<AppUpdateService> _pumpInteractiveGate(
   WidgetTester tester, {
   String? latestUrl,
 }) async {
-  tester.view.physicalSize = const Size(320, 700);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final theme = ThemeProvider();
   final updater = AppUpdateService(
     repo: 'dq52099/duoyi',
     currentVersion: '1.1.34',
@@ -206,6 +283,25 @@ Future<AppUpdateService> _pumpInteractiveGate(
     forceUpdateRequired: true,
     latestUrl: latestUrl,
   );
+  await _pumpGateWithUpdater(
+    tester,
+    updater,
+    size: const Size(320, 700),
+    textScaler: const TextScaler.linear(1.8),
+  );
+  return updater;
+}
+
+Future<void> _pumpGateWithUpdater(
+  WidgetTester tester,
+  AppUpdateService updater, {
+  required Size size,
+  TextScaler textScaler = TextScaler.noScaling,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final theme = ThemeProvider();
   addTearDown(theme.dispose);
   addTearDown(updater.dispose);
   await tester.pumpWidget(
@@ -218,23 +314,16 @@ Future<AppUpdateService> _pumpInteractiveGate(
         theme: theme.brand.theme,
         home: Builder(
           builder: (context) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(1.8),
-            ),
+            data: MediaQuery.of(context).copyWith(textScaler: textScaler),
             child: const Stack(children: [ForceUpdateGate()]),
           ),
         ),
       ),
     ),
   );
-  return updater;
 }
 
-void _expectForceUpdateLocale(
-  WidgetTester tester,
-  AppLocale locale,
-  String releaseNotes,
-) {
+void _expectForceUpdateLocale(WidgetTester tester, AppLocale locale) {
   final expected = switch (locale) {
     AppLocale.zh => (
       title: '需要更新后才能继续使用',
@@ -274,10 +363,10 @@ void _expectForceUpdateLocale(
   expect(find.text(expected.installButton), findsOneWidget);
   expect(find.text('1.1.34'), findsNWidgets(2));
   expect(find.text('1.1.37'), findsOneWidget);
-  expect(
-    tester.widget<SelectableText>(find.byType(SelectableText)).data,
-    releaseNotes,
-  );
+  final rendered = tester.widget<SelectableText>(find.byType(SelectableText));
+  final plain = rendered.data ?? rendered.textSpan?.toPlainText() ?? '';
+  expect(plain, contains('Keep *Markdown* and this exact text.'));
+  expect(plain, contains('第二行原样保留。'));
   expect(
     find.byWidgetPredicate(
       (widget) => widget is FilledButton && widget.onPressed != null,
