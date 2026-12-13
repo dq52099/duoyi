@@ -50,8 +50,8 @@ void main() {
         final payload = HomeWidgetThemePayload.fromThemeProvider(provider);
         final defaults = HomeWidgetService.accountPayloadDefaults;
 
-        expect(defaults['widget_theme_primary'], '#FF0066D6');
-        expect(defaults['widget_theme_accent_start'], '#FF0066D6');
+        expect(defaults['widget_theme_primary'], '#FF2563EB');
+        expect(defaults['widget_theme_accent_start'], '#FF2563EB');
         expect(defaults['widget_theme_accent_end'], '#FF3898FF');
         expect(defaults['widget_theme_border'], '#000066D6');
         expect(defaults['widget_theme_background'], '#FFF6F7F9');

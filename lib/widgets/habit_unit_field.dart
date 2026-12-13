@@ -26,7 +26,6 @@ class HabitUnitField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     return ValueListenableBuilder<TextEditingValue>(
       valueListenable: targetController,
       builder: (context, target, _) {
@@ -52,7 +51,6 @@ class HabitUnitField extends StatelessWidget {
               ),
               hintMaxLines: 1,
               hintStyle: theme.inputDecorationTheme.hintStyle?.copyWith(
-                color: cs.onSurfaceVariant.withValues(alpha: 0.72),
                 fontWeight: DesignTokens.fontWeightRegular,
               ),
               floatingLabelStyle: theme.inputDecorationTheme.floatingLabelStyle

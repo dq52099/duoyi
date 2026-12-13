@@ -6720,14 +6720,14 @@ class _DuoyiAppState extends State<DuoyiApp> with WidgetsBindingObserver {
       theme: theme,
       navigatorKey: _navigatorKey,
       navigatorObservers: [_accessRoutes],
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: overlayStyle,
-        child: AppAccessLayer(
-          locked: _criticalStorageAdmitted && lock.isLocked,
-          mustUpdate: mustUpdate,
-          routes: _accessRoutes,
-          lockOverlay: const LockScreen(),
-          updateOverlay: const ForceUpdateGate(),
+      builder: (context, child) => AppAccessLayer(
+        locked: _criticalStorageAdmitted && lock.isLocked,
+        mustUpdate: mustUpdate,
+        routes: _accessRoutes,
+        lockOverlay: const LockScreen(),
+        updateOverlay: const ForceUpdateGate(),
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
           child: AchievementFeedbackHost(child: child!),
         ),
       ),

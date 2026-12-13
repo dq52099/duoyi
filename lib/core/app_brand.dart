@@ -234,6 +234,7 @@ class _SharedFeel {
   final AppSurfaceStyle surfaceStyle;
   final bool editorialSerifDisplay;
   final double controlRadius;
+  final double fabRadius;
   final double navIndicatorRadius;
   final double buttonMinHeight;
   final double inputVerticalPadding;
@@ -245,13 +246,15 @@ class _SharedFeel {
     required this.surfaceStyle,
     required this.controlRadius,
     this.editorialSerifDisplay = false,
+    double? fabRadius,
     double? navIndicatorRadius,
     this.buttonMinHeight = 38,
     this.inputVerticalPadding = 9,
     this.navBarAlphaLight = 0.96,
     this.dividerAlphaLight = 0.64,
     this.dividerAlphaDark = 0.52,
-  }) : navIndicatorRadius = navIndicatorRadius ?? controlRadius;
+  }) : fabRadius = fabRadius ?? controlRadius + 2,
+       navIndicatorRadius = navIndicatorRadius ?? controlRadius;
 
   /// iOS 档：更大圆角、更宽松控件内边距、更柔和分隔、
   /// 液态玻璃主题的底导航保留半透明背景。
@@ -261,6 +264,7 @@ class _SharedFeel {
   }) : this(
          surfaceStyle: surfaceStyle,
          controlRadius: DesignTokens.radiusControlIos,
+         fabRadius: 16,
          navIndicatorRadius: navIndicatorRadius,
          buttonMinHeight: DesignTokens.buttonIosMinHeight,
          inputVerticalPadding: DesignTokens.inputIosVerticalPadding,
@@ -381,10 +385,6 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
     selectedNavigationBackground,
     cs.primary,
   );
-  final activeNavColor = isDefault ? cs.primary : selectedNavigationForeground;
-  final inactiveNavColor = isDefault
-      ? cs.onSurfaceVariant
-      : _highContrastForeground(surface, cs.onSurfaceVariant);
   final navigationIndicatorShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(feel.navIndicatorRadius),
   );
@@ -439,7 +439,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
     errorBorder: fieldBorder(cs.error),
     focusedErrorBorder: fieldBorder(cs.error, width: 1.25),
     hintStyle: secondaryControlText?.copyWith(
-      color: isDark ? fillForeground : DesignTokens.defaultTextHint,
+      color: isDark ? fillForeground : const Color(0xFF5B6472),
     ),
     labelStyle: secondaryLabelText?.copyWith(color: fillForeground),
     floatingLabelStyle: secondaryLabelText?.copyWith(
@@ -857,16 +857,14 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       backgroundColor: isDark || isLiquidGlass
           ? surface.withValues(alpha: isDark ? 0.92 : feel.navBarAlphaLight)
           : DesignTokens.defaultSurface,
-      indicatorColor: isDefault
-          ? Colors.transparent
-          : selectedNavigationBackground,
+      indicatorColor: selectedNavigationBackground,
       indicatorShape: navigationIndicatorShape,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
         final selected = states.contains(WidgetState.selected);
         return theme.textTheme.labelSmall?.copyWith(
           fontSize: DesignTokens.fontSizeBottomNavLabel,
-          color: selected ? activeNavColor : inactiveNavColor,
+          color: selected ? selectedNavigationForeground : cs.onSurfaceVariant,
           fontWeight: selected
               ? DesignTokens.fontWeightSemibold
               : DesignTokens.fontWeightRegular,
@@ -876,7 +874,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
         final selected = states.contains(WidgetState.selected);
         return IconThemeData(
-          color: selected ? activeNavColor : inactiveNavColor,
+          color: selected ? selectedNavigationForeground : cs.onSurfaceVariant,
           size: 22,
         );
       }),
@@ -911,7 +909,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       hoverElevation: 3,
       highlightElevation: 4,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.radiusLg),
+        borderRadius: BorderRadius.circular(feel.fabRadius),
       ),
       extendedTextStyle: label,
     ),
@@ -1280,6 +1278,7 @@ final _zzzTheme = _darkTheme(
   feel: const _SharedFeel(
     surfaceStyle: AppSurfaceStyle.urbanStreet,
     controlRadius: 6,
+    fabRadius: 6,
   ),
   primary: const Color(0xFFE6C229),
   secondary: const Color(0xFFFF6B35),
@@ -1303,6 +1302,7 @@ final _botwTheme = _surfaceTheme(
   feel: const _SharedFeel(
     surfaceStyle: AppSurfaceStyle.sheikahSlate,
     controlRadius: 8,
+    fabRadius: 8,
   ),
   background: const Color(0xFF121212),
   body: Colors.white70,

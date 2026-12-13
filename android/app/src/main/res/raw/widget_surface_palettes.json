@@ -5,15 +5,15 @@
       "widget_theme_brand_id": "defaultBrand",
       "widget_theme_card_skin_id": "plain_card",
       "widget_theme_dark": false,
-      "widget_theme_primary": "#FF0066D6",
+      "widget_theme_primary": "#FF2563EB",
       "widget_theme_background": "#FFF6F7F9",
       "widget_theme_surface": "#FFFFFFFF",
-      "widget_theme_nav_background": "#FFF1F3F6",
+      "widget_theme_nav_background": "#FFF3F4F6",
       "widget_theme_border": "#000066D6",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF667085",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF646D7B",
       "widget_theme_on_primary": "#FFFFFFFF",
-      "widget_theme_accent_start": "#FF0066D6",
+      "widget_theme_accent_start": "#FF2563EB",
       "widget_theme_accent_end": "#FF3898FF",
       "widget_theme_background_asset_key": "",
       "widget_theme_corner_radius_dp": 16,
@@ -29,25 +29,25 @@
         "resource": "widget_surface_40c5e832313fb5e7"
       },
       "nav": {
-        "fill": "#FFF1F3F6",
-        "stroke": "#FFF1F3F6",
+        "fill": "#FFF3F4F6",
+        "stroke": "#FFF3F4F6",
         "radius": 12,
         "strokeWidth": 0,
-        "resource": "widget_surface_506cb96681f58066"
+        "resource": "widget_surface_5c8464a516beaaa6"
       },
       "primary": {
-        "fill": "#FF0066D6",
-        "stroke": "#FF0066D6",
+        "fill": "#FF2563EB",
+        "stroke": "#FF2563EB",
         "radius": 12,
         "strokeWidth": 0,
-        "resource": "widget_surface_02a5bcd11271ef9c"
+        "resource": "widget_surface_970bf674033062e4"
       },
       "secondary": {
-        "fill": "#FFF1F3F6",
-        "stroke": "#FFF1F3F6",
+        "fill": "#FFF3F4F6",
+        "stroke": "#FFF3F4F6",
         "radius": 12,
         "strokeWidth": 0,
-        "resource": "widget_surface_506cb96681f58066"
+        "resource": "widget_surface_5c8464a516beaaa6"
       },
       "imageBorder": {
         "fill": "#00000000",
@@ -64,13 +64,13 @@
       "widget_theme_brand_id": "defaultBrand",
       "widget_theme_card_skin_id": "paper_card",
       "widget_theme_dark": false,
-      "widget_theme_primary": "#FF0066D6",
+      "widget_theme_primary": "#FF2563EB",
       "widget_theme_background": "#FFF8F6F1",
       "widget_theme_surface": "#FFFFFCF3",
-      "widget_theme_nav_background": "#FFE6EDF0",
-      "widget_theme_border": "#FF57544D",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_nav_background": "#FFE9EDF2",
+      "widget_theme_border": "#FFF2F1EC",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF646D7B",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFFFF8E1",
       "widget_theme_accent_end": "#FFFFECB3",
@@ -82,38 +82,38 @@
     "surfaces": {
       "root": {
         "fill": "#FFF8F6F1",
-        "stroke": "#FF57544D",
+        "stroke": "#FFF2F1EC",
         "radius": 14,
         "strokeWidth": 1,
-        "resource": "widget_surface_f2ab6e9e48245639"
+        "resource": "widget_surface_a581fad48056f89e"
       },
       "nav": {
-        "fill": "#FFE6EDF0",
-        "stroke": "#FFA5A8A6",
+        "fill": "#FFE9EDF2",
+        "stroke": "#FFEDEEEF",
         "radius": 8,
         "strokeWidth": 1,
-        "resource": "widget_surface_e8b067f338f47bf9"
+        "resource": "widget_surface_5df35a164f2074bc"
       },
       "primary": {
-        "fill": "#FF0066D6",
-        "stroke": "#FF0066D6",
+        "fill": "#FF2563EB",
+        "stroke": "#FF2563EB",
         "radius": 8,
         "strokeWidth": 0,
-        "resource": "widget_surface_ba6c16bea6241d74"
+        "resource": "widget_surface_65c03b657fc74026"
       },
       "secondary": {
-        "fill": "#FFE6EDF0",
-        "stroke": "#FFB3B7B6",
+        "fill": "#FFE9EDF2",
+        "stroke": "#FFECEEEF",
         "radius": 8,
         "strokeWidth": 1,
-        "resource": "widget_surface_eaae5bc5b29f81f3"
+        "resource": "widget_surface_c3c4053385bd27f7"
       },
       "imageBorder": {
         "fill": "#00000000",
-        "stroke": "#FF57544D",
+        "stroke": "#FFF2F1EC",
         "radius": 14,
         "strokeWidth": 1,
-        "resource": "widget_surface_7e197d0fc086ce62"
+        "resource": "widget_surface_82cf08298266def1"
       }
     }
   },
@@ -123,13 +123,13 @@
       "widget_theme_brand_id": "defaultBrand",
       "widget_theme_card_skin_id": "mint_card",
       "widget_theme_dark": false,
-      "widget_theme_primary": "#FF0066D6",
+      "widget_theme_primary": "#FF2563EB",
       "widget_theme_background": "#FFEEF5F6",
       "widget_theme_surface": "#FFF3FAF9",
-      "widget_theme_nav_background": "#FFDAEBF6",
-      "widget_theme_border": "#FF4C5252",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_nav_background": "#FFDEEBF8",
+      "widget_theme_border": "#FFE8EFF2",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF646D7B",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFE0F2F1",
       "widget_theme_accent_end": "#FFB2DFDB",
@@ -141,38 +141,38 @@
     "surfaces": {
       "root": {
         "fill": "#FFEEF5F6",
-        "stroke": "#FF4C5252",
+        "stroke": "#FFE8EFF2",
         "radius": 15,
         "strokeWidth": 1,
-        "resource": "widget_surface_3163fb20903def6e"
+        "resource": "widget_surface_ffec12acf6abdec4"
       },
       "nav": {
-        "fill": "#FFDAEBF6",
-        "stroke": "#FF9AA6AC",
+        "fill": "#FFDEEBF8",
+        "stroke": "#FFE2ECF5",
         "radius": 8,
         "strokeWidth": 1,
-        "resource": "widget_surface_284c967b356e7648"
+        "resource": "widget_surface_e608213c37713d15"
       },
       "primary": {
-        "fill": "#FF0066D6",
-        "stroke": "#FF0066D6",
+        "fill": "#FF2563EB",
+        "stroke": "#FF2563EB",
         "radius": 8,
         "strokeWidth": 0,
-        "resource": "widget_surface_ba6c16bea6241d74"
+        "resource": "widget_surface_65c03b657fc74026"
       },
       "secondary": {
-        "fill": "#FFDAEBF6",
-        "stroke": "#FFA8B5BC",
+        "fill": "#FFDEEBF8",
+        "stroke": "#FFE1ECF5",
         "radius": 8,
         "strokeWidth": 1,
-        "resource": "widget_surface_e365e4502b504e41"
+        "resource": "widget_surface_9072f0915f8cbba6"
       },
       "imageBorder": {
         "fill": "#00000000",
-        "stroke": "#FF4C5252",
+        "stroke": "#FFE8EFF2",
         "radius": 15,
         "strokeWidth": 1,
-        "resource": "widget_surface_60ae2b225f69bec2"
+        "resource": "widget_surface_24d683cfa7003d2b"
       }
     }
   },
@@ -182,13 +182,13 @@
       "widget_theme_brand_id": "defaultBrand",
       "widget_theme_card_skin_id": "starlight_card",
       "widget_theme_dark": false,
-      "widget_theme_primary": "#FF0066D6",
+      "widget_theme_primary": "#FF2563EB",
       "widget_theme_background": "#FFD6D5E9",
       "widget_theme_surface": "#FFEAE4F5",
-      "widget_theme_nav_background": "#FFD3D8F2",
-      "widget_theme_border": "#FF0E1232",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_nav_background": "#FFD7D7F4",
+      "widget_theme_border": "#FFA9AFD2",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF646D7B",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FF283593",
       "widget_theme_accent_end": "#FF7E57C2",
@@ -200,38 +200,38 @@
     "surfaces": {
       "root": {
         "fill": "#FFD6D5E9",
-        "stroke": "#FF0E1232",
+        "stroke": "#FFA9AFD2",
         "radius": 16,
         "strokeWidth": 1,
-        "resource": "widget_surface_8ad37439e3d3d711"
+        "resource": "widget_surface_5b32728b50ce790a"
       },
       "nav": {
-        "fill": "#FFD3D8F2",
-        "stroke": "#FF7A7E9B",
+        "fill": "#FFD7D7F4",
+        "stroke": "#FFC2C5E4",
         "radius": 8,
         "strokeWidth": 1,
-        "resource": "widget_surface_f5fa09c0475687fb"
+        "resource": "widget_surface_0fe8d3abeafefcd7"
       },
       "primary": {
-        "fill": "#FF0066D6",
-        "stroke": "#FF0066D6",
+        "fill": "#FF2563EB",
+        "stroke": "#FF2563EB",
         "radius": 8,
         "strokeWidth": 0,
-        "resource": "widget_surface_ba6c16bea6241d74"
+        "resource": "widget_surface_65c03b657fc74026"
       },
       "secondary": {
-        "fill": "#FFD3D8F2",
-        "stroke": "#FF8E92AE",
+        "fill": "#FFD7D7F4",
+        "stroke": "#FFC6C9E8",
         "radius": 8,
         "strokeWidth": 1,
-        "resource": "widget_surface_377e1de91f36c532"
+        "resource": "widget_surface_bb96955f6399a71e"
       },
       "imageBorder": {
         "fill": "#00000000",
-        "stroke": "#FF0E1232",
+        "stroke": "#FFA9AFD2",
         "radius": 16,
         "strokeWidth": 1,
-        "resource": "widget_surface_13dcd40f6578bf96"
+        "resource": "widget_surface_b6b7dd8a1cd3a819"
       }
     }
   },
@@ -482,8 +482,8 @@
       "widget_theme_surface": "#FFFAF4EB",
       "widget_theme_nav_background": "#FFE1E8D9",
       "widget_theme_border": "#FF081910",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FF2E8B57",
       "widget_theme_accent_end": "#FFC5892F",
@@ -541,8 +541,8 @@
       "widget_theme_surface": "#FFFFFCF1",
       "widget_theme_nav_background": "#FFE6EEDF",
       "widget_theme_border": "#FF57544D",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFFFF8E1",
       "widget_theme_accent_end": "#FFFFECB3",
@@ -600,8 +600,8 @@
       "widget_theme_surface": "#FFF3FAF8",
       "widget_theme_nav_background": "#FFDBECE5",
       "widget_theme_border": "#FF4C5252",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFE0F2F1",
       "widget_theme_accent_end": "#FFB2DFDB",
@@ -659,8 +659,8 @@
       "widget_theme_surface": "#FFEAE4F4",
       "widget_theme_nav_background": "#FFD4D9E1",
       "widget_theme_border": "#FF0E1232",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FF283593",
       "widget_theme_accent_end": "#FF7E57C2",
@@ -954,8 +954,8 @@
       "widget_theme_surface": "#FFFBF7ED",
       "widget_theme_nav_background": "#FFE1EAE1",
       "widget_theme_border": "#FF05191A",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FF1B8C8F",
       "widget_theme_accent_end": "#FFE6A73A",
@@ -1013,8 +1013,8 @@
       "widget_theme_surface": "#FFFEFCF2",
       "widget_theme_nav_background": "#FFE3EEE6",
       "widget_theme_border": "#FF57544D",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFFFF8E1",
       "widget_theme_accent_end": "#FFFFECB3",
@@ -1072,8 +1072,8 @@
       "widget_theme_surface": "#FFF1F9F9",
       "widget_theme_nav_background": "#FFD8ECEC",
       "widget_theme_border": "#FF4C5252",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFE0F2F1",
       "widget_theme_accent_end": "#FFB2DFDB",
@@ -1131,8 +1131,8 @@
       "widget_theme_surface": "#FFE9E4F5",
       "widget_theme_nav_background": "#FFD0D9E8",
       "widget_theme_border": "#FF0E1232",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FF283593",
       "widget_theme_accent_end": "#FF7E57C2",
@@ -1426,8 +1426,8 @@
       "widget_theme_surface": "#FFF9EFE4",
       "widget_theme_nav_background": "#FFEADCCE",
       "widget_theme_border": "#FF160E08",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FF7D4E2D",
       "widget_theme_accent_end": "#FFB86F32",
@@ -1485,8 +1485,8 @@
       "widget_theme_surface": "#FFFFF9EB",
       "widget_theme_nav_background": "#FFEFE5D4",
       "widget_theme_border": "#FF57544D",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFFFF8E1",
       "widget_theme_accent_end": "#FFFFECB3",
@@ -1544,8 +1544,8 @@
       "widget_theme_surface": "#FFF3F7F1",
       "widget_theme_nav_background": "#FFE5E3DA",
       "widget_theme_border": "#FF4C5252",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FFE0F2F1",
       "widget_theme_accent_end": "#FFB2DFDB",
@@ -1603,8 +1603,8 @@
       "widget_theme_surface": "#FFEAE1ED",
       "widget_theme_nav_background": "#FFDDD0D6",
       "widget_theme_border": "#FF0E1232",
-      "widget_theme_text": "#FF1F2933",
-      "widget_theme_muted_text": "#FF1F2933",
+      "widget_theme_text": "#FF111827",
+      "widget_theme_muted_text": "#FF111827",
       "widget_theme_on_primary": "#FFFFFFFF",
       "widget_theme_accent_start": "#FF283593",
       "widget_theme_accent_end": "#FF7E57C2",

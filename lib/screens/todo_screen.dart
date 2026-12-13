@@ -2788,25 +2788,34 @@ class _TodoQuickFilterChip extends StatelessWidget {
       selectedColor: cs.primary.withValues(alpha: isDark ? 0.20 : 0.11),
       side: appControlBorderSide(context, selected: selected),
       shape: const StadiumBorder(),
-      label: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            count == null ? label : '$label · $count',
-            semanticsLabel: count == null
-                ? label
-                : TodoBoardUiCopy.chipSemantics(label, '$count'),
-            style: TextStyle(
-              fontSize: 12.5,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
+      label: Semantics(
+        label: count == null
+            ? label
+            : TodoBoardUiCopy.chipSemantics(label, '$count'),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: TextStyle(fontSize: 12.5, color: color),
             ),
-          ),
-          if (showClose) ...[
-            const SizedBox(width: 4),
-            Icon(Icons.close_rounded, size: 14, color: color),
+            if (count != null) ...[
+              const SizedBox(width: 4),
+              Text(
+                '$count',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: color.withValues(alpha: selected ? 0.88 : 0.72),
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+            if (showClose) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.close_rounded, size: 14, color: color),
+            ],
           ],
-        ],
+        ),
       ),
       onSelected: (_) => onPressed(),
     );

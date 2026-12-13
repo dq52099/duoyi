@@ -331,7 +331,7 @@ ButtonStyle appUnifiedSegmentedButtonStyle(BuildContext context) {
     side: BorderSide.none,
     backgroundColor: Colors.transparent,
     selectedBackgroundColor: isDark ? cs.surface : Colors.white,
-    foregroundColor: isDark ? cs.onSurfaceVariant : DesignTokens.defaultTextMuted,
+    foregroundColor: isDark ? cs.onSurfaceVariant : const Color(0xFF4B5563),
     selectedForegroundColor: isDark ? cs.onSurface : DesignTokens.defaultText,
     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -366,7 +366,7 @@ class AppSegmentedControl<T> extends StatelessWidget {
       final active = item.value == selected;
       final foreground = active
           ? (isDark ? cs.onSurface : DesignTokens.defaultText)
-          : (isDark ? cs.onSurfaceVariant : DesignTokens.defaultTextMuted);
+          : (isDark ? cs.onSurfaceVariant : const Color(0xFF4B5563));
       return Semantics(
         key: item.key,
         button: true,

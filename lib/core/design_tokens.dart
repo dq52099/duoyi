@@ -27,7 +27,7 @@ class DesignTokens {
   static const Color defaultSurface = Color(0xFFFFFFFF);
   static const Color defaultSurfaceMuted = Color(0xFFF3F4F6);
   static const Color defaultText = Color(0xFF111827);
-  static const Color defaultTextMuted = Color(0xFF6B7280);
+  static const Color defaultTextMuted = Color(0xFF646D7B);
   static const Color defaultTextHint = Color(0xFF9CA3AF);
   static const Color defaultBorder = Color(0xFFECEEF2);
   static const Color defaultDivider = Color(0xFFE5E7EB);
