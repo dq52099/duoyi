@@ -190,7 +190,7 @@ class TodoBoardUiCopy {
   static String get filterTodayOverview => isEn ? 'Today overview' : '今日概览';
   static String get filterToday => isEn ? 'Today' : '今日';
   static String get filterOverdue => isEn ? 'Overdue' : '逾期';
-  static String get filterNext7Days => isEn ? 'Within 7 days' : '7天内';
+  static String get filterNext7Days => isEn ? 'Within 7 days' : '未来7天';
   static String get filterCompleted => isEn ? 'Completed' : '已完成';
   static String get filterIncludeArchived => isEn ? 'Include archived' : '包含归档';
   static String get filterQuadrant => isEn ? 'Quadrant' : '象限';
@@ -250,7 +250,7 @@ class TodoBoardUiCopy {
 
   static String get cardCompletedBadge => isEn ? 'Completed' : '已完成';
   static String get ungroupedListLabel => isEn ? 'Ungrouped' : '未分组';
-  static String get cardOverdueBadge => isEn ? 'Overdue' : '过期';
+  static String get cardOverdueBadge => isEn ? 'Overdue' : '逾期';
   static String get cardDueSoonBadge => isEn ? 'Due soon' : '临期';
 
   static String cardSubtasksBadge(int completed, int total) =>
@@ -374,7 +374,7 @@ class TodoBoardUiCopy {
 
   static String get badgeCompleted => isEn ? 'Completed' : '已完成';
   static String get badgeDueSoon => isEn ? 'Due soon' : '临期';
-  static String get badgeOverdue => isEn ? 'Overdue' : '过期';
+  static String get badgeOverdue => isEn ? 'Overdue' : '逾期';
 
   static String badgeTargetMinutes(int minutes) =>
       isEn ? 'Target ${minutes}m' : '目标 ${minutes}m';

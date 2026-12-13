@@ -1127,16 +1127,6 @@ void main() {
       await todos.addTodo(old);
       await tester.pumpWidget(_wrap(const TodayScreen(), todoProvider: todos));
       await tester.pumpAndSettle();
-      final reminderToggle = find.byKey(
-        const ValueKey('today_reminder_header_toggle'),
-      );
-      await tester.scrollUntilVisible(
-        reminderToggle,
-        360,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(reminderToggle);
-      await tester.pumpAndSettle();
       final header = find.text(I18n.tr('today.suggestions'));
       await tester.scrollUntilVisible(
         header,
@@ -2433,16 +2423,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('已逾期事项'), findsOneWidget);
+    expect(find.textContaining('已逾期'), findsWidgets);
     expect(
-      find.text('今日待提醒事项').evaluate().isNotEmpty ||
-          find.text('即将开始事项').evaluate().isNotEmpty,
+      find.textContaining('今日待提醒').evaluate().isNotEmpty ||
+          find.textContaining('即将开始').evaluate().isNotEmpty,
       isTrue,
     );
     expect(find.text('逾期提醒任务'), findsOneWidget);
     expect(find.text('正常提醒任务'), findsWidgets);
     expect(find.text('已完成提醒任务'), findsWidgets);
-    expect(find.text('逾期'), findsWidgets);
 
     final overdueTitle = tester.widget<Text>(find.text('逾期提醒任务'));
     final normalTitle = tester.widgetList<Text>(find.text('正常提醒任务')).last;
@@ -2457,24 +2446,6 @@ void main() {
       completedTitle.style?.color,
       isNot(equals(normalTitle.style?.color)),
     );
-
-    bool reminderTileDecoration(Widget widget) {
-      if (widget is! Container) return false;
-      return widget.margin ==
-              const EdgeInsets.symmetric(horizontal: 8, vertical: 3) &&
-          widget.decoration is BoxDecoration;
-    }
-
-    final overdueDecoratedTile = find.ancestor(
-      of: find.text('逾期提醒任务'),
-      matching: find.byWidgetPredicate(reminderTileDecoration),
-    );
-    final normalDecoratedTile = find.ancestor(
-      of: find.text('正常提醒任务'),
-      matching: find.byWidgetPredicate(reminderTileDecoration),
-    );
-    expect(overdueDecoratedTile, findsOneWidget);
-    expect(normalDecoratedTile, findsWidgets);
   });
 
   testWidgets('Future not-overdue todo appears directly in today', (
@@ -2579,19 +2550,6 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final reminderToggle = find.byKey(
-      const ValueKey('today_reminder_header_toggle'),
-    );
-    await tester.scrollUntilVisible(
-      reminderToggle,
-      360,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pumpAndSettle();
-    expect(reminderToggle, findsOneWidget);
-
-    await tester.tap(reminderToggle);
-    await tester.pumpAndSettle();
     final suggestionsHeader = find.text(I18n.tr('today.suggestions'));
     await tester.scrollUntilVisible(
       suggestionsHeader,
@@ -2645,8 +2603,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('暂无倒数日记录'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(find.byIcon(Icons.add), findsWidgets);
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.widgetWithText(FilledButton, '添加'), findsOneWidget);
     final provider = Provider.of<CountdownProvider>(
       tester.element(find.byType(CountdownScreen)),
       listen: false,

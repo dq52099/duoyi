@@ -12,6 +12,7 @@ import '../core/design_tokens.dart';
 import '../core/habit_ui_copy.dart';
 import '../core/habit_unit_draft.dart';
 import '../core/i18n.dart';
+import '../core/heatmap_calendar.dart';
 import '../core/heatmap_ui_copy.dart';
 import '../core/main_ui_copy.dart';
 import '../core/habit_grouping.dart';
@@ -28,7 +29,7 @@ import '../providers/time_audit_provider.dart';
 import '../widgets/app_time_picker.dart';
 import '../widgets/habit_active_weekday_picker.dart';
 import '../widgets/habit_date_range_fields.dart';
-import '../widgets/habit_heatmap.dart';
+import '../widgets/calendar_heatmap.dart';
 import '../widgets/habit_unit_field.dart';
 import '../widgets/habit_weekly_card.dart';
 import '../widgets/reminder_plan_editor.dart';
@@ -1202,7 +1203,7 @@ class _HabitScreenState extends State<HabitScreen>
         ? cs.surface
         : cs.surfaceContainerLowest;
     // 宽屏桌面档（与 today 桌面仪表盘同款纯宽度判定）：打卡列与热力图
-    // 双栏并置，替代窄屏的 TabBar 切换；标记已构建，缩回窄屏时热力图
+    // 双栏并置，替代窄屏的分段切换；标记已构建，缩回窄屏时热力图
     // 不再退回占位。
     final width = MediaQuery.widthOf(context);
     final isNarrow = width < 350;
@@ -1212,14 +1213,25 @@ class _HabitScreenState extends State<HabitScreen>
       _heatmapTabBuilt = true;
     }
     final isDark = theme.brightness == Brightness.dark;
-    final modeRadius = appSurfaceStyleOf(context)?.smallTileRadius ??
-        DesignTokens.radiusControlIos;
     final todayScrollView = CustomScrollView(
       key: const ValueKey('habit_today_scroll_view'),
       slivers: [
-        const SliverToBoxAdapter(child: SizedBox(height: 4)),
-        const SliverToBoxAdapter(
-          child: RepaintBoundary(child: HabitWeeklyCard()),
+        SliverToBoxAdapter(
+          child: RepaintBoundary(
+            child: HabitWeeklyCard(
+              todayProgressFooter: activeHabits.isEmpty
+                  ? null
+                  : _HabitTodaySummaryCard(
+                      embedded: true,
+                      completedCount: _cachedCompletedTodayCount,
+                      totalCount: activeHabits.length,
+                      progress: _cachedTodayProgress,
+                      longestStreak: provider.longestCurrentStreak,
+                      doneLabel: s.habitTodayDone,
+                      streakLabel: s.habitStreakLabel,
+                    ),
+            ),
+          ),
         ),
         SliverToBoxAdapter(
           key: const ValueKey('habit_insight_before_today_list'),
@@ -1272,23 +1284,12 @@ class _HabitScreenState extends State<HabitScreen>
               onAction: _showAddDialog,
             ),
           )
-        else ...[
-          SliverToBoxAdapter(
-            child: _HabitTodaySummaryCard(
-              completedCount: _cachedCompletedTodayCount,
-              totalCount: activeHabits.length,
-              progress: _cachedTodayProgress,
-              longestStreak: provider.longestCurrentStreak,
-              doneLabel: s.habitTodayDone,
-              streakLabel: s.habitStreakLabel,
-            ),
-          ),
+        else
           _buildTodayCheckinSliver(
             context,
             activeHabits: activeHabits,
             isWidescreen: isWidescreen,
           ),
-        ],
         SliverToBoxAdapter(
           child: SizedBox(height: MediaQuery.paddingOf(context).bottom + 108),
         ),
@@ -1313,59 +1314,26 @@ class _HabitScreenState extends State<HabitScreen>
         title: Text(s.habitTitle),
         backgroundColor: routeBackground.withValues(alpha: 0.96),
         surfaceTintColor: Colors.transparent,
-        // 宽屏双栏并置时 TabBar 失去切换意义，顶栏不再挂载。
         bottom: isWidescreen
             ? null
             : PreferredSize(
                 preferredSize: Size.fromHeight(
-                  isNarrow ? 56 : kTextTabBarHeight + 12,
+                  math.max(
+                    54.0,
+                    MediaQuery.textScalerOf(context).scale(13) * 1.5 + 30,
+                  ),
                 ),
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    hInset,
-                    isNarrow ? 2 : 4,
-                    hInset,
-                    isNarrow ? 6 : 8,
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? cs.surfaceContainerHighest
-                          : Color.alphaBlend(
-                              cs.onSurface.withValues(alpha: 0.048),
-                              theme.scaffoldBackgroundColor,
-                            ),
-                      borderRadius: BorderRadius.circular(modeRadius),
-                      border: appControlBorder(context),
-                    ),
-                    child: TabBar(
-                      controller: _tabCtrl,
-                      indicatorPadding: const EdgeInsets.all(3),
-                      indicatorSize: TabBarIndicatorSize.tab,
-                      dividerColor: Colors.transparent,
-                      labelPadding: const EdgeInsets.symmetric(horizontal: 6),
-                      labelStyle: appSecondaryControlLabelStyle(context)
-                          .copyWith(
-                            fontSize: 13.5,
-                            height: 1.1,
-                            fontWeight: Theme.of(context).textTheme.labelLarge?.fontWeight,
-                          ),
-                      unselectedLabelStyle: appSecondaryControlLabelStyle(context).copyWith(
-                        fontSize: 13.5,
-                        height: 1.1,
-                        fontWeight: DesignTokens.fontWeightRegular,
-                      ),
-                      labelColor: cs.onSurface,
-                      unselectedLabelColor: cs.onSurfaceVariant,
-                      indicator: BoxDecoration(
-                        color: isDark ? cs.surfaceContainerHigh : Colors.white,
-                        borderRadius: BorderRadius.circular(modeRadius - 2),
-                        border: appControlBorder(context),
-                      ),
-                      tabs: [
-                        Tab(text: s.habitTabToday),
-                        Tab(text: s.habitTabHeatmap),
+                  padding: EdgeInsets.fromLTRB(hInset, 4, hInset, 8),
+                  child: ListenableBuilder(
+                    listenable: _tabCtrl,
+                    builder: (context, _) => AppSegmentedControl<int>(
+                      items: [
+                        AppSegmentItem(value: 0, label: s.habitTabToday),
+                        AppSegmentItem(value: 1, label: s.habitTabHeatmap),
                       ],
+                      selected: _tabCtrl.index,
+                      onSelected: _tabCtrl.animateTo,
                     ),
                   ),
                 ),
@@ -1518,6 +1486,25 @@ class _HabitHeatmapTab extends StatefulWidget {
 }
 
 class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
+  static const _weeks = 12;
+  // Progress has six levels including zero. Keep level 3 between 2 and 4.
+  static const _lightLevels = [
+    Color(0xFFEEF1F6),
+    Color(0xFFDBEAFE),
+    Color(0xFF93C5FD),
+    Color(0xFF60A5FA),
+    Color(0xFF3B82F6),
+    Color(0xFF2563EB),
+  ];
+  static const _darkLevels = [
+    Color(0x1460A5FA),
+    Color(0x3860A5FA),
+    Color(0x6060A5FA),
+    Color(0x9060A5FA),
+    Color(0xBE60A5FA),
+    Color(0xF060A5FA),
+  ];
+
   _HabitDayKey? _heatmapKey;
   late Map<String, int> _cachedHeatmapData;
 
@@ -1532,10 +1519,9 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
     final dayKey = _habitDayKey(provider);
     final heatmapToday = dayKey.today;
     if (_heatmapKey != dayKey) {
-      _cachedHeatmapData = provider.combinedHeatmap(12, today: heatmapToday);
+      _cachedHeatmapData = provider.combinedHeatmap(_weeks, today: heatmapToday);
       _heatmapKey = dayKey;
     }
-    final heatmapData = _cachedHeatmapData;
 
     final endedCount = provider.endedHabits.length;
     final allTags = provider.allTags;
@@ -1604,12 +1590,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                HabitHeatmap(
-                  heatmapData: heatmapData,
-                  today: heatmapToday,
-                  showSummary: showHeatmapSummary,
-                  showTitle: false,
-                ),
+                _buildCalendar(cs, heatmapToday, showHeatmapSummary),
               ],
             ),
           ),
@@ -1806,6 +1787,78 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
       ],
     );
   }
+
+  Widget _buildCalendar(ColorScheme cs, DateTime today, bool showSummary) {
+    const metric = HeatmapMetric.progress;
+    final copy = HeatmapUiCopy(I18n.current);
+    final colors = cs.brightness == Brightness.dark ? _darkLevels : _lightLevels;
+    final window = HeatmapCalendarWindow(weeks: _weeks, today: today);
+    final data = _cachedHeatmapData;
+    final summary = window.summarize(data);
+    int level(DateTime day) => HeatmapCalendarWindow.level(
+      data[HeatmapCalendarWindow.dateKey(day)],
+    );
+    final caption = TextStyle(
+      fontSize: DesignTokens.fontSizeCaption,
+      color: cs.onSurfaceVariant,
+    );
+    return CalendarHeatmap(
+      window: window,
+      title: copy.metricTitle(metric),
+      showTitle: false,
+      describeDay: (day) => copy.levelLabel(metric, level(day)),
+      colorForDay: (day) => colors[level(day)],
+      emptyLabel: summary.activeDays == 0 ? copy.emptyProgress : null,
+      summary: showSummary
+          ? Wrap(
+              spacing: DesignTokens.spaceMd,
+              runSpacing: DesignTokens.spaceXs,
+              children: [
+                Text(
+                  copy.activeDays(summary.activeDays),
+                  style: caption.copyWith(
+                    fontSize: DesignTokens.fontSizeSecondary,
+                    color: cs.primary,
+                  ),
+                ),
+                Text(
+                  copy.maximum(summary.maximumLevel),
+                  style: caption.copyWith(
+                    fontSize: DesignTokens.fontSizeSecondary,
+                  ),
+                ),
+              ],
+            )
+          : null,
+      legend: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(copy.low, style: caption),
+              for (var i = 0; i < colors.length; i++)
+                Tooltip(
+                  message: copy.levelLabel(metric, i),
+                  child: Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: colors[i],
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+              Text(copy.high, style: caption),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(copy.progressHint, style: caption),
+        ],
+      ),
+    );
+  }
 }
 
 class _HabitInsightSection extends StatefulWidget {
@@ -1838,6 +1891,7 @@ class _HabitInsightSectionState extends State<_HabitInsightSection> {
 }
 
 class _HabitTodaySummaryCard extends StatelessWidget {
+  final bool embedded;
   final int completedCount;
   final int totalCount;
   final double progress;
@@ -1846,6 +1900,7 @@ class _HabitTodaySummaryCard extends StatelessWidget {
   final String streakLabel;
 
   const _HabitTodaySummaryCard({
+    required this.embedded,
     required this.completedCount,
     required this.totalCount,
     required this.progress,
@@ -1863,7 +1918,7 @@ class _HabitTodaySummaryCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
-    final cardFill = surfaceStyle?.cardFillColor;
+    final cardFill = embedded ? null : surfaceStyle?.cardFillColor;
     final summaryBg = cardFill != null
         ? Color.alphaBlend(cardFill, theme.scaffoldBackgroundColor)
         : cs.surface;
@@ -1881,15 +1936,23 @@ class _HabitTodaySummaryCard extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(hInset, 4, hInset, 8),
+      padding: embedded
+          ? EdgeInsets.zero
+          : EdgeInsets.fromLTRB(hInset, 4, hInset, 8),
       child: AppSurfaceCard(
-        padding: EdgeInsets.fromLTRB(
-          isNarrow ? 12 : 14,
-          isNarrow ? 8 : 10,
-          isNarrow ? 12 : 14,
-          isNarrow ? 8 : 10,
-        ),
-        border: _habitConsistentCardBorder(context),
+        margin: EdgeInsets.zero,
+        padding: embedded
+            ? EdgeInsets.zero
+            : EdgeInsets.symmetric(
+                horizontal: isNarrow ? 12 : 14,
+                vertical: isNarrow ? 8 : 10,
+              ),
+        color: embedded ? Colors.transparent : null,
+        border: embedded
+            ? const Border.fromBorderSide(BorderSide.none)
+            : _habitConsistentCardBorder(context),
+        elevation: 0,
+        boxShadow: embedded ? const [] : null,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final textDirection =
@@ -2002,7 +2065,7 @@ class _HabitTodaySummaryCard extends StatelessWidget {
                         style: TextStyle(
                           color: cs.onSurface,
                           fontSize: 13,
-                          fontWeight: DesignTokens.fontWeightSemibold,
+                          fontWeight: DesignTokens.fontWeightRegular,
                           height: 1.1,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -2118,57 +2181,69 @@ class _HabitInsightCardState extends State<_HabitInsightCard> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final insights = widget.insights;
-    final width = MediaQuery.widthOf(context);
-    final isNarrow = width < 350;
-    final hInset = isNarrow ? 10.0 : 16.0;
+    final isDark = cs.brightness == Brightness.dark;
+    final isEn = I18n.current == AppLocale.en;
+    final hInset = MediaQuery.widthOf(context) < 350 ? 10.0 : 16.0;
+    final overview = insights.first.generatedText;
+    final tip = overview is HabitOverviewInsightText
+        ? (isEn
+              ? '${overview.window.days}-day avg ${overview.percent}%'
+              : '${overview.window.label}达标率 ${overview.percent}%')
+        : insights.first.message;
     return AppSurfaceCard(
       key: const ValueKey('habit_insight_card'),
-      margin: EdgeInsets.fromLTRB(hInset, 2, hInset, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      border: _habitConsistentCardBorder(context),
+      margin: EdgeInsets.fromLTRB(hInset, 2, hInset, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      color: isDark ? cs.primary.withValues(alpha: 0.12) : null,
+      gradient: isDark
+          ? null
+          : const LinearGradient(
+              colors: [Color(0xFFEEF4FF), Color(0xFFF5F3FF)],
+            ),
+      border: Border.all(color: cs.primary.withValues(alpha: 0.16), width: 0.5),
+      borderRadius: BorderRadius.circular(12),
+      boxShadow: const [],
       onTap: () => setState(() => _expanded = !_expanded),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.insights_outlined, color: cs.primary, size: 15),
+              Icon(Icons.auto_awesome_rounded, color: cs.primary, size: 16),
               const SizedBox(width: 6),
-              Expanded(
+              Flexible(
                 child: Text(
-                  I18n.current == AppLocale.en
-                      ? 'Smart Habit Insights'
-                      : '智能习惯洞察',
+                  isEn ? 'Smart Habit Insights' : '智能习惯洞察',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: appSecondaryControlLabelStyle(context).copyWith(
                     fontSize: 12.5,
-                    color: cs.onSurface.withValues(alpha: 0.78),
-                    fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
+                    color: cs.onSurface,
+                    fontWeight: DesignTokens.fontWeightRegular,
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
+              Icon(Icons.insights_outlined, size: 14, color: cs.primary),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  tip,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                ),
+              ),
+              const SizedBox(width: 4),
               Icon(
                 _expanded
                     ? Icons.keyboard_arrow_up_rounded
                     : Icons.keyboard_arrow_down_rounded,
-                size: 17,
+                size: 16,
                 color: cs.onSurfaceVariant,
               ),
             ],
           ),
-          if (!_expanded && insights.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(left: 21, top: 2),
-              child: Text(
-                insights.first.message,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: cs.onSurfaceVariant.withValues(alpha: 0.80),
-                ),
-              ),
-            ),
           if (_expanded) ...[
             const Divider(height: 12, thickness: 0.55),
             for (final insight in insights)
@@ -2814,9 +2889,8 @@ class _HabitCheckinCard extends StatelessWidget {
     final accentColor = hasNegativeOccurrence
         ? cs.error
         : Color(habit.colorValue);
-    final habitColor = hasNegativeOccurrence
-        ? cs.error
-        : (isNegative ? cs.onSurfaceVariant : cs.primary);
+    final actionColor = hasNegativeOccurrence ? cs.error : cs.primary;
+    final completedFill = isDark ? cs.primary : const Color(0xFF16A34A);
     final showProgressBar =
         !isNegative &&
         (habit.targetCount > 1 ||
@@ -2872,18 +2946,9 @@ class _HabitCheckinCard extends StatelessWidget {
           fontSize: 12,
           height: 1.15,
         );
-    final disabledButtonBg = Color.alphaBlend(
-      (isDone && !isNegative
-              ? DesignTokens.defaultSuccess
-              : cs.surfaceContainerHighest)
-          .withValues(alpha: isDark ? 0.16 : 0.09),
-      cardBaseBg,
-    );
-    final disabledButtonFg = _habitReadableTintForeground(
-      disabledButtonBg,
-      isDone && !isNegative
-          ? DesignTokens.defaultSuccess
-          : cs.onSurface.withValues(alpha: 0.68),
+    final actionForeground = _habitReadableTintForeground(
+      cardEffectiveBg,
+      actionColor,
       isDark: isDark,
     );
 
@@ -3098,10 +3163,17 @@ class _HabitCheckinCard extends StatelessWidget {
             final checkInButton = FilledButton(
               onPressed: checkInOnPressed,
               style: FilledButton.styleFrom(
-                backgroundColor: habitColor,
-                foregroundColor: _habitButtonForeground(habitColor),
-                disabledBackgroundColor: disabledButtonBg,
-                disabledForegroundColor: disabledButtonFg,
+                backgroundColor: Colors.transparent,
+                foregroundColor: actionForeground,
+                disabledBackgroundColor: canCheckIn
+                    ? Colors.transparent
+                    : completedFill,
+                disabledForegroundColor: canCheckIn
+                    ? actionForeground
+                    : _habitButtonForeground(completedFill),
+                side: canCheckIn
+                    ? BorderSide(color: actionColor)
+                    : BorderSide.none,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: 6,

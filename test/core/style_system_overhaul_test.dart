@@ -20,10 +20,10 @@ double _contrastRatio(Color a, Color b) {
 void main() {
   test('AppBrands dark themes expose M3 surface layering, refined error, and appBar foreground', () {
     expect(AppBrands.all.length, 9);
-    expect(DesignTokens.defaultPrimary, const Color(0xFF0066D6));
-    expect(DesignTokens.defaultPrimarySoft, const Color(0xFFE5F1FF));
-    expect(DesignTokens.defaultPrimaryPressed, const Color(0xFF0051AB));
-    expect(DesignTokens.defaultTextMuted, const Color(0xFF667085));
+    expect(DesignTokens.defaultPrimary, const Color(0xFF2563EB));
+    expect(DesignTokens.defaultPrimarySoft, const Color(0xFFEEF4FF));
+    expect(DesignTokens.defaultPrimaryPressed, const Color(0xFF1D4ED8));
+    expect(DesignTokens.defaultTextMuted, const Color(0xFF6B7280));
     expect(DesignTokens.defaultPageBackground, const Color(0xFFF6F7F9));
 
     final darkBrands = AppBrands.all.where(

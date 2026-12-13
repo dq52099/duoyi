@@ -4,9 +4,25 @@ import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'brand_strings.dart';
 import 'design_tokens.dart';
 import 'i18n.dart';
+
+SystemUiOverlayStyle appSystemUiOverlayStyle(Brightness brightness) {
+  final isDark = brightness == Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+    statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: isDark
+        ? const Color(0xFF111318)
+        : DesignTokens.defaultSurface,
+    systemNavigationBarIconBrightness: isDark
+        ? Brightness.light
+        : Brightness.dark,
+  );
+}
 
 // Web 保留通用字体入口，原生端由 Flutter 按平台选择系统字体。
 const String? _platformFontFamily = kIsWeb ? 'sans-serif' : null;
@@ -218,7 +234,6 @@ class _SharedFeel {
   final AppSurfaceStyle surfaceStyle;
   final bool editorialSerifDisplay;
   final double controlRadius;
-  final double fabRadius;
   final double navIndicatorRadius;
   final double buttonMinHeight;
   final double inputVerticalPadding;
@@ -230,25 +245,22 @@ class _SharedFeel {
     required this.surfaceStyle,
     required this.controlRadius,
     this.editorialSerifDisplay = false,
-    double? fabRadius,
     double? navIndicatorRadius,
     this.buttonMinHeight = 38,
     this.inputVerticalPadding = 9,
     this.navBarAlphaLight = 0.96,
     this.dividerAlphaLight = 0.64,
     this.dividerAlphaDark = 0.52,
-  }) : fabRadius = fabRadius ?? controlRadius + 2,
-       navIndicatorRadius = navIndicatorRadius ?? controlRadius;
+  }) : navIndicatorRadius = navIndicatorRadius ?? controlRadius;
 
   /// iOS 档：更大圆角、更宽松控件内边距、更柔和分隔、
-  /// 半透明底导航（毛玻璃模糊由 [AppSurfaceStyle.ios.navBarBlurSigma] 驱动）。
+  /// 液态玻璃主题的底导航保留半透明背景。
   const _SharedFeel.ios(
     AppSurfaceStyle surfaceStyle, {
     double navIndicatorRadius = 14,
   }) : this(
          surfaceStyle: surfaceStyle,
          controlRadius: DesignTokens.radiusControlIos,
-         fabRadius: 16,
          navIndicatorRadius: navIndicatorRadius,
          buttonMinHeight: DesignTokens.buttonIosMinHeight,
          inputVerticalPadding: DesignTokens.inputIosVerticalPadding,
@@ -289,7 +301,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
   final outline = isDefault
       ? outlineVariant
       : outlineVariant.withValues(alpha: isDark ? 0.28 : 0.24);
-  final hairline = BorderSide(color: outline, width: 0.6);
+  final hairline = BorderSide(color: outline, width: 0.5);
   final fill = cs.surfaceContainerLow;
   final fillForeground = _highContrastForeground(fill, cs.onSurfaceVariant);
   final buttonShape = RoundedRectangleBorder(
@@ -369,16 +381,17 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
     selectedNavigationBackground,
     cs.primary,
   );
-  final inactiveNavColor = _highContrastForeground(
-    surface,
-    cs.onSurfaceVariant,
-  );
+  final activeNavColor = isDefault ? cs.primary : selectedNavigationForeground;
+  final inactiveNavColor = isDefault
+      ? cs.onSurfaceVariant
+      : _highContrastForeground(surface, cs.onSurfaceVariant);
   final navigationIndicatorShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(feel.navIndicatorRadius),
   );
-  OutlineInputBorder fieldBorder(Color color, {double width = 0.6}) {
+  final inputOutline = isDark ? outline : DesignTokens.defaultDivider;
+  OutlineInputBorder fieldBorder(Color color, {double width = 0.5}) {
     return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(feel.controlRadius),
+      borderRadius: BorderRadius.circular(DesignTokens.radiusControlIos),
       borderSide: BorderSide(color: color, width: width),
     );
   }
@@ -394,7 +407,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       : (isLiquidGlass ? const Color(0xFFDCE2EC) : outline);
   final menuShape = RoundedRectangleBorder(
     borderRadius: buttonShape.borderRadius,
-    side: BorderSide(color: menuBorderColor, width: 0.55),
+    side: BorderSide(color: menuBorderColor, width: 0.5),
   );
   final menuShadowColor = Colors.black.withValues(alpha: isDark ? 0.32 : 0.10);
   final menuText = (secondaryControlText ?? const TextStyle()).copyWith(
@@ -411,21 +424,23 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
 
   final inputTheme = InputDecorationThemeData(
     filled: true,
-    fillColor: isLiquidGlass ? Colors.white.withValues(alpha: 0.72) : fill,
+    fillColor: isDark ? cs.surfaceContainerHigh : DesignTokens.inputFillLight,
     isDense: true,
     contentPadding: EdgeInsets.symmetric(
       horizontal: 12,
       vertical: feel.inputVerticalPadding,
     ),
-    border: fieldBorder(outline),
-    enabledBorder: fieldBorder(outline),
+    border: fieldBorder(inputOutline),
+    enabledBorder: fieldBorder(inputOutline),
     disabledBorder: fieldBorder(
       outlineVariant.withValues(alpha: isDark ? 0.08 : 0.10),
     ),
-    focusedBorder: fieldBorder(cs.primary, width: 1.2),
+    focusedBorder: fieldBorder(cs.primary, width: 1.25),
     errorBorder: fieldBorder(cs.error),
-    focusedErrorBorder: fieldBorder(cs.error, width: 1.2),
-    hintStyle: secondaryControlText?.copyWith(color: fillForeground),
+    focusedErrorBorder: fieldBorder(cs.error, width: 1.25),
+    hintStyle: secondaryControlText?.copyWith(
+      color: isDark ? fillForeground : DesignTokens.defaultTextHint,
+    ),
     labelStyle: secondaryLabelText?.copyWith(color: fillForeground),
     floatingLabelStyle: secondaryLabelText?.copyWith(
       // InputDecorator applies 0.75x visual scale on floating labels; keep
@@ -452,6 +467,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
   return theme.copyWith(
     materialTapTargetSize: MaterialTapTargetSize.padded,
     appBarTheme: theme.appBarTheme.copyWith(
+      systemOverlayStyle: appSystemUiOverlayStyle(theme.brightness),
       centerTitle: false,
       titleSpacing: 16,
       elevation: 0,
@@ -546,7 +562,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
         elevation: WidgetStatePropertyAll(isDark ? 6 : 5),
         shape: WidgetStatePropertyAll(menuShape),
         side: WidgetStatePropertyAll(
-          BorderSide(color: menuBorderColor, width: 0.55),
+          BorderSide(color: menuBorderColor, width: 0.5),
         ),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(vertical: 6),
@@ -562,7 +578,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
         elevation: WidgetStatePropertyAll(isDark ? 6 : 5),
         shape: WidgetStatePropertyAll(menuShape),
         side: WidgetStatePropertyAll(
-          BorderSide(color: menuBorderColor, width: 0.55),
+          BorderSide(color: menuBorderColor, width: 0.5),
         ),
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(vertical: 6),
@@ -627,7 +643,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
           if (states.contains(WidgetState.selected)) {
             return selectedControlBackground;
           }
-          return fill;
+          return isDefault && !isDark ? DesignTokens.segmentedTrackLight : fill;
         }),
         foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
           if (states.contains(WidgetState.disabled)) {
@@ -645,7 +661,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
                 cs.primary.withValues(alpha: isDark ? 0.44 : 0.38),
                 surface,
               ),
-              width: 0.6,
+              width: 0.5,
             );
           }
           return hairline;
@@ -728,7 +744,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
         }
         return outline.withValues(alpha: isDark ? 0.70 : 0.62);
       }),
-      trackOutlineWidth: const WidgetStatePropertyAll<double>(0.45),
+      trackOutlineWidth: const WidgetStatePropertyAll<double>(0.5),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       overlayColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (states.contains(WidgetState.disabled)) {
@@ -760,7 +776,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
-      side: BorderSide(color: cs.outline, width: 0.6),
+      side: BorderSide(color: cs.outline, width: 0.5),
     ),
     radioTheme: RadioThemeData(
       fillColor: WidgetStateProperty.resolveWith<Color?>((states) {
@@ -778,7 +794,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       backgroundColor: const WidgetStatePropertyAll<Color?>(Colors.transparent),
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
-      side: BorderSide(color: cs.outline, width: 0.6),
+      side: BorderSide(color: cs.outline, width: 0.5),
       splashRadius: 20,
     ),
     sliderTheme: SliderThemeData(
@@ -838,18 +854,19 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
     navigationBarTheme: NavigationBarThemeData(
       height: 62,
       elevation: 0,
-      // 暗色主题保持既有 0.92；亮色走档位（默认主题 iOS 档 0.72）。
-      backgroundColor: surface.withValues(
-        alpha: isDark ? 0.92 : feel.navBarAlphaLight,
-      ),
-      indicatorColor: selectedNavigationBackground,
+      backgroundColor: isDark || isLiquidGlass
+          ? surface.withValues(alpha: isDark ? 0.92 : feel.navBarAlphaLight)
+          : DesignTokens.defaultSurface,
+      indicatorColor: isDefault
+          ? Colors.transparent
+          : selectedNavigationBackground,
       indicatorShape: navigationIndicatorShape,
       surfaceTintColor: Colors.transparent,
       labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>((states) {
         final selected = states.contains(WidgetState.selected);
         return theme.textTheme.labelSmall?.copyWith(
           fontSize: DesignTokens.fontSizeBottomNavLabel,
-          color: selected ? selectedNavigationForeground : inactiveNavColor,
+          color: selected ? activeNavColor : inactiveNavColor,
           fontWeight: selected
               ? DesignTokens.fontWeightSemibold
               : DesignTokens.fontWeightRegular,
@@ -859,8 +876,8 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>((states) {
         final selected = states.contains(WidgetState.selected);
         return IconThemeData(
-          color: selected ? selectedNavigationForeground : inactiveNavColor,
-          size: selected ? 23 : 22,
+          color: selected ? activeNavColor : inactiveNavColor,
+          size: 22,
         );
       }),
     ),
@@ -887,14 +904,14 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: actionBackground,
-      foregroundColor: actionForeground,
+      backgroundColor: cs.primary,
+      foregroundColor: cs.onPrimary,
       elevation: 2,
-      focusElevation: 2,
+      focusElevation: 3,
       hoverElevation: 3,
       highlightElevation: 4,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(feel.fabRadius),
+        borderRadius: BorderRadius.circular(DesignTokens.radiusLg),
       ),
       extendedTextStyle: label,
     ),
@@ -946,7 +963,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       todayBackgroundColor: WidgetStatePropertyAll<Color?>(
         cs.primary.withValues(alpha: 0.12),
       ),
-      todayBorder: BorderSide(color: cs.primary, width: 0.45),
+      todayBorder: BorderSide(color: cs.primary, width: 0.5),
       yearStyle: theme.textTheme.bodyMedium?.copyWith(color: cs.onSurface),
       yearForegroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
         if (states.contains(WidgetState.selected)) {
@@ -1263,7 +1280,6 @@ final _zzzTheme = _darkTheme(
   feel: const _SharedFeel(
     surfaceStyle: AppSurfaceStyle.urbanStreet,
     controlRadius: 6,
-    fabRadius: 6,
   ),
   primary: const Color(0xFFE6C229),
   secondary: const Color(0xFFFF6B35),
@@ -1287,7 +1303,6 @@ final _botwTheme = _surfaceTheme(
   feel: const _SharedFeel(
     surfaceStyle: AppSurfaceStyle.sheikahSlate,
     controlRadius: 8,
-    fabRadius: 8,
   ),
   background: const Color(0xFF121212),
   body: Colors.white70,
@@ -1312,7 +1327,9 @@ const _darkPrimary = Color(0xFF69AFFF);
 
 ThemeData _defaultTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
-  final canvas = dark ? const Color(0xFF151517) : const Color(0xFFF7F6F3);
+  final canvas = dark
+      ? const Color(0xFF151517)
+      : DesignTokens.defaultPageBackground;
   final surfaceStyle = dark ? AppSurfaceStyle.obsidian : AppSurfaceStyle.ios;
   final scheme = ColorScheme(
     brightness: brightness,
@@ -1323,30 +1340,36 @@ ThemeData _defaultTheme(Brightness brightness) {
         : DesignTokens.defaultPrimarySoft,
     onPrimaryContainer: dark
         ? const Color(0xFFD6E8FF)
-        : DesignTokens.defaultPrimaryPressed,
+        : const Color(0xFF1E3A8A),
     secondary: dark ? const Color(0xFF79D6C8) : DesignTokens.defaultAccent,
     onSecondary: const Color(0xFF111827),
     surface: surfaceStyle.cardFillColor!,
-    surfaceContainerLowest: dark ? const Color(0xFF0F0F11) : canvas,
+    surfaceContainerLowest: dark
+        ? const Color(0xFF0F0F11)
+        : DesignTokens.defaultSurface,
     surfaceContainerLow: dark
         ? const Color(0xFF1C1C1F)
-        : const Color(0xFFF3F1EC),
-    surfaceContainer: dark ? const Color(0xFF242428) : const Color(0xFFF1EFEA),
+        : const Color(0xFFF8F9FB),
+    surfaceContainer: dark
+        ? const Color(0xFF242428)
+        : DesignTokens.defaultSurfaceMuted,
     surfaceContainerHigh: dark
         ? const Color(0xFF2C2C32)
-        : const Color(0xFFEFEDE8),
+        : DesignTokens.defaultBorder,
     // 未登录标签在白卡上以 50% 叠加此色，文字为 65% 的正文色。
     surfaceContainerHighest: dark
         ? const Color(0xFF34343A)
-        : const Color(0xFFECE9E3),
-    // 时轴与单位提示按 72% 不透明度叠色，必须从完整墨色开始。
-    // 原生卡片皮肤也以这两个文字色和不透明黑色计算发布色板。
+        : DesignTokens.defaultDivider,
     onSurface: dark ? const Color(0xFFF5F1EB) : DesignTokens.defaultText,
-    onSurfaceVariant: dark ? const Color(0xFFA7A39E) : DesignTokens.defaultText,
-    outline: dark ? const Color(0xFF7A7670) : const Color(0xFF9E9A92),
-    outlineVariant: dark ? const Color(0xFF333336) : Colors.black,
-    error: dark ? const Color(0xFFFF6961) : const Color(0xFFB33939),
+    onSurfaceVariant: dark
+        ? const Color(0xFFA7A39E)
+        : DesignTokens.defaultTextMuted,
+    outline: dark ? const Color(0xFF7A7670) : const Color(0xFFD1D5DB),
+    outlineVariant: dark ? const Color(0xFF333336) : DesignTokens.defaultBorder,
+    error: dark ? const Color(0xFFFF6961) : DesignTokens.defaultError,
     onError: dark ? const Color(0xFF111827) : Colors.white,
+    errorContainer: dark ? null : DesignTokens.defaultErrorSoft,
+    onErrorContainer: dark ? null : const Color(0xFF991B1B),
   );
   return _surfaceTheme(
     feel: _SharedFeel.ios(surfaceStyle),

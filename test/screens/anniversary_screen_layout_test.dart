@@ -105,7 +105,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(FloatingActionButton));
+    expect(find.byType(FloatingActionButton), findsNothing);
+    await tester.tap(find.widgetWithText(FilledButton, '添加'));
     await tester.pumpAndSettle();
 
     expect(

@@ -25,23 +25,30 @@ class DesignTokens {
   // ----- Default palette -----
   static const Color defaultPageBackground = Color(0xFFF6F7F9);
   static const Color defaultSurface = Color(0xFFFFFFFF);
-  static const Color defaultSurfaceMuted = Color(0xFFF1F3F6);
-  static const Color defaultText = Color(0xFF1F2933);
-  static const Color defaultTextMuted = Color(0xFF667085);
-  static const Color defaultBorder = Color(0xFFD9E0E8);
-  static const Color defaultPrimary = Color(0xFF0066D6);
-  static const Color defaultPrimarySoft = Color(0xFFE5F1FF);
-  static const Color defaultPrimaryPressed = Color(0xFF0051AB);
+  static const Color defaultSurfaceMuted = Color(0xFFF3F4F6);
+  static const Color defaultText = Color(0xFF111827);
+  static const Color defaultTextMuted = Color(0xFF6B7280);
+  static const Color defaultTextHint = Color(0xFF9CA3AF);
+  static const Color defaultBorder = Color(0xFFECEEF2);
+  static const Color defaultDivider = Color(0xFFE5E7EB);
+  static const Color defaultPrimary = Color(0xFF2563EB);
+  static const Color defaultPrimarySoft = Color(0xFFEEF4FF);
+  static const Color defaultPrimaryPressed = Color(0xFF1D4ED8);
   static const Color defaultAccent = Color(0xFF2F8F83);
   static const Color defaultInfo = Color(0xFF2F6FAE);
-  static const Color defaultSuccess = Color(0xFF2E7D62);
-  static const Color defaultWarning = Color(0xFFB7791F);
-  static const Color defaultError = Color(0xFFC64747);
+  static const Color defaultSuccess = Color(0xFF16A34A);
+  static const Color defaultSuccessSoft = Color(0xFFECFDF5);
+  static const Color defaultWarning = Color(0xFFD97706);
+  static const Color defaultError = Color(0xFFDC2626);
+  static const Color defaultErrorSoft = Color(0xFFFEF2F2);
+  static const Color segmentedTrackLight = Color(0xFFECEEF2);
+  static const Color inputFillLight = Color(0xFFF3F4F6);
+  static const Color kanbanColumnLight = Color(0xFFEFF1F5);
 
-  // 暖纸界面的不透明说明文字和控件细边，独立于原生小组件的混色基准。
-  static const Color paperTextMuted = Color(0xFF706C66);
-  static const Color paperCardBorder = Color(0xFFE2DDD5);
-  static const Color paperHairline = Color(0xFFDAD5CC);
+  // 兼容既有卡片与控件的配色名称。
+  static const Color paperTextMuted = defaultTextMuted;
+  static const Color paperCardBorder = defaultBorder;
+  static const Color paperHairline = defaultDivider;
 
   // ----- Radius -----
   static const double radiusXs = 4;
@@ -121,9 +128,9 @@ class DesignTokens {
   // ----- Elevation / Shadow -----
   static const List<BoxShadow> shadowXs = [
     BoxShadow(
-      color: Color(0x0F000000), // #000 6%
-      blurRadius: 4,
-      offset: Offset(0, 1),
+      color: Color(0x0A0F172A),
+      blurRadius: 8,
+      offset: Offset(0, 2),
     ),
   ];
   static const List<BoxShadow> shadowSm = [
@@ -161,7 +168,7 @@ class DesignTokens {
   // 由 `CompletionVisibilityPolicy.visualState(...)` 决定，颜色映射用这里的 token。
   static const Color todoNormal = defaultText;
   static const Color todoDueSoon = Color(0xFFB45309);
-  static const Color todoOverdue = Color(0xFFB91C1C);
+  static const Color todoOverdue = defaultError;
   static const Color todoCompleted = Color(0xFF15803D);
   static const Color todoArchived = defaultTextMuted;
 
@@ -178,7 +185,7 @@ class DesignTokens {
   // ----- 结果态 -----
   static const Color resultEmpty = defaultTextMuted;
   static const Color resultEmptyDark = Color(0xFF98A2B3);
-  static const Color resultError = Color(0xFFC62828);
+  static const Color resultError = defaultError;
   static const Color resultErrorDark = Color(0xFFFF6961);
   static const Color resultLoadingShimmerBase = Color(0xFFE9EDF3);
   static const Color resultLoadingShimmerHighlight = Color(0xFFF7F9FC);
@@ -243,7 +250,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     this.navBarBlurSigma = 0,
   });
 
-  /// 暖纸主题的三类白卡共用 0.5px 暖灰细边和浅阴影。
+  /// 默认浅色主题的白卡共用 0.5px 细边和浅阴影。
   static const AppSurfaceStyle ios = AppSurfaceStyle(
     cardRadius: DesignTokens.radiusCardIos,
     smallTileRadius: DesignTokens.radiusControlIos,
@@ -259,7 +266,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
   /// 深色模式沿用相同的几何尺寸。
   static final AppSurfaceStyle obsidian = ios.copyWith(
     cardFillColor: const Color(0xFF242427),
-    cardBorder: Border.all(color: const Color(0xFF333336), width: 0.6),
+    cardBorder: Border.all(color: const Color(0xFF333336), width: 0.5),
   );
 
   /// 液态玻璃主题（liquidGlass）专用：半透明白填充 + 白高光描边的伪玻璃卡片，
@@ -288,7 +295,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     smallTileRadius: 14,
     cardFillColor: Color(0xE0FFFDFB),
     cardBorder: Border.fromBorderSide(
-      BorderSide(color: Color(0x38D9468F), width: 0.9),
+      BorderSide(color: Color(0x38D9468F), width: 0.5),
     ),
     cardShadow: [
       BoxShadow(color: Color(0x12B93160), blurRadius: 6, offset: Offset(0, 3)),
@@ -330,7 +337,7 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     smallTileRadius: 8,
     cardFillColor: Color(0xE8F6F9FC),
     cardBorder: Border.fromBorderSide(
-      BorderSide(color: Color(0x4D64748B), width: 0.8),
+      BorderSide(color: Color(0x4D64748B), width: 0.5),
     ),
     cardShadow: [],
     sheetTopRadius: 16,

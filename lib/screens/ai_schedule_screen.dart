@@ -1193,28 +1193,30 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                       hasCardSkin: hasCardSkin,
                     ),
                   ],
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    key: const ValueKey('ai_schedule_new_goal_button'),
-                    onPressed: (_loading || _saving) ? null : _openNewGoal,
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _ensureAiScheduleContrast(
-                        cs.primary,
-                        _aiScheduleOpaqueBackdrop(context),
+                  if (media.viewInsets.bottom <= 80) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const ValueKey('ai_schedule_new_goal_button'),
+                      onPressed: (_loading || _saving) ? null : _openNewGoal,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _ensureAiScheduleContrast(
+                          cs.primary,
+                          _aiScheduleOpaqueBackdrop(context),
+                        ),
+                        side: appControlBorderSide(context),
+                        minimumSize: const Size.fromHeight(44),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                       ),
-                      side: appControlBorderSide(context),
-                      minimumSize: const Size.fromHeight(44),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
+                      icon: const Icon(Icons.flag_circle_outlined, size: 18),
+                      label: Text(
+                        AiScheduleUiCopy.isEn() ? 'New goal' : '新建目标',
+                        style: const TextStyle(fontWeight: FontWeight.normal),
                       ),
                     ),
-                    icon: const Icon(Icons.flag_circle_outlined, size: 18),
-                    label: Text(
-                      AiScheduleUiCopy.isEn() ? 'New goal' : '新建目标',
-                      style: const TextStyle(fontWeight: FontWeight.normal),
-                    ),
-                  ),
+                  ],
                 ],
               ),
             ],
@@ -1232,25 +1234,19 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
     required bool hasCardSkin,
     required bool compactHeight,
   }) {
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final controlRadius =
-        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
-    final titleColor = _ensureAiScheduleContrast(cs.onSurface, cardBg);
-    final subtitleColor = _ensureAiScheduleContrast(
-      appSecondaryDescriptionColor(context),
-      cardBg,
-    );
-    final inputBg = isDark
-        ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), cardBg)
-        : Color.alphaBlend(
-            cs.surfaceContainerHighest.withValues(alpha: 0.36),
-            cardBg,
-          );
+    final inputBg = isDark ? cs.surfaceContainerHigh : DesignTokens.inputFillLight;
+    final titleColor = _ensureAiScheduleContrast(cs.onSurface, inputBg);
     final hintColor = _ensureAiScheduleContrast(
       appSecondaryDescriptionColor(context),
       inputBg,
     );
-    final inputHairline = appControlBorderSide(context);
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: BorderSide(
+        color: isDark ? cs.outlineVariant : DesignTokens.defaultDivider,
+        width: 0.5,
+      ),
+    );
 
     final filledStyle = _aiSchedulePrimaryButtonStyle(
       context,
@@ -1273,55 +1269,51 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
     final anchorDisplayDate =
         _customAnchorDate ?? widget.initialDate ?? DateTime.now();
 
-    final titleWidget = Text(
-      AiScheduleUiCopy.inputTitle,
-      style: TextStyle(
-        fontSize: 15.5,
-        fontWeight: FontWeight.normal,
-        color: titleColor,
-        height: 1.28,
+    final isEn = AiScheduleUiCopy.isEn();
+    final pillSpacing = compactHeight ? 5.0 : 6.0;
+    Widget conditionHeading(String label) => Padding(
+      padding: EdgeInsets.only(top: compactHeight ? 6 : 12, bottom: 4),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          height: 1.25,
+          color: isDark ? cs.onSurfaceVariant : DesignTokens.defaultTextMuted,
+        ),
       ),
     );
 
-    final subtitleWidget = Text(
-      AiScheduleUiCopy.inputSubtitle,
-      style: TextStyle(
-        fontSize: 12.5,
-        fontWeight: FontWeight.normal,
-        color: subtitleColor,
-        height: compactHeight ? 1.28 : 1.38,
+    final quickPresets = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: pillSpacing,
+        children: [
+          for (final kind in _QuickPresetKind.values)
+            _buildHairlineChoicePill(
+              context,
+              cardBg: cardBg,
+              label: _presetLabel(kind),
+              selected: _selectedPreset == kind,
+              compact: compactHeight,
+              icon: switch (kind) {
+                _QuickPresetKind.morning => Icons.wb_sunny_outlined,
+                _QuickPresetKind.noon => Icons.light_mode_outlined,
+                _QuickPresetKind.evening => Icons.nights_stay_outlined,
+                _QuickPresetKind.focus => Icons.center_focus_strong_outlined,
+                _QuickPresetKind.study => Icons.menu_book_outlined,
+                _QuickPresetKind.work => Icons.work_outline,
+              },
+              onTap: (_loading || _saving)
+                  ? null
+                  : () => _toggleQuickPreset(kind),
+            ),
+        ],
       ),
     );
 
-    final quickPresets = Wrap(
-      spacing: compactHeight ? 5 : 6,
-      runSpacing: compactHeight ? 5 : 6,
-      children: [
-        for (final kind in _QuickPresetKind.values)
-          _buildHairlineChoicePill(
-            context,
-            cardBg: cardBg,
-            label: _presetLabel(kind),
-            selected: _selectedPreset == kind,
-            compact: compactHeight,
-            icon: switch (kind) {
-              _QuickPresetKind.morning => Icons.wb_sunny_outlined,
-              _QuickPresetKind.noon => Icons.light_mode_outlined,
-              _QuickPresetKind.evening => Icons.nights_stay_outlined,
-              _QuickPresetKind.focus => Icons.center_focus_strong_outlined,
-              _QuickPresetKind.study => Icons.menu_book_outlined,
-              _QuickPresetKind.work => Icons.work_outline,
-            },
-            onTap: (_loading || _saving)
-                ? null
-                : () => _toggleQuickPreset(kind),
-          ),
-      ],
-    );
-
-    final configOptions = Wrap(
-      spacing: compactHeight ? 5 : 6,
-      runSpacing: compactHeight ? 5 : 6,
+    final dateOptions = Wrap(
+      spacing: pillSpacing,
+      runSpacing: pillSpacing,
       children: [
         _buildHairlineChoicePill(
           context,
@@ -1353,16 +1345,23 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
           cardBg: cardBg,
           label: _anchorChoice == _ScheduleAnchorChoice.custom
               ? AppDateFormat.date(context, anchorDisplayDate)
-              : I18n.tr('picker.date.title'),
+              : isEn ? 'Custom' : '自定义',
           selected: _anchorChoice == _ScheduleAnchorChoice.custom,
           compact: compactHeight,
           icon: Icons.calendar_month_outlined,
           onTap: (_loading || _saving) ? null : _selectCustomAnchorDate,
         ),
+      ],
+    );
+
+    final typeOptions = Wrap(
+      spacing: pillSpacing,
+      runSpacing: pillSpacing,
+      children: [
         _buildHairlineChoicePill(
           context,
           cardBg: cardBg,
-          label: I18n.tr('countdown.category.default'),
+          label: isEn ? 'Auto' : '智能识别',
           selected: _modeChoice == _ScheduleModeChoice.auto,
           compact: compactHeight,
           onTap: (_loading || _saving)
@@ -1375,7 +1374,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
           label: AiScheduleUiCopy.calendarType,
           selected: _modeChoice == _ScheduleModeChoice.calendar,
           compact: compactHeight,
-          icon: Icons.event_available_outlined,
           onTap: (_loading || _saving)
               ? null
               : () =>
@@ -1387,7 +1385,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
           label: AiScheduleUiCopy.todoType,
           selected: _modeChoice == _ScheduleModeChoice.todo,
           compact: compactHeight,
-          icon: Icons.checklist_rounded,
           onTap: (_loading || _saving)
               ? null
               : () => setState(() => _modeChoice = _ScheduleModeChoice.todo),
@@ -1461,9 +1458,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          titleWidget,
-          if (!compactHeight) ...[const SizedBox(height: 3), subtitleWidget],
-          SizedBox(height: compactHeight ? 6 : 10),
           ValueListenableBuilder<TextEditingValue>(
             key: const ValueKey('ai_schedule_prompt'),
             valueListenable: _inputCtrl,
@@ -1485,6 +1479,9 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                   height: compactHeight ? 1.35 : 1.45,
                 ),
                 decoration: InputDecoration(
+                  labelText: AiScheduleUiCopy.inputTitle,
+                  floatingLabelBehavior: FloatingLabelBehavior.always,
+                  floatingLabelStyle: TextStyle(fontSize: 16, color: titleColor),
                   hintText: AiScheduleUiCopy.inputHint,
                   hintStyle: TextStyle(
                     fontSize: compactHeight ? 13.5 : 14,
@@ -1496,20 +1493,10 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                   contentPadding: compactHeight
                       ? const EdgeInsets.fromLTRB(12, 8, 12, 8)
                       : const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(controlRadius),
-                    borderSide: inputHairline,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(controlRadius),
-                    borderSide: inputHairline,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(controlRadius),
-                    borderSide: appControlBorderSide(
-                      context,
-                      color: cs.primary,
-                    ),
+                  border: inputBorder,
+                  enabledBorder: inputBorder,
+                  focusedBorder: inputBorder.copyWith(
+                    borderSide: BorderSide(color: cs.primary, width: 1.25),
                   ),
                   suffixIcon: showClear
                       ? IconButton(
@@ -1532,17 +1519,26 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
               );
             },
           ),
-          const SizedBox(height: 8),
-          recognizeButton,
-          const SizedBox(height: 10),
-          if (compactHeight) ...[subtitleWidget, const SizedBox(height: 8)],
-          quickPresets,
-          Divider(
-            height: 16,
-            thickness: 0.5,
-            color: appControlBorderSide(context).color,
+          const SizedBox(height: 4),
+          Text(
+            AiScheduleUiCopy.inputSubtitle,
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.28,
+              color: _ensureAiScheduleContrast(
+                appSecondaryDescriptionColor(context),
+                cardBg,
+              ),
+            ),
           ),
-          configOptions,
+          conditionHeading(isEn ? 'Quick presets' : '快捷预设'),
+          quickPresets,
+          conditionHeading(isEn ? 'Date' : '日期'),
+          dateOptions,
+          conditionHeading(AiScheduleUiCopy.typeLabel),
+          typeOptions,
+          SizedBox(height: compactHeight ? 8 : 14),
+          recognizeButton,
         ],
       ),
     );
@@ -1845,7 +1841,9 @@ Widget _buildHairlineChoicePill(
           cs.primary.withValues(alpha: isDark ? 0.24 : 0.13),
           cardBg,
         )
-      : cardBg;
+      : isDark
+      ? cs.surfaceContainerHigh
+      : DesignTokens.inputFillLight;
   final fgColor = _ensureAiScheduleContrast(
     selected ? cs.primary : cs.onSurfaceVariant,
     fillBg,
@@ -1860,7 +1858,9 @@ Widget _buildHairlineChoicePill(
     backgroundColor: fillBg,
     selectedColor: fillBg,
     disabledColor: fillBg,
-    side: appControlBorderSide(context, selected: selected),
+    side: selected
+        ? appControlBorderSide(context, selected: true)
+        : BorderSide.none,
     shape: const StadiumBorder(),
     padding: EdgeInsets.symmetric(
       horizontal: compact ? 8 : 9,

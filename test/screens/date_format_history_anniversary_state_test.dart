@@ -127,7 +127,8 @@ void main() {
         await tester.pumpWidget(_app(fixture, const AnniversaryScreen()));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byType(FloatingActionButton));
+        expect(find.byType(FloatingActionButton), findsNothing);
+        await tester.tap(find.widgetWithText(FilledButton, I18n.tr('action.add')));
         await tester.pumpAndSettle();
         final fields = find.byType(TextField);
         await tester.enterText(fields.at(0), 'New anniversary draft');

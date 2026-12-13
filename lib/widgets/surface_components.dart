@@ -20,21 +20,19 @@ AppSurfaceStyle? appSurfaceStyleOf(BuildContext context) =>
 
 /// Canonical card border aligned with the active [AppSurfaceStyle].
 ///
-/// Uses [AppSurfaceStyle.cardBorder] directly across screens. The default
-/// themes use a 0.5px warm hairline on iOS and a dark hairline on Obsidian.
-/// Other brands retain their own borders.
+/// The default light surface uses a neutral hairline. Custom themes can
+/// supply their own border, including an explicitly empty one.
 Border appCardBorder(BuildContext context) {
   final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
   if (styleBorder != null) return styleBorder;
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
+  final cs = Theme.of(context).colorScheme;
+  if (cs.brightness == Brightness.light) {
+    return const Border.fromBorderSide(
+      BorderSide(color: DesignTokens.defaultBorder, width: 0.5),
+    );
+  }
   return Border.all(
-    color: isDark
-        ? cs.outlineVariant.withValues(alpha: 0.20)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.72),
+    color: cs.outlineVariant.withValues(alpha: 0.20),
     width: 0.5,
   );
 }
@@ -98,7 +96,6 @@ class AppSurfaceCard extends StatelessWidget {
   static final Map<(int, int), LinearGradient> _defaultGradientCache = {};
   static final Map<(Color, Color, Color, bool), _CardSkinDecoration>
   _cardSkinCache = {};
-  static final Map<(Color, bool), Border> _defaultBorderCache = {};
   static final Map<(int, bool), WidgetStateProperty<Color?>>
   _overlayColorCache = {};
   static final Map<(double, bool), List<BoxShadow>> _shadowCache = {};
@@ -168,19 +165,6 @@ class AppSurfaceCard extends StatelessWidget {
       ),
     ]);
     return _store(_shadowCache, key, shadows);
-  }
-
-  static Border _defaultBorder(ColorScheme cs, bool isDark) {
-    final key = (cs.outlineVariant, isDark);
-    final existing = _defaultBorderCache[key];
-    if (existing != null) return existing;
-    final color = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.18)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.72);
-    final border = Border.all(color: color, width: 0.5);
-    return _store(_defaultBorderCache, key, border);
   }
 
   static WidgetStateProperty<Color?> _cachedOverlayColor(
@@ -264,19 +248,18 @@ class AppSurfaceCard extends StatelessWidget {
     }
     final decoration = BoxDecoration(
       color: effectiveGradient == null
-          ? color ?? surfaceStyle?.cardFillColor ?? cs.surface
+          ? color ??
+                surfaceStyle?.cardFillColor ??
+                (isDark ? cs.surface : DesignTokens.defaultSurface)
           : null,
       gradient: effectiveGradient,
       borderRadius: effectiveRadius,
-      // 暖纸与黑曜卡片使用细边，其他主题沿用各自的卡片描边。
-      border:
-          effectiveBorder ??
-          surfaceStyle?.cardBorder ??
-          _defaultBorder(cs, isDark),
+      border: effectiveBorder ?? appCardBorder(context),
       boxShadow:
           boxShadow ??
           (elevation <= 0
-              ? (surfaceStyle?.cardShadow ?? const <BoxShadow>[])
+              ? surfaceStyle?.cardShadow ??
+                    (isDark ? const <BoxShadow>[] : DesignTokens.shadowXs)
               : _cachedShadows(elevation, isDark)),
     );
 
@@ -299,6 +282,161 @@ class AppSurfaceCard extends StatelessWidget {
                 overlayColor: _cachedOverlayColor(cs.primary, isDark),
                 child: content,
               ),
+      ),
+    );
+  }
+}
+
+@immutable
+class AppSegmentItem<T> {
+  final T value;
+  final String label;
+  final IconData? icon;
+  final Key? key;
+
+  const AppSegmentItem({
+    required this.value,
+    required this.label,
+    this.icon,
+    this.key,
+  });
+}
+
+/// Shared track for both custom segments and Material SegmentedButton.
+class AppSegmentedButtonShell extends StatelessWidget {
+  final Widget child;
+
+  const AppSegmentedButtonShell({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: cs.brightness == Brightness.dark
+            ? cs.surfaceContainerHighest.withValues(alpha: 0.65)
+            : DesignTokens.segmentedTrackLight,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: child,
+    );
+  }
+}
+
+ButtonStyle appUnifiedSegmentedButtonStyle(BuildContext context) {
+  final cs = Theme.of(context).colorScheme;
+  final isDark = cs.brightness == Brightness.dark;
+  return SegmentedButton.styleFrom(
+    side: BorderSide.none,
+    backgroundColor: Colors.transparent,
+    selectedBackgroundColor: isDark ? cs.surface : Colors.white,
+    foregroundColor: isDark ? cs.onSurfaceVariant : DesignTokens.defaultTextMuted,
+    selectedForegroundColor: isDark ? cs.onSurface : DesignTokens.defaultText,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    visualDensity: VisualDensity.compact,
+  );
+}
+
+class AppSegmentedControl<T> extends StatelessWidget {
+  final List<AppSegmentItem<T>> items;
+  final T selected;
+  final ValueChanged<T> onSelected;
+  final bool expand;
+
+  const AppSegmentedControl({
+    super.key,
+    required this.items,
+    required this.selected,
+    required this.onSelected,
+    this.expand = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final radius = BorderRadius.circular(9);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 160);
+
+    Widget segment(AppSegmentItem<T> item) {
+      final active = item.value == selected;
+      final foreground = active
+          ? (isDark ? cs.onSurface : DesignTokens.defaultText)
+          : (isDark ? cs.onSurfaceVariant : DesignTokens.defaultTextMuted);
+      return Semantics(
+        key: item.key,
+        button: true,
+        selected: active,
+        inMutuallyExclusiveGroup: true,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: Curves.easeOut,
+          constraints: const BoxConstraints(minHeight: 36),
+          decoration: BoxDecoration(
+            color: active
+                ? (isDark ? cs.surface : Colors.white)
+                : Colors.transparent,
+            borderRadius: radius,
+            boxShadow: active
+                ? const [
+                    BoxShadow(
+                      color: Color(0x140F172A),
+                      blurRadius: 4,
+                      offset: Offset(0, 1),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: radius,
+              onTap: () => onSelected(item.value),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (item.icon != null) ...[
+                      Icon(item.icon, size: 16, color: foreground),
+                      const SizedBox(width: 4),
+                    ],
+                    Flexible(
+                      child: Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: foreground,
+                          fontSize: 13,
+                          fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AppSegmentedButtonShell(
+      child: Row(
+        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+        children: [
+          for (final item in items)
+            if (expand)
+              Expanded(child: segment(item))
+            else
+              Flexible(child: segment(item)),
+        ],
       ),
     );
   }
@@ -3048,6 +3186,7 @@ class AppDialog extends StatelessWidget {
 class AppModalSheet extends StatelessWidget {
   final String? title;
   final String? subtitle;
+  final Widget? headerAction;
   final Widget child;
   final List<Widget> leadingActions;
   final List<Widget> actions;
@@ -3062,6 +3201,7 @@ class AppModalSheet extends StatelessWidget {
     super.key,
     this.title,
     this.subtitle,
+    this.headerAction,
     required this.child,
     this.leadingActions = const [],
     this.actions = const [],
@@ -3094,7 +3234,14 @@ class AppModalSheet extends StatelessWidget {
     final hasHeaderText =
         (title != null && title!.isNotEmpty) ||
         (subtitle != null && subtitle!.isNotEmpty);
-    final hasPinnedHeader = showDragHandle || hasHeaderText;
+    final hasHeader = hasHeaderText || headerAction != null;
+    final hasPinnedHeader = showDragHandle || hasHeader;
+    final headerText = AppSectionHeader(
+      title: title ?? '',
+      titleStyle: appSecondaryRouteTitleTextStyle(context),
+      subtitle: subtitle,
+      padding: EdgeInsets.zero,
+    );
     final headerTopPadding = showDragHandle
         ? math.min(resolvedPadding.top, 10.0)
         : resolvedPadding.top;
@@ -3112,7 +3259,7 @@ class AppModalSheet extends StatelessWidget {
               resolvedPadding.left,
               headerTopPadding,
               resolvedPadding.right,
-              hasHeaderText ? 10 : 8,
+              hasHeader ? 10 : 8,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -3134,15 +3281,21 @@ class AppModalSheet extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (hasHeaderText) const SizedBox(height: 8),
+                  if (hasHeader) const SizedBox(height: 8),
                 ],
-                if (hasHeaderText)
-                  AppSectionHeader(
-                    title: title ?? '',
-                    titleStyle: appSecondaryRouteTitleTextStyle(context),
-                    subtitle: subtitle,
-                    padding: EdgeInsets.zero,
-                  ),
+                if (headerAction != null)
+                  Row(
+                    children: [
+                      if (hasHeaderText) ...[
+                        Expanded(child: headerText),
+                        const SizedBox(width: 8),
+                      ] else
+                        const Spacer(),
+                      headerAction!,
+                    ],
+                  )
+                else if (hasHeaderText)
+                  headerText,
               ],
             ),
           );
@@ -3263,37 +3416,38 @@ class AppModalSheet extends StatelessWidget {
       );
     }
 
+    // The keyboard moves the whole sheet. System navigation insets only
+    // move its contents, so the surface continues to the bottom edge.
+    final bottomInset = effectiveBottomInset - viewInsets.bottom;
+    final topRadius =
+        appSurfaceStyleOf(context)?.sheetTopRadius ??
+        DesignTokens.sheetIosTopRadius;
     return Padding(
       padding: EdgeInsets.only(bottom: viewInsets.bottom),
-      child: SafeArea(
-        top: false,
-        minimum: shiftForKeyboard
-            ? EdgeInsets.zero
-            : EdgeInsets.only(bottom: viewPadding.bottom),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          // Keep the modal hit area on the visible sheet, leaving the scrim
-          // available for dismissal above short content.
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: maxWidth,
-              maxHeight: availableHeight * 0.88,
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              child: Material(
-                color: cs.surface,
-                surfaceTintColor: Colors.transparent,
-                elevation: 0,
-                clipBehavior: Clip.antiAlias,
-                shape:
-                    sheetTheme.shape ??
-                    const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(DesignTokens.sheetIosTopRadius),
-                      ),
-                    ),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        // Leave the scrim above short sheets available for dismissal.
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: maxWidth,
+            maxHeight: availableHeight * 0.88 + bottomInset,
+          ),
+          child: SizedBox(
+            width: double.infinity,
+            child: Material(
+              color: cs.surface,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(topRadius),
+              ),
+              child: SafeArea(
+                top: false,
+                minimum: EdgeInsets.only(
+                  bottom: shiftForKeyboard ? 0 : viewPadding.bottom,
+                ),
                 child: body,
               ),
             ),

@@ -242,6 +242,7 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
         ? null
         : provider.items.where((e) => e.type == fixedType).toList();
     final canAdd = fixedType != AnniversaryType.normal;
+    final currentListEmpty = (fixedList ?? _filter(provider, _tabs.index)).isEmpty;
     final fixedTitle = fixedType == null
         ? _title
         : switch (fixedType) {
@@ -317,12 +318,15 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                 ),
         ),
       ),
-      floatingActionButton: canAdd
+      floatingActionButton: canAdd && !currentListEmpty
           ? FloatingActionButton.extended(
               heroTag: 'anniversary_add_fab',
               onPressed: add,
-              elevation: 0,
-              highlightElevation: 0,
+              elevation: 2,
+              highlightElevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DesignTokens.radiusLg),
+              ),
               icon: const Icon(Icons.add),
               label: Text(I18n.tr('action.add')),
               backgroundColor: cs.primary,
@@ -611,22 +615,17 @@ class _AnniversaryListState extends State<_AnniversaryList> {
         ? I18n.tr('anniversary.title')
         : I18n.tr('anniversary.title');
     return items.isEmpty
-        ? Padding(
-            padding: EdgeInsets.only(
-              bottom: onAdd == null ? 0 : (compactHeight ? 24 : 56),
-            ),
-            child: EmptyState(
-              key: ValueKey('anniversary_fixed_$name'),
-              icon: fixedType == AnniversaryType.birthday
-                  ? Icons.cake_outlined
-                  : Icons.event_outlined,
-              message: I18n.tr('anniversary.empty'),
-              subtitle: fixedType == AnniversaryType.normal
-                  ? null
-                  : I18n.tr('anniversary.list.subtitle'),
-              actionLabel: onAdd == null ? null : I18n.tr('action.add'),
-              onAction: onAdd,
-            ),
+        ? EmptyState(
+            key: ValueKey('anniversary_fixed_$name'),
+            icon: fixedType == AnniversaryType.birthday
+                ? Icons.cake_outlined
+                : Icons.event_outlined,
+            message: I18n.tr('anniversary.empty'),
+            subtitle: fixedType == AnniversaryType.normal
+                ? null
+                : I18n.tr('anniversary.list.subtitle'),
+            actionLabel: onAdd == null ? null : I18n.tr('action.add'),
+            onAction: onAdd,
           )
         : Center(
             child: ConstrainedBox(

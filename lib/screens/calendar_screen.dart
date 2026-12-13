@@ -843,9 +843,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         ? CalendarUiCopy.unavailable
         : '${I18nDateFormat.monthDay(nonNullThreeDaySlots.first)} - ${I18nDateFormat.monthDay(nonNullThreeDaySlots.last)}';
     final yearLabel = CalendarUiCopy.yearHeader(_focusedMonth.year);
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? Theme.of(context).colorScheme.surface
-        : Theme.of(context).colorScheme.surfaceContainerLowest;
+    final routeBackground = Theme.of(context).scaffoldBackgroundColor;
 
     return BrandScaffold(
       paintBackground: !widget.useShellBackground,
@@ -3021,24 +3019,10 @@ class _CalendarViewModes extends StatelessWidget {
       fontWeight: DesignTokens.fontWeightMedium,
       height: 1.2,
     );
-    final controlRadius = appSurfaceStyleOf(context)?.smallTileRadius ??
-        DesignTokens.radiusControlIos;
-    final radius = BorderRadius.circular(
-      controlRadius == DesignTokens.radiusControlIos ? 999 : controlRadius,
-    );
+    final radius = BorderRadius.circular(9);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: hPad),
-      child: Ink(
-        decoration: BoxDecoration(
-          color: isDark
-              ? cs.surfaceContainerHighest
-              : Color.alphaBlend(
-                  cs.onSurface.withValues(alpha: 0.048),
-                  theme.scaffoldBackgroundColor,
-                ),
-          borderRadius: radius,
-          border: appControlBorder(context),
-        ),
+      child: AppSegmentedButtonShell(
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Keep equal segments when possible. Long translated brand labels
@@ -3051,7 +3035,7 @@ class _CalendarViewModes extends StatelessWidget {
                   slot,
             );
             final height = (em * 1.2 + 12)
-                .clamp(40.0, double.infinity)
+                .clamp(36.0, double.infinity)
                 .toDouble();
             return TabBar(
               controller: controller,
@@ -3060,21 +3044,23 @@ class _CalendarViewModes extends StatelessWidget {
               labelPadding: EdgeInsets.symmetric(
                 horizontal: scrollable ? 16 : 3,
               ),
-              indicatorPadding: const EdgeInsets.all(3),
               indicatorSize: TabBarIndicatorSize.tab,
               indicator: BoxDecoration(
-                color: isDark ? cs.surfaceContainerHigh : Colors.white,
+                color: isDark ? cs.surface : DesignTokens.defaultSurface,
                 borderRadius: radius,
-                border: appControlBorder(context),
+                boxShadow: DesignTokens.shadowXs,
               ),
               splashBorderRadius: radius,
               dividerColor: Colors.transparent,
+              dividerHeight: 0,
               labelStyle: labelStyle,
               unselectedLabelStyle: labelStyle.copyWith(
                 fontWeight: DesignTokens.fontWeightRegular,
               ),
-              labelColor: cs.onSurface,
-              unselectedLabelColor: cs.onSurfaceVariant,
+              labelColor: isDark ? cs.onSurface : DesignTokens.defaultText,
+              unselectedLabelColor: isDark
+                  ? cs.onSurfaceVariant
+                  : DesignTokens.defaultTextMuted,
               tabs: [
                 for (final label in labels) Tab(height: height, text: label),
               ],

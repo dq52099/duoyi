@@ -794,9 +794,8 @@ class _WidgetScreenState extends State<WidgetScreen>
               subtitle: item.subtitle,
               color: accent,
             ),
-            const SizedBox(height: DesignTokens.spaceMd),
+            SizedBox(height: isNarrow ? 8 : 10),
             _WidgetShowcaseStage(
-              accent: accent,
               child: item.previewBuilder(
                 _displayMode,
                 _hostPlatform == WidgetHostPlatform.android
@@ -804,7 +803,7 @@ class _WidgetScreenState extends State<WidgetScreen>
                     : TargetPlatform.iOS,
               ),
             ),
-            const SizedBox(height: DesignTokens.spaceMd),
+            SizedBox(height: isNarrow ? 8 : 10),
             ListenableBuilder(
               listenable: _pinRevisions[item.kind]!,
               builder: (context, _) => _AddWidgetButton(
@@ -1021,9 +1020,8 @@ class _WidgetGalleryFrame extends StatelessWidget {
 }
 
 class _WidgetShowcaseStage extends StatelessWidget {
-  const _WidgetShowcaseStage({required this.accent, required this.child});
+  const _WidgetShowcaseStage({required this.child});
 
-  final Color accent;
   final Widget child;
 
   @override
@@ -1031,33 +1029,18 @@ class _WidgetShowcaseStage extends StatelessWidget {
     final isNarrow = MediaQuery.sizeOf(context).width < 350;
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final base = theme.colorScheme.surface;
     return DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(
-          appSurfaceStyleOf(context)?.smallTileRadius ??
-              DesignTokens.radiusControl,
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(
-              accent.withValues(alpha: dark ? 0.08 : 0.05),
-              base,
-            ),
-            Color.alphaBlend(
-              accent.withValues(alpha: dark ? 0.15 : 0.10),
-              base,
-            ),
-          ],
-        ),
+        color: dark
+            ? theme.colorScheme.surfaceContainerLow
+            : DesignTokens.inputFillLight,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Padding(
         // Keep the preview width and its aspect-ratio sizing unchanged.
         padding: EdgeInsets.symmetric(
           horizontal: isNarrow ? 12 : 16,
-          vertical: isNarrow ? 10 : 12,
+          vertical: isNarrow ? 8 : 10,
         ),
         child: child,
       ),
@@ -1132,9 +1115,8 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
                 color: accent,
               ),
               const SizedBox(height: 12),
-              _WidgetShowcaseStage(
-                accent: accent,
-                child: const WidgetPreviewCard.calendar(
+              const _WidgetShowcaseStage(
+                child: WidgetPreviewCard.calendar(
                   displayMode: WidgetDisplayMode.detailed,
                 ),
               ),
@@ -1161,6 +1143,56 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
   }
 }
 
+// Material clips the whole control and paints square segment backgrounds.
+// Draw the pill on the label's ink layer to round the middle segment too.
+ButtonStyle _widgetSegmentStyle(BuildContext context) {
+  final radius = appSurfaceStyleOf(context)?.smallTileRadius ?? 9.0;
+  return appUnifiedSegmentedButtonStyle(context).copyWith(
+    backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
+    side: const WidgetStatePropertyAll(BorderSide.none),
+    shape: WidgetStatePropertyAll(
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
+    ),
+    textStyle: WidgetStatePropertyAll(appSecondaryControlTextStyle(context)),
+    padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+    visualDensity: VisualDensity.standard,
+  );
+}
+
+const _widgetPillRadius = BorderRadius.all(Radius.circular(9));
+
+BoxDecoration _widgetPillDecoration(BuildContext context, bool selected) {
+  final cs = Theme.of(context).colorScheme;
+  return BoxDecoration(
+    color: selected
+        ? (cs.brightness == Brightness.dark ? cs.surface : Colors.white)
+        : Colors.transparent,
+    borderRadius: _widgetPillRadius,
+    boxShadow: selected
+        ? const [
+            BoxShadow(
+              color: Color(0x140F172A),
+              blurRadius: 4,
+              offset: Offset(0, 1),
+            ),
+          ]
+        : null,
+  );
+}
+
+Widget _widgetSegmentLabel(BuildContext context, String label, bool selected) {
+  return Ink(
+    decoration: _widgetPillDecoration(context, selected),
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 36),
+      child: Center(
+        child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ),
+  );
+}
+
 class _WidgetCategoryFilter extends StatelessWidget {
   final _WidgetCategory selected;
   final ValueChanged<_WidgetCategory> onSelected;
@@ -1179,60 +1211,26 @@ class _WidgetCategoryFilter extends StatelessWidget {
           constraints,
           _WidgetCategory.values.map((category) => category.label),
         );
-        const segmentPadding = EdgeInsets.symmetric(
-          horizontal: 10,
-          vertical: 4,
-        );
-        final segmentMinWidth =
-            direction == Axis.vertical &&
-                constraints.maxWidth > segmentPadding.horizontal
-            ? constraints.maxWidth - segmentPadding.horizontal
-            : 0.0;
-        final segmented = SegmentedButton<_WidgetCategory>(
-          direction: direction,
-          style: ButtonStyle(
-            textStyle: WidgetStatePropertyAll(
-              appSecondaryControlTextStyle(context),
-            ),
-            visualDensity: VisualDensity(vertical: 1),
-            shape: WidgetStatePropertyAll<OutlinedBorder>(
-              RoundedRectangleBorder(
-                borderRadius: BorderRadius.all(
-                  Radius.circular(
-                    appSurfaceStyleOf(context)?.smallTileRadius ?? 10,
+        return AppSegmentedButtonShell(
+          child: SegmentedButton<_WidgetCategory>(
+            direction: direction,
+            style: _widgetSegmentStyle(context),
+            segments: [
+              for (final cat in _WidgetCategory.values)
+                ButtonSegment<_WidgetCategory>(
+                  value: cat,
+                  label: _widgetSegmentLabel(
+                    context,
+                    cat.label,
+                    cat == selected,
                   ),
                 ),
-              ),
-            ),
-            padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-              segmentPadding,
-            ),
-            tapTargetSize: MaterialTapTargetSize.padded,
+            ],
+            selected: {selected},
+            showSelectedIcon: false,
+            onSelectionChanged: (next) => onSelected(next.single),
           ),
-          segments: [
-            for (final cat in _WidgetCategory.values)
-              ButtonSegment<_WidgetCategory>(
-                value: cat,
-                label: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minWidth: segmentMinWidth,
-                    minHeight: 44,
-                  ),
-                  child: Center(
-                    child: Text(
-                      cat.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-          selected: {selected},
-          showSelectedIcon: false,
-          onSelectionChanged: (next) => onSelected(next.single),
         );
-        return SizedBox(width: double.infinity, child: segmented);
       },
     );
   }
@@ -1330,30 +1328,9 @@ class _WidgetPreviewSegmentToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final radius = surfaceStyle?.smallTileRadius ?? 10.0;
-    final containerBg = isDark
-        ? Color.alphaBlend(
-            Colors.white.withValues(alpha: 0.04),
-            cs.surface,
-          )
-        : Color.alphaBlend(
-            cs.surfaceContainerHighest.withValues(alpha: 0.34),
-            cs.surface,
-          );
-    return Material(
-      type: MaterialType.transparency,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: containerBg,
-          borderRadius: BorderRadius.circular(radius),
-          border: appControlBorder(context),
-        ),
+    return AppSegmentedButtonShell(
+      child: Material(
+        type: MaterialType.transparency,
         child: Wrap(
           spacing: 4,
           runSpacing: 4,
@@ -1362,13 +1339,11 @@ class _WidgetPreviewSegmentToggle extends StatelessWidget {
             _SegmentChip(
               label: firstLabel,
               selected: !secondSelected,
-              radius: radius - 2,
               onTap: () => onChanged(false),
             ),
             _SegmentChip(
               label: secondLabel,
               selected: secondSelected,
-              radius: radius - 2,
               onTap: () => onChanged(true),
             ),
           ],
@@ -1381,71 +1356,45 @@ class _WidgetPreviewSegmentToggle extends StatelessWidget {
 class _SegmentChip extends StatelessWidget {
   final String label;
   final bool selected;
-  final double radius;
   final VoidCallback onTap;
 
   const _SegmentChip({
     required this.label,
     required this.selected,
-    required this.radius,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final cardBase = Color.alphaBlend(
-      surfaceStyle?.cardFillColor ?? cs.surface,
-      surfaceStyle == AppSurfaceStyle.liquidGlass && !isDark
-          ? const Color(0xFFDFEAF7)
-          : theme.scaffoldBackgroundColor,
-    );
-    final fill = selected
-        ? Color.alphaBlend(
-            cs.primary.withValues(alpha: isDark ? 0.18 : 0.11),
-            cs.surface,
-          )
-        : Colors.transparent;
-    final effectiveFill = Color.alphaBlend(fill, cardBase);
-    final foreground = selected
-        ? _widgetReadableColor(effectiveFill, cs.onSurface, minRatio: 4.8)
-        : _widgetReadableColor(
-            effectiveFill,
-            cs.onSurface.withValues(alpha: 0.72),
-            minRatio: 4.8,
-          );
+    final style = appUnifiedSegmentedButtonStyle(context);
+    final foreground = style.foregroundColor?.resolve({
+      if (selected) WidgetState.selected,
+    });
     return Semantics(
       button: true,
       selected: selected,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(radius),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(radius),
-            border: selected
-                ? appControlBorder(context, selected: true)
-                : null,
-          ),
-          child: Align(
-            alignment: Alignment.center,
-            widthFactor: 1.0,
-            heightFactor: 1.0,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: foreground,
-                fontWeight: selected
-                    ? DesignTokens.fontWeightMedium
-                    : DesignTokens.fontWeightRegular,
+      child: Ink(
+        decoration: _widgetPillDecoration(context, selected),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: _widgetPillRadius,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Align(
+              alignment: Alignment.center,
+              widthFactor: 1.0,
+              heightFactor: 1.0,
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: foreground,
+                  fontWeight: selected
+                      ? DesignTokens.fontWeightMedium
+                      : DesignTokens.fontWeightRegular,
+                ),
               ),
             ),
           ),
@@ -1477,22 +1426,9 @@ class _WidgetPinSupportBanner extends StatelessWidget {
     final support = result;
     final manualHost = hostPlatform != WidgetHostPlatform.android;
     final supported = support == AndroidWidgetPinResult.requested;
-    final blocked =
-        support == AndroidWidgetPinResult.unsupportedLauncher ||
-        support == AndroidWidgetPinResult.unsupportedPlatform ||
-        support == AndroidWidgetPinResult.unavailable;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final color = manualHost
-        ? cs.primary
-        : checking
-        ? cs.secondary
-        : supported
-        ? cs.primary
-        : blocked
-        ? cs.error
-        : cs.secondary;
     final title = manualHost
         ? WidgetUiCopy.hostSupportTitle(hostPlatform)
         : checking
@@ -1507,69 +1443,51 @@ class _WidgetPinSupportBanner extends StatelessWidget {
         : supported
         ? WidgetUiCopy.pinSupportSupportedMessage
         : WidgetUiCopy.pinSupportResultMessage(support);
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final iconRadius = surfaceStyle?.smallTileRadius ?? 10.0;
-    final worstBase = isLiquidGlass && !isDark
-        ? const Color(0xFFDFEAF7)
-        : theme.scaffoldBackgroundColor;
-    final cardBase = Color.alphaBlend(
-      surfaceStyle?.cardFillColor ?? cs.surface,
-      worstBase,
-    );
-    final tintAlpha = isDark ? 0.12 : 0.055;
-    final bannerBackground = Color.alphaBlend(
-      color.withValues(alpha: tintAlpha),
-      cardBase,
-    );
-    final iconBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.18 : 0.10),
-      bannerBackground,
-    );
-    final iconForeground = _widgetReadableColor(iconBg, color, minRatio: 4.8);
-    final titleForeground = _widgetReadableColor(
-      bannerBackground,
-      cs.onSurface,
-      minRatio: 5.0,
-    );
-    final messageForeground = _widgetReadableColor(
-      bannerBackground,
-      cs.onSurface.withValues(alpha: 0.74),
-      minRatio: 4.8,
-    );
-    final actionForeground = _widgetReadableColor(
-      bannerBackground,
-      cs.primary,
-      minRatio: 4.8,
+    final fill = isDark
+        ? cs.primary.withValues(alpha: 0.14)
+        : DesignTokens.defaultPrimarySoft;
+    final background = Color.alphaBlend(fill, theme.scaffoldBackgroundColor);
+    final titleForeground = isDark
+        ? _widgetReadableColor(background, cs.onSurface)
+        : const Color(0xFF1E3A8A);
+    final messageForeground = isDark
+        ? _widgetReadableColor(background, cs.onSurfaceVariant)
+        : const Color(0xFF4B5563);
+    final actionStyle = TextButton.styleFrom(
+      foregroundColor: _widgetReadableColor(background, cs.primary),
+      minimumSize: const Size(44, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      visualDensity: VisualDensity.standard,
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      textStyle: appSecondaryControlLabelStyle(context),
     );
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(12),
-      color: color.withValues(alpha: tintAlpha),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      color: fill,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: cs.primary.withValues(alpha: 0.24), width: 0.5),
+      boxShadow: const [],
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 600;
           final headerAndBody = Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 22,
+                height: 22,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: isDark ? 0.18 : 0.10),
-                  borderRadius: BorderRadius.circular(iconRadius),
-                  border: appControlBorder(
-                    context,
-                    color: color.withValues(alpha: isDark ? 0.24 : 0.16),
+                  borderRadius: BorderRadius.circular(
+                    appSurfaceStyleOf(context)?.smallTileRadius ?? 10,
                   ),
                 ),
                 child: Icon(
                   supported ? Icons.check_circle_outline : Icons.info_outline,
-                  size: 18,
-                  color: iconForeground,
+                  size: 19,
+                  color: titleForeground,
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1594,58 +1512,38 @@ class _WidgetPinSupportBanner extends StatelessWidget {
               ),
             ],
           );
+          if (manualHost) return headerAndBody;
           final actions = Wrap(
-            spacing: 8,
-            runSpacing: 4,
+            spacing: 4,
             alignment: WrapAlignment.end,
             children: [
-              if (!manualHost && canOpenSettings)
-                TextButton.icon(
+              if (canOpenSettings)
+                TextButton(
                   onPressed: checking ? null : onOpenSettings,
-                  icon: const Icon(Icons.settings_outlined, size: 16),
-                  label: Text(WidgetUiCopy.actionAppSettings),
-                  style: TextButton.styleFrom(
-                    foregroundColor: actionForeground,
-                    iconColor: actionForeground,
-                    visualDensity: VisualDensity.standard,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    minimumSize: const Size(44, 44),
-                    textStyle: appSecondaryControlTextStyle(context),
-                  ),
+                  style: actionStyle,
+                  child: Text(WidgetUiCopy.actionAppSettings),
                 ),
-              if (!manualHost)
-                TextButton.icon(
-                  onPressed: checking ? null : onRefresh,
-                  icon: const Icon(Icons.refresh, size: 16),
-                  label: Text(WidgetUiCopy.actionRecheck),
-                  style: TextButton.styleFrom(
-                    foregroundColor: actionForeground,
-                    iconColor: actionForeground,
-                    visualDensity: VisualDensity.standard,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    minimumSize: const Size(44, 44),
-                    textStyle: appSecondaryControlTextStyle(context),
-                  ),
-                ),
+              TextButton(
+                onPressed: checking ? null : onRefresh,
+                style: actionStyle,
+                child: Text(WidgetUiCopy.actionRecheck),
+              ),
             ],
           );
-
-          if (isNarrow) {
+          if (constraints.maxWidth < 480) {
             return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                headerAndBody,
-                const SizedBox(height: 8),
-                Align(alignment: Alignment.centerRight, child: actions),
-              ],
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [headerAndBody, actions],
             );
           }
           return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(child: headerAndBody),
               const SizedBox(width: 8),
-              actions,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: constraints.maxWidth / 2),
+                child: actions,
+              ),
             ],
           );
         },
@@ -1812,62 +1710,31 @@ class _WidgetDisplayModePanel extends StatelessWidget {
                 constraints,
                 WidgetDisplayMode.values.map(_label),
               );
-              const segmentPadding = EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 4,
-              );
-              final segmentMinWidth =
-                  direction == Axis.vertical &&
-                      constraints.maxWidth > segmentPadding.horizontal
-                  ? constraints.maxWidth - segmentPadding.horizontal
-                  : 0.0;
-              final segmented = SegmentedButton<WidgetDisplayMode>(
-                direction: direction,
-                style: ButtonStyle(
-                  textStyle: WidgetStatePropertyAll(
-                    appSecondaryControlTextStyle(context),
-                  ),
-                  visualDensity: VisualDensity(vertical: 1),
-                  shape: WidgetStatePropertyAll<OutlinedBorder>(
-                    RoundedRectangleBorder(
-                      borderRadius: BorderRadius.all(
-                        Radius.circular(
-                          appSurfaceStyleOf(context)?.smallTileRadius ?? 10,
-                        ),
-                      ),
-                    ),
-                  ),
-                  padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
-                    segmentPadding,
-                  ),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                ),
-                segments: [
-                  for (final mode in WidgetDisplayMode.values)
-                    ButtonSegment(
-                      value: mode,
-                      label: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: segmentMinWidth,
-                          minHeight: 44,
-                        ),
-                        child: Center(
-                          child: Text(
+              return SizedBox(
+                width: double.infinity,
+                child: AppSegmentedButtonShell(
+                  child: SegmentedButton<WidgetDisplayMode>(
+                    direction: direction,
+                    style: _widgetSegmentStyle(context),
+                    segments: [
+                      for (final mode in WidgetDisplayMode.values)
+                        ButtonSegment<WidgetDisplayMode>(
+                          value: mode,
+                          label: _widgetSegmentLabel(
+                            context,
                             _label(mode),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                            mode == value,
                           ),
                         ),
-                      ),
-                    ),
-                ],
-                selected: {value},
-                showSelectedIcon: false,
-                onSelectionChanged: enabled && onChanged != null
-                    ? (next) => onChanged!(next.single)
-                    : null,
+                    ],
+                    selected: {value},
+                    showSelectedIcon: false,
+                    onSelectionChanged: enabled && onChanged != null
+                        ? (next) => onChanged!(next.single)
+                        : null,
+                  ),
+                ),
               );
-              return SizedBox(width: double.infinity, child: segmented);
             },
           ),
           const SizedBox(height: 8),

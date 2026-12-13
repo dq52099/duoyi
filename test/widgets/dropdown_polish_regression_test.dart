@@ -339,39 +339,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final cardInk = tester.widget<Ink>(
-        find
-            .descendant(
-              of: find.byType(AppSurfaceCard),
-              matching: find.byType(Ink),
-            )
-            .first,
-      );
-      final standaloneDecoration = cardInk.decoration! as BoxDecoration;
-      expect(standaloneDecoration.border, iosBorder);
+      // Standalone EmptyState renders airily without an outer card border;
+      // embedded EmptyState retains subtle container styling.
       expect(
-        standaloneDecoration.borderRadius,
-        BorderRadius.circular(DesignTokens.radiusCardIos),
-      );
-
-      final embeddedContainer = tester.widget<Container>(
         find.descendant(
-          of: find.byWidgetPredicate((w) => w is EmptyState && w.embedded),
-          matching: find.byWidgetPredicate(
-            (w) =>
-                w is Container &&
-                w.decoration is BoxDecoration &&
-                (w.decoration! as BoxDecoration).color ==
-                    defaultTheme.colorScheme.surfaceContainerLow,
-          ),
+          of: find.byWidgetPredicate((w) => w is EmptyState && !w.embedded),
+          matching: find.byType(AppSurfaceCard),
         ),
+        findsNothing,
       );
-      final embeddedDecoration = embeddedContainer.decoration! as BoxDecoration;
-      expect(embeddedDecoration.border, iosBorder);
-      expect(
-        embeddedDecoration.borderRadius,
-        BorderRadius.circular(DesignTokens.radiusCardIos),
-      );
+      expect(find.text('Standalone empty'), findsOneWidget);
+      expect(find.text('Embedded empty'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

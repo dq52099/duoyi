@@ -55,16 +55,10 @@ class EmptyState extends StatelessWidget {
                 const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
                 embedded
                     ? const EdgeInsets.symmetric(horizontal: 24, vertical: 22)
-                    : const EdgeInsets.symmetric(horizontal: 32, vertical: 28),
+                    : const EdgeInsets.symmetric(horizontal: 12, vertical: 28),
                 scale,
               )!;
-        final baseIconSize = embedded ? 56.0 : 72.0;
-        final baseGlyphSize = embedded ? 28.0 : 36.0;
-        final baseGap = embedded ? 14.0 : 20.0;
-        final iconSize = 44.0 + (baseIconSize - 44.0) * scale;
-        final iconGlyphSize = 24.0 + (baseGlyphSize - 24.0) * scale;
-        final iconRadius = 14.0 + (20.0 - 14.0) * scale;
-        final gap = 10.0 + (baseGap - 10.0) * scale;
+        final gap = 10.0 + 6.0 * scale;
         final cardWidth = constraints.maxWidth.isFinite
             ? math.max(
                 0.0,
@@ -80,69 +74,70 @@ class EmptyState extends StatelessWidget {
                   : math.max(0.0, minCardHeight!))
             : 0.0;
         final surfaceStyle = appSurfaceStyleOf(context);
-        final buttonRadius =
-            surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
         final hasSubtitle = subtitle != null && subtitle!.isNotEmpty;
         final content = Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: iconSize,
-              height: iconSize,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(iconRadius),
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.12),
-                  width: 0.45,
-                ),
+                color: isDark
+                    ? cs.primary.withValues(alpha: 0.14)
+                    : DesignTokens.defaultPrimarySoft,
+                shape: BoxShape.circle,
               ),
-              child:
-                  iconWidget ??
-                  Icon(icon, size: iconGlyphSize, color: cs.primary),
+              child: iconWidget ?? Icon(icon, size: 28, color: cs.primary),
             ),
             SizedBox(height: gap),
             Text(
               message,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: cs.onSurface.withValues(alpha: 0.78),
-                fontSize: narrow ? 14 : 15,
-                height: narrow ? 1.4 : 1.55,
-                fontWeight: FontWeight.normal,
+                color: isDark ? cs.onSurface : DesignTokens.defaultText,
+                fontSize: 15,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
               ),
             ),
             if (hasSubtitle) ...[
               const SizedBox(height: 6),
-              Text(
-                subtitle!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: appSecondaryDescriptionColor(context),
-                  fontSize: 13,
-                  height: 1.45,
-                  fontWeight: FontWeight.normal,
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 280),
+                child: Text(
+                  subtitle!,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: isDark
+                        ? cs.onSurfaceVariant
+                        : DesignTokens.defaultTextMuted,
+                    fontSize: 13,
+                    height: 1.45,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ),
             ],
             if (actionLabel != null && onAction != null) ...[
               SizedBox(height: gap),
-              SizedBox(
-                width: narrow ? double.infinity : null,
-                child: FilledButton.tonalIcon(
-                  onPressed: onAction,
-                  style: FilledButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(buttonRadius),
-                    ),
+              FilledButton(
+                onPressed: onAction,
+                style: FilledButton.styleFrom(
+                  backgroundColor: cs.primary,
+                  foregroundColor: cs.onPrimary,
+                  minimumSize: const Size(44, 44),
+                  visualDensity: VisualDensity.standard,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 8,
                   ),
-                  icon: const Icon(Icons.add, size: 18),
-                  label: Text(
-                    actionLabel!,
-                    style: const TextStyle(fontWeight: FontWeight.normal),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
                 ),
+                child: Text(actionLabel!, textAlign: TextAlign.center),
               ),
             ],
           ],
@@ -151,32 +146,17 @@ class EmptyState extends StatelessWidget {
         final effectiveRadius = BorderRadius.circular(
           surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
         );
-        final styleBorder = surfaceStyle?.cardBorder;
-        final effectiveBorder =
-            (styleBorder != null && styleBorder != const Border())
-                ? styleBorder
-                : Border.all(
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.20 : 0.24,
-                    ),
-                    width: 0.5,
-                  );
         final bodyContainer = embedded
             ? Container(
                 padding: cardPadding,
                 decoration: BoxDecoration(
                   color: cs.surfaceContainerLow,
                   borderRadius: effectiveRadius,
-                  border: effectiveBorder,
+                  border: appCardBorder(context),
                 ),
                 child: content,
               )
-            : AppSurfaceCard(
-                padding: cardPadding,
-                borderRadius: effectiveRadius,
-                border: effectiveBorder,
-                child: content,
-              );
+            : Padding(padding: cardPadding, child: content);
 
         return Center(
           child: SingleChildScrollView(

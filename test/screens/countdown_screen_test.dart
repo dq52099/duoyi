@@ -35,17 +35,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('暂无倒数日记录'), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
-    expect(find.byKey(const ValueKey('countdown_add_button')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('countdown_add_button')),
-        matching: find.text('添加'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.widgetWithText(FilledButton, '添加'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('countdown_add_button')));
+    await tester.tap(find.widgetWithText(FilledButton, '添加'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '版本发布');
     await tester.pump();
@@ -528,10 +521,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BirthdayScreen), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('天气'), findsNothing);
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.widgetWithText(FilledButton, '添加'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '测试生日');
     await tester.pump();
@@ -570,10 +563,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(MemorialAnniversaryScreen), findsOneWidget);
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('天气'), findsNothing);
 
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.widgetWithText(FilledButton, '添加'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '测试纪念日');
     await tester.pump();

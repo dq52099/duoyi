@@ -1,17 +1,13 @@
 import 'dart:async';
-import 'app_date_format.dart';
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import '../services/account_local_data_cleaner.dart';
 import 'package:provider/provider.dart';
-import '../core/ai_command.dart';
+
 import '../core/account_preference_writes.dart';
+import '../core/ai_command.dart';
 import '../core/design_tokens.dart';
-import '../providers/auth_provider.dart';
-import '../providers/app_lock_provider.dart';
-import '../services/app_update_service.dart';
-import '../services/app_access_route_gate.dart';
-import '../services/settings_action_origin.dart';
 import '../core/i18n.dart';
 import '../core/notification_ui_copy.dart';
 import '../core/quick_capture_ui_copy.dart';
@@ -23,24 +19,32 @@ import '../models/habit.dart';
 import '../models/note.dart';
 import '../models/quick_capture_template.dart';
 import '../models/todo.dart';
-import '../providers/habit_provider.dart';
+import '../providers/app_lock_provider.dart';
+import '../providers/auth_provider.dart';
 import '../providers/cloud_sync_provider.dart';
 import '../providers/diary_provider.dart';
+import '../providers/habit_provider.dart';
 import '../providers/note_provider.dart';
+import '../providers/notification_service.dart';
 import '../providers/pomodoro_provider.dart';
 import '../providers/quick_capture_template_provider.dart';
 import '../providers/todo_provider.dart';
-import '../services/ai_service.dart';
-import '../services/local_notifications.dart';
-import '../providers/notification_service.dart';
-import '../services/reminder_scheduler.dart';
 import '../screens/ai_schedule_screen.dart';
 import '../screens/diary_screen.dart';
 import '../screens/goal_edit_screen.dart';
+import '../services/account_local_data_cleaner.dart';
+import '../services/app_access_route_gate.dart';
+import '../services/app_update_service.dart';
+import '../services/local_notifications.dart';
+import '../services/reminder_scheduler.dart';
+import '../services/settings_action_origin.dart';
+import 'app_date_format.dart';
 import 'brand_background.dart' show BrandRouteSurface;
 import 'surface_components.dart';
 
-/// 展开式快速捕获 FAB：3 个子按钮 + 一个搜索入口。
+typedef _CaptureAction = Future<void> Function();
+
+/// Tap for quick creation, or hold to go straight to templates.
 class QuickCaptureFab extends StatefulWidget {
   const QuickCaptureFab({super.key});
 
@@ -48,10 +52,7 @@ class QuickCaptureFab extends StatefulWidget {
   State<QuickCaptureFab> createState() => _QuickCaptureFabState();
 }
 
-class _QuickCaptureFabState extends State<QuickCaptureFab>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-  bool _open = false;
+class _QuickCaptureFabState extends State<QuickCaptureFab> {
   _CaptureOperation? _operation;
 
   _CaptureOperation? _beginCapture() {
@@ -62,7 +63,6 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
       return null;
     }
     _operation = operation;
-    _closeIfOpen();
     return operation;
   }
 
@@ -129,17 +129,12 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
   void initState() {
     super.initState();
     I18n.localeListenable.addListener(_onLocaleChanged);
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 220),
-    );
   }
 
   @override
   void dispose() {
     I18n.localeListenable.removeListener(_onLocaleChanged);
     _operation?.dispose();
-    _ctrl.dispose();
     super.dispose();
   }
 
@@ -147,25 +142,50 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
     if (mounted) setState(() {});
   }
 
-  void _toggle() {
-    setState(() => _open = !_open);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _ctrl.value = _open ? 1 : 0;
-    } else if (_open) {
-      _ctrl.forward();
-    } else {
-      _ctrl.reverse();
+  Future<void> _showQuickMenu() async {
+    final operation = _beginCapture();
+    if (operation == null) return;
+    _CaptureAction? action;
+    try {
+      // A route observer can see the push before the sheet builder runs.
+      final settings = RouteSettings();
+      operation.menuSettings = settings;
+      action = await showModalBottomSheet<_CaptureAction>(
+        context: context,
+        routeSettings: settings,
+        isScrollControlled: true,
+        useSafeArea: false,
+        showDragHandle: false,
+        backgroundColor: Colors.transparent,
+        barrierColor: const Color.fromRGBO(15, 23, 42, 0.35),
+        elevation: 0,
+        shape: const RoundedRectangleBorder(),
+        clipBehavior: Clip.none,
+        builder: (sheetContext) {
+          operation.ownMenu(ModalRoute.of(sheetContext)!);
+          return BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+            child: ValueListenableBuilder<AppLocale>(
+              valueListenable: I18n.localeListenable,
+              builder: (context, _, _) => _buildQuickMenu(
+                context,
+                (action) => _popCapture(operation, sheetContext, action),
+              ),
+            ),
+          );
+        },
+      );
+      final route = operation.route;
+      if (route != null) {
+        await route.completed;
+        operation.release(route);
+      }
+      if (!mounted || !operation.isCurrent()) return;
+    } finally {
+      _endCapture(operation);
     }
-  }
-
-  void _closeIfOpen() {
-    if (!_open) return;
-    setState(() => _open = false);
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _ctrl.value = 0;
-    } else {
-      _ctrl.reverse();
-    }
+    // Each handler starts its own guarded operation on the parent route.
+    if (mounted && action != null) await action();
   }
 
   Future<void> _quickTodo() async {
@@ -1232,221 +1252,229 @@ class _QuickCaptureFabState extends State<QuickCaptureFab>
         (habit.reminderPlan.enabled && habit.reminderPlan.rules.isNotEmpty);
   }
 
-  Widget _mini({
-    required IconData icon,
-    required String label,
-    String? heroTag,
-    required Color color,
-    required VoidCallback onTap,
-    required bool compact,
-  }) {
-    return ScaleTransition(
-      scale: _ctrl,
-      alignment: Alignment.bottomRight,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Semantics(
-          button: true,
-          label: label,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
+  Widget _buildQuickMenu(
+    BuildContext context,
+    ValueChanged<_CaptureAction> select,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final isEn = QuickCaptureUiCopy.isEn;
+    final aiFill = isDark
+        ? cs.primary.withValues(alpha: 0.18)
+        : DesignTokens.defaultPrimarySoft;
+    final aiIcon = isDark
+        ? const Color(0xFFBFDBFE)
+        : DesignTokens.defaultPrimary;
+
+    Widget section(String title, List<Widget> tiles) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: isDark
+                    ? cs.onSurfaceVariant
+                    : DesignTokens.defaultTextMuted,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = (constraints.maxWidth / 64)
+                  .floor()
+                  .clamp(1, tiles.length);
+              return Wrap(
+                runSpacing: 16,
+                children: [
+                  for (final tile in tiles)
+                    SizedBox(width: constraints.maxWidth / columns, child: tile),
+                ],
+              );
+            },
+          ),
+        ],
+      );
+    }
+
+    Widget tile({
+      required ValueKey<String> key,
+      required IconData icon,
+      required String label,
+      required _CaptureAction action,
+      Color? fill,
+      Color? foreground,
+    }) {
+      final isShortcut = fill == null;
+      final background = isShortcut
+          ? aiFill
+          : (isDark ? cs.surfaceContainerHigh : fill);
+      final iconColor = isShortcut
+          ? aiIcon
+          : foreground ??
+                (isDark ? cs.onSurfaceVariant : const Color(0xFF475569));
+      void onTap() => select(action);
+
+      return Semantics(
+        key: key,
+        button: true,
+        label: label,
+        onTap: onTap,
+        excludeSemantics: true,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: compact ? 180 : 240),
-                child: Material(
-                  color: Theme.of(context).colorScheme.surface,
-                  elevation: 2,
-                  shadowColor: Colors.black.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    onTap: onTap,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: compact ? 10 : 12,
-                        vertical: 8,
-                      ),
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
+              SizedBox.square(
+                dimension: 48,
+                child: ExcludeFocus(
+                  child: FloatingActionButton(
+                    heroTag: key.value,
+                    onPressed: onTap,
+                    backgroundColor: background,
+                    foregroundColor: iconColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
+                    elevation: 0,
+                    focusElevation: 0,
+                    hoverElevation: 0,
+                    highlightElevation: 0,
+                    child: Icon(icon, size: 24),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              FloatingActionButton(
-                heroTag: heroTag ?? label,
-                mini: true,
-                backgroundColor: color,
-                foregroundColor: Colors.white,
-                elevation: 2,
-                focusElevation: 3,
-                hoverElevation: 3,
-                onPressed: onTap,
-                tooltip: label,
-                child: Icon(icon, size: 20),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: isDark ? cs.onSurface : DesignTokens.defaultText,
+                ),
               ),
             ],
           ),
         ),
+      );
+    }
+
+    return AppModalSheet(
+      title: QuickCaptureUiCopy.quickCreateHeading,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          section(isEn ? 'AI Shortcuts' : 'AI 快捷', [
+            tile(
+              key: const ValueKey('quick_capture_ai_schedule'),
+              icon: Icons.auto_awesome,
+              label: I18n.tr('quick.menu.ai_schedule'),
+              action: _quickAiTodo,
+            ),
+            tile(
+              key: const ValueKey('quick_capture_ai_command'),
+              icon: Icons.bolt_rounded,
+              label: QuickCaptureUiCopy.aiCommandTitle,
+              action: _quickAiCommand,
+            ),
+            tile(
+              key: const ValueKey('quick_capture_template'),
+              icon: Icons.dashboard_customize_outlined,
+              label: I18n.tr('quick.menu.template'),
+              action: _showTemplateSheet,
+            ),
+          ]),
+          const SizedBox(height: 24),
+          section(isEn ? 'Create' : '常规创建', [
+            tile(
+              key: const ValueKey('quick_capture_todo'),
+              icon: Icons.check_circle_outline_rounded,
+              label: I18n.tr('quick.menu.todo'),
+              fill: DesignTokens.inputFillLight,
+              action: _quickTodo,
+            ),
+            tile(
+              key: const ValueKey('quick_capture_note'),
+              icon: Icons.edit_note,
+              label: I18n.tr('quick.menu.note'),
+              fill: const Color(0xFFEFF6FF),
+              foreground: cs.primary,
+              action: _quickNote,
+            ),
+            tile(
+              key: const ValueKey('quick_capture_diary'),
+              icon: Icons.book_outlined,
+              label: I18n.tr('quick.menu.diary'),
+              fill: const Color(0xFFF1F5F9),
+              action: _quickDiary,
+            ),
+            tile(
+              key: const ValueKey('quick_capture_goal'),
+              icon: Icons.flag_circle_outlined,
+              label: isEn ? 'New goal' : '新建目标',
+              fill: const Color(0xFFEEF2FF),
+              foreground: cs.primary,
+              action: _openNewGoal,
+            ),
+          ]),
+        ],
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final aiEnabled = context.select<AiService, bool>((ai) => ai.enabled);
-    final compact = MediaQuery.sizeOf(context).width < 600;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        if (_open) ...[
-          Material(
-            color: cs.surfaceContainerHighest.withValues(alpha: 0.96),
-            elevation: 3,
-            shadowColor: Colors.black.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(18),
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(
-                compact ? 10 : 12,
-                10,
-                compact ? 10 : 12,
-                2,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 2, bottom: 6),
-                    child: Text(
-                      QuickCaptureUiCopy.quickCreateHeading,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: cs.onSurfaceVariant,
-                        fontWeight: DesignTokens.fontWeightRegular,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ),
-                  _mini(
-                    icon: Icons.bookmark_add_outlined,
-                    label: I18n.tr('quick.menu.template'),
-                    color: cs.tertiary,
-                    onTap: _showTemplateSheet,
-                    compact: compact,
-                  ),
-                  if (aiEnabled)
-                    _mini(
-                      icon: Icons.assistant_outlined,
-                      label: QuickCaptureUiCopy.aiCommandTitle,
-                      color: cs.secondary,
-                      onTap: _quickAiCommand,
-                      compact: compact,
-                    ),
-                  if (aiEnabled)
-                    _mini(
-                      icon: Icons.auto_awesome,
-                      label: I18n.tr('quick.menu.ai_schedule'),
-                      color: cs.secondary,
-                      onTap: _quickAiTodo,
-                      compact: compact,
-                    ),
-                  _mini(
-                    icon: Icons.flag_circle_outlined,
-                    label: QuickCaptureUiCopy.isEn ? 'New goal' : '新建目标',
-                    heroTag: 'quick_capture_goal',
-                    color: cs.primary,
-                    onTap: _openNewGoal,
-                    compact: compact,
-                  ),
-                  _mini(
-                    icon: Icons.book_outlined,
-                    label: I18n.tr('quick.menu.diary'),
-                    color: cs.primary,
-                    onTap: _quickDiary,
-                    compact: compact,
-                  ),
-                  _mini(
-                    icon: Icons.edit_note,
-                    label: I18n.tr('quick.menu.note'),
-                    color: cs.primary,
-                    onTap: _quickNote,
-                    compact: compact,
-                  ),
-                  _mini(
-                    icon: Icons.check_circle_outline,
-                    label: I18n.tr('quick.menu.todo'),
-                    color: cs.primary,
-                    onTap: _quickTodo,
-                    compact: compact,
+    final cs = Theme.of(context).colorScheme;
+    final radius = BorderRadius.circular(16);
+    return Semantics(
+      button: true,
+      label: QuickCaptureUiCopy.fabOpenLabel,
+      hint: QuickCaptureUiCopy.fabLongPressHint,
+      child: GestureDetector(
+        onLongPress: _showTemplateSheet,
+        child: Tooltip(
+          triggerMode: TooltipTriggerMode.manual,
+          message: QuickCaptureUiCopy.fabOpenLabel,
+          child: SizedBox.square(
+            dimension: 52,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radius,
+                boxShadow: [
+                  BoxShadow(
+                    color: cs.primary.withValues(alpha: 0.20),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
                   ),
                 ],
               ),
-            ),
-          ),
-          SizedBox(height: compact ? 8 : 10),
-        ],
-        Semantics(
-          button: true,
-          label: _open
-              ? QuickCaptureUiCopy.fabCloseLabel
-              : QuickCaptureUiCopy.fabOpenLabel,
-          hint: QuickCaptureUiCopy.fabLongPressHint,
-          child: GestureDetector(
-            onLongPress: _showTemplateSheet,
-            child: Tooltip(
-              triggerMode: TooltipTriggerMode.manual,
-              message: _open
-                  ? QuickCaptureUiCopy.fabCloseLabel
-                  : QuickCaptureUiCopy.fabOpenLabel,
-              child: SizedBox.square(
-                dimension: 52,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: DesignTokens.borderRadiusLg,
-                    boxShadow: [
-                      BoxShadow(
-                        color: cs.primary.withValues(
-                          alpha: isDark ? 0.28 : 0.24,
-                        ),
-                        blurRadius: 14,
-                        offset: const Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  child: FloatingActionButton(
-                    heroTag: 'quick_capture',
-                    onPressed: _toggle,
-                    shape: const RoundedRectangleBorder(
-                      borderRadius: DesignTokens.borderRadiusLg,
-                    ),
-                    elevation: 0,
-                    focusElevation: 0,
-                    hoverElevation: 0,
-                    highlightElevation: 0,
-                    child: RepaintBoundary(
-                      child: AnimatedRotation(
-                        turns: _open ? 0.125 : 0,
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        child: const Icon(Icons.add),
-                      ),
-                    ),
-                  ),
-                ),
+              child: FloatingActionButton(
+                heroTag: 'quick_capture',
+                onPressed: _showQuickMenu,
+                shape: RoundedRectangleBorder(borderRadius: radius),
+                backgroundColor: cs.primary,
+                foregroundColor: cs.onPrimary,
+                elevation: 0,
+                focusElevation: 0,
+                hoverElevation: 0,
+                highlightElevation: 0,
+                child: const Icon(Icons.add_rounded, size: 28),
               ),
             ),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -1593,6 +1621,7 @@ class _CaptureOperation {
   late final int? _focusGeneration;
   late final Object _client;
   ModalRoute<dynamic>? route;
+  RouteSettings? menuSettings;
   bool _expired = false;
   bool _disposed = false;
 
@@ -1627,6 +1656,10 @@ class _CaptureOperation {
     if (_disposed || _expired) return;
     for (final gate in _gates) {
       final current = gate.currentRoute;
+      if (current is ModalBottomSheetRoute &&
+          identical(current.settings, menuSettings)) {
+        ownMenu(current);
+      }
       if (!identical(current, route) && !identical(current, sourceRoute)) {
         _invalidate();
       }
@@ -1663,6 +1696,17 @@ class _CaptureOperation {
         close();
       }
     });
+  }
+
+  // Claim only this push, whether first seen by the gate or the builder.
+  void ownMenu(ModalRoute<dynamic> menu) {
+    if (route != null || !identical(menu.settings, menuSettings)) return;
+    own(menu);
+    if (_expired || _disposed) {
+      _closeOwnedModal();
+    } else {
+      listenForCover();
+    }
   }
 
   void own(ModalRoute<dynamic> owned) {

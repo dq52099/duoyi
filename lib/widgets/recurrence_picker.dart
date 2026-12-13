@@ -1,4 +1,3 @@
-import 'app_date_format.dart';
 import 'package:flutter/material.dart';
 
 import '../core/design_tokens.dart';
@@ -6,6 +5,7 @@ import '../core/i18n.dart';
 import '../core/reminder_editor_ui_copy.dart';
 import '../models/recurrence.dart';
 import '../services/account_local_data_cleaner.dart';
+import 'app_date_format.dart';
 import 'app_date_picker.dart';
 import 'surface_components.dart';
 
@@ -193,7 +193,17 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
       _safeDismissOwnedRoute();
       return;
     }
-    _safeDismissOwnedRoute(const RecurrenceRule());
+    setState(() {
+      _freq = RecurrenceFrequency.none;
+      _interval = 1;
+      _weekdays.clear();
+      _byMonthDay = null;
+      _endDate = null;
+      _maxOccurrences = null;
+      _intervalCtrl.text = '1';
+      _byMonthDayCtrl.clear();
+      _maxOccurrencesCtrl.clear();
+    });
   }
 
   void _save() {
@@ -270,30 +280,60 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
           appSurfaceStyleOf(context)?.smallTileRadius ??
               DesignTokens.radiusControl,
         );
-        final sectionFill = Color.alphaBlend(
-          cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.16 : 0.24),
-          cs.surface,
+        final sectionFill = isDark
+            ? cs.surfaceContainerHigh
+            : DesignTokens.inputFillLight;
+        final sectionBorder = isDark
+            ? cs.outlineVariant
+            : DesignTokens.defaultDivider;
+        TextStyle chipText(bool selected) => controlText.copyWith(
+          color: selected
+              ? (isDark ? cs.onPrimary : Colors.white)
+              : cs.onSurface,
         );
-        final sectionBorder = cs.outlineVariant.withValues(
-          alpha: isDark ? 0.22 : 0.28,
+        final buttonShape = RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
         );
         return AppModalSheet(
           title: ReminderEditorUiCopy.recurrenceTitle,
           maxWidth: 440,
-          leadingActions: [
-            TextButton(
-              onPressed: _clear,
-              child: Text(ReminderEditorUiCopy.clear),
+          headerAction: TextButton(
+            onPressed: _clear,
+            child: Text(
+              ReminderEditorUiCopy.isEn ? 'Reset' : ReminderEditorUiCopy.clear,
             ),
-          ],
+          ),
           actions: [
-            TextButton(
-              onPressed: _cancel,
-              child: Text(ReminderEditorUiCopy.cancel),
-            ),
-            FilledButton(
-              onPressed: _save,
-              child: Text(ReminderEditorUiCopy.save),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: _cancel,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      side: BorderSide(color: sectionBorder, width: 0.5),
+                      shape: buttonShape,
+                    ),
+                    child: Text(ReminderEditorUiCopy.cancel),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _save,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      backgroundColor: cs.primary,
+                      foregroundColor: cs.onPrimary,
+                      side: BorderSide.none,
+                      shape: buttonShape,
+                    ),
+                    child: Text(ReminderEditorUiCopy.save),
+                  ),
+                ),
+              ],
             ),
           ],
           child: AppSecondaryControlTheme(
@@ -313,9 +353,16 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                           ),
                         ),
                         selected: _freq == f,
+                        showCheckmark: false,
+                        backgroundColor: sectionFill,
+                        selectedColor: cs.primary,
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 10),
                         visualDensity: VisualDensity.compact,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        labelStyle: controlText,
+                        labelStyle: chipText(_freq == f),
                         onSelected: (_) {
                           if (!mounted) return;
                           if (!_isOriginValid) {
@@ -396,8 +443,14 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                         label: Text(weekdayNames[i]),
                         selected: selected,
                         showCheckmark: false,
+                        backgroundColor: sectionFill,
+                        selectedColor: cs.primary,
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 9),
                         visualDensity: VisualDensity.compact,
-                        labelStyle: controlText,
+                        labelStyle: chipText(selected),
                         onSelected: (_) {
                           if (!mounted) return;
                           if (!_isOriginValid) {
@@ -477,7 +530,7 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                     color: sectionFill,
                     shape: RoundedRectangleBorder(
                       borderRadius: tileRadius,
-                      side: BorderSide(color: sectionBorder, width: 0.45),
+                      side: BorderSide(color: sectionBorder, width: 0.5),
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: ListTile(
@@ -552,7 +605,8 @@ class _RecurrencePickerState extends State<RecurrencePicker> {
                         suffixIcon: _maxOccurrences == null
                             ? null
                             : IconButton(
-                                tooltip: ReminderEditorUiCopy.clearMaxOccurrencesTooltip,
+                                tooltip: ReminderEditorUiCopy
+                                    .clearMaxOccurrencesTooltip,
                                 icon: const Icon(Icons.close, size: 18),
                                 onPressed: () {
                                   if (!mounted) return;
@@ -608,12 +662,23 @@ class _NumericStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final fill = isDark ? cs.surfaceContainerHigh : DesignTokens.inputFillLight;
     final buttonStyle = IconButton.styleFrom(
-      minimumSize: const Size(32, 32),
+      fixedSize: const Size.square(32),
+      minimumSize: const Size.square(32),
       padding: EdgeInsets.zero,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      visualDensity: VisualDensity.compact,
-      foregroundColor: cs.onSurfaceVariant,
+      visualDensity: VisualDensity.standard,
+      foregroundColor: cs.onSurface,
+      backgroundColor: fill,
+      disabledForegroundColor: cs.onSurface.withValues(alpha: 0.32),
+      disabledBackgroundColor: fill.withValues(alpha: 0.55),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      side: BorderSide(
+        color: isDark ? cs.outlineVariant : DesignTokens.defaultDivider,
+        width: 0.5,
+      ),
     );
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -623,9 +688,9 @@ class _NumericStepper extends StatelessWidget {
           icon: const Icon(Icons.remove_rounded, size: 17),
           onPressed: canDecrement ? onDecrement : null,
         ),
-        const SizedBox(width: 2),
+        const SizedBox(width: 6),
         field,
-        const SizedBox(width: 2),
+        const SizedBox(width: 6),
         IconButton(
           style: buttonStyle,
           icon: const Icon(Icons.add_rounded, size: 17),

@@ -4,6 +4,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemChrome, SystemUiOverlayStyle;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart'
     show
         AndroidFlutterLocalNotificationsPlugin,
@@ -13,7 +14,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart'
         MacOSFlutterLocalNotificationsPlugin;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'core/app_brand.dart' show AppBrand, BrandStyle;
+import 'core/app_brand.dart' show AppBrand, BrandStyle, appSystemUiOverlayStyle;
 import 'core/app_version.dart';
 import 'core/account_preference_writes.dart';
 import 'core/account_ui_copy.dart';
@@ -6326,6 +6327,7 @@ class _DuoyiAppState extends State<DuoyiApp> with WidgetsBindingObserver {
   AutoArchiveCoordinator? _autoArchiveCoordinator;
   final _navigatorKey = GlobalKey<NavigatorState>();
   final _accessRoutes = AppAccessRouteGate();
+  Brightness? _overlayBrightness;
   AppLockProvider? _appLockProvider;
   AuthProvider? _authProvider;
   bool _shareDrainScheduled = false;
@@ -6666,6 +6668,13 @@ class _DuoyiAppState extends State<DuoyiApp> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangePlatformBrightness() {
+    if (context.read<ThemeProvider>().brand.darkTheme != null) {
+      setState(() {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final archive = widget.autoArchiveCoordinator ?? _defaultArchiveCoordinator;
     if (!identical(_autoArchiveCoordinator, archive)) {
@@ -6681,6 +6690,16 @@ class _DuoyiAppState extends State<DuoyiApp> with WidgetsBindingObserver {
       );
     }
     final brand = context.watch<ThemeProvider>().brand;
+    final theme = brand.theme;
+    final overlayStyle = appSystemUiOverlayStyle(theme.brightness);
+    if (_overlayBrightness != theme.brightness) {
+      _overlayBrightness = theme.brightness;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _overlayBrightness == theme.brightness) {
+          SystemChrome.setSystemUIOverlayStyle(overlayStyle);
+        }
+      });
+    }
     final lock = context.watch<AppLockProvider>();
     final locale = context.watch<LocaleProvider>();
     final accountDataBlocked = context.select<AuthProvider, bool>(
@@ -6698,16 +6717,19 @@ class _DuoyiAppState extends State<DuoyiApp> with WidgetsBindingObserver {
       locale: locale.flutterLocale,
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
-      theme: brand.theme,
+      theme: theme,
       navigatorKey: _navigatorKey,
       navigatorObservers: [_accessRoutes],
-      builder: (context, child) => AppAccessLayer(
-        locked: _criticalStorageAdmitted && lock.isLocked,
-        mustUpdate: mustUpdate,
-        routes: _accessRoutes,
-        lockOverlay: const LockScreen(),
-        updateOverlay: const ForceUpdateGate(),
-        child: AchievementFeedbackHost(child: child!),
+      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: AppAccessLayer(
+          locked: _criticalStorageAdmitted && lock.isLocked,
+          mustUpdate: mustUpdate,
+          routes: _accessRoutes,
+          lockOverlay: const LockScreen(),
+          updateOverlay: const ForceUpdateGate(),
+          child: AchievementFeedbackHost(child: child!),
+        ),
       ),
       home: !_criticalStorageAdmitted
           ? CriticalStorageGate(
@@ -7098,7 +7120,9 @@ class MainShellState extends State<MainShell> {
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.22),
+            color: theme.brightness == Brightness.dark
+                ? Colors.white.withValues(alpha: 0.10)
+                : DesignTokens.defaultBorder,
             width: 0.5,
           ),
         ),
@@ -7528,7 +7552,7 @@ class _BottomNavBadgeIcon extends StatelessWidget {
                 shape: BoxShape.circle,
                 border: Border.all(
                   color: Theme.of(context).colorScheme.surface,
-                  width: 0.6,
+                  width: 0.5,
                 ),
               ),
             ),

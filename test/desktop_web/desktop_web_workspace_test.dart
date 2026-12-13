@@ -1377,9 +1377,9 @@ void main() {
     testWidgets(
       'defaultBrand uses iOS System Blue accents distinct from liquidGlass in light & dark',
       (tester) async {
-        expect(DesignTokens.defaultPrimary, const Color(0xFF0066D6));
-        expect(DesignTokens.defaultPrimarySoft, const Color(0xFFE5F1FF));
-        expect(DesignTokens.defaultPrimaryPressed, const Color(0xFF0051AB));
+        expect(DesignTokens.defaultPrimary, const Color(0xFF2563EB));
+        expect(DesignTokens.defaultPrimarySoft, const Color(0xFFEEF4FF));
+        expect(DesignTokens.defaultPrimaryPressed, const Color(0xFF1D4ED8));
 
         Future<({DesktopWebTokens tokens, Color primary})> resolveWorkspace(
           AppBrand brand, {
@@ -1422,8 +1422,8 @@ void main() {
           dark: true,
         );
 
-        expect(defaultLight.tokens.accent, const Color(0xFF0066D6));
-        expect(defaultLight.primary, const Color(0xFF0066D6));
+        expect(defaultLight.tokens.accent, const Color(0xFF2563EB));
+        expect(defaultLight.primary, const Color(0xFF2563EB));
         expect(
           defaultLight.tokens.accent.b,
           greaterThan(defaultLight.tokens.accent.r),
@@ -1440,7 +1440,7 @@ void main() {
 
         expect(
           AppBrands.defaultBrand.theme.colorScheme.primary,
-          const Color(0xFF0066D6),
+          const Color(0xFF2563EB),
         );
         expect(
           AppBrands.defaultBrand.theme.colorScheme.primary,

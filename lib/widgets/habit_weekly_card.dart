@@ -39,7 +39,9 @@ typedef _HabitWeekSummary = ({
 class HabitWeeklyCard extends StatefulWidget {
   static const _weekdayLabels = ['一', '二', '三', '四', '五', '六', '日'];
 
-  const HabitWeeklyCard({super.key});
+  final Widget? todayProgressFooter;
+
+  const HabitWeeklyCard({super.key, this.todayProgressFooter});
 
   @override
   State<HabitWeeklyCard> createState() => _HabitWeeklyCardState();
@@ -156,21 +158,19 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
                     ? "${MainUiCopy.habitAllCompletedToday} ($completedToday/$activeToday)"
                     : "${I18n.tr('habit.weekly.today_prefix')}$completedToday/$activeToday${I18n.tr('habit.weekly.today_suffix')}"));
 
-    return AppSurfaceCard(
+    return Container(
       key: const ValueKey('habit_weekly_overview_card'),
-      margin: isNarrow
-          ? const EdgeInsets.fromLTRB(10, 4, 10, 4)
-          : const EdgeInsets.fromLTRB(16, 4, 16, 6),
-      padding: isNarrow
-          ? const EdgeInsets.fromLTRB(8, 6, 8, 7)
-          : const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      borderRadius: BorderRadius.circular(
-        appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+      margin: EdgeInsets.symmetric(horizontal: isNarrow ? 10 : 16, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: isNarrow ? 8 : 14,
+        vertical: isNarrow ? 6 : 9,
       ),
-      color: cs.surface,
-      border: appCardBorder(context),
-      elevation: 0,
-      boxShadow: const [],
+      decoration: BoxDecoration(
+        color: cs.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: appCardBorder(context),
+        boxShadow: isDark ? const [] : DesignTokens.shadowXs,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -210,20 +210,22 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
                         height: isNarrow ? 1.12 : 1.25,
                       ),
                     ),
-                    SizedBox(height: isNarrow ? 3 : 4),
-                    Text(
-                      todayStatusText,
-                      style: appSecondaryControlLabelStyle(context).copyWith(
-                        fontSize: isNarrow ? DesignTokens.fontSizeCaption : 12,
-                        color: cs.onSurface.withValues(alpha: 0.58),
-                        height: isNarrow ? 1.12 : 1.25,
+                    if (widget.todayProgressFooter == null) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        todayStatusText,
+                        style: appSecondaryControlLabelStyle(context).copyWith(
+                          fontSize: isNarrow ? DesignTokens.fontSizeCaption : 12,
+                          color: cs.onSurface.withValues(alpha: 0.58),
+                          height: isNarrow ? 1.12 : 1.25,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: cs.surface.withValues(alpha: isDark ? 0.26 : 0.72),
                   borderRadius: BorderRadius.circular(13),
@@ -258,7 +260,7 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
               ),
             ],
           ),
-          SizedBox(height: isNarrow ? 7 : 12),
+          const SizedBox(height: 7),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
@@ -271,7 +273,7 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
               color: primaryColor,
             ),
           ),
-          SizedBox(height: isNarrow ? 7 : 12),
+          const SizedBox(height: 6),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List.generate(7, (i) {
@@ -363,7 +365,7 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
                         : () => _showDayDetail(context, dayDate),
                     child: Container(
                       width: 30,
-                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(vertical: 2),
                       decoration: BoxDecoration(
                         color: isToday
                             ? primaryColor.withValues(
@@ -387,7 +389,7 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
                               ),
                             ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 3),
                           Container(
                             key: ValueKey('habit_weekly_overview_day_$i'),
                             width: 25,
@@ -442,6 +444,14 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
               );
             }),
           ),
+          if (widget.todayProgressFooter != null) ...[
+            Divider(
+              height: 16,
+              thickness: 0.5,
+              color: isDark ? cs.outlineVariant : const Color(0xFFECEEF2),
+            ),
+            widget.todayProgressFooter!,
+          ],
         ],
       ),
     );

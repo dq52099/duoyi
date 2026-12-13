@@ -286,29 +286,31 @@ class _CountdownScreenState extends State<CountdownScreen> {
         backgroundColor: routeBackground.withValues(alpha: 0.96),
         surfaceTintColor: Colors.transparent,
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        key: const ValueKey('countdown_add_button'),
-        heroTag: 'countdown_add_fab',
-        tooltip: I18n.tr('countdown.title'),
-        onPressed: add,
-        elevation: 0,
-        highlightElevation: 0,
-        icon: const Icon(Icons.add),
-        label: Text(I18n.tr('action.add')),
-        backgroundColor: cs.primary,
-        foregroundColor: fabFg,
-      ),
+      floatingActionButton: items.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              key: const ValueKey('countdown_add_button'),
+              heroTag: 'countdown_add_fab',
+              tooltip: I18n.tr('countdown.title'),
+              onPressed: add,
+              elevation: 2,
+              highlightElevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DesignTokens.radiusLg),
+              ),
+              icon: const Icon(Icons.add),
+              label: Text(I18n.tr('action.add')),
+              backgroundColor: cs.primary,
+              foregroundColor: fabFg,
+            ),
       body: AppSecondaryControlTheme(
         child: items.isEmpty
-            ? Padding(
-                padding: EdgeInsets.only(bottom: compactHeight ? 24 : 56),
-                child: EmptyState(
-                  icon: Icons.event_outlined,
-                  message: I18n.tr('countdown.empty'),
-                  subtitle: I18n.tr('countdown.list.subtitle'),
-                  actionLabel: I18n.tr('action.add'),
-                  onAction: add,
-                ),
+            ? EmptyState(
+                icon: Icons.event_outlined,
+                message: I18n.tr('countdown.empty'),
+                subtitle: I18n.tr('countdown.list.subtitle'),
+                actionLabel: I18n.tr('action.add'),
+                onAction: add,
               )
             : Center(
                 child: ConstrainedBox(

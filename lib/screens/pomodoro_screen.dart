@@ -361,32 +361,35 @@ Future<void> showPomodoroSessionEditor(
                       ),
                     ),
                     const SizedBox(height: 12),
-                    SegmentedButton<PomodoroType>(
-                      showSelectedIcon: false,
-                      segments: [
-                        ButtonSegment(
-                          value: PomodoroType.focus,
-                          label: Text(FocusRoomUiCopy.focusTypeFocus(locale)),
-                          icon: const Icon(Icons.timer_outlined),
-                        ),
-                        ButtonSegment(
-                          value: PomodoroType.shortBreak,
-                          label: Text(
-                            FocusRoomUiCopy.focusTypeShortBreak(locale),
+                    AppSegmentedButtonShell(
+                      child: SegmentedButton<PomodoroType>(
+                        style: appUnifiedSegmentedButtonStyle(sheetCtx),
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(
+                            value: PomodoroType.focus,
+                            label: Text(FocusRoomUiCopy.focusTypeFocus(locale)),
+                            icon: const Icon(Icons.timer_outlined),
                           ),
-                          icon: const Icon(Icons.free_breakfast_outlined),
-                        ),
-                        ButtonSegment(
-                          value: PomodoroType.longBreak,
-                          label: Text(
-                            FocusRoomUiCopy.focusTypeLongBreak(locale),
+                          ButtonSegment(
+                            value: PomodoroType.shortBreak,
+                            label: Text(
+                              FocusRoomUiCopy.focusTypeShortBreak(locale),
+                            ),
+                            icon: const Icon(Icons.free_breakfast_outlined),
                           ),
-                          icon: const Icon(Icons.weekend_outlined),
-                        ),
-                      ],
-                      selected: {selectedType},
-                      onSelectionChanged: (value) =>
-                          setSt(() => selectedType = value.first),
+                          ButtonSegment(
+                            value: PomodoroType.longBreak,
+                            label: Text(
+                              FocusRoomUiCopy.focusTypeLongBreak(locale),
+                            ),
+                            icon: const Icon(Icons.weekend_outlined),
+                          ),
+                        ],
+                        selected: {selectedType},
+                        onSelectionChanged: (value) =>
+                            setSt(() => selectedType = value.first),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     AppDropdownField<String>(
@@ -896,6 +899,13 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
       }
     }
 
+    final scheme = Theme.of(context).colorScheme;
+    final dark = scheme.brightness == Brightness.dark;
+    final tabStyle = appSecondaryMenuItemTextStyle(context);
+    final tabHeight = math.max(
+      40.0,
+      MediaQuery.textScalerOf(context).scale(14) * 1.32 + 8,
+    );
     return _MaybePomodoroBackground(
       enabled: !widget.useShellBackground,
       child: Scaffold(
@@ -906,18 +916,36 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
               ? Colors.transparent
               : null,
           surfaceTintColor: Colors.transparent,
-          bottom: TabBar(
-            controller: _tabCtrl,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            dividerColor: Colors.transparent,
-            tabs: [
-              Tab(text: s.focusTabTimer),
-              Tab(text: s.focusTabHistory),
-              Tab(
-                text: FocusRoomUiCopy.roomTab(I18n.current),
-              ), // const Tab(text: '自习室')
-            ],
+          bottom: PreferredSize(
+            preferredSize: Size.fromHeight(tabHeight + 6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: AppSegmentedButtonShell(
+                child: TabBar(
+                  controller: _tabCtrl,
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.center,
+                  dividerHeight: 0,
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  indicator: _pomodoroSegmentIndicator(scheme),
+                  splashBorderRadius: BorderRadius.circular(9),
+                  labelStyle: tabStyle,
+                  unselectedLabelStyle: tabStyle,
+                  labelColor: dark ? scheme.onSurface : DesignTokens.defaultText,
+                  unselectedLabelColor: dark
+                      ? scheme.onSurfaceVariant
+                      : DesignTokens.defaultTextMuted,
+                  tabs: [
+                    Tab(height: tabHeight, text: s.focusTabTimer),
+                    Tab(height: tabHeight, text: s.focusTabHistory),
+                    Tab(
+                      height: tabHeight,
+                      text: FocusRoomUiCopy.roomTab(I18n.current),
+                    ), // const Tab(text: '自习室')
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
         body: TabBarView(
@@ -1295,7 +1323,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                           _FocusModePills(
                             selectedType: slice.type,
                             locale: locale,
-                            color: color,
                             compact: tight,
                             onSelectType: (targetType) {
                               if (targetType == PomodoroType.focus) {
@@ -7774,44 +7801,38 @@ class _TodayFocusStatsStrip extends StatelessWidget {
   }
 }
 
+BoxDecoration _pomodoroSegmentIndicator(ColorScheme cs) {
+  return BoxDecoration(
+    color: cs.brightness == Brightness.dark
+        ? cs.surface
+        : DesignTokens.defaultSurface,
+    borderRadius: BorderRadius.circular(9),
+    boxShadow: DesignTokens.shadowXs,
+  );
+}
+
 class _FocusModePills extends StatelessWidget {
   final PomodoroType selectedType;
   final AppLocale locale;
-  final Color color;
   final bool compact;
   final ValueChanged<PomodoroType> onSelectType;
 
   const _FocusModePills({
     required this.selectedType,
     required this.locale,
-    required this.color,
     required this.compact,
     required this.onSelectType,
   });
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final trackBg = isDark
-        ? cs.surfaceContainerHighest
-        : Color.alphaBlend(
-            cs.onSurface.withValues(alpha: 0.048),
-            theme.scaffoldBackgroundColor,
-          );
-    final selectedBg = isDark ? cs.surfaceContainerHigh : Colors.white;
-    final selectedFg = _pomodoroReadableForeground(
-      selectedBg,
-      color,
-      cs.onSurface,
-    );
-    final unselectedFg = _pomodoroReadableForeground(
-      trackBg,
-      cs.onSurface.withValues(alpha: 0.78),
-      cs.onSurface,
-    );
-
+    final cs = Theme.of(context).colorScheme;
+    final isDark = cs.brightness == Brightness.dark;
+    final selectedFg = isDark ? cs.onSurface : DesignTokens.defaultText;
+    final unselectedFg = isDark
+        ? cs.onSurfaceVariant
+        : DesignTokens.defaultTextMuted;
+    final indicator = _pomodoroSegmentIndicator(cs);
     final options = <(PomodoroType, String)>[
       (PomodoroType.focus, FocusRoomUiCopy.focusTypeFocus(locale)),
       (PomodoroType.shortBreak, FocusRoomUiCopy.focusTypeShortBreak(locale)),
@@ -7824,24 +7845,15 @@ class _FocusModePills extends StatelessWidget {
       required bool inWrap,
     }) {
       final isSelected = selectedType == optionType;
-      final bg = isSelected
-          ? selectedBg
-          : (inWrap ? trackBg : Colors.transparent);
-      final fg = isSelected ? selectedFg : unselectedFg;
-      final border = inWrap
-          ? appControlBorder(context, selected: isSelected)
-          : null;
-      return Material(
-        color: Colors.transparent,
+      return Semantics(
+        button: true,
+        selected: isSelected,
+        inMutuallyExclusiveGroup: true,
         child: InkWell(
-          borderRadius: BorderRadius.circular(999),
+          borderRadius: BorderRadius.circular(9),
           onTap: () => onSelectType(optionType),
           child: Ink(
-            decoration: BoxDecoration(
-              color: bg,
-              borderRadius: BorderRadius.circular(999),
-              border: border,
-            ),
+            decoration: isSelected ? indicator : null,
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: compact ? 36 : 40),
               child: Padding(
@@ -7858,7 +7870,7 @@ class _FocusModePills extends StatelessWidget {
                     style: TextStyle(
                       fontSize: compact ? 12.5 : 13,
                       fontWeight: FontWeight.normal,
-                      color: fg,
+                      color: isSelected ? selectedFg : unselectedFg,
                     ),
                   ),
                 ),
@@ -7869,34 +7881,32 @@ class _FocusModePills extends StatelessWidget {
       );
     }
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final textScale = MediaQuery.textScalerOf(context).scale(13.0) / 13.0;
-        if (constraints.maxWidth >= 270 && textScale <= 1.35) {
-          return Container(
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              color: trackBg,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
+    return AppSegmentedButtonShell(
+      child: Material(
+        type: MaterialType.transparency,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final textScale = MediaQuery.textScalerOf(context).scale(13) / 13;
+            if (constraints.maxWidth >= 264 && textScale <= 1.35) {
+              return Row(
+                children: [
+                  for (final (type, label) in options)
+                    Expanded(child: buildPill(type, label, inWrap: false)),
+                ],
+              );
+            }
+            return Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.center,
               children: [
-                for (final (optType, optLabel) in options)
-                  Expanded(child: buildPill(optType, optLabel, inWrap: false)),
+                for (final (type, label) in options)
+                  buildPill(type, label, inWrap: true),
               ],
-            ),
-          );
-        }
-        return Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          alignment: WrapAlignment.center,
-          children: [
-            for (final (optType, optLabel) in options)
-              buildPill(optType, optLabel, inWrap: true),
-          ],
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 }

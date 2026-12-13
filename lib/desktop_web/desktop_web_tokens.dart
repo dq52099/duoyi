@@ -27,8 +27,6 @@ class DesktopWebTokens {
   static const double hairlineWidth = 0.5;
   static const double webChromeBlurSigma = 6.0;
 
-  static const Color _paperSecondary = Color(0xFF56524D);
-
   static const double radiusXs = 6.0;
   static const double radiusSm = 8.0;
   static const double radiusMd = 10.0;
@@ -168,10 +166,15 @@ class DesktopWebTokens {
         activeBrand.style == BrandStyle.defaultBrand ||
         activeBrand.style == BrandStyle.liquidGlass;
 
+    final defaultLight =
+        !isDark &&
+        !isLiquidGlass &&
+        (activeBrand?.style == BrandStyle.defaultBrand ||
+            (activeBrand == null && cs.primary == DesignTokens.defaultPrimary));
     final Color accent;
     if (isLiquidGlass) {
       accent = isDark ? const Color(0xFF4EA1FF) : const Color(0xFF0A6CDB);
-    } else if (activeBrand?.style == BrandStyle.defaultBrand || isDefaultLike) {
+    } else if (isDefaultLike) {
       accent = isDark ? const Color(0xFF0A84FF) : DesignTokens.defaultPrimary;
     } else {
       accent = cs.primary;
@@ -255,24 +258,20 @@ class DesktopWebTokens {
       textPrimary = const Color(0xFFF2F4F8);
       textSecondary = const Color(0xFFB5BECE);
       textMuted = const Color(0xFF8690A2);
-    } else if (activeBrand?.style == BrandStyle.defaultBrand ||
-        (activeBrand == null &&
-            workspace != null &&
-            cs.primary == DesignTokens.defaultPrimary)) {
-      // Share the default brand's paper canvas and inset surfaces with mobile.
-      canvasBackground = cs.surfaceContainerLowest;
-      sidebarBackground = const Color(0xFFFAF9F6);
-      topbarBackground = cs.surface;
-      panelSurface = cs.surface;
-      elevatedSurface = cs.surface;
-      mutedSurface = cs.surfaceContainerLow;
-      hoverSurface = DesignTokens.paperTextMuted.withValues(alpha: 0.07);
-      selectedSurface = accent.withValues(alpha: 0.08);
-      hairlineBorder = DesignTokens.paperCardBorder;
-      strongBorder = DesignTokens.paperHairline;
-      textPrimary = cs.onSurface;
-      textSecondary = _paperSecondary;
-      textMuted = DesignTokens.paperTextMuted;
+    } else if (defaultLight) {
+      canvasBackground = DesignTokens.defaultPageBackground;
+      sidebarBackground = DesignTokens.defaultSurface;
+      topbarBackground = DesignTokens.defaultSurface;
+      panelSurface = DesignTokens.defaultSurface;
+      elevatedSurface = DesignTokens.defaultSurface;
+      mutedSurface = DesignTokens.defaultSurfaceMuted;
+      hoverSurface = DesignTokens.defaultTextMuted.withValues(alpha: 0.07);
+      selectedSurface = DesignTokens.defaultPrimarySoft;
+      hairlineBorder = DesignTokens.defaultBorder;
+      strongBorder = DesignTokens.defaultDivider;
+      textPrimary = DesignTokens.defaultText;
+      textSecondary = DesignTokens.defaultTextMuted;
+      textMuted = DesignTokens.defaultTextMuted;
     } else {
       // Unbranded hosts and non-frosted glass retain their neutral fallback.
       final baseBg = isDefaultLike
@@ -310,7 +309,9 @@ class DesktopWebTokens {
       fontFamily: resolvedFontFamily,
       fontFamilyFallback: resolvedFontFallback,
       accent: accent,
-      accentSoft: accent.withValues(alpha: isDark ? 0.18 : 0.11),
+      accentSoft: defaultLight
+          ? DesignTokens.defaultPrimarySoft
+          : accent.withValues(alpha: isDark ? 0.18 : 0.11),
       accentBorder: accent.withValues(alpha: isDark ? 0.42 : 0.30),
       accentForeground: accentForeground,
       canvasBackground: canvasBackground,
@@ -326,9 +327,9 @@ class DesktopWebTokens {
       textPrimary: textPrimary,
       textSecondary: textSecondary,
       textMuted: textMuted,
-      success: isDark ? const Color(0xFF4ADE80) : const Color(0xFF23865F),
-      warning: isDark ? const Color(0xFFFBBF24) : const Color(0xFFB7791F),
-      danger: isDark ? const Color(0xFFF87171) : const Color(0xFFC64747),
+      success: isDark ? const Color(0xFF4ADE80) : DesignTokens.defaultSuccess,
+      warning: isDark ? const Color(0xFFFBBF24) : DesignTokens.defaultWarning,
+      danger: isDark ? const Color(0xFFF87171) : DesignTokens.defaultError,
       info: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
       cardShadow: isDark
           ? [
@@ -611,7 +612,7 @@ class DesktopWebTokens {
     final wantDark = darkOverride ?? (base.brightness == Brightness.dark);
     final wantFrosted =
         frostedOverride ?? (brand.style == BrandStyle.liquidGlass);
-    final paper =
+    final defaultLight =
         !wantDark && !wantFrosted && brand.style == BrandStyle.defaultBrand;
     final matchesBase =
         wantDark == (base.brightness == Brightness.dark) &&
@@ -632,14 +633,14 @@ class DesktopWebTokens {
                 : Colors.white.withValues(
                     alpha: DesignTokens.glassHighlightAlpha,
                   ),
-            width: 0.55,
+            width: hairlineWidth,
           ),
         ),
         cardShadow: DesignTokens.shadowXs,
         sheetTopRadius: DesignTokens.sheetIosTopRadius,
         navBarBlurSigma: DesignTokens.navBarWebBlurSigma,
       );
-    } else if (brand.style == BrandStyle.liquidGlass && !wantFrosted) {
+    } else if (defaultLight || brand.style == BrandStyle.liquidGlass) {
       effectiveSurfaceStyle = AppSurfaceStyle.ios;
     } else {
       effectiveSurfaceStyle = base.extension<AppSurfaceStyle>();
@@ -717,13 +718,13 @@ class DesktopWebTokens {
       textColor = const Color(0xFFF2F4F8);
       secondaryTextColor = const Color(0xFFB5BECE);
       mutedTextColor = const Color(0xFF8690A2);
-    } else if (paper) {
+    } else if (defaultLight) {
       elevatedSurface = baseSurface;
-      hairlineBorder = DesignTokens.paperHairline;
-      hoverSurface = DesignTokens.paperTextMuted.withValues(alpha: 0.07);
-      textColor = base.colorScheme.onSurface;
-      secondaryTextColor = _paperSecondary;
-      mutedTextColor = DesignTokens.paperTextMuted;
+      hairlineBorder = DesignTokens.defaultBorder;
+      hoverSurface = DesignTokens.defaultTextMuted.withValues(alpha: 0.07);
+      textColor = DesignTokens.defaultText;
+      secondaryTextColor = DesignTokens.defaultTextMuted;
+      mutedTextColor = DesignTokens.defaultTextMuted;
     } else {
       elevatedSurface = baseSurface;
       hairlineBorder = const Color(0xFF181C24).withValues(alpha: 0.115);
@@ -793,9 +794,9 @@ class DesktopWebTokens {
                   surfaceContainerHigh: elevatedSurface,
                   surfaceContainerHighest: surfaceHighestColor,
                   outline: outlineColor,
-                  outlineVariant: const Color(
-                    0xFF181C24,
-                  ).withValues(alpha: 0.10),
+                  outlineVariant: defaultLight
+                      ? DesignTokens.defaultBorder
+                      : const Color(0xFF181C24).withValues(alpha: 0.10),
                   error: errorColor,
                   onError: onErrorColor,
                 ));
@@ -846,29 +847,44 @@ class DesktopWebTokens {
       ),
     );
 
-    OutlineInputBorder inputBorder(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(radiusSm),
-      borderSide: BorderSide(color: color, width: hairlineWidth),
+    final inputOutline = defaultLight
+        ? DesignTokens.defaultDivider
+        : hairlineBorder;
+    OutlineInputBorder inputBorder(
+      Color color, {
+      bool focused = false,
+    }) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(defaultLight ? radiusLg : radiusSm),
+      borderSide: BorderSide(
+        color: color,
+        width: defaultLight && focused ? 1.25 : hairlineWidth,
+      ),
     );
 
     final desktopInputTheme = base.inputDecorationTheme.copyWith(
       filled: true,
       fillColor: wantDark
           ? Colors.white.withValues(alpha: 0.05)
-          : DesignTokens.defaultSurfaceMuted,
-      border: inputBorder(hairlineBorder),
-      enabledBorder: inputBorder(hairlineBorder),
+          : DesignTokens.inputFillLight,
+      border: inputBorder(inputOutline),
+      enabledBorder: inputBorder(inputOutline),
       disabledBorder: inputBorder(
         hairlineBorder.withValues(alpha: hairlineBorder.a * 0.55),
       ),
       focusedBorder: inputBorder(
-        primary.withValues(alpha: wantDark ? 0.58 : 0.48),
+        defaultLight
+            ? primary
+            : primary.withValues(alpha: wantDark ? 0.58 : 0.48),
+        focused: true,
       ),
       errorBorder: inputBorder(errorColor.withValues(alpha: 0.55)),
-      focusedErrorBorder: inputBorder(errorColor.withValues(alpha: 0.85)),
+      focusedErrorBorder: inputBorder(
+        errorColor.withValues(alpha: 0.85),
+        focused: true,
+      ),
       hintStyle: withCjkFallback(
         (base.inputDecorationTheme.hintStyle ?? const TextStyle()).copyWith(
-          color: mutedTextColor,
+          color: defaultLight ? DesignTokens.defaultTextHint : mutedTextColor,
         ),
       ),
       labelStyle: withCjkFallback(
@@ -987,8 +1003,8 @@ class DesktopWebTokens {
         : Color.alphaBlend(primary.withValues(alpha: 0.12), baseSurface);
     final segUnselectedBg = wantDark
         ? Color.alphaBlend(Colors.white.withValues(alpha: 0.045), baseSurface)
-        : paper
-        ? scheme.surfaceContainerLow
+        : defaultLight
+        ? DesignTokens.segmentedTrackLight
         : Color.alphaBlend(
             const Color(0xFF181C24).withValues(alpha: 0.035),
             baseSurface,
@@ -1193,6 +1209,7 @@ class DesktopWebTokens {
     final desktopIconTheme = IconThemeData(color: textColor, size: 20);
 
     final desktopAppBarTheme = AppBarTheme(
+      systemOverlayStyle: appSystemUiOverlayStyle(scheme.brightness),
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       foregroundColor: textColor,
@@ -1357,13 +1374,10 @@ class DesktopWebTokens {
 
     if (matchesBase) {
       return base.copyWith(
-        colorScheme: paper
-            ? scheme.copyWith(
-                outline: DesignTokens.paperHairline,
-                outlineVariant: DesignTokens.paperCardBorder,
-              )
-            : scheme,
-        dividerColor: paper ? DesignTokens.paperHairline : base.dividerColor,
+        colorScheme: scheme,
+        dividerColor: defaultLight
+            ? DesignTokens.defaultDivider
+            : base.dividerColor,
         appBarTheme: isDefaultLike ? desktopAppBarTheme : base.appBarTheme,
         tabBarTheme: isDefaultLike ? desktopTabBarTheme : base.tabBarTheme,
         outlinedButtonTheme: desktopOutlinedButtonTheme,
@@ -1393,7 +1407,7 @@ class DesktopWebTokens {
       colorScheme: scheme,
       scaffoldBackgroundColor: bg,
       textTheme: adjustedTextTheme,
-      dividerColor: outline,
+      dividerColor: defaultLight ? DesignTokens.defaultDivider : outline,
       extensions: effectiveSurfaceStyle == null
           ? const <ThemeExtension<dynamic>>[]
           : <ThemeExtension<dynamic>>[effectiveSurfaceStyle],

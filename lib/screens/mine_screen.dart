@@ -226,7 +226,7 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.flag_circle_outlined,
                             label: I18n.tr('goal.title'),
-                            color: cs.primary,
+                            featured: true,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -238,7 +238,6 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.timer_outlined,
                             label: I18n.tr('mine.tile.pomodoro'),
-                            color: cs.mineAmber,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -280,7 +279,7 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.calendar_month_outlined,
                             label: I18n.tr('today.almanac.title'),
-                            color: cs.primary,
+                            featured: true,
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -341,7 +340,7 @@ class _MineScreenState extends State<MineScreen> {
                           _Tile(
                             icon: Icons.palette_outlined,
                             label: s.mineThemeLabel,
-                            color: cs.primary,
+                            featured: true,
                             trailing: Text(
                               theme.brandName,
                               style: TextStyle(
@@ -401,7 +400,7 @@ class _MineScreenState extends State<MineScreen> {
                               _Tile(
                                 icon: Icons.groups_2_outlined,
                                 label: I18n.tr('share.title'),
-                                color: cs.primary,
+                                featured: true,
                                 onTap: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
@@ -1380,7 +1379,7 @@ class _MineHeaderSection extends StatelessWidget {
     return RepaintBoundary(
       child: AppSurfaceCard(
         margin: EdgeInsets.fromLTRB(hPad, 8, hPad, 12),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         border: appCardBorder(context),
         child: LayoutBuilder(
           key: const ValueKey('mine_header_stable_box'),
@@ -1388,7 +1387,10 @@ class _MineHeaderSection extends StatelessWidget {
             final compact = constraints.maxWidth < 360;
             final avatarSize = compact ? 50.0 : 56.0;
             final hitOffset = avatarSize / 2 + 2.0;
-            final badgeInset = avatarSize - hitOffset - 22.0;
+            const badgeSize = 22.0;
+            final badgeInset = avatarSize - hitOffset - badgeSize;
+            final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
             final hasAvatarFrame =
                 avatarFrame.id != ThemeProvider.defaultAvatarFrameId;
             final textScaler = MediaQuery.textScalerOf(context);
@@ -1485,45 +1487,25 @@ class _MineHeaderSection extends StatelessWidget {
                                     left: badgeInset,
                                     top: badgeInset,
                                   ),
-                                  child: Builder(
-                                    builder: (context) {
-                                      final badgeBg = cs.primary;
-                                      final badgeInk = appReadableForeground(
-                                        badgeBg,
+                                  child: Container(
+                                    width: badgeSize,
+                                    height: badgeSize,
+                                    decoration: BoxDecoration(
+                                      color: cs.primary,
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: isDark ? cs.surface : Colors.white,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.edit_rounded,
+                                      size: 12,
+                                      color: appReadableForeground(
+                                        cs.primary,
                                         cs.onPrimary,
-                                      );
-                                      return Container(
-                                        width: 24,
-                                        height: 24,
-                                        padding: const EdgeInsets.all(2),
-                                        decoration: BoxDecoration(
-                                          color: cs.surface,
-                                          shape: BoxShape.circle,
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: cs.shadow.withValues(
-                                                alpha: 0.10,
-                                              ),
-                                              blurRadius: 4,
-                                              offset: const Offset(0, 1),
-                                            ),
-                                          ],
-                                        ),
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            color: badgeBg,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Center(
-                                            child: Icon(
-                                              Icons.edit_rounded,
-                                              size: 13,
-                                              color: badgeInk,
-                                            ),
-                                          ),
-                                        ),
-                                      );
-                                    },
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1536,28 +1518,27 @@ class _MineHeaderSection extends StatelessWidget {
                 ],
               ),
             );
-            final theme = Theme.of(context);
-            final isDark = theme.brightness == Brightness.dark;
             final surfaceStyle = appSurfaceStyleOf(context);
-            final headerCardBg = surfaceStyle?.cardFillColor != null
-                ? Color.alphaBlend(
-                    surfaceStyle!.cardFillColor!,
-                    theme.scaffoldBackgroundColor,
-                  )
-                : cs.surface;
-            final logoutFill = cs.surfaceContainerHighest.withValues(
-              alpha: isDark ? 0.36 : 0.60,
+            final actionFill = isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : DesignTokens.inputFillLight;
+            final actionInk = appReadableForeground(
+              Color.alphaBlend(actionFill, cs.surface),
+              cs.onSurfaceVariant,
             );
-            final logoutFg = appReadableForeground(
-              Color.alphaBlend(logoutFill, headerCardBg),
-              cs.onSurface.withValues(alpha: 0.72),
+            final actionBorder = BorderSide(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.12)
+                  : DesignTokens.defaultBorder,
+              width: 0.5,
             );
             final username = auth.isLoggedIn
                 ? _firstNonEmpty([auth.username, profile.username])
                 : profile.username;
             final accountAction = auth.isLoggedIn
-                ? SizedBox.square(
-                    dimension: 44,
+                ? SizedBox(
+                    width: 52,
+                    height: 44,
                     child: Tooltip(
                       message: I18n.tr('auth.logout'),
                       child: IconButton(
@@ -1572,11 +1553,9 @@ class _MineHeaderSection extends StatelessWidget {
                         ),
                         style: IconButton.styleFrom(
                           minimumSize: const Size(44, 44),
-                          backgroundColor: logoutFill,
-                          foregroundColor: logoutFg,
-                          shape: CircleBorder(
-                            side: appControlBorderSide(context),
-                          ),
+                          backgroundColor: actionFill,
+                          foregroundColor: actionInk,
+                          shape: StadiumBorder(side: actionBorder),
                           visualDensity: VisualDensity.compact,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                           padding: EdgeInsets.zero,
@@ -1594,16 +1573,14 @@ class _MineHeaderSection extends StatelessWidget {
                         context,
                         MaterialPageRoute(builder: (_) => const LoginScreen()),
                       ),
-                      style: appSecondaryFilledButtonStyle(context).copyWith(
-                        padding: const WidgetStatePropertyAll(
-                          EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        ),
-                        shape: WidgetStatePropertyAll(
-                          RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(
-                              surfaceStyle?.smallTileRadius ?? 12,
-                            ),
-                          ),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: actionFill,
+                        foregroundColor: actionInk,
+                        side: actionBorder,
+                        shape: const StadiumBorder(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 8,
                         ),
                       ),
                       child: Text(
@@ -1652,7 +1629,7 @@ class _MineHeaderSection extends StatelessWidget {
               key: const ValueKey('mine_user_info_row'),
               children: [
                 Center(key: const ValueKey('mine_avatar_row'), child: avatar),
-                SizedBox(width: ultraCompact ? 10 : 12),
+                SizedBox(width: ultraCompact ? 8 : 10),
                 Expanded(
                   child: Semantics(
                     button: true,
@@ -1664,7 +1641,7 @@ class _MineHeaderSection extends StatelessWidget {
                       ),
                       onTap: () => onOpenProfileEditor(context),
                       child: Padding(
-                        padding: const EdgeInsets.all(2),
+                        padding: const EdgeInsets.symmetric(vertical: 2),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1680,14 +1657,14 @@ class _MineHeaderSection extends StatelessWidget {
                                 height: 1.2,
                               ),
                             ),
-                            const SizedBox(height: 5),
+                            const SizedBox(height: 4),
                             _MineHeaderMetadata(
                               compact: compact,
                               identityChip: identityChip,
                               rewardChips: rewardChips,
                             ),
                             if (stackAccountAction) ...[
-                              const SizedBox(height: 8),
+                              const SizedBox(height: 6),
                               Align(
                                 alignment: AlignmentDirectional.centerEnd,
                                 child: accountAction,
@@ -1700,7 +1677,7 @@ class _MineHeaderSection extends StatelessWidget {
                   ),
                 ),
                 if (!stackAccountAction) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                   Center(child: accountAction),
                 ],
               ],
@@ -1710,20 +1687,6 @@ class _MineHeaderSection extends StatelessWidget {
       ),
     );
   }
-}
-
-extension _MineAccents on ColorScheme {
-  Color get mineSage => brightness == Brightness.dark
-      ? const Color(0xFF65C7B5)
-      : DesignTokens.defaultAccent;
-
-  Color get mineAmber => brightness == Brightness.dark
-      ? DesignTokens.todoDueSoonDark
-      : DesignTokens.defaultWarning;
-
-  Color get mineIndigo => brightness == Brightness.dark
-      ? const Color(0xFF818CF8)
-      : const Color(0xFF4F5BD5);
 }
 
 class _MineStatsSection extends StatelessWidget {
@@ -1979,7 +1942,6 @@ class _MineRecordReviewGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     final aiEnabled = context.select<AiService, bool>((ai) => ai.enabled);
     final aiReviewHistoryCount = context.select<AiService, int>(
       (ai) => ai.reviewHistory.length,
@@ -2002,7 +1964,7 @@ class _MineRecordReviewGroup extends StatelessWidget {
         _Tile(
           icon: Icons.pie_chart_outline,
           label: I18n.tr('mine.tile.statistics'),
-          color: cs.primary,
+          featured: true,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -2034,7 +1996,6 @@ class _MineRecordReviewGroup extends StatelessWidget {
         _Tile(
           icon: Icons.emoji_events_outlined,
           label: I18n.tr('mine.tile.achievements'),
-          color: cs.mineAmber,
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -2047,7 +2008,7 @@ class _MineRecordReviewGroup extends StatelessWidget {
           _Tile(
             icon: Icons.history,
             label: I18n.tr('ai_history.title'),
-            color: cs.primary,
+            featured: true,
             trailing: aiReviewHistoryCount == 0
                 ? null
                 : Text(
@@ -2114,7 +2075,6 @@ class _MineNotificationSupportGroup extends StatelessWidget {
     final updateLatestVersion = context.select<AppUpdateService, String?>(
       (service) => service.latestVersion,
     );
-    final cs = Theme.of(context).colorScheme;
     return _TileGroup(
       columns: columns,
       title: I18n.tr('mine.group.notifications'),
@@ -2142,7 +2102,7 @@ class _MineNotificationSupportGroup extends StatelessWidget {
           _Tile(
             icon: Icons.admin_panel_settings_outlined,
             label: I18n.tr('mine.tile.admin'),
-            color: cs.primary,
+            featured: true,
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -2169,7 +2129,7 @@ class _MineNotificationSupportGroup extends StatelessWidget {
         _Tile(
           icon: Icons.system_update,
           label: I18n.tr('mine.tile.check_updates'),
-          color: updateHasUpdate ? cs.primary : null,
+          featured: updateHasUpdate,
           trailing: updateChecking
               ? const SizedBox(
                   width: 14,
@@ -2416,8 +2376,8 @@ class _MineHeaderMetadata extends StatelessWidget {
       key: compact
           ? const ValueKey('mine_header_metadata_compact')
           : const ValueKey('mine_header_metadata_regular'),
-      spacing: compact ? 8 : 10,
-      runSpacing: 4,
+      spacing: compact ? 6 : 8,
+      runSpacing: 3,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         if (identityChip != null)
@@ -3004,12 +2964,17 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
-    final cardBg = surfaceStyle?.cardFillColor != null
-        ? Color.alphaBlend(
-            surfaceStyle!.cardFillColor!,
-            theme.scaffoldBackgroundColor,
-          )
-        : cs.surface;
+    final gradient = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: isDark
+          ? [
+              Color.alphaBlend(const Color(0x106366F1), cs.surface),
+              Color.alphaBlend(const Color(0x206366F1), cs.surface),
+            ]
+          : const [Color(0xFFF5F7FF), Color(0xFFEEF2FF)],
+    );
+    final cardBg = gradient.colors.last;
     final iconRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final iconTint = cs.primary.withValues(alpha: isDark ? 0.18 : 0.12);
     final iconFg = appReadableForeground(
@@ -3021,6 +2986,11 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
     final now = DateTime.now();
 
     return AppSurfaceCard(
+      gradient: gradient,
+      border: Border.all(
+        color: isDark ? const Color(0x40818CF8) : const Color(0xFFDCE5FF),
+        width: 0.5,
+      ),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3518,8 +3488,10 @@ class _TileGroup extends StatelessWidget {
     final divider = Divider(
       height: 0.5,
       thickness: 0.5,
-      color: appControlBorderSide(context).color,
-      indent: 62,
+      color: theme.brightness == Brightness.dark
+          ? Colors.white.withValues(alpha: 0.08)
+          : DesignTokens.defaultBorder,
+      indent: 58,
       endIndent: 16,
     );
     return Padding(
@@ -3684,7 +3656,7 @@ class _Tile extends StatelessWidget {
   final IconData icon;
   final String label;
   final String? subtitle;
-  final Color? color;
+  final bool featured;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -3692,7 +3664,7 @@ class _Tile extends StatelessWidget {
     required this.icon,
     required this.label,
     this.subtitle,
-    this.color,
+    this.featured = false,
     this.trailing,
     this.onTap,
   });
@@ -3702,36 +3674,19 @@ class _Tile extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final cardBg = surfaceStyle?.cardFillColor != null
-        ? Color.alphaBlend(
-            surfaceStyle!.cardFillColor!,
-            theme.scaffoldBackgroundColor,
+    final tileTint = featured
+        ? (isDark
+              ? cs.primary.withValues(alpha: 0.14)
+              : DesignTokens.defaultPrimarySoft)
+        : (isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : DesignTokens.inputFillLight);
+    final iconFg = isDark
+        ? appReadableForeground(
+            Color.alphaBlend(tileTint, cs.surface),
+            featured ? cs.primary : cs.onSurface,
           )
-        : (surfaceStyle == null ? cs.surfaceContainerLow : cs.surface);
-    final accent = color ?? switch (icon) {
-      Icons.access_time ||
-      Icons.hourglass_bottom_outlined ||
-      Icons.notifications_outlined ||
-      Icons.sync_problem_outlined => cs.mineAmber,
-      Icons.book_outlined ||
-      Icons.event_available_outlined ||
-      Icons.lock_outline ||
-      Icons.backup_outlined ||
-      Icons.forum_outlined => cs.mineSage,
-      Icons.apps_outlined ||
-      Icons.school_outlined ||
-      Icons.edit_note ||
-      Icons.cake_outlined ||
-      Icons.extension_outlined ||
-      Icons.history_toggle_off_outlined => cs.mineIndigo,
-      _ => cs.primary,
-    };
-    final tileTint = accent.withValues(alpha: isDark ? 0.16 : 0.10);
-    final iconFg = appReadableForeground(
-      Color.alphaBlend(tileTint, cardBg),
-      Color.alphaBlend(cs.onSurface.withValues(alpha: 0.22), accent),
-    );
+        : (featured ? DesignTokens.defaultPrimary : const Color(0xFF374151));
     final stackTrailing = trailing != null &&
         (MediaQuery.widthOf(context) < 300 ||
             MediaQuery.textScalerOf(context).scale(14) > 21);
@@ -3749,14 +3704,12 @@ class _Tile extends StatelessWidget {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: tileTint,
-                    borderRadius: BorderRadius.circular(
-                      (surfaceStyle?.smallTileRadius ?? 12) * 0.75,
-                    ),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  child: Icon(icon, color: iconFg, size: 17),
+                  child: Icon(icon, color: iconFg, size: 18),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

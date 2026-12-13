@@ -59,6 +59,8 @@ import 'today_detail_router.dart';
 import 'todo_screen.dart';
 import 'todo_detail_screen.dart' show preflightTodoReminderSave, priorityColor;
 
+const _todayCardMargin = EdgeInsets.only(bottom: DesignTokens.spaceMd);
+
 List<TodoItem> _visibleTodayOverviewTodos(
   Iterable<TodoItem> todos,
   DateTime now,
@@ -509,7 +511,7 @@ class _TodayScreenState extends State<TodayScreen> {
               children: [
                 if (visibleTodos.isEmpty)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    padding: const EdgeInsets.only(top: 4, bottom: 12),
                     child: Text(
                       I18n.tr('today.todos.empty'),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -605,16 +607,13 @@ class _TodayScreenState extends State<TodayScreen> {
                         height: 0.5,
                         thickness: 0.5,
                         color: appControlBorderSide(context).color,
-                        indent: MediaQuery.widthOf(context) < 300 ? 56 : 64,
-                        endIndent: 16,
+                        indent: _TodayTodoLeading.width + 4,
                       ),
                   ],
                 Divider(
                   height: 0.5,
                   thickness: 0.5,
                   color: appControlBorderSide(context).color,
-                  indent: 16,
-                  endIndent: 16,
                 ),
                 _TodayQuickAddRow(todayKey: todayKey),
               ],
@@ -721,6 +720,7 @@ class _TodayScreenState extends State<TodayScreen> {
                   children: todayCourses.map((c) {
                     final accent = Color(c.colorValue);
                     return ListTile(
+                      contentPadding: EdgeInsets.zero,
                       dense: true,
                       leading: Container(
                         width: 28,
@@ -780,6 +780,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     final d = a.daysRemaining;
                     final accent = Color(a.colorValue);
                     return ListTile(
+                      contentPadding: EdgeInsets.zero,
                       dense: true,
                       leading: Container(
                         width: 28,
@@ -838,6 +839,7 @@ class _TodayScreenState extends State<TodayScreen> {
                     final p = g.computedProgress;
                     final accent = Color(g.colorValue);
                     return ListTile(
+                      contentPadding: EdgeInsets.zero,
                       dense: true,
                       leading: Icon(
                         goalIconFromName(g.icon),
@@ -913,8 +915,7 @@ class _TodayScreenState extends State<TodayScreen> {
           );
         }
 
-        final isUltraNarrow = width < 240;
-        final hPad = isUltraNarrow ? 4.0 : (width < 350 ? 12.0 : 16.0);
+        const hPad = DesignTokens.spaceLg;
         final items = <WidgetBuilder>[
           (_) => RepaintBoundary(child: dateStrip()),
           (_) => const SizedBox(height: 8),
@@ -967,7 +968,7 @@ class _TodayScreenState extends State<TodayScreen> {
             key: const ValueKey('today_screen_list'),
             restorationId: 'today_screen_list',
             addRepaintBoundaries: false,
-            padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 116),
+            padding: const EdgeInsets.fromLTRB(hPad, 0, hPad, 116),
             itemCount: items.length,
             findChildIndexCallback: (key) =>
                 key == reminderKey ? reminderIndex : null,
@@ -986,8 +987,8 @@ class _TodayScreenState extends State<TodayScreen> {
     String? actionLabel,
   }) {
     return AppSurfaceCard(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: EdgeInsets.zero,
+      borderRadius: DesignTokens.borderRadiusLg,
+      margin: _todayCardMargin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1000,7 +1001,6 @@ class _TodayScreenState extends State<TodayScreen> {
             onAction: onMore,
           ),
           child,
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -1079,7 +1079,7 @@ class _TodayDesktopLeftSidebar extends StatelessWidget {
       children: [
         // 精简月历
         _CompactMonthCalendar(currentDate: now),
-        const SizedBox(height: DesktopTokens.cardSpacing),
+        const SizedBox(height: DesignTokens.spaceMd),
 
         // 快捷入口
         _QuickAccessPanel(),
@@ -1168,6 +1168,7 @@ class _CompactMonthCalendar extends StatelessWidget {
     }
 
     return AppSurfaceCard(
+      borderRadius: DesignTokens.borderRadiusLg,
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1237,6 +1238,7 @@ class _QuickAccessPanel extends StatelessWidget {
     ];
 
     return AppSurfaceCard(
+      borderRadius: DesignTokens.borderRadiusLg,
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -1358,9 +1360,9 @@ class _TodayDesktopDashboard extends StatelessWidget {
             key: const ValueKey('today_screen_list'),
             primary: true,
             padding: EdgeInsets.fromLTRB(
-              DesktopTokens.pageHorizontalPadding,
+              DesignTokens.spaceLg,
               DesktopTokens.pageTopPadding,
-              DesktopTokens.pageHorizontalPadding,
+              DesignTokens.spaceLg,
               DesktopTokens.pageBottomPadding,
             ),
             child: Align(
@@ -1377,7 +1379,7 @@ class _TodayDesktopDashboard extends StatelessWidget {
                       dateText: dateText,
                       onOpenAlmanac: onOpenAlmanac,
                     ),
-                    const SizedBox(height: DesktopTokens.cardSpacingSmall),
+                    const SizedBox(height: DesignTokens.spaceMd),
 
                     // 响应式三栏/两栏布局
                     LayoutBuilder(
@@ -1391,7 +1393,7 @@ class _TodayDesktopDashboard extends StatelessWidget {
                         final rightSidebarChildren = <Widget>[
                           if (moveProductivityToRail) ...[
                             productivityCard,
-                            const SizedBox(height: DesktopTokens.cardSpacing),
+                            const SizedBox(height: DesignTokens.spaceMd),
                           ],
                           ?scheduleSection,
                           ?goalsSection,
@@ -1420,12 +1422,12 @@ class _TodayDesktopDashboard extends StatelessWidget {
                                   if (!moveProductivityToRail) ...[
                                     productivityCard,
                                     const SizedBox(
-                                      height: DesktopTokens.cardSpacingMedium,
+                                      height: DesignTokens.spaceMd,
                                     ),
                                   ],
                                   metricsGrid,
                                   const SizedBox(
-                                    height: DesktopTokens.cardSpacingSmall,
+                                    height: DesignTokens.spaceMd,
                                   ),
                                   todosSection,
                                   ?habitsSection,
@@ -1480,11 +1482,8 @@ class _TodayDesktopHeader extends StatelessWidget {
     final cs = theme.colorScheme;
     final almanacLabel = I18n.current == AppLocale.en ? 'Almanac' : '黄历';
     return AppSurfaceCard(
+      borderRadius: DesignTokens.borderRadiusLg,
       margin: EdgeInsets.zero,
-      padding: const EdgeInsets.symmetric(
-        horizontal: DesktopTokens.cardPadding,
-        vertical: 16,
-      ),
       gradient: LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
@@ -1548,10 +1547,10 @@ class _TodayDesktopHeader extends StatelessWidget {
                       borderRadius: BorderRadius.circular(
                         DesignTokens.radiusSm,
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -1566,7 +1565,7 @@ class _TodayDesktopHeader extends StatelessWidget {
                             ),
                             Icon(
                               Icons.chevron_right_rounded,
-                              size: 16,
+                              size: 15,
                               color: cs.primary,
                             ),
                           ],
@@ -1650,8 +1649,7 @@ double _measureTodayTextWidth(
   return width;
 }
 
-double _overdueBadgeEstimatedWidth(BuildContext context) {
-  // Border (1.4) + horizontal padding (12) + icon (10) + gap (2) + text width.
+double _overdueBadgeEstimatedWidth(BuildContext context) { // ignore: unused_element
   return 25.4 +
       _measureTodayTextWidthCached(
         context,
@@ -1813,14 +1811,9 @@ class _TodayDateStrip extends StatelessWidget {
         height: 1.35,
       ),
     );
-    final tint = cs.primary.withValues(alpha: 0.08);
-    final ink = appReadableForeground(
-      Color.alphaBlend(tint, cs.surface),
-      cs.primary,
-    );
     final labelStyle = theme.textTheme.bodySmall?.copyWith(
       fontSize: 12.5,
-      color: ink,
+      color: cs.onSurfaceVariant,
       fontWeight: DesignTokens.fontWeightMedium,
     );
     final radius = _todayActionRadius(context);
@@ -1832,21 +1825,19 @@ class _TodayDateStrip extends StatelessWidget {
         onTap: onTap,
         borderRadius: radius,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Center(
-            widthFactor: 1,
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
-              decoration: BoxDecoration(color: tint, borderRadius: radius),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(child: Text(almanacLabel, style: labelStyle)),
-                  const SizedBox(width: 2),
-                  Icon(Icons.chevron_right_rounded, size: 16, color: ink),
-                ],
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Flexible(child: Text(almanacLabel, style: labelStyle)),
+              const SizedBox(width: 2),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 15,
+                color: cs.onSurfaceVariant,
               ),
-            ),
+            ],
           ),
         ),
       ),
@@ -1854,32 +1845,25 @@ class _TodayDateStrip extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-        final linkWidth =
-            38 + _measureTodayTextWidthCached(context, almanacLabel, labelStyle);
-        final stackStrip = availableWidth - 16 - linkWidth < 132;
-        if (stackStrip) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                dateText,
-                Align(alignment: Alignment.centerRight, child: almanacLink),
-              ],
-            ),
+        final linkWidth = math.max(
+          44.0,
+          17 + _measureTodayTextWidthCached(context, almanacLabel, labelStyle),
+        );
+        if (constraints.maxWidth - 8 - linkWidth < 132) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              dateText,
+              Align(alignment: Alignment.centerRight, child: almanacLink),
+            ],
           );
         }
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(child: dateText),
-              const SizedBox(width: 8),
-              almanacLink,
-            ],
-          ),
+        return Row(
+          children: [
+            Expanded(child: dateText),
+            const SizedBox(width: 8),
+            almanacLink,
+          ],
         );
       },
     );
@@ -1915,25 +1899,27 @@ class _TodaySummaryBar extends StatelessWidget {
       for (final metric in metrics) _TodaySummaryMetricTile(data: metric),
       ?trailingCustomCell,
     ];
-    final labelSize = MediaQuery.textScalerOf(context).scale(12);
-    final minCellWidth = 28 + labelSize * 3.5;
+    final labelSize = MediaQuery.textScalerOf(context).scale(11.5);
+    final minCellWidth = 22 + labelSize * 3.5;
     return AppSurfaceCard(
       key: const ValueKey('today_summary_bar'),
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      border: appCardBorder(context),
+      borderRadius: DesignTokens.borderRadiusLg,
       boxShadow: const [],
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columns = constraints.maxWidth >= 4 * minCellWidth ? 4 : 2;
-          return Table(
-            border: TableBorder.symmetric(
-              inside: appControlBorderSide(context),
-            ),
-            defaultVerticalAlignment:
-                TableCellVerticalAlignment.intrinsicHeight,
+          return Column(
             children: [
-              for (var i = 0; i < cells.length; i += columns)
-                TableRow(children: cells.sublist(i, i + columns)),
+              for (var i = 0; i < cells.length; i += columns) ...[
+                if (i > 0) const SizedBox(height: DesignTokens.spaceMd),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final cell in cells.skip(i).take(columns))
+                      Expanded(child: cell),
+                  ],
+                ),
+              ],
             ],
           );
         },
@@ -1944,78 +1930,73 @@ class _TodaySummaryBar extends StatelessWidget {
 
 class _TodaySummaryMetricTile extends StatelessWidget {
   final _TodaySummaryMetricData data;
-  final Widget Function(Color surface)? trendBuilder;
+  final String? trend;
 
-  const _TodaySummaryMetricTile({required this.data, this.trendBuilder});
+  const _TodaySummaryMetricTile({required this.data, this.trend});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final surface = Color.alphaBlend(
-      surfaceStyle?.cardFillColor ?? cs.surface,
-      cs.surface,
-    );
-    final muted = appReadableForeground(
-      surface,
-      appSecondaryDescriptionColor(context),
-    );
     return InkWell(
       onTap: data.onTap,
-      borderRadius: BorderRadius.circular(
-        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
-      ),
+      borderRadius: DesignTokens.borderRadiusMd,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 2),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(data.icon, size: 16, color: muted),
-                const SizedBox(width: 4),
-                Flexible(
-                  child: Text(
-                    data.title,
-                    softWrap: true,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontSize: 12,
-                      color: muted,
-                      fontWeight: DesignTokens.fontWeightMedium,
-                      height: 1.25,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              alignment: Alignment.center,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  Icon(data.icon, size: 15, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 4),
                   Text(
-                    data.value,
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: DesignTokens.fontSizeLg,
-                      color: appReadableForeground(surface, cs.onSurface),
-                      fontWeight: DesignTokens.fontWeightSemibold,
-                      height: 1.15,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                    data.title,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 11.5,
+                      color: cs.onSurfaceVariant,
+                      height: 1.3,
                     ),
                   ),
-                  if (trendBuilder != null) ...[
-                    const SizedBox(width: 4),
-                    trendBuilder!(surface),
-                  ],
                 ],
               ),
             ),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                data.value,
+                maxLines: 1,
+                softWrap: false,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontSize: 22,
+                  color: cs.onSurface,
+                  fontWeight: DesignTokens.fontWeightSemibold,
+                  height: 1.15,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (trend != null) ...[
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  trend!,
+                  softWrap: false,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.2,
+                    color: cs.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -2023,10 +2004,7 @@ class _TodaySummaryMetricTile extends StatelessWidget {
   }
 }
 
-EdgeInsets _todayRowPadding(BuildContext context) =>
-    MediaQuery.widthOf(context) < 300
-        ? const EdgeInsets.all(8)
-        : const EdgeInsets.symmetric(horizontal: 16, vertical: 10);
+const _todayRowPadding = EdgeInsets.symmetric(vertical: 10);
 
 class _TodayQuickAddRow extends StatefulWidget {
   final DateTime todayKey;
@@ -2178,7 +2156,7 @@ class _TodayQuickAddRowState extends State<_TodayQuickAddRow>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    final rowPadding = _todayRowPadding(context);
+    final rowPadding = _todayRowPadding;
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final addPrompt = I18n.current == AppLocale.en
@@ -2347,9 +2325,9 @@ class _TodayHabitsSection extends StatelessWidget {
     final visibleHabits = habits.take(8).toList(growable: false);
 
     return AppSurfaceCard(
+      borderRadius: DesignTokens.borderRadiusLg,
       key: const ValueKey('today_habits_section'),
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: EdgeInsets.zero,
+      margin: _todayCardMargin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2371,11 +2349,9 @@ class _TodayHabitsSection extends StatelessWidget {
                 height: 0.5,
                 thickness: 0.5,
                 color: appControlBorderSide(context).color,
-                indent: 62,
-                endIndent: 16,
+                indent: 46,
               ),
           ],
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -2419,15 +2395,16 @@ class _TodayHabitCheckInRow extends StatelessWidget {
     final metaText = metaParts.join(' · ');
 
     final checkLabel = isNegative
-        ? (isEn ? '+1' : '+1')
+        ? '+1'
         : isDone
         ? (isEn ? 'Done' : '已打卡')
         : (habit.targetCount > 1 ? '+1' : (isEn ? 'Check' : '打卡'));
 
-    final actionFill = isDone && !isNegative
-        ? cs.primary.withValues(alpha: 0.12)
-        : cs.surfaceContainerHighest.withValues(alpha: 0.45);
-    final actionForeground = isDone && !isNegative ? cs.primary : cs.onSurface;
+    final checked = isDone && !isNegative;
+    final actionFill = checked
+        ? cs.primary
+        : cs.primary.withValues(alpha: 0.06);
+    final actionForeground = checked ? cs.onPrimary : cs.primary;
 
     final stackAction = MediaQuery.widthOf(context) <
         100 + MediaQuery.textScalerOf(context).scale(156);
@@ -2443,35 +2420,36 @@ class _TodayHabitCheckInRow extends StatelessWidget {
                 todayCount >= habit.targetCount
             ? null
             : onCheckIn,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
           child: Center(
             widthFactor: 1,
             child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 5,
-              ),
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 34),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
                 color: actionFill,
-                borderRadius: BorderRadius.circular(999),
-                border: appControlBorder(
-                  context,
-                  selected: isDone && !isNegative,
-                ),
+                borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
+                border: checked
+                    ? null
+                    : Border.all(
+                        width: 0.5,
+                        color: cs.primary.withValues(alpha: 0.45),
+                      ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    isDone && !isNegative
-                        ? Icons.check_circle_rounded
-                        : Icons.check_rounded,
-                    size: 14,
-                    color: actionForeground,
-                  ),
-                  const SizedBox(width: 4),
+                  if (checkLabel != '+1') ...[
+                    Icon(
+                      checked ? Icons.check_rounded : Icons.add_rounded,
+                      size: 15,
+                      color: actionForeground,
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   Flexible(
                     child: Text(
                       checkLabel,
@@ -2493,7 +2471,7 @@ class _TodayHabitCheckInRow extends StatelessWidget {
     return InkWell(
       onTap: onOpen,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 11, 14, 11),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Row(
           children: [
             Container(
@@ -2644,9 +2622,7 @@ class _TodaySectionHeader extends StatelessWidget {
             ),
           );
     return Padding(
-      padding: hasSubtitle
-          ? const EdgeInsets.fromLTRB(16, 16, 12, 8)
-          : const EdgeInsets.fromLTRB(16, 8, 12, 0),
+      padding: EdgeInsets.only(bottom: hasSubtitle ? 8 : 0),
       child: LayoutBuilder(
         builder: (context, constraints) {
           if (action == null) return titleColumn;
@@ -2705,7 +2681,7 @@ class _TodayScheduleSection extends StatelessWidget {
     final cs = theme.colorScheme;
     final isEn = I18n.current == AppLocale.en;
     final visible = events.take(5).toList(growable: false);
-    final rowPadding = _todayRowPadding(context);
+    final rowPadding = _todayRowPadding;
 
     final stackTime = MediaQuery.widthOf(context) <
         100 + MediaQuery.textScalerOf(context).scale(120);
@@ -2723,9 +2699,9 @@ class _TodayScheduleSection extends StatelessWidget {
     );
 
     return AppSurfaceCard(
+      borderRadius: DesignTokens.borderRadiusLg,
       key: const ValueKey('today_schedule_section'),
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: EdgeInsets.zero,
+      margin: _todayCardMargin,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -2784,7 +2760,6 @@ class _TodayScheduleSection extends StatelessWidget {
               trailing: stackTime ? null : timeLabel(event),
               onTap: onOpenCalendar,
             ),
-          const SizedBox(height: 8),
         ],
       ),
     );
@@ -2856,11 +2831,9 @@ class _TodayProductivityCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final scoreDelta = comparison.productivityScore.difference.round();
-    final trendColor = _trendColor(cs, comparison.productivityScore.direction);
-    final unitSpacer = I18n.current == AppLocale.en ? ' ' : '';
-    final trendText = scoreDelta == 0
+    final trend = scoreDelta == 0
         ? I18n.tr('today.productivity.flat')
-        : '${scoreDelta > 0 ? '+' : ''}$scoreDelta$unitSpacer${I18n.tr('today.unit.point')}';
+        : '${scoreDelta > 0 ? '+' : ''}$scoreDelta';
     final scoreText = comparison.current.productivityScore.toString();
 
     if (compactCell) {
@@ -2871,33 +2844,15 @@ class _TodayProductivityCard extends StatelessWidget {
           icon: Icons.insights_outlined,
           onTap: onTap,
         ),
-        trendBuilder: (surface) {
-          final trendInk = appReadableForeground(surface, trendColor);
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                _trendIcon(comparison.productivityScore.direction),
-                color: trendInk,
-                size: 14,
-              ),
-              const SizedBox(width: 2),
-              Text(
-                trendText,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: trendInk,
-                  fontWeight: DesignTokens.fontWeightMedium,
-                  height: 1.2,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ],
-          );
-        },
+        trend: trend,
       );
     }
 
+    final trendColor = _trendColor(cs, comparison.productivityScore.direction);
+    final unitSpacer = I18n.current == AppLocale.en ? ' ' : '';
+    final trendText = scoreDelta == 0
+        ? trend
+        : '$trend$unitSpacer${I18n.tr('today.unit.point')}';
     final completionRate = (comparison.current.todoCompletionRate * 100)
         .round();
     final focusMinutes = comparison.current.focusMinutes;
@@ -2910,9 +2865,9 @@ class _TodayProductivityCard extends StatelessWidget {
         '${I18n.tr('nav.habit')} $habitCheckIns$unitSpacer${I18n.tr('today.unit.times')}';
 
     return AppSurfaceCard(
+      borderRadius: DesignTokens.borderRadiusLg,
       onTap: onTap,
       margin: EdgeInsets.zero,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -3174,7 +3129,7 @@ class _TodayTodoStatusPill extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
         border: appControlBorder(context, color: color.withValues(alpha: 0.24)),
       ),
       child: Padding(
@@ -3378,60 +3333,27 @@ class _TodayTodoTitleLine extends StatelessWidget {
       decoration: completed ? TextDecoration.lineThrough : null,
       fontWeight: DesignTokens.fontWeightMedium,
     );
-    final leadingWidth = prefix == null ? 0.0 : 27.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
-        final textScaler = MediaQuery.textScalerOf(context);
-        final titleTextWidth = _measureTodayTextWidthCached(
-          context,
-          title,
-          titleStyle,
-        );
-        final badgeWidth = overdue ? _overdueBadgeEstimatedWidth(context) : 0.0;
-        final minTitleReserve = math.min(
-          titleTextWidth,
-          textScaler.scale(14.0) * 4.0,
-        );
-        final singleLineFits = !overdue ||
-            !maxWidth.isFinite ||
-            maxWidth >= leadingWidth + minTitleReserve + 6.0 + badgeWidth + 1.0;
-        final wrapTitle = allowTitleWrap || !singleLineFits;
-        final titleWidget = Text(
-          title,
-          maxLines: wrapTitle ? null : 1,
-          softWrap: wrapTitle,
-          overflow: wrapTitle ? TextOverflow.visible : TextOverflow.ellipsis,
-          style: titleStyle,
-        );
-        final titleRow = Row(
-          crossAxisAlignment: wrapTitle
-              ? CrossAxisAlignment.start
-              : CrossAxisAlignment.center,
-          children: [
-            if (prefix != null) ...[
-              _TodoTemplateAvatar(todo: todo, keyPrefix: prefix),
-              const SizedBox(width: 7),
-            ],
-            Expanded(child: titleWidget),
-            if (overdue && singleLineFits) ...[
-              const SizedBox(width: 6),
-              _OverdueReminderBadge(color: cs.error),
-            ],
-          ],
-        );
-        if (!overdue || singleLineFits) {
-          return titleRow;
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            titleRow,
-            const SizedBox(height: 4),
-            _OverdueReminderBadge(color: cs.error),
-          ],
-        );
-      },
+    return Row(
+      crossAxisAlignment: allowTitleWrap
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.center,
+      children: [
+        if (prefix != null) ...[
+          _TodoTemplateAvatar(todo: todo, keyPrefix: prefix),
+          const SizedBox(width: 7),
+        ],
+        Expanded(
+          child: Text(
+            title,
+            maxLines: allowTitleWrap ? null : 1,
+            softWrap: allowTitleWrap,
+            overflow: allowTitleWrap
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
+            style: titleStyle,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -3502,17 +3424,13 @@ class _TodayTodoSwipeTile extends StatefulWidget {
   final TodoItem todo;
   final VoidCallback onToggle;
   final VoidCallback onOpen;
-  final Widget? leading;
+  final Widget Function(Widget leading)? contentBuilder;
   final String? title;
   final Color? titleColor;
-  final Color? completedTextColor;
   final Widget? subtitle;
   final Widget? trailing;
-  final Color? tileBackground;
-  final Color? tileBorderColor;
   final bool showStatusDecoration;
   final String? iconKeyPrefix;
-  final bool showOverdueBadge;
   final double? trailingLayoutWidth;
   final bool? canEdit;
 
@@ -3521,17 +3439,13 @@ class _TodayTodoSwipeTile extends StatefulWidget {
     required this.todo,
     required this.onToggle,
     required this.onOpen,
-    this.leading,
+    this.contentBuilder,
     this.title,
     this.titleColor,
-    this.completedTextColor,
     this.subtitle,
     this.trailing,
-    this.tileBackground,
-    this.tileBorderColor,
     this.showStatusDecoration = true,
     this.iconKeyPrefix,
-    this.showOverdueBadge = false,
     this.trailingLayoutWidth,
     this.canEdit,
   });
@@ -3645,7 +3559,6 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
   }
 
   Widget _buildWithPermission(BuildContext context, bool canEdit) {
-    final deleteOrigin = _TodayTodoDeleteOrigin(context, widget.todo);
     final toggleTodo = widget.onToggle;
     final cs = Theme.of(context).colorScheme;
     final todo = widget.todo;
@@ -3679,16 +3592,13 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
       TodoVisualState.normal => 0.16,
       TodoVisualState.archived => 0.18,
     };
-    final effectiveTileBackground =
-        widget.tileBackground ??
-        (statusColor == null
-            ? null
-            : Color.alphaBlend(
-                statusColor.withValues(alpha: backgroundAlpha),
-                cs.surface,
-              ));
-    final effectiveTileBorderColor =
-        widget.tileBorderColor ?? statusColor?.withValues(alpha: borderAlpha);
+    final effectiveTileBackground = statusColor == null
+        ? null
+        : Color.alphaBlend(
+            statusColor.withValues(alpha: backgroundAlpha),
+            cs.surface,
+          );
+    final effectiveTileBorderColor = statusColor?.withValues(alpha: borderAlpha);
     final toggleColor = widget.showStatusDecoration
         ? statusColor
         : switch (visual) {
@@ -3704,25 +3614,37 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
             TodoVisualState.archived => cs.outline,
           };
     final effectiveTitleColor = todo.isCompleted
-        ? widget.completedTextColor ?? cs.onSurface.withValues(alpha: 0.52)
+        ? cs.onSurface.withValues(alpha: 0.52)
         : widget.titleColor ?? (isOverdue ? cs.error : null);
     final compact = MediaQuery.widthOf(context) < 360;
-    final rowPadding = _todayRowPadding(context);
-    final leadingWidget =
-        widget.leading ??
-        _TodayTodoLeading(
-          key: widget.iconKeyPrefix == null
-              ? ValueKey('today_todo_template_icon_${templateVisual.key}')
-              : null,
-          statusColor: toggleColor,
-          isCompleted: isCompleted,
-          completedCheckColor: widget.showStatusDecoration
-              ? cs.onTertiary
-              : cs.onPrimary,
-          onChanged: canEdit
-              ? (_) => toggleTodo()
-              : (_) => _showReadOnlyMessage('完成任务'),
-        );
+    final rowPadding = _todayRowPadding;
+    final leadingWidget = _TodayTodoLeading(
+      key: widget.iconKeyPrefix == null
+          ? ValueKey('today_todo_template_icon_${templateVisual.key}')
+          : null,
+      statusColor: toggleColor,
+      isCompleted: isCompleted,
+      completedCheckColor: widget.showStatusDecoration
+          ? cs.onTertiary
+          : cs.onPrimary,
+      onChanged: canEdit
+          ? (_) => toggleTodo()
+          : (_) => _showReadOnlyMessage('完成任务'),
+    );
+    final contentBuilder = widget.contentBuilder;
+    if (contentBuilder != null) {
+      return _withSwipe(
+        context,
+        canEdit,
+        Material(
+          color: cs.surface,
+          child: InkWell(
+            onTap: _swipeOpen ? _closeSwipe : widget.onOpen,
+            child: contentBuilder(leadingWidget),
+          ),
+        ),
+      );
+    }
     final Widget? effectiveSubtitle = widget.subtitle ??
         (_todoHasVisibleSubtitle(todo, DateTime.now())
             ? _TodoTodaySubtitle(todo: todo)
@@ -3767,7 +3689,7 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
                               title: widget.title ?? todo.title,
                               titleColor: effectiveTitleColor,
                               completed: todo.isCompleted,
-                              overdue: widget.showOverdueBadge || isOverdue,
+                              overdue: isOverdue,
                               iconKeyPrefix: null,
                             ),
                             ?effectiveSubtitle,
@@ -3809,7 +3731,7 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
               title: widget.title ?? todo.title,
               titleColor: effectiveTitleColor,
               completed: todo.isCompleted,
-              overdue: widget.showOverdueBadge || isOverdue,
+              overdue: isOverdue,
               iconKeyPrefix: widget.iconKeyPrefix,
               allowTitleWrap: true,
             );
@@ -3934,7 +3856,7 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
                         title: widget.title ?? todo.title,
                         titleColor: effectiveTitleColor,
                         completed: todo.isCompleted,
-                        overdue: widget.showOverdueBadge || isOverdue,
+                        overdue: isOverdue,
                         iconKeyPrefix: widget.iconKeyPrefix,
                         allowTitleWrap: true,
                       ),
@@ -3964,16 +3886,14 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
             visualDensity: VisualDensity.standard,
             contentPadding: rowPadding,
             horizontalTitleGap: 4,
-            minLeadingWidth: widget.leading == null
-                ? _TodayTodoLeading.width
-                : 30,
+            minLeadingWidth: _TodayTodoLeading.width,
             leading: leadingWidget,
             title: _TodayTodoTitleLine(
               todo: todo,
               title: widget.title ?? todo.title,
               titleColor: effectiveTitleColor,
               completed: todo.isCompleted,
-              overdue: widget.showOverdueBadge || isOverdue,
+              overdue: isOverdue,
               iconKeyPrefix: widget.iconKeyPrefix,
             ),
             subtitle: effectiveSubtitle,
@@ -4007,6 +3927,12 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
       );
     }
 
+    return _withSwipe(context, canEdit, tile);
+  }
+
+  Widget _withSwipe(BuildContext context, bool canEdit, Widget tile) {
+    final cs = Theme.of(context).colorScheme;
+    final deleteOrigin = _TodayTodoDeleteOrigin(context, widget.todo);
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onHorizontalDragStart: (_) => setState(() => _dragging = true),
@@ -4358,7 +4284,7 @@ class _TodayReminderGroups {
         ? TodayUiCopy.reminderPrefixToday
         : TodayUiCopy.reminderPrefixUpcoming;
     final meta = <String>[
-      I18nDateFormat.smartDate(trigger, includeTime: true, pattern: pattern),
+      I18nDateFormat.date(trigger, pattern: pattern),
       if (todo.listGroupName != null && todo.listGroupName!.isNotEmpty)
         todo.listGroupName!,
     ];
@@ -4406,238 +4332,202 @@ class _TodayReminderSectionState extends State<_TodayReminderSection>
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.groups.isEmpty) _buildReminderCard(context),
+        if (widget.suggestions.isNotEmpty)
+          AppSurfaceCard(
+            margin: _todayCardMargin,
+            borderRadius: DesignTokens.borderRadiusLg,
+            child: _SuggestionSection(
+              key: const ValueKey('today_suggestion_section'),
+              suggestions: widget.suggestions,
+              todayKey: widget.todayKey,
+              onOpenTodo: widget.onOpenTodo,
+              onAddToday: widget.onAddToday,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildReminderCard(BuildContext context) {
     final total =
         widget.groups.dueToday.length +
         widget.groups.upcoming.length +
         widget.groups.overdue.length;
     final subtitle = TodayUiCopy.reminderSectionSubtitle(
       total: total,
-      hasSuggestions: widget.suggestions.isNotEmpty,
+      hasSuggestions: false,
     );
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final headerRadius = BorderRadius.vertical(
-      top: Radius.circular(
-        appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: AppSurfaceCard(
-        key: const ValueKey('today_reminder_section_collapsed_by_default'),
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: EdgeInsets.zero,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final availableWidth = constraints.maxWidth;
-                final viewLabel = I18n.tr('today.view');
-                final titleText = TodayUiCopy.reminderHeaderTitle;
-                final subtitleText = _expanded
-                    ? subtitle
-                    : '$subtitle · ${TodayUiCopy.collapsedByDefault}';
-                final titleStyle = theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 14,
-                  height: 1.25,
-                  fontWeight: DesignTokens.fontWeightMedium,
-                );
-                final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
-                  color: cs.onSurface.withValues(alpha: 0.56),
-                  fontWeight: DesignTokens.fontWeightRegular,
-                );
-                final viewTextStyle = theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: DesignTokens.fontWeightMedium,
-                );
+    return AppSurfaceCard(
+      key: const ValueKey('today_reminder_section_collapsed_by_default'),
+      borderRadius: DesignTokens.borderRadiusLg,
+      margin: _todayCardMargin,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final availableWidth = constraints.maxWidth;
+              final viewLabel = I18n.tr('today.view');
+              final titleText = TodayUiCopy.reminderHeaderTitle;
+              final subtitleText = _expanded
+                  ? subtitle
+                  : '$subtitle · ${TodayUiCopy.collapsedByDefault}';
+              final titleStyle = theme.textTheme.bodyMedium?.copyWith(
+                fontSize: 14,
+                height: 1.25,
+                fontWeight: DesignTokens.fontWeightMedium,
+              );
+              final subtitleStyle = theme.textTheme.bodySmall?.copyWith(
+                color: cs.onSurface.withValues(alpha: 0.56),
+                fontWeight: DesignTokens.fontWeightRegular,
+              );
+              final viewTextStyle = theme.textTheme.labelSmall?.copyWith(
+                fontWeight: DesignTokens.fontWeightMedium,
+              );
 
-                final chevronIcon = Icon(
-                  _expanded
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
-                  size: 18,
-                  color: cs.onSurfaceVariant,
-                );
+              final chevronIcon = Icon(
+                _expanded
+                    ? Icons.keyboard_arrow_up
+                    : Icons.keyboard_arrow_down,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              );
 
-                Widget buildViewButton() => TextButton(
-                  onPressed: () =>
-                      TodayDetailRouter.open(context, TodaySectionKind.todos),
-                  style: TextButton.styleFrom(
-                    foregroundColor: cs.primary,
-                    textStyle: viewTextStyle,
-                    minimumSize: const Size(44, 44),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    visualDensity: VisualDensity.standard,
-                    tapTargetSize: MaterialTapTargetSize.padded,
+              Widget buildViewButton() => TextButton(
+                onPressed: () =>
+                    TodayDetailRouter.open(context, TodaySectionKind.todos),
+                style: TextButton.styleFrom(
+                  foregroundColor: cs.primary,
+                  textStyle: viewTextStyle,
+                  minimumSize: const Size(44, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  visualDensity: VisualDensity.standard,
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                ),
+                child: Text(viewLabel),
+              );
+
+              final viewButtonWidth = math.max(
+                48.0,
+                24.0 +
+                    _measureTodayTextWidthCached(
+                      context,
+                      viewLabel,
+                      viewTextStyle,
+                    ) +
+                    2.0,
+              );
+              var maxTitleWordWidth = 0.0;
+              for (final word in titleText.split(RegExp(r'\s+'))) {
+                if (word.isEmpty) continue;
+                final w = _measureTodayTextWidthCached(
+                  context,
+                  word,
+                  titleStyle,
+                );
+                if (w > maxTitleWordWidth) {
+                  maxTitleWordWidth = w;
+                }
+              }
+              final requiredWordWidth = maxTitleWordWidth + 4.0;
+              const chevronReserve = 24.0;
+
+              final canFitInlineRow = !availableWidth.isFinite ||
+                  (availableWidth - chevronReserve - viewButtonWidth) >=
+                      math.max(requiredWordWidth, 100.0);
+
+              final titleWidget = Text(
+                TodayUiCopy.reminderHeaderTitle,
+                softWrap: true,
+                style: titleStyle,
+              );
+              final subtitleWidget = Text(
+                subtitleText,
+                softWrap: true,
+                style: subtitleStyle,
+              );
+              final titleAndSubtitle = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  titleWidget,
+                  const SizedBox(height: 2),
+                  subtitleWidget,
+                ],
+              );
+
+              final header = InkWell(
+                key: const ValueKey('today_reminder_header_toggle'),
+                borderRadius: DesignTokens.borderRadiusSm,
+                onTap: _toggleExpanded,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: availableWidth - chevronReserve >= requiredWordWidth
+                      ? Row(
+                          children: [
+                            chevronIcon,
+                            const SizedBox(width: 6),
+                            Expanded(child: titleAndSubtitle),
+                            if (canFitInlineRow) buildViewButton(),
+                          ],
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            chevronIcon,
+                            const SizedBox(height: 6),
+                            titleAndSubtitle,
+                          ],
+                        ),
+                ),
+              );
+              if (canFitInlineRow) return header;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: buildViewButton(),
                   ),
-                  child: Text(viewLabel),
-                );
-
-                final viewButtonWidth = math.max(
-                  48.0,
-                  24.0 +
-                      _measureTodayTextWidthCached(
-                        context,
-                        viewLabel,
-                        viewTextStyle,
-                      ) +
-                      2.0,
-                );
-                var maxTitleWordWidth = 0.0;
-                for (final word in titleText.split(RegExp(r'\s+'))) {
-                  if (word.isEmpty) continue;
-                  final w = _measureTodayTextWidthCached(
-                    context,
-                    word,
-                    titleStyle,
-                  );
-                  if (w > maxTitleWordWidth) {
-                    maxTitleWordWidth = w;
-                  }
-                }
-                final requiredWordWidth = maxTitleWordWidth + 4.0;
-                const normalHorizontalPadding = 24.0;
-                const chevronReserve = 24.0;
-
-                final canFitInlineRow = !availableWidth.isFinite ||
-                    (availableWidth -
-                            normalHorizontalPadding -
-                            chevronReserve -
-                            viewButtonWidth) >=
-                        math.max(requiredWordWidth, 100.0);
-
-                final titleWidget = Text(
-                  TodayUiCopy.reminderHeaderTitle,
-                  softWrap: true,
-                  style: titleStyle,
-                );
-                final subtitleWidget = Text(
-                  subtitleText,
-                  softWrap: true,
-                  style: subtitleStyle,
-                );
-                final titleAndSubtitle = Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    titleWidget,
-                    const SizedBox(height: 2),
-                    subtitleWidget,
-                  ],
-                );
-
-                if (canFitInlineRow) {
-                  return InkWell(
-                    key: const ValueKey('today_reminder_header_toggle'),
-                    borderRadius: headerRadius,
-                    onTap: _toggleExpanded,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-                      child: Row(
-                        children: [
-                          chevronIcon,
-                          const SizedBox(width: 6),
-                          Expanded(child: titleAndSubtitle),
-                          buildViewButton(),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                final canFitChevronBesideTitle =
-                    (availableWidth -
-                            normalHorizontalPadding -
-                            chevronReserve) >=
-                        requiredWordWidth;
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    InkWell(
-                      key: const ValueKey('today_reminder_header_toggle'),
-                      borderRadius: headerRadius,
-                      onTap: _toggleExpanded,
-                      child: Padding(
-                        padding: canFitChevronBesideTitle
-                            ? const EdgeInsets.fromLTRB(16, 12, 8, 4)
-                            : const EdgeInsets.fromLTRB(4, 12, 4, 4),
-                        child: canFitChevronBesideTitle
-                            ? Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: chevronIcon,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Expanded(child: titleAndSubtitle),
-                                ],
-                              )
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  chevronIcon,
-                                  const SizedBox(height: 6),
-                                  titleAndSubtitle,
-                                ],
-                              ),
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        canFitChevronBesideTitle ? 16 : 4,
-                        0,
-                        canFitChevronBesideTitle ? 8 : 4,
-                        4,
-                      ),
-                      child: Align(
-                        alignment: Alignment.centerRight,
-                        child: buildViewButton(),
-                      ),
-                    ),
-                  ],
-                );
-              },
+                ],
+              );
+            },
+          ),
+          if (_expanded && widget.groups.dueToday.isNotEmpty)
+            _ReminderGroupBlock(
+              title: TodayUiCopy.reminderGroupDueToday,
+              items: widget.groups.dueToday,
+              now: widget.now,
+              onOpenTodo: widget.onOpenTodo,
+              onToggleTodo: widget.onToggleTodo,
+              onOpenCourses: widget.onOpenCourses,
             ),
-            if (_expanded && widget.groups.dueToday.isNotEmpty)
-              _ReminderGroupBlock(
-                title: TodayUiCopy.reminderGroupDueToday,
-                items: widget.groups.dueToday.take(4).toList(),
-                now: widget.now,
-                onOpenTodo: widget.onOpenTodo,
-                onToggleTodo: widget.onToggleTodo,
-                onOpenCourses: widget.onOpenCourses,
-              ),
-            if (_expanded && widget.groups.upcoming.isNotEmpty)
-              _ReminderGroupBlock(
-                title: TodayUiCopy.reminderGroupUpcoming,
-                items: widget.groups.upcoming.take(4).toList(),
-                now: widget.now,
-                onOpenTodo: widget.onOpenTodo,
-                onToggleTodo: widget.onToggleTodo,
-                onOpenCourses: widget.onOpenCourses,
-              ),
-            if (_expanded && widget.groups.overdue.isNotEmpty)
-              _ReminderGroupBlock(
-                title: TodayUiCopy.reminderGroupOverdue,
-                items: widget.groups.overdue.take(4).toList(),
-                now: widget.now,
-                overdue: true,
-                onOpenTodo: widget.onOpenTodo,
-                onToggleTodo: widget.onToggleTodo,
-                onOpenCourses: widget.onOpenCourses,
-              ),
-            if (_expanded && widget.suggestions.isNotEmpty)
-              _SuggestionSection(
-                key: const ValueKey('today_suggestion_section'),
-                suggestions: widget.suggestions,
-                todayKey: widget.todayKey,
-                onOpenTodo: widget.onOpenTodo,
-                onAddToday: widget.onAddToday,
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
+          if (_expanded && widget.groups.upcoming.isNotEmpty)
+            _ReminderGroupBlock(
+              title: TodayUiCopy.reminderGroupUpcoming,
+              items: widget.groups.upcoming,
+              now: widget.now,
+              onOpenTodo: widget.onOpenTodo,
+              onToggleTodo: widget.onToggleTodo,
+              onOpenCourses: widget.onOpenCourses,
+            ),
+          if (_expanded && widget.groups.overdue.isNotEmpty)
+            _ReminderGroupBlock(
+              title: TodayUiCopy.reminderGroupOverdue,
+              items: widget.groups.overdue,
+              now: widget.now,
+              overdue: true,
+              onOpenTodo: widget.onOpenTodo,
+              onToggleTodo: widget.onToggleTodo,
+              onOpenCourses: widget.onOpenCourses,
+            ),
+        ],
       ),
     );
   }
@@ -4665,222 +4555,59 @@ class _ReminderGroupBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final color = overdue ? cs.error : cs.primary;
-    final backgroundColor = overdue
-        ? Color.alphaBlend(
-            cs.error.withValues(alpha: 0.10),
-            cs.surfaceContainerHighest,
-          )
-        : cs.surfaceContainerHighest.withValues(alpha: 0.28);
-    final borderColor = overdue
-        ? cs.error.withValues(alpha: 0.38)
-        : color.withValues(alpha: 0.1);
+    final visibleCount = math.min(items.length, 4);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.circular(
-            appSurfaceStyleOf(context)?.smallTileRadius ?? 14,
-          ),
-          border: appControlBorder(context, color: borderColor),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 9, 12, 2),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final titleStyle = Theme.of(context).textTheme.labelMedium
-                      ?.copyWith(
-                        color: overdue ? cs.error : cs.onSurface,
-                        fontWeight: DesignTokens.fontWeightMedium,
-                      );
-                  final countText = TodayUiCopy.itemCount(items.length);
-                  final countStyle = Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: cs.onSurfaceVariant);
-                  final icon = Icon(
-                    overdue
-                        ? Icons.warning_amber_outlined
-                        : Icons.notifications_none_outlined,
-                    size: 16,
-                    color: color,
-                  );
-
-                  final titleWidth = _measureTodayTextWidthCached(
-                    context,
-                    title,
-                    titleStyle,
-                  );
-                  final countWidth = _measureTodayTextWidthCached(
-                    context,
-                    countText,
-                    countStyle,
-                  );
-                  final badgeWidth = overdue
-                      ? 8.0 + _overdueBadgeEstimatedWidth(context)
-                      : 0.0;
-                  final requiredSingleLineWidth =
-                      16.0 +
-                      6.0 +
-                      titleWidth +
-                      badgeWidth +
-                      8.0 +
-                      countWidth +
-                      1.0;
-
-                  if (!constraints.maxWidth.isFinite ||
-                      constraints.maxWidth >= requiredSingleLineWidth) {
-                    return Row(
-                      children: [
-                        icon,
-                        const SizedBox(width: 6),
-                        Text(title, style: titleStyle),
-                        if (overdue) ...[
-                          const SizedBox(width: 8),
-                          _OverdueReminderBadge(color: cs.error),
-                        ],
-                        const Spacer(),
-                        Text(countText, style: countStyle),
-                      ],
-                    );
-                  }
-
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          icon,
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              title,
-                              softWrap: true,
-                              style: titleStyle,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (overdue) _OverdueReminderBadge(color: cs.error),
-                          Text(countText, style: countStyle),
-                        ],
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-            ...items.map(
-              (item) => _TodayReminderTile(
-                item: item,
-                now: now,
-                overdue: overdue,
-                onOpenTodo: onOpenTodo,
-                onToggleTodo: onToggleTodo,
-                onOpenCourses: onOpenCourses,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _OverdueReminderTitle extends StatelessWidget {
-  final String title;
-  final Color color;
-
-  const _OverdueReminderTitle({required this.title, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final badgeWidth = _overdueBadgeEstimatedWidth(context);
-        final textScaler = MediaQuery.textScalerOf(context);
-        final titleWidth = _measureTodayTextWidthCached(
-          context,
-          title,
-          TextStyle(color: color),
-        );
-        final minTitleReserve = math.min(
-          titleWidth,
-          textScaler.scale(14.0) * 4.0,
-        );
-        final singleLineFits = !constraints.maxWidth.isFinite ||
-            constraints.maxWidth >= badgeWidth + 6.0 + minTitleReserve + 1.0;
-        if (singleLineFits) {
-          return Row(
+      padding: const EdgeInsets.only(top: DesignTokens.spaceMd),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              _OverdueReminderBadge(color: color),
-              const SizedBox(width: 6),
-              Expanded(
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: overdue ? cs.error : cs.primary,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Flexible(
                 child: Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: color),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: cs.onSurface,
+                    fontWeight: DesignTokens.fontWeightMedium,
+                  ),
+                ),
+              ),
+              Text(
+                ' · ${items.length}',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: cs.onSurfaceVariant,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _OverdueReminderBadge(color: color),
-            const SizedBox(height: 4),
-            Text(
-              title,
-              softWrap: true,
-              style: TextStyle(color: color),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _OverdueReminderBadge extends StatelessWidget {
-  final Color color;
-
-  const _OverdueReminderBadge({required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
-        border: appControlBorder(context, color: color.withValues(alpha: 0.28)),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.priority_high_rounded, size: 10, color: color),
-            const SizedBox(width: 2),
-            Flexible(
-              child: Text(
-                I18n.tr('todo.status.overdue'),
-                style: TextStyle(fontSize: 10, color: color),
+          ),
+          const SizedBox(height: 4),
+          for (var i = 0; i < visibleCount; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 0.5,
+                color: appControlBorderSide(context).color,
               ),
+            _TodayReminderTile(
+              item: items[i],
+              now: now,
+              overdue: overdue,
+              onOpenTodo: onOpenTodo,
+              onToggleTodo: onToggleTodo,
+              onOpenCourses: onOpenCourses,
             ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -4907,168 +4634,158 @@ class _TodayReminderTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final todo = item.todo;
-    final isTodo = item.kind == _TodayReminderKind.todo;
     final completed = item.completed || (todo?.isCompleted ?? false);
-    final overdueTitleColor = cs.error;
-    final overdueSubtitleColor = cs.error.withValues(alpha: 0.86);
-    final completedColor = const Color(0xFF4CAF50);
-    final completedBackground = Color.alphaBlend(
-      completedColor.withValues(alpha: 0.08),
-      cs.surface,
+    final timeText = I18nDateFormat.time(item.time);
+    final timeStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: overdue
+          ? cs.error
+          : completed
+          ? DesignTokens.defaultSuccess
+          : cs.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
-    final completedBorder = completedColor.withValues(alpha: 0.22);
-    final overdueBackground = Color.alphaBlend(
-      cs.error.withValues(alpha: 0.08),
-      cs.surface,
+    final time = Text(
+      timeText,
+      style: timeStyle,
+      maxLines: 1,
+      softWrap: false,
     );
-    final overdueBorder = cs.error.withValues(alpha: 0.26);
-    final accent = item.accentColor ?? (overdue ? cs.error : cs.primary);
-    final title = overdue
-        ? _OverdueReminderTitle(title: item.title, color: overdueTitleColor)
-        : Text(
-            item.title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: completed ? completedColor : cs.onSurface,
-              decoration: completed ? TextDecoration.lineThrough : null,
+    final accent = item.accentColor ?? cs.primary;
+    const iconPrefix = 'today_reminder_template_icon';
+    final details = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            if (todo != null)
+              _TodoTemplateAvatar(todo: todo, keyPrefix: iconPrefix)
+            else
+              CircleAvatar(
+                radius: 10,
+                backgroundColor: accent.withValues(alpha: 0.12),
+                child: Icon(Icons.menu_book_outlined, size: 12, color: accent),
+              ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(
+                item.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: completed
+                      ? cs.onSurfaceVariant
+                      : overdue
+                      ? cs.error
+                      : cs.onSurface,
+                  fontWeight: DesignTokens.fontWeightMedium,
+                  decoration: completed ? TextDecoration.lineThrough : null,
+                ),
+              ),
             ),
-          );
-    if (isTodo && todo != null) {
-      final toggleTodo = onToggleTodo(todo);
-      return _TodayTodoSwipeTile(
-        key: ValueKey('today_reminder_todo_${todo.id}'),
-        todo: todo,
-        canEdit: context.read<ShareProvider?>()?.canEdit(todo.workspaceId) ?? true,
-        onToggle: toggleTodo,
-        onOpen: () => onOpenTodo(item.id),
-        leading: _TodayTodoLeading(
-          statusColor: overdue
-              ? cs.error
-              : completed
-              ? completedColor
-              : _todoTemplateVisual(context, todo).color,
-          isCompleted: completed,
-          completedCheckColor: overdue ? cs.onError : cs.onTertiary,
-          onChanged: (_) => toggleTodo(),
+          ],
         ),
-        title: item.title,
-        titleColor: overdue
-            ? overdueTitleColor
-            : completed
-            ? completedColor
-            : null,
-        iconKeyPrefix: 'today_reminder_template_icon',
-        showOverdueBadge: overdue,
-        subtitle: Text(
+        const SizedBox(height: 3),
+        Text(
           overdue
               ? '${item.subtitle} · ${_pastStatusLabel(item, now)}'
               : item.subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: overdue
-                ? overdueSubtitleColor
-                : completed
-                ? completedColor.withValues(alpha: 0.82)
-                : cs.onSurfaceVariant,
-          ),
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
         ),
-        trailing: Text(
-          I18nDateFormat.time(item.time),
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: overdue
-                ? overdueTitleColor
-                : completed
-                ? completedColor
-                : cs.onSurfaceVariant,
-          ),
-        ),
-        completedTextColor: overdue
-            ? overdueTitleColor
-            : completed
-            ? completedColor
-            : null,
-        tileBackground: overdue
-            ? overdueBackground
-            : completed
-            ? completedBackground
-            : null,
-        tileBorderColor: overdue
-            ? overdueBorder
-            : completed
-            ? completedBorder
-            : null,
-        showStatusDecoration: true,
-      );
-    }
-    final stackTime = MediaQuery.widthOf(context) <
-        140 + MediaQuery.textScalerOf(context).scale(100);
-    final time = Text(
-      I18nDateFormat.time(item.time),
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: overdue
-            ? overdueTitleColor
-            : completed
-            ? completedColor
-            : cs.onSurfaceVariant,
-      ),
+      ],
     );
-    final subtitle = Text(
-      overdue
-          ? '${item.subtitle} · ${_pastStatusLabel(item, now)}'
-          : item.subtitle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        fontSize: 12.5,
-        color: overdue
-            ? overdueSubtitleColor
-            : completed
-            ? completedColor.withValues(alpha: 0.82)
-            : cs.onSurfaceVariant,
-      ),
-    );
-    Widget tile = ListTile(
-      dense: true,
-      contentPadding: _todayRowPadding(context),
-      visualDensity: VisualDensity.standard,
-      leading: const SizedBox(width: 4),
-      minLeadingWidth: 4,
-      horizontalTitleGap: 4,
-      title: Row(
+
+    Widget content(Widget? leading) {
+      return Stack(
         children: [
-          CircleAvatar(
-            radius: 10,
-            backgroundColor: accent.withValues(alpha: overdue ? 0.18 : 0.14),
-            child: Icon(Icons.menu_book_outlined, size: 12, color: accent),
+          if (overdue)
+            Positioned(
+              left: 0,
+              top: 10,
+              bottom: 10,
+              child: Container(
+                width: 3,
+                decoration: BoxDecoration(
+                  color: cs.error,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(leading == null ? 12 : 4, 10, 0, 10),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final timeWidth = _measureTodayTextWidthCached(
+                  context,
+                  timeText,
+                  timeStyle,
+                );
+                final leadingWidth = leading == null
+                    ? 0.0
+                    : _TodayTodoLeading.width + 4;
+                final titleWidth =
+                    27 + MediaQuery.textScalerOf(context).scale(56);
+                if (constraints.maxWidth <
+                    leadingWidth + titleWidth + 8 + timeWidth) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (leading != null &&
+                          leadingWidth + timeWidth <= constraints.maxWidth)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [leading, time],
+                        )
+                      else ...[
+                        if (leading != null)
+                          Align(alignment: Alignment.centerLeft, child: leading),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(fit: BoxFit.scaleDown, child: time),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      details,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    if (leading != null) ...[
+                      leading,
+                      const SizedBox(width: 4),
+                    ],
+                    Expanded(child: details),
+                    const SizedBox(width: 8),
+                    time,
+                  ],
+                );
+              },
+            ),
           ),
-          const SizedBox(width: 7),
-          Expanded(child: title),
         ],
-      ),
-      subtitle: stackTime
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [subtitle, time],
-            )
-          : subtitle,
-      trailing: stackTime ? null : time,
-      onTap: onOpenCourses,
-    );
-    if (overdue && !isTodo) {
-      tile = Container(
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: overdueBackground,
-          borderRadius: BorderRadius.circular(12),
-          border: appControlBorder(context, color: overdueBorder),
-        ),
-        child: tile,
       );
     }
-    return tile;
+
+    if (todo != null) {
+      return _TodayTodoSwipeTile(
+        key: ValueKey('today_reminder_todo_${todo.id}'),
+        todo: todo,
+        canEdit:
+            context.read<ShareProvider?>()?.canEdit(todo.workspaceId) ?? true,
+        onToggle: onToggleTodo(todo),
+        onOpen: () => onOpenTodo(item.id),
+        iconKeyPrefix: iconPrefix,
+        showStatusDecoration: false,
+        contentBuilder: content,
+      );
+    }
+    return Material(
+      color: cs.surface,
+      child: InkWell(onTap: onOpenCourses, child: content(null)),
+    );
   }
 
   String _pastStatusLabel(_TodayReminderItem item, DateTime now) {
@@ -5105,7 +4822,11 @@ class _SuggestionSection extends StatefulWidget {
   State<_SuggestionSection> createState() => _SuggestionSectionState();
 }
 
-class _SuggestionSectionState extends State<_SuggestionSection> {
+class _SuggestionSectionState extends State<_SuggestionSection>
+    with AutomaticKeepAliveClientMixin<_SuggestionSection> {
+  @override
+  bool get wantKeepAlive => _expanded || _addingTodoIds.isNotEmpty;
+
   final Set<String> _addingTodoIds = <String>{};
   final Map<String, int> _addingTodoOpSeqs = <String, int>{};
   int _addingActionSeq = 0;
@@ -5126,6 +4847,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
     _addingTodoOpSeqs.clear();
     _addingTodoIds.clear();
     setState(() {});
+    updateKeepAlive();
   }
 
   @override
@@ -5151,18 +4873,21 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
     final seq = ++_addingActionSeq;
     _addingTodoOpSeqs[todo.id] = seq;
     setState(() => _addingTodoIds.add(todo.id));
+    updateKeepAlive();
     try {
       await action(todo);
     } finally {
       if (mounted && _addingTodoOpSeqs[todo.id] == seq) {
         _addingTodoOpSeqs.remove(todo.id);
         setState(() => _addingTodoIds.remove(todo.id));
+        updateKeepAlive();
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final suggestionsTitle = I18n.tr('today.suggestions');
@@ -5201,7 +4926,7 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
               maxTitleWordWidth = w;
             }
           }
-          const inlineTilePadding = EdgeInsets.fromLTRB(16, 4, 12, 4);
+          const inlineTilePadding = EdgeInsets.zero;
           const leadingIconSize = 18.0;
           final listTileTheme = ListTileTheme.of(context);
           final effectiveVisualDensity =
@@ -5248,16 +4973,10 @@ class _SuggestionSectionState extends State<_SuggestionSection> {
             maintainState: true,
             onExpansionChanged: (expanded) {
               setState(() => _expanded = expanded);
+              updateKeepAlive();
             },
-            tilePadding: reflowHeader
-                ? EdgeInsets.fromLTRB(
-                    availableWidth < 240 ? 8 : 14,
-                    6,
-                    availableWidth < 240 ? 8 : 14,
-                    6,
-                  )
-                : inlineTilePadding,
-            childrenPadding: const EdgeInsets.only(bottom: 4),
+            tilePadding: inlineTilePadding,
+            childrenPadding: EdgeInsets.zero,
             leading: reflowHeader ? null : leadingSparkIcon,
             showTrailingIcon: !reflowHeader,
             title: reflowHeader
