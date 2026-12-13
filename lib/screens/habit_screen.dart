@@ -1920,10 +1920,10 @@ class _HabitTodaySummaryCard extends StatelessWidget {
               (measuredW / 2) * (measuredW / 2) +
                   (measuredH / 2) * (measuredH / 2),
             );
-            const ringStrokeWidth = 3.2;
-            const ringAaMargin = 1.0;
-            const innerClearancePadding = 3.0;
-            const minRingSize = 38.0;
+            const ringStrokeWidth = 4.0;
+            const ringAaMargin = 2.0;
+            const innerClearancePadding = 4.0;
+            const minRingSize = 40.0;
             final requiredInsideRingSize =
                 (2.0 *
                         (halfDiag +
