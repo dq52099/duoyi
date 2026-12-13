@@ -293,16 +293,16 @@ void main() {
   );
 
   testWidgets(
-    'iOS cards and both EmptyState variants share the 0.6px warm hairline',
+    'iOS cards and both EmptyState variants share the 0.5px warm hairline',
     (tester) async {
       final iosBorder = AppSurfaceStyle.ios.cardBorder!;
       expect(
         iosBorder,
         const Border.fromBorderSide(
-          BorderSide(color: DesignTokens.paperCardBorder, width: 0.6),
+          BorderSide(color: DesignTokens.paperCardBorder, width: 0.5),
         ),
       );
-      expect(iosBorder.top.width, 0.6);
+      expect(iosBorder.top.width, 0.5);
 
       final glassBorder = AppSurfaceStyle.liquidGlass.cardBorder!;
       expect(glassBorder.top.width, 0.55);
@@ -311,7 +311,7 @@ void main() {
       final cardShape =
           defaultTheme.cardTheme.shape! as RoundedRectangleBorder;
       expect(cardShape.side, iosBorder.top);
-      expect(cardShape.side.width, 0.6);
+      expect(cardShape.side.width, 0.5);
 
       await tester.pumpWidget(
         MaterialApp(

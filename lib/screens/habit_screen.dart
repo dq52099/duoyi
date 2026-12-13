@@ -2356,8 +2356,8 @@ const double _habitSwipeOpenThreshold = 36;
 const double _habitCardIconAndGap = 24.0 + 9.0;
 const double _habitCardActionGap = 6.0;
 const double _habitPaddedTargetDim = 48.0;
-const double _habitFeedbackBadgeChromeW = 12.0 + 2 * 0.6 + 10.0 + 3.0;
-const double _habitStreakBadgeChromeW = 12.0 + 2 * 0.6 + 11.0 + 3.0;
+const double _habitFeedbackBadgeChromeW = 12.0 + 2 * 0.5 + 10.0 + 3.0;
+const double _habitStreakBadgeChromeW = 12.0 + 2 * 0.5 + 11.0 + 3.0;
 
 EdgeInsets _habitCardPadding(bool compact) => compact
     ? const EdgeInsets.fromLTRB(10, 8, 10, 8)

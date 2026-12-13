@@ -21,7 +21,7 @@ AppSurfaceStyle? appSurfaceStyleOf(BuildContext context) =>
 /// Canonical card border aligned with the active [AppSurfaceStyle].
 ///
 /// Uses [AppSurfaceStyle.cardBorder] directly across screens. The default
-/// themes use a 0.6px warm hairline on iOS and a dark hairline on Obsidian.
+/// themes use a 0.5px warm hairline on iOS and a dark hairline on Obsidian.
 /// Other brands retain their own borders.
 Border appCardBorder(BuildContext context) {
   final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
@@ -35,11 +35,11 @@ Border appCardBorder(BuildContext context) {
         : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
                   DesignTokens.defaultBorder)
               .withValues(alpha: 0.72),
-    width: 0.6,
+    width: 0.5,
   );
 }
 
-/// Canonical 0.6px hairline for inner controls, pills, chips, and tiles.
+/// Canonical 0.5px hairline for inner controls, pills, chips, and tiles.
 Border appControlBorder(
   BuildContext context, {
   Color? color,
@@ -48,13 +48,13 @@ Border appControlBorder(
   appControlBorderSide(context, color: color, selected: selected),
 );
 
-/// Canonical 0.6px [BorderSide] for shapes, chips, and buttons.
+/// Canonical 0.5px [BorderSide] for shapes, chips, and buttons.
 BorderSide appControlBorderSide(
   BuildContext context, {
   Color? color,
   bool selected = false,
 }) {
-  if (color != null) return BorderSide(color: color, width: 0.6);
+  if (color != null) return BorderSide(color: color, width: 0.5);
   final theme = Theme.of(context);
   final cs = theme.colorScheme;
   final isDark = theme.brightness == Brightness.dark;
@@ -69,7 +69,7 @@ BorderSide appControlBorderSide(
   } else {
     resolvedColor = cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.32);
   }
-  return BorderSide(color: resolvedColor, width: 0.6);
+  return BorderSide(color: resolvedColor, width: 0.5);
 }
 
 // 既有通用档（未注册 AppSurfaceStyle 的主题沿用），与改造前逐值一致。
@@ -179,7 +179,7 @@ class AppSurfaceCard extends StatelessWidget {
         : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
                   DesignTokens.defaultBorder)
               .withValues(alpha: 0.72);
-    final border = Border.all(color: color, width: 0.6);
+    final border = Border.all(color: color, width: 0.5);
     return _store(_defaultBorderCache, key, border);
   }
 
@@ -268,7 +268,7 @@ class AppSurfaceCard extends StatelessWidget {
           : null,
       gradient: effectiveGradient,
       borderRadius: effectiveRadius,
-      // 暖纸与黑曜卡片使用 0.6px 细边，其他主题沿用各自的卡片描边。
+      // 暖纸与黑曜卡片使用细边，其他主题沿用各自的卡片描边。
       border:
           effectiveBorder ??
           surfaceStyle?.cardBorder ??

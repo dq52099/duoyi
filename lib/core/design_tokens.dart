@@ -243,13 +243,13 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     this.navBarBlurSigma = 0,
   });
 
-  /// 暖纸主题的三类白卡共用 0.6px 暖灰细边和浅阴影。
+  /// 暖纸主题的三类白卡共用 0.5px 暖灰细边和浅阴影。
   static const AppSurfaceStyle ios = AppSurfaceStyle(
     cardRadius: DesignTokens.radiusCardIos,
     smallTileRadius: DesignTokens.radiusControlIos,
     cardFillColor: DesignTokens.defaultSurface,
     cardBorder: Border.fromBorderSide(
-      BorderSide(color: DesignTokens.paperCardBorder, width: 0.6),
+      BorderSide(color: DesignTokens.paperCardBorder, width: 0.5),
     ),
     cardShadow: DesignTokens.shadowXs,
     sheetTopRadius: DesignTokens.sheetIosTopRadius,
