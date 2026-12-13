@@ -1500,7 +1500,7 @@ class _DiaryCard extends StatelessWidget {
     // Use the laid-out badges so borders and system text settings count.
     return OverflowBar(
       alignment: MainAxisAlignment.spaceBetween,
-      spacing: 8,
+      spacing: 12,
       overflowSpacing: 4,
       children: [
         Wrap(
