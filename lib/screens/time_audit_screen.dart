@@ -530,9 +530,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
       (sum, entry) => sum + entry.durationSeconds,
     );
     final cs = Theme.of(context).colorScheme;
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final routeBackground = Theme.of(context).scaffoldBackgroundColor;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final scaffold = Scaffold(
@@ -592,11 +590,10 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
                 builder: (context, constraints) {
                   final theme = Theme.of(context);
                   final isDark = theme.brightness == Brightness.dark;
-                  final viewportWidth = MediaQuery.sizeOf(context).width;
                   final textScale =
                       MediaQuery.textScalerOf(context).scale(14) / 14;
-                  final compactDensity = textScale <= 1.25;
-                  final compactSegments = viewportWidth < 430 && compactDensity;
+                  final compactSegments =
+                      constraints.maxWidth < 500 * textScale;
                   final containerSurface = _opaqueCardSurface(context);
                   final selectedBackground = Color.alphaBlend(
                     cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
@@ -614,25 +611,20 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
                     cs.onSurface,
                     minContrast: 5.0,
                   );
-                  final segmentBorderColor = isDark
-                      ? cs.outlineVariant.withValues(alpha: 0.30)
-                      : DesignTokens.defaultBorder;
                   final segmentStyle = SegmentedButton.styleFrom(
                     backgroundColor: containerSurface,
                     selectedBackgroundColor: selectedBackground,
                     foregroundColor: unselectedForeground,
                     selectedForegroundColor: selectedForeground,
-                    side: BorderSide(color: segmentBorderColor, width: 0.5),
+                    side: appControlBorderSide(context),
                     elevation: 0,
-                    padding: compactSegments
-                        ? const EdgeInsets.symmetric(horizontal: 6)
-                        : const EdgeInsets.symmetric(horizontal: 10),
-                    visualDensity: compactDensity
-                        ? VisualDensity.compact
-                        : VisualDensity.standard,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compactSegments ? 4 : 8,
+                    ),
+                    visualDensity: const VisualDensity(vertical: -1),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    textStyle: const TextStyle(
-                      fontSize: 13,
+                    textStyle: TextStyle(
+                      fontSize: compactSegments ? 12.5 : 13,
                       fontWeight: FontWeight.normal,
                     ),
                   );
@@ -641,31 +633,10 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
                     IconData iconData,
                     String labelKey,
                   ) {
-                    final text = I18n.tr(labelKey);
-                    if (compactSegments) {
-                      return ButtonSegment<_AuditView>(
-                        value: value,
-                        label: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(iconData, size: 14),
-                            const SizedBox(width: 3),
-                            Text(
-                              text,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.normal,
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    }
                     return ButtonSegment<_AuditView>(
                       value: value,
-                      icon: Icon(iconData, size: 17),
-                      label: Text(text),
+                      icon: compactSegments ? null : Icon(iconData, size: 16),
+                      label: Text(I18n.tr(labelKey)),
                     );
                   }
 
@@ -710,73 +681,25 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
                           ),
                         );
 
-                  var inlineDateAndRange = false;
-                  if (dateNavigatorBar != null &&
-                      viewportWidth >= 600 &&
-                      compactDensity) {
-                    const labelStyle = TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.normal,
-                    );
-                    final maxRangeLabelWidth =
-                        [
-                          I18n.tr('time_audit.segment.today'),
-                          I18n.tr('time_audit.range.week'),
-                          I18n.tr('time_audit.range.month'),
-                          I18n.tr('time_audit.range.all'),
-                        ].fold<double>(
-                          0.0,
-                          (maxWidth, text) => math.max(
-                            maxWidth,
-                            _measureAuditTextWidth(context, text, labelStyle),
-                          ),
-                        );
-                    final estimatedRangeWidth =
-                        math.max(68.0, maxRangeLabelWidth + 28.0) * 4 + 12.0;
-                    final dateLabelWidth = _measureAuditTextWidth(
-                      context,
-                      _anchorDateLabel(context),
-                      const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    );
-                    final resetWidth = !_isAnchorToday
-                        ? _measureAuditTextWidth(
-                                context,
-                                MainUiCopy.calendarBackToToday,
-                                const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.normal,
-                                ),
-                              ) +
-                              26.0
-                        : 0.0;
-                    final estimatedDateWidth =
-                        142.0 + dateLabelWidth + resetWidth;
-                    final remainingWidth =
-                        constraints.maxWidth - estimatedRangeWidth - 8.0;
-                    inlineDateAndRange =
-                        remainingWidth >= estimatedDateWidth &&
-                        (_isAnchorToday || remainingWidth >= 340.0);
-                  }
-
+                  final inlineDateAndRange =
+                      constraints.maxWidth >= 720 * textScale;
                   return Column(
                     children: [
                       if (inlineDateAndRange && dateNavigatorBar != null)
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.center,
                           children: [
-                            rangeSelector,
-                            const SizedBox(width: 8),
+                            Expanded(
+                              child: _HorizontalSegmentStrip(
+                                child: rangeSelector,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(child: dateNavigatorBar),
                           ],
                         )
                       else ...[
-                        if (dateNavigatorBar != null) ...[
-                          dateNavigatorBar,
-                          const SizedBox(height: 5),
-                        ],
+                        ?dateNavigatorBar,
                         _HorizontalSegmentStrip(child: rangeSelector),
                       ],
                       const SizedBox(height: 5),
@@ -830,7 +753,7 @@ class _TimeAuditScreenState extends State<TimeAuditScreen> {
                   ),
                   elevation: 0,
                   boxShadow: const [],
-                  border: _flatCardBorder(context),
+                  border: appCardBorder(context),
                   child: Column(
                     children: [
                       Container(
@@ -1138,153 +1061,71 @@ class _DateNavigatorBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = _opaqueCardSurface(context);
-    final pillBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.16 : 0.08),
-      cardBg,
-    );
-    final pillFg = _resolveAuditForeground(
-      pillBg,
+    final dateColor = _resolveAuditForeground(
+      Theme.of(context).scaffoldBackgroundColor,
       cs.primary,
       cs.onSurface,
-      minContrast: 5.5,
     );
-    final navIconColor = _resolveAuditForeground(
-      cardBg,
-      cs.onSurfaceVariant,
-      cs.onSurface,
-      minContrast: 5.0,
-    );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.28 : 0.42,
-    );
-
-    final datePill = Material(
-      color: pillBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-        side: BorderSide(
-          color: cs.primary.withValues(alpha: isDark ? 0.30 : 0.20),
-          width: 0.5,
-        ),
-      ),
-      child: InkWell(
-        onTap: onPickDate,
-        borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.calendar_today_outlined, size: 14, color: pillFg),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.normal,
-                    color: pillFg,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final stackReset = showTodayReset && constraints.maxWidth < 350 * scale;
+        final reset = TextButton(
+          onPressed: onResetToday,
+          child: Text(MainUiCopy.calendarBackToToday),
+        );
+        final navigation = Row(
+          children: [
+            IconButton(
+              tooltip: prevTooltip,
+              onPressed: onPrevious,
+              icon: const Icon(Icons.chevron_left),
+            ),
+            Expanded(
+              child: InkWell(
+                onTap: onPickDate,
+                borderRadius: BorderRadius.circular(
+                  appSurfaceStyleOf(context)?.smallTileRadius ??
+                      DesignTokens.radiusControl,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        Icons.calendar_today_outlined,
+                        size: 15,
+                        color: dateColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: dateColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    final todayChip = Material(
-      color: cardBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-        side: BorderSide(color: dividerColor, width: 0.5),
-      ),
-      child: InkWell(
-        onTap: onResetToday,
-        borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-          child: Text(
-            MainUiCopy.calendarBackToToday,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.normal,
-              color: _resolveAuditForeground(
-                cardBg,
-                cs.primary,
-                cs.onSurface,
-                minContrast: 5.2,
-              ),
             ),
-          ),
-        ),
-      ),
-    );
-
-    return AppSurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      elevation: 0,
-      boxShadow: const [],
-      border: _flatCardBorder(context),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final textScale = MediaQuery.textScalerOf(context).scale(1.0);
-          final stackTodayReset =
-              showTodayReset &&
-              (constraints.maxWidth < 340 || textScale >= 1.3);
-
-          final navRow = Row(
-            children: [
-              IconButton(
-                tooltip: prevTooltip,
-                onPressed: onPrevious,
-                icon: Icon(Icons.chevron_left, color: navIconColor),
-                padding: const EdgeInsets.all(4),
-                style: const ButtonStyle(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              ),
-              Expanded(child: Center(child: datePill)),
-              IconButton(
-                tooltip: nextTooltip,
-                onPressed: onNext,
-                icon: Icon(Icons.chevron_right, color: navIconColor),
-                padding: const EdgeInsets.all(4),
-                style: const ButtonStyle(
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                visualDensity: VisualDensity.compact,
-                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-              ),
-              if (showTodayReset && !stackTodayReset) ...[
-                const SizedBox(width: 4),
-                todayChip,
-              ],
-            ],
-          );
-
-          if (!stackTodayReset) {
-            return navRow;
-          }
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              navRow,
-              const SizedBox(height: 6),
-              todayChip,
-              const SizedBox(height: 2),
-            ],
-          );
-        },
-      ),
+            IconButton(
+              tooltip: nextTooltip,
+              onPressed: onNext,
+              icon: const Icon(Icons.chevron_right),
+            ),
+            if (showTodayReset && !stackReset) reset,
+          ],
+        );
+        if (!stackReset) return navigation;
+        return Column(children: [navigation, reset]);
+      },
     );
   }
 }
@@ -1351,21 +1192,26 @@ class _StopwatchTrackerCard extends StatelessWidget {
             cs.onSurface,
             minContrast: 5.0,
           );
-    final statusBg = Color.alphaBlend(
-      (running ? cs.primary : cs.surfaceContainerHighest).withValues(
-        alpha: running ? (isDark ? 0.22 : 0.12) : (isDark ? 0.34 : 0.45),
+    const compactButtonStyle = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(44, 40)),
+      padding: WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       ),
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+    final selectedBg = Color.alphaBlend(
+      cs.primary.withValues(alpha: isDark ? 0.22 : 0.10),
       cardBg,
     );
-    final statusFg = _resolveAuditForeground(
-      statusBg,
-      running ? cs.primary : cs.onSurfaceVariant,
+    final selectedFg = _resolveAuditForeground(
+      selectedBg,
+      cs.primary,
       cs.onSurface,
-      minContrast: 5.0,
     );
-    final compactButtonStyle = ButtonStyle(
-      visualDensity: VisualDensity.compact,
-      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final muted = _resolveAuditForeground(
+      cardBg,
+      cs.onSurfaceVariant,
+      cs.onSurface,
     );
 
     return AppSurfaceCard(
@@ -1374,231 +1220,184 @@ class _StopwatchTrackerCard extends StatelessWidget {
       elevation: 0,
       boxShadow: const [],
       border: running
-          ? Border.all(color: cs.primary, width: 0.6)
-          : _flatCardBorder(context),
+          ? appControlBorder(context, selected: true)
+          : appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.timer_outlined, size: 18, color: accent),
-              const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  TimeAuditUiCopy.stopwatchTitle,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.normal,
-                    color: cs.onSurface,
+                child: InkWell(
+                  key: const ValueKey('time_audit_stopwatch_rename_btn'),
+                  onTap: onRenameLabel,
+                  borderRadius: BorderRadius.circular(
+                    appSurfaceStyleOf(context)?.smallTileRadius ??
+                        DesignTokens.radiusControl,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 40),
+                    child: Row(
+                      children: [
+                        Icon(
+                          _iconFor(category),
+                          size: 16,
+                          color: _resolveAuditForeground(
+                            cardBg,
+                            _colorFor(category, cs),
+                            cs.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Tooltip(
+                            message: labelText,
+                            child: Text(
+                              labelText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.edit_outlined,
+                          semanticLabel: TimeAuditUiCopy.renameLabelTooltip,
+                          size: 14,
+                          color: muted,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: statusBg,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: (running ? cs.primary : cs.outlineVariant)
-                        .withValues(alpha: isDark ? 0.32 : 0.28),
-                    width: 0.45,
-                  ),
-                ),
-                child: Text(
-                  statusText,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: statusFg,
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-              ),
+              const SizedBox(width: 8),
+              Text(statusText, style: TextStyle(fontSize: 12, color: accent)),
             ],
           ),
-          const SizedBox(height: 3),
-          Wrap(
-            spacing: 10,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  RepaintBoundary(
-                    child: ValueListenableBuilder<int>(
-                      valueListenable: elapsedSecondsListenable,
-                      builder: (context, elapsed, _) => Text(
-                        _formatClock(elapsed),
-                        key: const ValueKey('time_audit_stopwatch_readout'),
-                        style: TextStyle(
-                          fontSize: 18.5,
-                          color: running ? accent : cs.onSurface,
-                          fontWeight: FontWeight.normal,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      TimeAuditUiCopy.stopwatchTitle,
+                      style: TextStyle(fontSize: 12, color: muted),
+                    ),
+                    RepaintBoundary(
+                      child: ValueListenableBuilder<int>(
+                        valueListenable: elapsedSecondsListenable,
+                        builder: (context, elapsed, _) => FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _formatClock(elapsed),
+                            key: const ValueKey('time_audit_stopwatch_readout'),
+                            style: TextStyle(
+                              fontSize: 22,
+                              color: running ? accent : cs.onSurface,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  InkWell(
-                    key: const ValueKey('time_audit_stopwatch_rename_btn'),
-                    onTap: onRenameLabel,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _iconFor(category),
-                            size: 14,
-                            color: _resolveAuditForeground(
-                              cardBg,
-                              _colorFor(category, cs),
-                              cs.onSurface,
-                              minContrast: 5.0,
-                            ),
+                  ],
+                ),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (!running)
+                      FilledButton.icon(
+                        key: const ValueKey('time_audit_stopwatch_start_btn'),
+                        style: compactButtonStyle,
+                        onPressed: onStartOrResume,
+                        icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                        label: Text(
+                          elapsedSeconds > 0
+                              ? TimeAuditUiCopy.resume
+                              : _startButtonLabel,
+                        ),
+                      )
+                    else
+                      OutlinedButton.icon(
+                        key: const ValueKey('time_audit_stopwatch_pause_btn'),
+                        style: compactButtonStyle.copyWith(
+                          side: WidgetStatePropertyAll(
+                            appControlBorderSide(context),
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            labelText,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              color: _resolveAuditForeground(
-                                cardBg,
-                                cs.onSurfaceVariant,
-                                cs.onSurface,
-                                minContrast: 5.0,
-                              ),
-                              fontWeight: FontWeight.normal,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.edit_outlined,
-                            size: 13,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ],
+                        ),
+                        onPressed: onPause,
+                        icon: const Icon(Icons.pause_rounded, size: 18),
+                        label: Text(TimeAuditUiCopy.pause),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  if (!running)
-                    FilledButton.icon(
-                      key: const ValueKey('time_audit_stopwatch_start_btn'),
-                      style: compactButtonStyle,
-                      onPressed: onStartOrResume,
-                      icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                      label: Text(
-                        elapsedSeconds > 0
-                            ? TimeAuditUiCopy.resume
-                            : _startButtonLabel,
+                    if (running || elapsedSeconds > 0)
+                      FilledButton.icon(
+                        key: const ValueKey('time_audit_stopwatch_stop_btn'),
+                        style: compactButtonStyle,
+                        onPressed: onStopAndSave,
+                        icon: const Icon(Icons.stop_rounded, size: 18),
+                        label: Text(TimeAuditUiCopy.stopAndSave),
                       ),
-                    )
-                  else
-                    OutlinedButton.icon(
-                      key: const ValueKey('time_audit_stopwatch_pause_btn'),
-                      style: compactButtonStyle,
-                      onPressed: onPause,
-                      icon: const Icon(Icons.pause_rounded, size: 18),
-                      label: Text(TimeAuditUiCopy.pause),
-                    ),
-                  if (running || elapsedSeconds > 0)
-                    FilledButton.icon(
-                      key: const ValueKey('time_audit_stopwatch_stop_btn'),
-                      style: compactButtonStyle,
-                      onPressed: onStopAndSave,
-                      icon: const Icon(Icons.stop_rounded, size: 18),
-                      label: Text(TimeAuditUiCopy.stopAndSave),
-                    ),
-                  if (!running && elapsedSeconds > 0)
-                    TextButton(
-                      key: const ValueKey('time_audit_stopwatch_discard_btn'),
-                      style: compactButtonStyle,
-                      onPressed: onDiscard,
-                      child: Text(TimeAuditUiCopy.discard),
-                    ),
-                ],
-              ),
-            ],
+                    if (!running && elapsedSeconds > 0)
+                      TextButton(
+                        key: const ValueKey('time_audit_stopwatch_discard_btn'),
+                        style: compactButtonStyle,
+                        onPressed: onDiscard,
+                        child: Text(TimeAuditUiCopy.discard),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 3),
-          Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              for (final item in TimeEntryCategory.values)
-                Builder(
-                  builder: (context) {
-                    final selected = category == item;
-                    final chipBg = selected
-                        ? Color.alphaBlend(
-                            cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
-                            cardBg,
-                          )
-                        : cardBg;
-                    final chipFg = _resolveAuditForeground(
-                      chipBg,
-                      selected ? cs.primary : cs.onSurface,
-                      cs.onSurface,
-                      minContrast: 5.0,
-                    );
-                    final chipIconColor = _resolveAuditForeground(
-                      chipBg,
-                      _colorFor(item, cs),
-                      cs.onSurface,
-                      minContrast: 5.0,
-                    );
-                    return ChoiceChip(
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final item in TimeEntryCategory.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: ChoiceChip(
                       key: ValueKey('time_audit_stopwatch_cat_${item.name}'),
                       showCheckmark: false,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 1,
-                      ),
-                      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      selected: category == item,
+                      onSelected: (_) => onSelectCategory(item),
                       backgroundColor: cardBg,
-                      selectedColor: chipBg,
-                      side: BorderSide(
-                        color: selected
-                            ? cs.primary.withValues(alpha: isDark ? 0.42 : 0.34)
-                            : cs.outlineVariant.withValues(
-                                alpha: isDark ? 0.28 : 0.42,
-                              ),
-                        width: 0.5,
+                      selectedColor: selectedBg,
+                      side: appControlBorderSide(
+                        context,
+                        selected: category == item,
                       ),
-                      avatar: Icon(
-                        _iconFor(item),
-                        size: 14,
-                        color: chipIconColor,
-                      ),
+                      shape: const StadiumBorder(),
                       label: Text(
                         item.label,
                         style: TextStyle(
-                          fontSize: 12,
-                          color: chipFg,
-                          fontWeight: FontWeight.normal,
+                          fontSize: 12.5,
+                          color: category == item ? selectedFg : muted,
                         ),
                       ),
-                      selected: selected,
-                      onSelected: (_) => onSelectCategory(item),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                       visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    );
-                  },
-                ),
-            ],
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1689,7 +1488,7 @@ class _CategoryView extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           elevation: 0,
           boxShadow: const [],
-          border: _flatCardBorder(context),
+          border: appCardBorder(context),
           child: Column(
             children: [
               for (var i = 0; i < categories.length; i++) ...[
@@ -1709,7 +1508,7 @@ class _CategoryView extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           elevation: 0,
           boxShadow: const [],
-          border: _flatCardBorder(context),
+          border: appCardBorder(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2066,7 +1865,7 @@ class _TrendAuditView extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           elevation: 0,
           boxShadow: const [],
-          border: _flatCardBorder(context),
+          border: appCardBorder(context),
           child: Column(
             children: [
               for (var i = 0; i < days.length; i++) ...[
@@ -2202,20 +2001,22 @@ class _DayGroupCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Expanded(
-                child: Text(
-                  I18nDateFormat.monthDay(day),
-                  style: TextStyle(
-                    fontWeight: FontWeight.normal,
-                    fontSize: 14,
-                    color: cs.onSurface,
-                  ),
+              Text(
+                I18nDateFormat.monthDay(day),
+                style: TextStyle(
+                  fontWeight: FontWeight.normal,
+                  fontSize: 14,
+                  color: cs.onSurface,
                 ),
               ),
               Text(
@@ -2270,14 +2071,7 @@ class _CompactEntryRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 3,
-              height: 30,
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
+            _EntryDot(color: color),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -2364,13 +2158,10 @@ class _SummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final cardBg = _opaqueCardSurface(context);
-    final byCategory = <TimeEntryCategory, int>{};
     var focusSeconds = 0;
     var routineSeconds = 0;
     var breakSeconds = 0;
     for (final entry in entries) {
-      byCategory[entry.category] =
-          (byCategory[entry.category] ?? 0) + entry.durationSeconds;
       switch (entry.category) {
         case TimeEntryCategory.focus:
         case TimeEntryCategory.work:
@@ -2385,8 +2176,6 @@ class _SummaryCard extends StatelessWidget {
           breakSeconds += entry.durationSeconds;
       }
     }
-    final categories = byCategory.entries.toList()
-      ..sort((a, b) => b.value.compareTo(a.value));
     final shareBuckets = <({String label, int seconds, Color color})>[
       (
         label: I18n.tr('time_entry.category.focus'),
@@ -2415,47 +2204,32 @@ class _SummaryCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final textScaler = MediaQuery.textScalerOf(context);
-              final sideBySideThreshold = 90.0 + 2.0 * textScaler.scale(98.0);
-              final useRow = constraints.maxWidth >= sideBySideThreshold;
-
-              final metric1 = _MetricBlock(
-                title: '$rangeLabel${I18n.tr('time_audit.investment_suffix')}',
-                value: _formatDuration(totalSeconds),
-                icon: Icons.timelapse_outlined,
-                color: cs.primary,
-              );
-              final metric2 = _MetricBlock(
-                title: I18n.tr('time_audit.entry_count'),
-                value:
-                    '${entries.length}${I18n.tr('time_audit.entry_count_suffix')}',
-                icon: Icons.list_alt_outlined,
-                color: DesignTokens.defaultAccent,
-              );
-
-              if (useRow) {
-                return Row(
-                  children: [
-                    Expanded(child: metric1),
-                    const SizedBox(width: 10),
-                    Expanded(child: metric2),
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [metric1, const SizedBox(height: 8), metric2],
-              );
-            },
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 4,
+              children: [
+                _MetricBlock(
+                  title: '$rangeLabel${I18n.tr('time_audit.investment_suffix')}',
+                  value: _formatDuration(totalSeconds),
+                ),
+                _MetricBlock(
+                  title: I18n.tr('time_audit.entry_count'),
+                  value:
+                      '${entries.length}${I18n.tr('time_audit.entry_count_suffix')}',
+                ),
+              ],
+            ),
           ),
           if (totalSeconds > 0 && shareBuckets.isNotEmpty) ...[
-            _auditHairlineDivider(context, vertical: 5),
+            const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(999),
               child: SizedBox(
@@ -2494,28 +2268,21 @@ class _SummaryCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        '${bucket.label} ${((bucket.seconds / totalSeconds) * 100).round()}%',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.normal,
-                          color: subColor,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                      Flexible(
+                        child: Text(
+                          '${bucket.label} ${((bucket.seconds / totalSeconds) * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.normal,
+                            color: subColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ],
                   ),
               ],
             ),
-          ],
-          if (categories.isNotEmpty) ...[
-            _auditHairlineDivider(context, vertical: 5),
-            for (final entry in categories.take(4))
-              _CategoryShareRow(
-                category: entry.key,
-                seconds: entry.value,
-                totalSeconds: totalSeconds,
-              ),
           ],
         ],
       ),
@@ -2526,75 +2293,26 @@ class _SummaryCard extends StatelessWidget {
 class _MetricBlock extends StatelessWidget {
   final String title;
   final String value;
-  final IconData icon;
-  final Color color;
 
-  const _MetricBlock({
-    required this.title,
-    required this.value,
-    required this.icon,
-    required this.color,
-  });
+  const _MetricBlock({required this.title, required this.value});
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = _opaqueCardSurface(context);
-    final squircleBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.18 : 0.12),
-      cardBg,
-    );
-    final squircleFg = _resolveAuditForeground(
-      squircleBg,
-      color,
-      cs.onSurface,
-      minContrast: 5.2,
-    );
-    final subColor = _resolveAuditForeground(
-      cardBg,
-      appSecondaryDescriptionColor(context),
-      cs.onSurface,
-      minContrast: 5.0,
-    );
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Wrap(
+      spacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-            color: squircleBg,
-            borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-          ),
-          alignment: Alignment.center,
-          child: Icon(icon, color: squircleFg, size: 18),
+        Text(
+          title,
+          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontWeight: FontWeight.normal,
-                  fontSize: 16.5,
-                  color: cs.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.normal,
-                  color: subColor,
-                ),
-              ),
-            ],
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 15,
+            color: cs.onSurface,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ],
@@ -2602,131 +2320,20 @@ class _MetricBlock extends StatelessWidget {
   }
 }
 
-class _CategoryShareRow extends StatelessWidget {
-  final TimeEntryCategory category;
-  final int seconds;
-  final int totalSeconds;
+class _EntryDot extends StatelessWidget {
+  final Color color;
 
-  const _CategoryShareRow({
-    required this.category,
-    required this.seconds,
-    required this.totalSeconds,
-  });
+  const _EntryDot({required this.color});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = _opaqueCardSurface(context);
-    final rawColor = _colorFor(category, cs);
-    final barColor = _resolveAuditForeground(
-      cardBg,
-      rawColor,
-      cs.onSurface,
-      minContrast: 5.0,
-    );
-    final trackBg = Color.alphaBlend(
-      rawColor.withValues(alpha: isDark ? 0.18 : 0.12),
-      cardBg,
-    );
-    final subColor = _resolveAuditForeground(
-      cardBg,
-      appSecondaryDescriptionColor(context),
-      cs.onSurface,
-      minContrast: 5.0,
-    );
-    final ratio = totalSeconds <= 0 ? 0.0 : seconds / totalSeconds;
-    final ratioPct = (ratio * 100).round();
-
+    final lineHeight = MediaQuery.textScalerOf(context).scale(14) * 1.4;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final textScaler = MediaQuery.textScalerOf(context);
-          final bodyStyle =
-              Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
-          final scaledFontSize = textScaler.scale(bodyStyle.fontSize ?? 14.0);
-          final shouldStack =
-              constraints.maxWidth < 300 && scaledFontSize >= 25.0;
-
-          final dot = Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: rawColor, shape: BoxShape.circle),
-          );
-          final labelText = Text(
-            category.label,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.normal,
-              color: cs.onSurface,
-            ),
-          );
-          final durationText = Text(
-            '$ratioPct% · ${_formatDuration(seconds)}',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.normal,
-              color: subColor,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-          );
-          final progressBar = ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 5,
-              color: barColor,
-              backgroundColor: trackBg,
-            ),
-          );
-
-          if (shouldStack) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    dot,
-                    const SizedBox(width: 8),
-                    Expanded(child: labelText),
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Padding(
-                  padding: const EdgeInsets.only(left: 16),
-                  child: durationText,
-                ),
-                const SizedBox(height: 4),
-                progressBar,
-              ],
-            );
-          }
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(padding: const EdgeInsets.only(top: 5), child: dot),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 2,
-                      children: [labelText, durationText],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              progressBar,
-            ],
-          );
-        },
+      padding: EdgeInsets.only(top: math.max(0.0, (lineHeight - 8) / 2)),
+      child: Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
   }
@@ -2768,19 +2375,8 @@ class _TimeEntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = _opaqueCardSurface(context);
     final color = _colorFor(entry.category, cs);
-    final badgeBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.18 : 0.10),
-      cardBg,
-    );
-    final badgeFg = _resolveAuditForeground(
-      badgeBg,
-      color,
-      cs.onSurface,
-      minContrast: 5.2,
-    );
     final subColor = _resolveAuditForeground(
       cardBg,
       appSecondaryDescriptionColor(context),
@@ -2790,151 +2386,78 @@ class _TimeEntryCard extends StatelessWidget {
 
     return AppSurfaceCard(
       onTap: onTap,
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
       elevation: 0,
       boxShadow: const [],
       border: highlighted
-          ? Border.all(color: cs.primary, width: 0.6)
-          : _flatCardBorder(context),
-      child: Stack(
+          ? appControlBorder(context, selected: true)
+          : appCardBorder(context),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            left: 10,
-            top: 10,
-            bottom: 10,
-            width: 3,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(22, 10, 6, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          _EntryDot(color: color),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      entry.title,
+                      style: TextStyle(fontSize: 14.5, color: cs.onSurface),
+                    ),
+                    Text(
+                      _formatDuration(entry.durationSeconds),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: subColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _formatEntryRange(entry),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: subColor,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                DefaultTextStyle.merge(
+                  style: TextStyle(fontSize: 12, color: subColor),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
-                            entry.title,
-                            style: TextStyle(
-                              fontWeight: FontWeight.normal,
-                              fontSize: 14.5,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeBg,
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: color.withValues(
-                                  alpha: isDark ? 0.30 : 0.24,
-                                ),
-                                width: 0.45,
-                              ),
-                            ),
-                            child: Text(
-                              _formatDuration(entry.durationSeconds),
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.normal,
-                                color: badgeFg,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      Text(
-                        _formatEntryRange(entry),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.normal,
-                          color: subColor,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          Text(
-                            entry.category.label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.normal,
-                              color: cs.onSurface,
-                            ),
-                          ),
-                          Text(
-                            '·',
-                            style: TextStyle(fontSize: 12, color: subColor),
-                          ),
-                          Text(
-                            entry.source.label,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.normal,
-                              color: subColor,
-                            ),
-                          ),
-                          if (entry.note.trim().isNotEmpty) ...[
-                            Text(
-                              '·',
-                              style: TextStyle(fontSize: 12, color: subColor),
-                            ),
-                            Text(
-                              entry.note,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.normal,
-                                color: subColor,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
+                      Text(entry.category.label),
+                      const Text('·'),
+                      Text(entry.source.label),
+                      if (entry.note.trim().isNotEmpty) ...[
+                        const Text('·'),
+                        Text(entry.note),
+                      ],
                     ],
                   ),
                 ),
-                IconButton(
-                  tooltip: I18n.tr('action.delete'),
-                  icon: Icon(
-                    Icons.delete_outline,
-                    size: 20,
-                    color: cs.onSurfaceVariant,
-                  ),
-                  onPressed: onDelete,
-                ),
               ],
             ),
+          ),
+          IconButton(
+            tooltip: I18n.tr('action.delete'),
+            icon: Icon(
+              Icons.delete_outline,
+              size: 20,
+              color: cs.onSurfaceVariant,
+            ),
+            onPressed: onDelete,
           ),
         ],
       ),
@@ -3342,47 +2865,7 @@ Color _opaqueCardSurface(BuildContext context) {
     );
     return Color.alphaBlend(glass, scaffoldBg);
   }
-  return Color.alphaBlend(cs.surface.withValues(alpha: 0.98), scaffoldBg);
-}
-
-Border? _flatCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final style = appSurfaceStyleOf(context);
-  if (style == AppSurfaceStyle.liquidGlass) {
-    return Border.all(
-      color: (isDark ? Colors.white : const Color(0xFFCBD5E1)).withValues(
-        alpha: isDark ? 0.16 : 0.55,
-      ),
-      width: 0.5,
-    );
-  }
-  return Border.all(
-    color: isDark
-        ? cs.outlineVariant.withValues(alpha: 0.28)
-        : DesignTokens.defaultBorder,
-    width: 0.5,
-  );
-}
-
-double _measureAuditTextWidth(
-  BuildContext context,
-  String text,
-  TextStyle style,
-) {
-  final painter = TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
-    maxLines: 1,
-  )..layout();
-  final width = painter.width;
-  painter.dispose();
-  final boldFactor = (MediaQuery.maybeBoldTextOf(context) ?? false)
-      ? 1.15
-      : 1.0;
-  return width * boldFactor;
+  return Color.alphaBlend(style?.cardFillColor ?? cs.surface, scaffoldBg);
 }
 
 Color _resolveAuditForeground(
@@ -3417,11 +2900,7 @@ Color _resolveAuditForeground(
 }
 
 Widget _auditHairlineDivider(BuildContext context, {double vertical = 8}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final color = theme.colorScheme.outlineVariant.withValues(
-    alpha: isDark ? 0.24 : 0.42,
-  );
+  final color = appControlBorderSide(context).color;
   return Padding(
     padding: EdgeInsets.symmetric(vertical: vertical),
     child: SizedBox(

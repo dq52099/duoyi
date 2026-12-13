@@ -245,9 +245,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      isDelete
-                          ? Icons.delete_outline
-                          : Icons.copy_outlined,
+                      isDelete ? Icons.delete_outline : Icons.copy_outlined,
                       size: 18,
                       color: isDelete ? cs.error : cs.onSurfaceVariant,
                     ),
@@ -300,13 +298,14 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
     final items = ai.reviewHistory;
 
     final textScaler = MediaQuery.textScalerOf(context);
-    final titleStyle = Theme.of(context).appBarTheme.titleTextStyle ??
+    final titleStyle =
+        Theme.of(context).appBarTheme.titleTextStyle ??
         Theme.of(context).textTheme.titleLarge ??
         const TextStyle(fontSize: 16.0);
-    final titleSpacing = Theme.of(context).appBarTheme.titleSpacing ??
+    final titleSpacing =
+        Theme.of(context).appBarTheme.titleSpacing ??
         NavigationToolbar.kMiddleSpacing;
-    final hasLeading =
-        ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
+    final hasLeading = ModalRoute.of(context)?.impliesAppBarDismissal ?? false;
     final leadingWidth = hasLeading
         ? (Theme.of(context).appBarTheme.leadingWidth ?? kToolbarHeight)
         : 0.0;
@@ -361,7 +360,12 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                   : '暂无 AI 回顾',
             )
           : ListView.separated(
-              padding: const EdgeInsets.all(12),
+              padding: EdgeInsets.fromLTRB(
+                12,
+                12,
+                12,
+                12 + MediaQuery.paddingOf(context).bottom,
+              ),
               itemCount: items.length,
               separatorBuilder: (context, _) => const SizedBox(height: 8),
               itemBuilder: (_, i) {
@@ -389,42 +393,34 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                 );
                 final weeklyStats =
                     e.weeklyStats ?? WeeklyReviewStats.fromLegacy(e.summary);
+                final metaStyle = theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 12,
+                  color: dateFg,
+                  height: 1.35,
+                  fontWeight: FontWeight.normal,
+                );
                 return Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(
                       maxWidth: DesktopTokens.secondaryMaxContentWidth,
                     ),
                     child: AppSurfaceCard(
-                      padding: const EdgeInsets.all(14),
+                      border: appCardBorder(context),
+                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.only(top: 12),
-                                child: Icon(
-                                  Icons.auto_awesome,
-                                  size: 18,
-                                  color: cs.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
                               Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(
-                                    top: 12,
-                                    bottom: 4,
-                                  ),
-                                  child: Text(
-                                    createdAt,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontSize: 13,
-                                      height: 1.35,
-                                      color: dateFg,
-                                      fontWeight: FontWeight.normal,
+                                child: Text(
+                                  kindLabel,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    color: appReadableForeground(
+                                      cardBg,
+                                      kindColor,
                                     ),
+                                    fontWeight: FontWeight.normal,
                                   ),
                                 ),
                               ),
@@ -480,114 +476,19 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
-                          LayoutBuilder(
-                            builder: (context, constraints) {
-                              final isDark = theme.brightness == Brightness.dark;
-                              final isPrimaryKind = kindColor == cs.primary;
-                              final kindTint = isPrimaryKind
-                                  ? cs.primary.withValues(
-                                      alpha: isDark ? 0.18 : 0.09,
-                                    )
-                                  : cs.surfaceContainerHighest.withValues(
-                                      alpha: isDark ? 0.36 : 0.55,
-                                    );
-                              final kindBg = Color.alphaBlend(kindTint, cardBg);
-                              final kindFg = appReadableForeground(
-                                kindBg,
-                                isPrimaryKind
-                                    ? cs.primary
-                                    : cs.onSurface.withValues(alpha: 0.74),
-                              );
-                              final modelFg = appReadableForeground(
-                                cardBg,
-                                cs.onSurface.withValues(alpha: 0.68),
-                              );
-
-                              return Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      maxWidth: constraints.maxWidth,
-                                    ),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: kindTint,
-                                        borderRadius: BorderRadius.circular(
-                                          DesignTokens.radiusPill,
-                                        ),
-                                        border: Border.all(
-                                          color: isPrimaryKind
-                                              ? cs.primary.withValues(
-                                                  alpha: isDark ? 0.24 : 0.14,
-                                                )
-                                              : cs.outlineVariant.withValues(
-                                                  alpha: isDark ? 0.22 : 0.16,
-                                                ),
-                                          width: 0.45,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        kindLabel,
-                                        softWrap: true,
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              fontSize: 12,
-                                              color: kindFg,
-                                              fontWeight: FontWeight.normal,
-                                              height: 1.15,
-                                            ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (e.model.isNotEmpty)
-                                    ConstrainedBox(
-                                      constraints: BoxConstraints(
-                                        maxWidth: constraints.maxWidth,
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          ExcludeSemantics(
-                                            child: Icon(
-                                              Icons.memory_outlined,
-                                              size: 13,
-                                              color: modelFg,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 6),
-                                          Flexible(
-                                            child: Text(
-                                              e.model,
-                                              softWrap: true,
-                                              style: theme.textTheme.labelSmall
-                                                  ?.copyWith(
-                                                    fontSize: 12,
-                                                    color: modelFg,
-                                                    fontWeight:
-                                                        FontWeight.normal,
-                                                    height: 1.15,
-                                                  ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                ],
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 8),
                           WeeklyReviewStatsStrip(
                             stats: weeklyStats,
                             fallbackSummary: e.displaySummary,
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 3,
+                            children: [
+                              Text(createdAt, style: metaStyle),
+                              if (e.model.isNotEmpty)
+                                Text(e.model, style: metaStyle),
+                            ],
                           ),
                           ClipRect(
                             key: ValueKey('ai_history_content_${e.id}'),
@@ -603,10 +504,10 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                                         children: [
                                           Divider(
                                             height: 1,
-                                            thickness: 0.45,
-                                            color: cs.outlineVariant.withValues(
-                                              alpha: 0.25,
-                                            ),
+                                            thickness: 0.5,
+                                            color: appControlBorderSide(
+                                              context,
+                                            ).color,
                                           ),
                                           const SizedBox(height: 10),
                                           WeeklyReviewBody(content: e.content),

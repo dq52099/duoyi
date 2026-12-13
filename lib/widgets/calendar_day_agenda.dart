@@ -328,18 +328,20 @@ class CalendarDayAgenda extends StatelessWidget {
       );
     }
 
-    return Scrollbar(
-      child: ListView(
-        key: const ValueKey('calendar_day_agenda_scroll_view'),
-        primary: false,
-        padding: EdgeInsets.fromLTRB(
-          horizontalPadding,
-          0,
-          horizontalPadding,
-          bottomPadding,
-        ),
-        children: children,
+    final firstHour = timedEvents.isEmpty
+        ? 0
+        : _eventStartOnDay(timedEvents.first, date).hour;
+    return _DayAgendaList(
+      key: ValueKey((_dateOnly(date), timedEvents.isNotEmpty)),
+      initialOffset:
+          _CalendarDayTimeGrid._hourHeight * math.max(0, firstHour - 1),
+      padding: EdgeInsets.fromLTRB(
+        horizontalPadding,
+        0,
+        horizontalPadding,
+        bottomPadding,
       ),
+      children: children,
     );
   }
 
@@ -666,10 +668,10 @@ class CalendarDayAgenda extends StatelessWidget {
           children: [
             if (!isLast)
               Positioned(
-                left: 7.5,
+                left: 7.75,
                 top: 22,
                 bottom: 0,
-                width: 1,
+                width: 0.5,
                 child: ColoredBox(color: connectorColor),
               ),
             Row(
@@ -705,6 +707,67 @@ class CalendarDayAgenda extends StatelessWidget {
       );
     });
   }
+}
+
+/// Set the opening hour once per day. Edits and theme changes keep the
+/// user's scroll position, including when they scroll back to midnight.
+class _DayAgendaList extends StatefulWidget {
+  final double initialOffset;
+  final EdgeInsets padding;
+  final List<Widget> children;
+
+  const _DayAgendaList({
+    required super.key,
+    required this.initialOffset,
+    required this.padding,
+    required this.children,
+  });
+
+  @override
+  State<_DayAgendaList> createState() => _DayAgendaListState();
+}
+
+class _DayAgendaListState extends State<_DayAgendaList> {
+  late final ScrollController _controller = ScrollController(
+    initialScrollOffset: widget.initialOffset,
+    keepScrollOffset: false,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialOffset == 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_controller.hasClients) return;
+      final position = _controller.position;
+      if (position.hasContentDimensions && position.outOfRange) {
+        position.jumpTo(
+          position.pixels.clamp(
+            position.minScrollExtent,
+            position.maxScrollExtent,
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scrollbar(
+    controller: _controller,
+    child: ListView(
+      key: const ValueKey('calendar_day_agenda_scroll_view'),
+      controller: _controller,
+      primary: false,
+      padding: widget.padding,
+      children: widget.children,
+    ),
+  );
 }
 
 class _CalendarEventPlacement {
@@ -862,8 +925,13 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
       badgeStyle = badgeStyle.merge(const TextStyle(fontWeight: FontWeight.bold));
     }
 
+    final hasToggle =
+        event.sourceId != null &&
+        (event.type == CalendarEventType.todo ||
+            event.type == CalendarEventType.habit);
     final cacheKey = Object.hash(
       title,
+      hasToggle,
       timeText,
       badgeLabel,
       event.hasConflict,
@@ -894,7 +962,10 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
 
     // Cap measured title contribution at 12em of the scaled 12px font for one-line preview.
     final maxTitlePreviewBudget = scaler.scale(12.0) * 12.0;
-    final titleWidth = math.min(rawTitleWidth, maxTitlePreviewBudget);
+    final titleWidth = math.max(
+      84.0,
+      math.min(rawTitleWidth, maxTitlePreviewBudget),
+    );
 
     double timeWidth = 0.0;
     if (timeText != null) {
@@ -922,8 +993,10 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
       badgePainter.dispose();
     }
 
-    final baseWidth = 16.0 +
-        32.0 +
+    final baseWidth =
+        16.0 +
+        (hasToggle ? 44.0 : 14.0) +
+        5.0 +
         (event.time != null ? (6.0 + timeWidth) : 0.0) +
         (event.hasConflict ? 18.0 : 0.0) +
         badgeWidth +
@@ -1055,7 +1128,9 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
       final minLaneWidth = math.max(120.0, maxRequiredWidth);
 
       if (k <= 1) {
-        final cardWidth = math.max(availableWidth, minLaneWidth);
+        final cardWidth = availableWidth >= 140.0
+            ? availableWidth
+            : math.max(availableWidth, minLaneWidth);
         for (final idx in groupIndices) {
           placements[idx] = _CalendarEventPlacement(
             top: rawTops[idx],
@@ -1108,7 +1183,7 @@ class _CalendarDayTimeGridState extends State<_CalendarDayTimeGrid> {
         color: cs.surfaceContainerLowest,
         border: Border.all(
           color: cs.outlineVariant.withValues(alpha: 0.10),
-          width: 0.45,
+          width: 0.5,
         ),
         borderRadius: BorderRadius.circular(12),
       ),
@@ -1265,7 +1340,7 @@ class _TimelineHourRow extends StatelessWidget {
         Expanded(
           child: Container(
             margin: const EdgeInsets.only(top: 10, right: 8),
-            height: 1,
+            height: 0.5,
             color: cs.outlineVariant.withValues(alpha: 0.08),
           ),
         ),
@@ -1496,7 +1571,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
                 color: e.hasConflict
                     ? cs.error.withValues(alpha: 0.36)
                     : statusColor!.withValues(alpha: 0.24),
-                width: 0.45,
+                width: 0.5,
               )
             : null,
         child: DecoratedBox(
@@ -1548,7 +1623,7 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
                         ? 0.22
                         : 0.14,
                   ),
-            width: 0.45,
+            width: 0.5,
           ),
         ),
         child: compact
@@ -1588,22 +1663,8 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
     final habitCompleted =
         e.type == CalendarEventType.habit && _isHabitCompletedLive(context, e);
     final showStrike = isCompleted || habitCompleted;
-    final accentColor = isCompleted
-        ? cs.tertiary
-        : isOverdue
-        ? cs.error
-        : eventVisual.color;
     return Row(
       children: [
-        Container(
-          width: 3,
-          height: 14,
-          decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: showStrike ? 0.55 : 0.88),
-            borderRadius: BorderRadius.circular(999),
-          ),
-        ),
-        const SizedBox(width: 5),
         _buildLeadingIndicatorOrToggle(
           context,
           e,
@@ -1686,22 +1747,12 @@ class _DraggableEventCardState extends State<_DraggableEventCard> {
     final habitCompleted =
         e.type == CalendarEventType.habit && _isHabitCompletedLive(context, e);
     final showStrike = isCompleted || habitCompleted;
-    final accentColor = statusColor ?? eventVisual.color;
     final stackStatus = !limitedHeight && appSurfaceStyleOf(context) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Container(
-              width: 3,
-              height: 18,
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: showStrike ? 0.55 : 0.88),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            const SizedBox(width: 8),
             if (_canDrag) ...[
               Icon(Icons.drag_indicator, size: 16, color: cs.onSurfaceVariant),
               const SizedBox(width: 4),
@@ -2057,7 +2108,7 @@ class _CalendarAgendaStatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.24), width: 0.55),
+        border: Border.all(color: color.withValues(alpha: 0.24), width: 0.5),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -2154,8 +2205,28 @@ class _DiaryQuickEntry extends StatelessWidget {
                   ),
                 ),
               ),
-              if (hasEntry && entry!.mood != null)
-                Text(entry!.mood!.emoji, style: const TextStyle(fontSize: 16)),
+              if (entry?.mood case final mood?) ...[
+                const SizedBox(width: 6),
+                Icon(
+                  switch (mood) {
+                    Mood.awesome => Icons.sentiment_very_satisfied_outlined,
+                    Mood.good => Icons.sentiment_satisfied_outlined,
+                    Mood.okay => Icons.sentiment_neutral_outlined,
+                    Mood.bad => Icons.sentiment_dissatisfied_outlined,
+                    Mood.terrible => Icons.sentiment_very_dissatisfied_outlined,
+                  },
+                  size: 18,
+                  semanticLabel: mood.label,
+                  color: switch (mood) {
+                    Mood.awesome => cs.tertiary,
+                    Mood.good => cs.primary,
+                    Mood.okay => cs.onSurfaceVariant,
+                    Mood.bad => cs.secondary,
+                    Mood.terrible => cs.error,
+                  },
+                ),
+                const SizedBox(width: 4),
+              ],
               Icon(Icons.chevron_right, size: 16, color: cs.onSurfaceVariant),
             ],
           ),

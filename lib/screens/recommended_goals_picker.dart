@@ -4,7 +4,7 @@
 ///   不使用 `SegmentedButton`，因为分段 ≤5 且 UI 上希望允许未来扩类；
 ///   改用水平 `ListView` 渲染 `ChoiceChip`，既能滑动又能高亮选中。
 /// - 中部：按当前选中类别筛选 [RecommendedGoalsLibrary.byCategory] 的条目，
-///   以卡片列表形式展示（标题 / 描述 / 元信息徽章 / 添加按钮）。
+///   以卡片列表形式展示（标题 / 描述 / 元信息 / 添加按钮）。
 /// - 点击卡片或加号按钮 → 把模板实例化后写入 [GoalProvider]，并弹
 ///   SnackBar 提示"已添加到目标列表"。
 ///
@@ -295,11 +295,9 @@ class _RecommendedGoalsPickerState extends State<RecommendedGoalsPicker> {
     final revision = _renderRevision;
     final canUse = _canUse(revision);
     final items = RecommendedGoalsLibrary.byCategory(_selected);
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final routeBackground = Theme.of(context).scaffoldBackgroundColor;
     final hasBrandSurface =
         context.findAncestorWidgetOfExactType<BrandBackground>() != null ||
         context.findAncestorWidgetOfExactType<BrandRouteSurface>() != null;
@@ -444,28 +442,6 @@ Color _recommendedCardBg(BuildContext context) {
   return Color.alphaBlend(surfaceStyle?.cardFillColor ?? cs.surface, backdrop);
 }
 
-Border _recommendedCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
-  final hasEmptyStyleBorder =
-      styleBorder != null &&
-      styleBorder.top == BorderSide.none &&
-      styleBorder.right == BorderSide.none &&
-      styleBorder.bottom == BorderSide.none &&
-      styleBorder.left == BorderSide.none;
-  final hairlineColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.22)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.72);
-  if (styleBorder == null || hasEmptyStyleBorder) {
-    return Border.all(color: hairlineColor, width: 0.5);
-  }
-  return styleBorder;
-}
-
 /// 类别分段随字体高度自然展开，超出宽度时水平滚动。
 class _CategoryChipRow extends StatelessWidget {
   final List<GoalCategory> categories;
@@ -520,13 +496,9 @@ class _CategoryChipRow extends StatelessWidget {
               showCheckmark: false,
               backgroundColor: unselectedBg,
               selectedColor: selectedBg,
-              side: BorderSide(
-                color: selected == category
-                    ? cs.primary.withValues(alpha: isDark ? 0.42 : 0.30)
-                    : cs.outlineVariant.withValues(
-                        alpha: isDark ? 0.24 : 0.34,
-                      ),
-                width: 0.5,
+              side: appControlBorderSide(
+                context,
+                selected: selected == category,
               ),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -583,7 +555,7 @@ class _RecommendedGoalCard extends StatelessWidget {
       padding: const EdgeInsets.all(DesignTokens.spaceLg),
       elevation: 0,
       boxShadow: const [],
-      border: _recommendedCardBorder(context),
+      border: appCardBorder(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final scaler = MediaQuery.textScalerOf(context);
@@ -598,10 +570,6 @@ class _RecommendedGoalCard extends StatelessWidget {
               color: squircleBg,
               borderRadius: BorderRadius.circular(
                 surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
-              ),
-              border: Border.all(
-                color: color.withValues(alpha: isDark ? 0.28 : 0.18),
-                width: 0.45,
               ),
             ),
             alignment: Alignment.center,
@@ -619,12 +587,8 @@ class _RecommendedGoalCard extends StatelessWidget {
               foregroundColor: actionPillFg,
               disabledBackgroundColor: actionPillBg.withValues(alpha: 0.6),
               shape: const StadiumBorder(),
-              side: BorderSide(
-                color: cs.primary.withValues(alpha: isDark ? 0.36 : 0.24),
-                width: 0.5,
-              ),
               padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-              minimumSize: const Size(44, 34),
+              minimumSize: const Size(44, 40),
               tapTargetSize: MaterialTapTargetSize.padded,
             ),
             icon: pending
@@ -676,26 +640,9 @@ class _RecommendedGoalCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: DesignTokens.spaceSm),
-              _MetaBadges(goal: goal, baseColor: color),
+              _GoalMetadata(goal: goal),
             ],
           );
-
-          if (isStacked) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [iconBox, addButton],
-                ),
-                const SizedBox(height: DesignTokens.spaceMd),
-                titleText,
-                const SizedBox(height: DesignTokens.spaceXs),
-                descriptionAndMeta,
-              ],
-            );
-          }
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -706,12 +653,18 @@ class _RecommendedGoalCard extends StatelessWidget {
                   iconBox,
                   const SizedBox(width: DesignTokens.spaceMd),
                   Expanded(child: titleText),
-                  const SizedBox(width: DesignTokens.spaceSm),
-                  addButton,
+                  if (!isStacked) ...[
+                    const SizedBox(width: DesignTokens.spaceSm),
+                    addButton,
+                  ],
                 ],
               ),
               const SizedBox(height: DesignTokens.spaceSm),
               descriptionAndMeta,
+              if (isStacked) ...[
+                const SizedBox(height: DesignTokens.spaceSm),
+                Align(alignment: Alignment.centerRight, child: addButton),
+              ],
             ],
           );
         },
@@ -720,165 +673,43 @@ class _RecommendedGoalCard extends StatelessWidget {
   }
 }
 
-/// 第二行元信息：克制的中性细线胶囊，保持高可读性与视觉秩序。
-class _MetaBadges extends StatelessWidget {
+class _GoalMetadata extends StatelessWidget {
   final RecommendedGoal goal;
-  final Color baseColor;
 
-  const _MetaBadges({required this.goal, required this.baseColor});
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final badges = <Widget>[];
-    final neutralIcon = cs.onSurfaceVariant;
-    final warmAmber = isDark
-        ? DesignTokens.todoDueSoonDark
-        : DesignTokens.defaultWarning;
-
-    // 重复规则 + 调度模式（保留轻微语义色标识）
-    final recurrenceLabel = RecommendedGoalsUiCopy.recurrence(
-      goal.recurrence,
-      goal.scheduling,
-    );
-    badges.add(
-      _Badge(
-        icon: Icons.repeat,
-        label: recurrenceLabel,
-        accent: baseColor,
-        tinted: true,
-      ),
-    );
-
-    // 每日次数
-    if (goal.dailyTargetCount != null && goal.dailyTargetCount! > 0) {
-      badges.add(
-        _Badge(
-          icon: Icons.format_list_numbered,
-          label: '×${goal.dailyTargetCount}',
-          accent: neutralIcon,
-        ),
-      );
-    }
-
-    // 目标时长
-    if (goal.timeTargetSeconds != null && goal.timeTargetSeconds! > 0) {
-      badges.add(
-        _Badge(
-          icon: Icons.hourglass_bottom,
-          label: RecommendedGoalsUiCopy.duration(goal.timeTargetSeconds!),
-          accent: warmAmber,
-        ),
-      );
-    }
-
-    // 专注联动（番茄钟）
-    if (goal.focusLink.enabled) {
-      badges.add(
-        _Badge(
-          icon: Icons.timer_outlined,
-          label: RecommendedGoalsUiCopy.focus(goal.focusLink.focusSeconds),
-          accent: cs.primary,
-        ),
-      );
-    }
-
-    // 提醒（push / alarm / popup）
-    if (goal.reminder.enabled) {
-      badges.add(
-        _Badge(
-          icon: goal.reminder.kind == ReminderKind.alarm
-              ? Icons.alarm
-              : goal.reminder.kind == ReminderKind.popup
-              ? Icons.open_in_new
-              : Icons.notifications_active_outlined,
-          label: RecommendedGoalsUiCopy.reminder(goal.reminder),
-          accent: goal.reminder.kind == ReminderKind.alarm
-              ? cs.error
-              : neutralIcon,
-        ),
-      );
-    }
-
-    // 跳过节假日
-    if (goal.skipHolidays) {
-      badges.add(
-        _Badge(
-          icon: Icons.beach_access_outlined,
-          label: RecommendedGoalsUiCopy.skipHolidays,
-          accent: neutralIcon,
-        ),
-      );
-    }
-
-    return Wrap(
-      spacing: DesignTokens.spaceXs,
-      runSpacing: DesignTokens.spaceXs,
-      children: badges,
-    );
-  }
-}
-
-/// 小号圆角标签。
-class _Badge extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color accent;
-  final bool tinted;
-
-  const _Badge({
-    required this.icon,
-    required this.label,
-    required this.accent,
-    this.tinted = false,
-  });
+  const _GoalMetadata({required this.goal});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final cardBg = _recommendedCardBg(context);
-    final pillTint = tinted
-        ? accent.withValues(alpha: isDark ? 0.16 : 0.08)
-        : cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.32 : 0.48);
-    final pillBg = Color.alphaBlend(pillTint, cardBg);
-    final labelColor = _recommendedReadable(pillBg, cs.onSurface);
-    final iconColor = _recommendedReadable(pillBg, accent);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: DesignTokens.spaceSm,
-        vertical: 3,
+    final labels = [
+      RecommendedGoalsUiCopy.recurrence(goal.recurrence, goal.scheduling),
+      if ((goal.dailyTargetCount ?? 0) > 0) '×${goal.dailyTargetCount}',
+      if ((goal.timeTargetSeconds ?? 0) > 0)
+        RecommendedGoalsUiCopy.duration(goal.timeTargetSeconds!),
+      if (goal.focusLink.enabled)
+        RecommendedGoalsUiCopy.focus(goal.focusLink.focusSeconds),
+      if (goal.reminder.enabled)
+        RecommendedGoalsUiCopy.reminder(goal.reminder),
+      if (goal.skipHolidays) RecommendedGoalsUiCopy.skipHolidays,
+    ];
+    return DefaultTextStyle.merge(
+      style: TextStyle(
+        color: theme.colorScheme.onSurfaceVariant,
+        fontSize: DesignTokens.fontSizeXs,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
-      decoration: BoxDecoration(
-        color: pillBg,
-        borderRadius: DesignTokens.borderRadiusSm,
-        border: Border.all(
-          color: tinted
-              ? accent.withValues(alpha: isDark ? 0.26 : 0.16)
-              : cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-          width: 0.45,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Wrap(
+        spacing: 6,
+        runSpacing: 3,
         children: [
-          Icon(icon, size: 12, color: iconColor),
-          const SizedBox(width: 4),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: DesignTokens.fontSizeXs,
-                fontWeight: FontWeight.normal,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                color: labelColor,
-              ),
+          for (final (index, label) in labels.indexed)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (index > 0) const ExcludeSemantics(child: Text('·  ')),
+                Flexible(child: Text(label)),
+              ],
             ),
-          ),
         ],
       ),
     );

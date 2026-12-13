@@ -16,27 +16,11 @@ import '../widgets/surface_components.dart';
 
 const double _loginContentMaxWidth = 420;
 
-Border _loginFlatCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final hairlineColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.24)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.78);
-  return Border.all(color: hairlineColor, width: 0.5);
-}
-
 Widget _loginHairlineDivider(BuildContext context) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
   return Divider(
     height: 0.5,
     thickness: 0.5,
-    color: theme.colorScheme.outlineVariant.withValues(
-      alpha: isDark ? 0.22 : 0.28,
-    ),
+    color: appControlBorderSide(context).color,
   );
 }
 
@@ -60,16 +44,12 @@ Color _resolveHighContrastControlInk(
   return appReadableForeground(bg, target);
 }
 
-OutlineInputBorder _loginOutlineInputBorder(
-  Color color, {
-  required double radius,
-  bool focused = false,
-}) {
+OutlineInputBorder _loginOutlineInputBorder(BuildContext context) {
+  final radius =
+      appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
   return OutlineInputBorder(
     borderRadius: BorderRadius.circular(radius),
-    borderSide: focused
-        ? BorderSide(color: color, width: 0.6)
-        : BorderSide(color: color, width: 0.5),
+    borderSide: appControlBorderSide(context),
   );
 }
 
@@ -553,8 +533,6 @@ class _LoginScreenState extends State<LoginScreen> {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
-    final controlRadius =
-        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
     final cardSurface = Color.alphaBlend(
       surfaceStyle?.cardFillColor ?? cs.surface,
       cs.surface,
@@ -572,11 +550,7 @@ class _LoginScreenState extends State<LoginScreen> {
     // Providing dynamic vertical padding ensures that the entered text baseline/box
     // is positioned with adequate clearance below any multi-line floating label.
     final verticalPadding = math.max(10.0, textScaler.scale(15.0));
-    final enabledBorderColor = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.26)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.38) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.82);
+    final outline = _loginOutlineInputBorder(context);
 
     return InputDecoration(
       filled: true,
@@ -591,31 +565,25 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
       labelText: label == null ? labelText : null,
       label: label,
-      border: _loginOutlineInputBorder(
-        enabledBorderColor,
-        radius: controlRadius,
+      border: outline,
+      enabledBorder: outline,
+      focusedBorder: outline.copyWith(
+        borderSide: appControlBorderSide(context, color: cs.primary),
       ),
-      enabledBorder: _loginOutlineInputBorder(
-        enabledBorderColor,
-        radius: controlRadius,
+      disabledBorder: outline.copyWith(
+        borderSide: appControlBorderSide(
+          context,
+          color: cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.24),
+        ),
       ),
-      focusedBorder: _loginOutlineInputBorder(
-        cs.primary.withValues(alpha: isDark ? 0.72 : 0.62),
-        radius: controlRadius,
-        focused: true,
+      errorBorder: outline.copyWith(
+        borderSide: appControlBorderSide(
+          context,
+          color: cs.error.withValues(alpha: 0.45),
+        ),
       ),
-      disabledBorder: _loginOutlineInputBorder(
-        cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.24),
-        radius: controlRadius,
-      ),
-      errorBorder: _loginOutlineInputBorder(
-        cs.error.withValues(alpha: 0.45),
-        radius: controlRadius,
-      ),
-      focusedErrorBorder: _loginOutlineInputBorder(
-        cs.error.withValues(alpha: 0.72),
-        radius: controlRadius,
-        focused: true,
+      focusedErrorBorder: outline.copyWith(
+        borderSide: appControlBorderSide(context, color: cs.error),
       ),
       helper: helperText != null
           ? Padding(
@@ -813,14 +781,8 @@ class _LoginScreenState extends State<LoginScreen> {
       cs.onSurface.withValues(alpha: isDark ? 0.80 : 0.76),
       isDark: isDark,
     );
-    final unselectedBorderColor = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.24)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.78);
-    final selectedBorderColor = cs.primary.withValues(
-      alpha: isDark ? 0.38 : 0.30,
-    );
+    final unselectedSide = appControlBorderSide(context);
+    final selectedSide = appControlBorderSide(context, selected: true);
 
     Widget labelFor(String key) {
       final text = Text(I18n.tr(key));
@@ -866,10 +828,9 @@ class _LoginScreenState extends State<LoginScreen> {
             return unselectedFg;
           }),
           side: WidgetStateProperty.resolveWith((states) {
-            final borderColor = states.contains(WidgetState.selected)
-                ? selectedBorderColor
-                : unselectedBorderColor;
-            return BorderSide(color: borderColor, width: 0.5);
+            return states.contains(WidgetState.selected)
+                ? selectedSide
+                : unselectedSide;
           }),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,
@@ -1024,8 +985,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: AppSurfaceCard(
                         elevation: 0,
                         boxShadow: const [],
-                        border: _loginFlatCardBorder(context),
-                        borderRadius: BorderRadius.circular(12),
+                        border: appCardBorder(context),
                         padding: EdgeInsets.fromLTRB(
                           cardHorizontalPadding,
                           18,
@@ -1174,7 +1134,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       borderRadius: BorderRadius.circular(
                                         controlRadius,
                                       ),
-                                      border: _loginFlatCardBorder(context),
+                                      border: appControlBorder(context),
                                     ),
                                     child: Padding(
                                       padding: const EdgeInsets.fromLTRB(
@@ -1819,17 +1779,7 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                 final fieldFill = Theme.of(dialogFieldCtx)
                     .inputDecorationTheme
                     .fillColor;
-                final controlRadius =
-                    surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
-                final dialogBorderColor = isDark
-                    ? cs.outlineVariant.withValues(alpha: 0.26)
-                    : (Color.lerp(
-                                DesignTokens.defaultBorder,
-                                cs.outlineVariant,
-                                0.38,
-                              ) ??
-                              DesignTokens.defaultBorder)
-                          .withValues(alpha: 0.82);
+                final outline = _loginOutlineInputBorder(dialogFieldCtx);
                 InputDecoration dialogDecoration({
                   required String labelText,
                   Widget? suffixIcon,
@@ -1840,22 +1790,21 @@ class _PasswordResetDialogState extends State<_PasswordResetDialog> {
                     hoverColor: Colors.transparent,
                     label: Text(labelText, softWrap: true),
                     contentPadding: inputPadding,
-                    border: _loginOutlineInputBorder(
-                      dialogBorderColor,
-                      radius: controlRadius,
+                    border: outline,
+                    enabledBorder: outline,
+                    focusedBorder: outline.copyWith(
+                      borderSide: appControlBorderSide(
+                        dialogFieldCtx,
+                        color: cs.primary,
+                      ),
                     ),
-                    enabledBorder: _loginOutlineInputBorder(
-                      dialogBorderColor,
-                      radius: controlRadius,
-                    ),
-                    focusedBorder: _loginOutlineInputBorder(
-                      cs.primary.withValues(alpha: isDark ? 0.72 : 0.62),
-                      radius: controlRadius,
-                      focused: true,
-                    ),
-                    disabledBorder: _loginOutlineInputBorder(
-                      cs.outlineVariant.withValues(alpha: isDark ? 0.14 : 0.24),
-                      radius: controlRadius,
+                    disabledBorder: outline.copyWith(
+                      borderSide: appControlBorderSide(
+                        dialogFieldCtx,
+                        color: cs.outlineVariant.withValues(
+                          alpha: isDark ? 0.14 : 0.24,
+                        ),
+                      ),
                     ),
                     suffixIconConstraints: suffixIcon != null
                         ? const BoxConstraints.tightFor(width: 34, height: 34)

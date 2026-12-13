@@ -439,10 +439,7 @@ class _GoalEditScreenState extends State<GoalEditScreen> {
     final shareProvider = context.watch<ShareProvider?>();
     final canEditCurrentWorkspace =
         (shareProvider?.canEdit(_workspaceId) ?? true) && _canAct();
-    final cs = Theme.of(context).colorScheme;
-    final routeBackground = Theme.of(context).brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final routeBackground = Theme.of(context).scaffoldBackgroundColor;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final scaffold = Scaffold(
@@ -844,7 +841,7 @@ class _BasicSection extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = _goalEditCardBg(context);
-    final dividerColor = cs.outlineVariant.withValues(alpha: 0.24);
+    final dividerColor = appControlBorderSide(context).color;
     final selectedStatusBg = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
       cardBg,
@@ -890,8 +887,8 @@ class _BasicSection extends StatelessWidget {
         Text(_goalText('图标与颜色', 'Icon & color'), style: _subtleLabel(context)),
         const SizedBox(height: DesignTokens.spaceXs),
         Wrap(
-          spacing: DesignTokens.spaceSm,
-          runSpacing: DesignTokens.spaceXs,
+          spacing: 2,
+          runSpacing: 2,
           children: _presetColors.map((v) {
             final selected = v == colorValue;
             final dotColor = Color(v);
@@ -901,25 +898,30 @@ class _BasicSection extends StatelessWidget {
             return Semantics(
               button: true,
               selected: selected,
-              child: GestureDetector(
+              child: InkResponse(
                 onTap: () => onColor(v),
-                child: Container(
-                  width: 30,
-                  height: 30,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: dotColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: selected
-                          ? cs.onSurface.withValues(alpha: 0.58)
-                          : cs.outline.withValues(alpha: 0.14),
-                      width: 0.45,
+                radius: 20,
+                child: SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: Container(
+                      width: 30,
+                      height: 30,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: dotColor,
+                        shape: BoxShape.circle,
+                        border: appControlBorder(context, selected: selected),
+                      ),
+                      child: selected
+                          ? Icon(
+                              Icons.check_rounded,
+                              size: 17,
+                              color: checkColor,
+                            )
+                          : null,
                     ),
                   ),
-                  child: selected
-                      ? Icon(Icons.check_rounded, size: 15, color: checkColor)
-                      : null,
                 ),
               ),
             );
@@ -960,12 +962,7 @@ class _BasicSection extends StatelessWidget {
               showCheckmark: false,
               backgroundColor: cardBg,
               selectedColor: selectedStatusBg,
-              side: BorderSide(
-                color: isSel
-                    ? cs.primary.withValues(alpha: 0.34)
-                    : cs.outlineVariant.withValues(alpha: 0.32),
-                width: 0.45,
-              ),
+              side: appControlBorderSide(context, selected: isSel),
               shape: const StadiumBorder(),
               visualDensity: VisualDensity.compact,
               onSelected: (_) => onStatus(s),
@@ -1135,11 +1132,7 @@ class _GoalIconField extends StatelessWidget {
       cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.40),
       cardBg,
     );
-    final iconTileBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.18 : 0.12),
-      fieldBg,
-    );
-    final iconFg = _goalEditReadable(iconTileBg, color);
+    final iconFg = _goalEditReadable(fieldBg, color);
     final changeFg = _goalEditReadable(
       fieldBg,
       cs.onSurface.withValues(alpha: 0.68),
@@ -1148,19 +1141,16 @@ class _GoalIconField extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(
-          surfaceStyle?.smallTileRadius ?? DesignTokens.radiusSm,
+          surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
         ),
         onTap: onPick,
         child: Ink(
           decoration: BoxDecoration(
             color: fieldBg,
             borderRadius: BorderRadius.circular(
-              surfaceStyle?.smallTileRadius ?? DesignTokens.radiusSm,
+              surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
             ),
-            border: Border.all(
-              color: cs.outline.withValues(alpha: 0.18),
-              width: 0.45,
-            ),
+            border: appControlBorder(context),
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(
@@ -1169,22 +1159,7 @@ class _GoalIconField extends StatelessWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: iconTileBg,
-                    borderRadius: BorderRadius.circular(
-                      surfaceStyle?.smallTileRadius ?? DesignTokens.radiusMd,
-                    ),
-                    border: Border.all(
-                      color: color.withValues(alpha: 0.20),
-                      width: 0.45,
-                    ),
-                  ),
-                  child: Icon(icon, color: iconFg, size: 19),
-                ),
+                Icon(icon, color: iconFg, size: 20),
                 const SizedBox(width: DesignTokens.spaceMd),
                 Expanded(
                   child: Column(
@@ -1239,31 +1214,39 @@ class _GoalDateFields extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
         final compact = constraints.maxWidth < 460;
+        final start = _DateField(
+          key: const ValueKey('goal_start_date_field'),
+          label: _goalText('开始日期', 'Start date'),
+          date: startDate,
+          emptyText: _goalText('创建即开启', 'On creation'),
+          compact: compact,
+          onPick: onPickStart,
+        );
+        final target = _DateField(
+          key: const ValueKey('goal_target_date_field'),
+          label: _goalText('目标日期', 'Target date'),
+          date: targetDate,
+          emptyText: _goalText('无期限', 'No deadline'),
+          compact: compact,
+          onPick: onPickTarget,
+        );
+        if (constraints.maxWidth < 310 * scale) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              start,
+              const SizedBox(height: DesignTokens.spaceSm),
+              target,
+            ],
+          );
+        }
         return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: _DateField(
-                key: const ValueKey('goal_start_date_field'),
-                label: _goalText('开始日期', 'Start date'),
-                date: startDate,
-                emptyText: _goalText('创建即开启', 'On creation'),
-                compact: compact,
-                onPick: onPickStart,
-              ),
-            ),
-            SizedBox(width: compact ? 6 : DesignTokens.spaceSm),
-            Expanded(
-              child: _DateField(
-                key: const ValueKey('goal_target_date_field'),
-                label: _goalText('目标日期', 'Target date'),
-                date: targetDate,
-                emptyText: _goalText('无期限', 'No deadline'),
-                compact: compact,
-                onPick: onPickTarget,
-              ),
-            ),
+            Expanded(child: start),
+            const SizedBox(width: DesignTokens.spaceSm),
+            Expanded(child: target),
           ],
         );
       },
@@ -1283,6 +1266,10 @@ Future<String?> _showGoalIconPicker(
       builder: (context, locale, _) {
         final cs = Theme.of(context).colorScheme;
         final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.8);
+        final tileRadius = BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
+        );
         return AppModalSheet(
           title: _goalText('选择图标', 'Choose an icon', locale),
           scrollable: false,
@@ -1318,19 +1305,17 @@ Future<String?> _showGoalIconPicker(
                 return Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    borderRadius: DesignTokens.borderRadiusMd,
+                    borderRadius: tileRadius,
                     onTap: () {
                       if (canAct(context)) Navigator.pop(context, choice.name);
                     },
                     child: Ink(
                       decoration: BoxDecoration(
                         color: tileBg,
-                        borderRadius: DesignTokens.borderRadiusMd,
-                        border: Border.all(
-                          color: isSelected
-                              ? choice.color
-                              : cs.outline.withValues(alpha: 0.16),
-                          width: 0.45,
+                        borderRadius: tileRadius,
+                        border: appControlBorder(
+                          context,
+                          selected: isSelected,
                         ),
                       ),
                       child: Stack(
@@ -1443,10 +1428,6 @@ class _RecurrenceSection extends StatelessWidget {
               decoration: BoxDecoration(
                 color: calloutBg,
                 borderRadius: DesignTokens.borderRadiusSm,
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: 0.16),
-                  width: 0.45,
-                ),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1549,16 +1530,19 @@ class _SchedulingSection extends StatelessWidget {
       onSave: onSave,
       children: [
         SegmentedButton<SchedulingMode>(
+          showSelectedIcon: false,
+          style: SegmentedButton.styleFrom(
+            side: appControlBorderSide(context),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+          ),
           segments: [
             ButtonSegment(
               value: SchedulingMode.fixed,
               label: Text(_goalText('固定', 'Fixed')),
-              icon: Icon(Icons.calendar_view_week),
             ),
             ButtonSegment(
               value: SchedulingMode.random,
               label: Text(_goalText('随机', 'Random')),
-              icon: Icon(Icons.shuffle),
             ),
           ],
           selected: {scheduling.mode},
@@ -1616,6 +1600,7 @@ class _FixedScheduling extends StatelessWidget {
               return FilterChip(
                 label: Text(_goalWeekday(i)),
                 selected: isSel,
+                side: appControlBorderSide(context, selected: isSel),
                 showCheckmark: false,
                 onSelected: (_) {
                   final next = {...selected};
@@ -1634,6 +1619,7 @@ class _FixedScheduling extends StatelessWidget {
     }
     if (recurrence.frequency == RecurrenceFrequency.monthly) {
       final selected = <int>{...?scheduling.fixedMonthDays};
+      final cs = Theme.of(context).colorScheme;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1642,28 +1628,58 @@ class _FixedScheduling extends StatelessWidget {
             style: _subtleLabel(context),
           ),
           const SizedBox(height: DesignTokens.spaceXs),
-          Wrap(
-            spacing: DesignTokens.spaceXs,
-            runSpacing: DesignTokens.spaceXs,
-            children: List.generate(31, (i) {
-              final day = i + 1;
-              final isSel = selected.contains(day);
-              return FilterChip(
-                label: Text('$day'),
-                selected: isSel,
-                showCheckmark: false,
-                onSelected: (_) {
-                  final next = {...selected};
-                  if (isSel) {
-                    next.remove(day);
-                  } else {
-                    next.add(day);
-                  }
-                  onMonthDaysChange(next.toList()..sort());
-                },
-              );
-            }),
-          ),
+          for (var start = 1; start <= 31; start += 7)
+            Row(
+              children: [
+                for (var day = start; day < start + 7; day++)
+                  Expanded(
+                    child: day > 31
+                        ? const SizedBox.shrink()
+                        : Semantics(
+                            button: true,
+                            selected: selected.contains(day),
+                            child: InkResponse(
+                              onTap: () {
+                                final next = {...selected};
+                                if (!next.remove(day)) next.add(day);
+                                onMonthDaysChange(next.toList()..sort());
+                              },
+                              child: SizedBox(
+                                height: 44,
+                                child: Center(
+                                  child: Container(
+                                    width: 36,
+                                    height: 36,
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      color: selected.contains(day)
+                                          ? cs.primaryContainer
+                                          : Colors.transparent,
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        '$day',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          color: selected.contains(day)
+                                              ? cs.onPrimaryContainer
+                                              : cs.onSurface,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                  ),
+              ],
+            ),
         ],
       );
     }
@@ -1845,6 +1861,7 @@ class _FocusSection extends StatelessWidget {
               return ChoiceChip(
                 label: Text(_goalText('$m 分钟', '$m min')),
                 selected: selected,
+                side: appControlBorderSide(context, selected: selected),
                 onSelected: (_) => onPickPreset(m),
               );
             }).toList(),
@@ -1886,6 +1903,10 @@ class _FocusSection extends StatelessWidget {
                 ChoiceChip(
                   label: Text(opt.label),
                   selected: focus.whiteNoise == opt.id,
+                  side: appControlBorderSide(
+                    context,
+                    selected: focus.whiteNoise == opt.id,
+                  ),
                   onSelected: (_) => onPickNoise(opt.id),
                 ),
               for (final sound
@@ -1894,6 +1915,10 @@ class _FocusSection extends StatelessWidget {
                   avatar: const Icon(Icons.audio_file_outlined, size: 16),
                   label: Text(sound.label),
                   selected: focus.whiteNoise == sound.id,
+                  side: appControlBorderSide(
+                    context,
+                    selected: focus.whiteNoise == sound.id,
+                  ),
                   onSelected: (_) => onPickNoise(sound.id),
                 ),
             ],
@@ -2082,8 +2107,9 @@ class _MilestonesSection extends StatelessWidget {
         if (!autoProgress)
           Row(
             children: [
-              Text(_goalText('进度:', 'Progress:')),
+              Flexible(child: Text(_goalText('进度:', 'Progress:'))),
               Expanded(
+                flex: 2,
                 child: Slider(
                   value: manualProgress,
                   onChanged: onManualChange,
@@ -2108,9 +2134,7 @@ class _MilestonesSection extends StatelessWidget {
                 Divider(
                   height: 0.5,
                   thickness: 0.5,
-                  color: Theme.of(
-                    context,
-                  ).colorScheme.outlineVariant.withValues(alpha: 0.20),
+                  color: appControlBorderSide(context).color,
                 ),
               Dismissible(
                 key: ValueKey(e.value.id),
@@ -2231,17 +2255,11 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final surface = appSurfaceStyleOf(context);
     final cardBg = _goalEditCardBg(context);
-    final squircleBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.18 : 0.10),
-      cardBg,
-    );
-    final squircleIconFg = _goalEditReadable(squircleBg, cs.primary);
     final subtitleFg = _goalEditReadable(cardBg, cs.onSurfaceVariant);
     final radius = BorderRadius.circular(
-      surface?.cardRadius ?? DesignTokens.radiusLg,
+      surface?.cardRadius ?? DesignTokens.radiusCard,
     );
     final titleStyle =
         (Theme.of(context).textTheme.titleMedium ??
@@ -2251,29 +2269,16 @@ class _SectionCard extends StatelessWidget {
               fontWeight: FontWeight.normal,
               color: cs.onSurface,
             );
-    final leadingIcon = Container(
-      width: 32,
-      height: 32,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: squircleBg,
-        borderRadius: BorderRadius.circular(
-          surface?.smallTileRadius ?? DesignTokens.radiusSm,
-        ),
-        border: Border.all(
-          color: cs.primary.withValues(alpha: 0.16),
-          width: 0.45,
-        ),
-      ),
-      child: Icon(icon, size: 17, color: squircleIconFg),
+    final leadingIcon = Icon(
+      icon,
+      size: 20,
+      color: _goalEditReadable(cardBg, cs.primary),
     );
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: DesignTokens.spaceMd),
       padding: EdgeInsets.zero,
       borderRadius: radius,
-      border:
-          surface?.cardBorder ??
-          Border.all(color: cs.outline.withValues(alpha: 0.15), width: 0.45),
+      border: appCardBorder(context),
       child: Material(
         color: Colors.transparent,
         borderRadius: radius,
@@ -2370,11 +2375,7 @@ class _DateField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final cardBg = _goalEditCardBg(context);
-    final fieldBg = Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: 0.34),
-      cardBg,
-    );
+    final fieldBg = _goalEditCardBg(context);
     final labelFg = appReadableForeground(
       fieldBg,
       cs.onSurface.withValues(alpha: 0.68),
@@ -2386,12 +2387,9 @@ class _DateField extends StatelessWidget {
     final valueText = date == null
         ? emptyText
         : AppDateFormat.date(context, date!);
-    final leadingIconSize = compact ? (hasDate ? 14.0 : 12.0) : 18.0;
-    final valueFontSize = compact ? 11.0 : DesignTokens.fontSizeSm;
-    final stacked =
-        compact ||
-        MediaQuery.textScalerOf(context).scale(valueFontSize) >
-            valueFontSize * 1.25;
+    final radius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl,
+    );
     final labelWidget = Text(
       labelText,
       style: TextStyle(
@@ -2402,95 +2400,76 @@ class _DateField extends StatelessWidget {
     );
     final valueWidget = Text(
       valueText,
-      textAlign: stacked ? TextAlign.start : TextAlign.end,
       style: TextStyle(
-        fontSize: valueFontSize,
+        fontSize: DesignTokens.fontSizeSm,
         color: valueFg,
         fontWeight: FontWeight.normal,
         fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
-    return GestureDetector(
-      onTap: () async {
-        final picked = await AppDatePicker.pickSolar(
-          context,
-          initialDate: date ?? DateTime.now(),
-          firstDate: DateTime(2000),
-          lastDate: DateTime(2099, 12, 31),
-          title: label,
-        );
-        if (!context.mounted) return;
-        if (picked != null) onPick(picked);
-      },
-      child: Container(
-        constraints: BoxConstraints(minHeight: compact ? 42 : 52),
-        padding: compact
-            ? const EdgeInsets.fromLTRB(6, 7, 4, 7)
-            : const EdgeInsets.fromLTRB(10, 8, 8, 8),
-        decoration: BoxDecoration(
-          color: fieldBg,
-          borderRadius: DesignTokens.borderRadiusMd,
-          border: Border.all(
-            color: cs.outline.withValues(alpha: 0.16),
-            width: 0.45,
-          ),
-        ),
-        child: Row(
-          children: [
-            if (compact && hasDate)
-              Tooltip(
-                message: _goalText('清除日期', 'Clear date'),
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => onPick(null),
-                  child: SizedBox.square(
-                    dimension: leadingIconSize,
-                    child: Icon(
-                      Icons.close,
-                      size: leadingIconSize,
-                      color: labelFg,
-                    ),
+    return Material(
+      color: fieldBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: radius,
+        side: appControlBorderSide(context),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              onTap: () async {
+                final picked = await AppDatePicker.pickSolar(
+                  context,
+                  initialDate: date ?? DateTime.now(),
+                  firstDate: DateTime(2000),
+                  lastDate: DateTime(2099, 12, 31),
+                  title: label,
+                );
+                if (context.mounted && picked != null) onPick(picked);
+              },
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(10, 8, hasDate ? 0 : 10, 8),
+                  child: Row(
+                    children: [
+                      if (!compact || !hasDate) ...[
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 16,
+                          color: iconFg,
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            labelWidget,
+                            const SizedBox(height: 2),
+                            valueWidget,
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              )
-            else
-              Icon(
-                Icons.calendar_today_outlined,
-                size: leadingIconSize,
-                color: iconFg,
               ),
-            SizedBox(width: compact ? 3 : DesignTokens.spaceXs),
-            Expanded(
-              child: stacked
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        labelWidget,
-                        const SizedBox(height: 2),
-                        valueWidget,
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        labelWidget,
-                        SizedBox(width: compact ? 2 : DesignTokens.spaceXs),
-                        Expanded(child: valueWidget),
-                      ],
-                    ),
             ),
-            if (date != null && !compact)
-              IconButton(
-                iconSize: compact ? 12 : 14,
+          ),
+          if (hasDate)
+            SizedBox.square(
+              dimension: 44,
+              child: IconButton(
+                tooltip: _goalText('清除日期', 'Clear date'),
+                iconSize: 16,
                 padding: EdgeInsets.zero,
-                constraints: BoxConstraints.tightFor(
-                  width: compact ? 18 : 24,
-                  height: compact ? 18 : 24,
-                ),
                 icon: const Icon(Icons.close),
                 onPressed: () => onPick(null),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

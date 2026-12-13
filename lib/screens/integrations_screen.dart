@@ -217,6 +217,7 @@ class _IntegrationsScreenBody extends StatelessWidget {
 
 ButtonStyle _integrationOutlinedButtonStyle(BuildContext context) =>
     OutlinedButton.styleFrom(
+      side: appControlBorderSide(context),
       visualDensity: VisualDensity.compact,
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       minimumSize: const Size(0, 36),
@@ -440,45 +441,44 @@ class _CalendarSubscriptionsTabState extends State<_CalendarSubscriptionsTab> {
           padding: const EdgeInsets.all(16),
           children: [
             AppSurfaceCard(
-              padding: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.event_available, size: 18),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            NotificationUiCopy.icsHeaderTitle,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.normal,
-                            ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: appCardBorder(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.event_available, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          NotificationUiCopy.icsHeaderTitle,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.normal,
                           ),
                         ),
-                        if (provider.isSyncing)
-                          const SizedBox(
-                            width: 14,
-                            height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      NotificationUiCopy.icsHeaderDescription,
-                      style: _integrationHintTextStyle(context),
-                    ),
-                  ],
-                ),
+                      ),
+                      if (provider.isSyncing)
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    NotificationUiCopy.icsHeaderDescription,
+                    style: _integrationHintTextStyle(context),
+                  ),
+                ],
               ),
             ),
             if (provider.icsStorageNeedsReconciliation) ...[
               const SizedBox(height: 12),
               AppSurfaceCard(
                 padding: const EdgeInsets.all(12),
+                border: appCardBorder(context),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -821,16 +821,7 @@ class _CalendarSubscriptionsTabState extends State<_CalendarSubscriptionsTab> {
                                   style: OutlinedButton.styleFrom(
                                     disabledForegroundColor:
                                         disabledActionForeground,
-                                    side: BorderSide(
-                                      color: (reconciling || saving)
-                                          ? cs.outlineVariant.withValues(
-                                              alpha: 0.16,
-                                            )
-                                          : cs.outlineVariant.withValues(
-                                              alpha: 0.35,
-                                            ),
-                                      width: 0.4,
-                                    ),
+                                    side: appControlBorderSide(ctx),
                                   ),
                                   onPressed: (reconciling || saving)
                                       ? null
@@ -1026,53 +1017,54 @@ class _OAuthCalendarCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final hasAccounts = provider.oauthAccounts.isNotEmpty;
     return AppSurfaceCard(
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.account_tree_outlined,
-                  size: 18,
-                  color: hasAccounts ? Colors.green : Colors.blueGrey,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    NotificationUiCopy.oauthCardTitle,
-                    style: const TextStyle(fontWeight: FontWeight.normal),
-                  ),
-                ),
-                if (provider.isSyncing)
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              NotificationUiCopy.oauthCardDescription,
-              style: _integrationHintTextStyle(context),
-            ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonalIcon(
-                onPressed: () => showOAuthDialog(context, provider),
-                style: _integrationFilledButtonStyle(context),
-                icon: const Icon(Icons.add_link, size: 16),
-                label: Text(NotificationUiCopy.addAccountAction),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      border: appCardBorder(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.account_tree_outlined,
+                size: 18,
+                color: hasAccounts
+                    ? DesignTokens.defaultSuccess
+                    : cs.onSurfaceVariant,
               ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  NotificationUiCopy.oauthCardTitle,
+                  style: const TextStyle(fontWeight: FontWeight.normal),
+                ),
+              ),
+              if (provider.isSyncing)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            NotificationUiCopy.oauthCardDescription,
+            style: _integrationHintTextStyle(context),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.tonalIcon(
+              onPressed: () => showOAuthDialog(context, provider),
+              style: _integrationFilledButtonStyle(context),
+              icon: const Icon(Icons.add_link, size: 16),
+              label: Text(NotificationUiCopy.addAccountAction),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -1473,6 +1465,8 @@ class _OAuthCalendarTile extends StatelessWidget {
     final color = Color(account.colorValue);
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.zero,
+      border: appCardBorder(context),
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: color.withValues(alpha: 0.2),
@@ -1577,127 +1571,128 @@ class _CalDavWriteTargetCard extends StatelessWidget {
         !provider.isUpdatingWriteTarget;
     final target = provider.writeTarget;
     final configured = target?.isConfigured == true;
+    final cs = Theme.of(context).colorScheme;
     return AppSurfaceCard(
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.cloud_sync_outlined,
-                  size: 18,
-                  color: configured ? Colors.green : Colors.blueGrey,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      border: appCardBorder(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.cloud_sync_outlined,
+                size: 18,
+                color: configured
+                    ? DesignTokens.defaultSuccess
+                    : cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  NotificationUiCopy.calDavTargetTitle,
+                  style: const TextStyle(fontWeight: FontWeight.normal),
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    NotificationUiCopy.calDavTargetTitle,
-                    style: const TextStyle(fontWeight: FontWeight.normal),
-                  ),
+              ),
+              if (provider.isTestingWriteTarget)
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
-                if (provider.isTestingWriteTarget)
-                  const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-              ],
-            ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            configured
+                ? '${target!.enabled ? NotificationUiCopy.calDavVerified : NotificationUiCopy.calDavUnverified} · ${_conflictPolicyLabel(target.conflictPolicy)} · ${target.collectionUrl}'
+                : NotificationUiCopy.calDavConfigPrompt,
+            style: _integrationHintTextStyle(context, alpha: 0.72),
+          ),
+          if (provider.lastCalDavConflicts.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              configured
-                  ? '${target!.enabled ? NotificationUiCopy.calDavVerified : NotificationUiCopy.calDavUnverified} · ${_conflictPolicyLabel(target.conflictPolicy)} · ${target.collectionUrl}'
-                  : NotificationUiCopy.calDavConfigPrompt,
-              style: _integrationHintTextStyle(context, alpha: 0.72),
+              NotificationUiCopy.calDavConflictsSkipped(
+                provider.lastCalDavConflicts.length,
+              ),
+              style: _calDavWarningStyle(context),
             ),
-            if (provider.lastCalDavConflicts.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                NotificationUiCopy.calDavConflictsSkipped(
-                  provider.lastCalDavConflicts.length,
-                ),
-                style: _calDavWarningStyle(context),
+          ],
+          if (target?.lastTestedAt != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              NotificationUiCopy.lastTestedAt(
+                AppDateFormat.fullDateTime(context, target!.lastTestedAt!),
               ),
-            ],
-            if (target?.lastTestedAt != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                NotificationUiCopy.lastTestedAt(
-                  AppDateFormat.fullDateTime(context, target!.lastTestedAt!),
-                ),
-                style: _integrationHintTextStyle(
-                  context,
-                  fontSize: 11,
-                  alpha: 0.66,
+              style: _integrationHintTextStyle(
+                context,
+                fontSize: 11,
+                alpha: 0.66,
+              ),
+            ),
+          ],
+          if (provider.lastCalDavError != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              NotificationUiCopy.formatCalDavError(provider.lastCalDavError!),
+              style: _calDavErrorStyle(context),
+            ),
+          ],
+          const SizedBox(height: 10),
+          _IntegrationActionStrip(
+            children: [
+              OutlinedButton.icon(
+                onPressed: () {
+                  if (current()) _showCalDavDialog(context, provider);
+                },
+                style: _integrationOutlinedButtonStyle(context),
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: Text(
+                  configured
+                      ? NotificationUiCopy.calDavEdit
+                      : NotificationUiCopy.calDavConfigure,
                 ),
               ),
-            ],
-            if (provider.lastCalDavError != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                NotificationUiCopy.formatCalDavError(provider.lastCalDavError!),
-                style: _calDavErrorStyle(context),
-              ),
-            ],
-            const SizedBox(height: 10),
-            _IntegrationActionStrip(
-              children: [
+              if (configured)
                 OutlinedButton.icon(
-                  onPressed: () {
-                    if (current()) _showCalDavDialog(context, provider);
-                  },
-                  style: _integrationOutlinedButtonStyle(context),
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: Text(
-                    configured
-                        ? NotificationUiCopy.calDavEdit
-                        : NotificationUiCopy.calDavConfigure,
-                  ),
-                ),
-                if (configured)
-                  OutlinedButton.icon(
-                    onPressed: provider.isTestingWriteTarget
-                        ? null
-                        : () {
-                            if (current()) {
-                              _runTargetAction(
-                                context,
-                                provider,
-                                provider.clearWriteTarget,
-                              );
-                            }
-                          },
-                    style: _integrationOutlinedButtonStyle(context),
-                    icon: const Icon(Icons.delete_outline, size: 16),
-                    label: Text(NotificationUiCopy.calDavRemove),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    if (current()) _showICloudCalDavDialog(context, provider);
-                  },
-                  style: _integrationOutlinedButtonStyle(context),
-                  icon: const Icon(Icons.apple, size: 16),
-                  label: const Text('iCloud'),
-                ),
-                FilledButton.tonalIcon(
-                  onPressed: !configured || provider.isTestingWriteTarget
+                  onPressed: provider.isTestingWriteTarget
                       ? null
                       : () {
                           if (current()) {
-                            provider.testWriteTarget(isCurrent: current);
+                            _runTargetAction(
+                              context,
+                              provider,
+                              provider.clearWriteTarget,
+                            );
                           }
                         },
-                  style: _integrationFilledButtonStyle(context),
-                  icon: const Icon(Icons.fact_check_outlined, size: 16),
-                  label: Text(NotificationUiCopy.calDavTestWriteback),
+                  style: _integrationOutlinedButtonStyle(context),
+                  icon: const Icon(Icons.delete_outline, size: 16),
+                  label: Text(NotificationUiCopy.calDavRemove),
                 ),
-              ],
-            ),
-          ],
-        ),
+              OutlinedButton.icon(
+                onPressed: () {
+                  if (current()) _showICloudCalDavDialog(context, provider);
+                },
+                style: _integrationOutlinedButtonStyle(context),
+                icon: const Icon(Icons.apple, size: 16),
+                label: const Text('iCloud'),
+              ),
+              FilledButton.tonalIcon(
+                onPressed: !configured || provider.isTestingWriteTarget
+                    ? null
+                    : () {
+                        if (current()) {
+                          provider.testWriteTarget(isCurrent: current);
+                        }
+                      },
+                style: _integrationFilledButtonStyle(context),
+                icon: const Icon(Icons.fact_check_outlined, size: 16),
+                label: Text(NotificationUiCopy.calDavTestWriteback),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -2507,6 +2502,8 @@ class _SubscriptionTileState extends State<_SubscriptionTile> {
 
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.zero,
+      border: appCardBorder(context),
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: Color(sub.colorValue).withValues(alpha: 0.2),
@@ -2670,59 +2667,71 @@ class _LocationRemindersTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final provider = context.watch<LocationReminderProvider>();
     final list = provider.reminders;
+    final actionStyle = OutlinedButton.styleFrom(
+      minimumSize: const Size(44, 44),
+      visualDensity: VisualDensity.standard,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      side: appControlBorderSide(context),
+      textStyle: appSecondaryMenuItemTextStyle(context),
+    );
     return Stack(
       children: [
         ListView(
           padding: const EdgeInsets.all(16),
           children: [
             AppSurfaceCard(
-              padding: EdgeInsets.zero,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      NotificationUiCopy.locationHeaderTitle,
-                      style: const TextStyle(fontWeight: FontWeight.normal),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      NotificationUiCopy.locationHeaderDescription,
-                      style: _integrationHintTextStyle(context),
-                    ),
-                    const SizedBox(height: 12),
-                    _IntegrationActionStrip(
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _testCurrentLocation(context, provider),
-                          style: _integrationOutlinedButtonStyle(context),
-                          icon: const Icon(Icons.my_location_outlined),
-                          label: Text(
-                            NotificationUiCopy.testCurrentLocationAction,
-                          ),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: appCardBorder(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    NotificationUiCopy.locationHeaderTitle,
+                    style: const TextStyle(fontWeight: FontWeight.normal),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    NotificationUiCopy.locationHeaderDescription,
+                    style: _integrationHintTextStyle(context),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    key: const ValueKey('integration_action_strip'),
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _testCurrentLocation(context, provider),
+                        style: actionStyle,
+                        icon: const Icon(Icons.my_location_outlined),
+                        label: Text(
+                          NotificationUiCopy.testCurrentLocationAction,
                         ),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _requestLocationPermissions(context, provider),
-                          style: _integrationOutlinedButtonStyle(context),
-                          icon: const Icon(Icons.location_searching_outlined),
-                          label: Text(
-                            NotificationUiCopy.grantBackgroundLocationAction,
-                          ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            _requestLocationPermissions(context, provider),
+                        style: actionStyle,
+                        icon: const Icon(Icons.location_searching_outlined),
+                        label: Text(
+                          NotificationUiCopy.grantBackgroundLocationAction,
                         ),
-                        IconButton.outlined(
-                          tooltip:
-                              NotificationUiCopy.systemLocationSettingsTooltip,
-                          onPressed:
-                              LocationGeofenceService.openLocationSettings,
-                          icon: const Icon(Icons.settings_outlined),
+                      ),
+                      IconButton.outlined(
+                        style: IconButton.styleFrom(
+                          side: appControlBorderSide(context),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                        tooltip:
+                            NotificationUiCopy.systemLocationSettingsTooltip,
+                        onPressed:
+                            LocationGeofenceService.openLocationSettings,
+                        icon: const Icon(Icons.settings_outlined),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 12),
@@ -3098,16 +3107,7 @@ class _LocationRemindersTab extends StatelessWidget {
                                   style: OutlinedButton.styleFrom(
                                     disabledForegroundColor:
                                         disabledActionForeground,
-                                    side: BorderSide(
-                                      color: (reconciling || saving)
-                                          ? cs.outlineVariant.withValues(
-                                              alpha: 0.16,
-                                            )
-                                          : cs.outlineVariant.withValues(
-                                              alpha: 0.35,
-                                            ),
-                                      width: 0.4,
-                                    ),
+                                    side: appControlBorderSide(ctx),
                                   ),
                                   onPressed: (reconciling || saving)
                                       ? null
@@ -3404,6 +3404,8 @@ class _LocationTile extends StatelessWidget {
     final provider = context.read<LocationReminderProvider>();
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
+      padding: EdgeInsets.zero,
+      border: appCardBorder(context),
       child: ListTile(
         leading: const CircleAvatar(
           child: Icon(Icons.location_on_outlined, size: 18),

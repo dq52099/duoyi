@@ -93,13 +93,15 @@ class DesktopAlmanacView extends StatefulWidget {
   State<DesktopAlmanacView> createState() => _DesktopAlmanacViewState();
 }
 
-class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
+class _DesktopAlmanacViewState extends State<DesktopAlmanacView>
+    with SingleTickerProviderStateMixin {
   static const int _minYear = 1900;
   static const int _maxYear = 2099;
 
   late DateTime _selectedDate;
   late DateTime _focusedMonth;
   int _activeTab = 0;
+  late final TabController _tabs;
 
   // Left panel state
   bool _highlightsExpanded = false;
@@ -173,6 +175,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     _selectedDate = seed;
     _focusedMonth = DateTime(seed.year, seed.month);
     _activeTab = widget.initialTab.clamp(0, 3);
+    _tabs = TabController(length: 4, initialIndex: _activeTab, vsync: this);
     _selectedShichenIndex = _shichenIndexForHour(now.hour);
 
     final today = _clampSupportedDate(now);
@@ -220,13 +223,15 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
       _selectDate(widget.initialDate!, syncController: false);
     }
     if (widget.initialTab != oldWidget.initialTab) {
-      setState(() => _activeTab = widget.initialTab.clamp(0, 3));
+      _activeTab = widget.initialTab.clamp(0, 3);
+      _tabs.index = _activeTab;
     }
   }
 
   @override
   void dispose() {
     _attachedController?.removeListener(_onNavControllerChanged);
+    _tabs.dispose();
     _activitySearchCtrl.dispose();
     _offsetDeltaCtrl.dispose();
     super.dispose();
@@ -263,6 +268,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
       _lastSyncedControllerTab = targetTab;
       if (_activeTab != targetTab) {
         _activeTab = targetTab;
+        _tabs.index = targetTab;
         changed = true;
       }
     }
@@ -289,6 +295,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     final normalized = index.clamp(0, 3);
     if (_activeTab == normalized) return;
     setState(() => _activeTab = normalized);
+    if (_tabs.index != normalized) _tabs.animateTo(normalized);
     _lastSyncedControllerTab = normalized;
     _attachedController?.setAlmanacTab(normalized);
   }
@@ -382,13 +389,21 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               final leftWidth = width >= 1120 ? 440.0 : 396.0;
               final paddingH = width >= 1120 ? 24.0 : 16.0;
 
-              final leftColumn = _buildLeftColumn(
+              final today = _dateOnly(DateTime.now());
+              final monthCalendar = _buildPerpetualCalendarCard(
                 tokens: tokens,
                 locale: locale,
                 isEn: isEn,
                 showLunar: showLunar,
                 firstDayOfWeek: firstDayOfWeek,
+                today: today,
                 calendar: calendar,
+              );
+              final monthSummary = _buildMonthSummary(
+                tokens: tokens,
+                locale: locale,
+                isEn: isEn,
+                today: today,
                 countdowns: countdowns?.items ?? const <CountdownItem>[],
                 anniversaries: anniversaries?.items ?? const <Anniversary>[],
               );
@@ -401,21 +416,37 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                 detail: detail,
               );
 
+              final tabBar = _buildTabBar(tokens: tokens, isEn: isEn);
               if (!twoColumn) {
-                return SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(paddingH, 16, paddingH, 24),
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(paddingH, 16, paddingH, 0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      leftColumn,
-                      const SizedBox(height: 16),
-                      _buildTabBar(
-                        tokens: tokens,
-                        locale: locale,
-                        isEn: isEn,
-                      ),
+                      tabBar,
                       const SizedBox(height: 12),
-                      rightWorkspace,
+                      Expanded(
+                        child: SingleChildScrollView(
+                          key: ValueKey<int>(_activeTab),
+                          padding: const EdgeInsets.only(bottom: 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (_activeTab == 0) ...[
+                                monthCalendar,
+                                const SizedBox(height: 12),
+                              ],
+                              rightWorkspace,
+                              const SizedBox(height: 12),
+                              if (_activeTab != 0) ...[
+                                monthCalendar,
+                                const SizedBox(height: 12),
+                              ],
+                              monthSummary,
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 );
@@ -435,7 +466,14 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                           width: leftWidth,
                           child: SingleChildScrollView(
                             padding: const EdgeInsets.only(bottom: 12),
-                            child: leftColumn,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                monthCalendar,
+                                const SizedBox(height: 12),
+                                monthSummary,
+                              ],
+                            ),
                           ),
                         ),
                         const SizedBox(width: 18),
@@ -443,11 +481,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _buildTabBar(
-                                tokens: tokens,
-                                locale: locale,
-                                isEn: isEn,
-                              ),
+                              tabBar,
                               const SizedBox(height: 12),
                               Expanded(
                                 child: SingleChildScrollView(
@@ -471,21 +505,14 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Left Column: Next Holiday Banner + Perpetual Month Calendar + Month Highlights
-  // ---------------------------------------------------------------------------
-
-  Widget _buildLeftColumn({
+  Widget _buildMonthSummary({
     required DesktopWebTokens tokens,
     required AppLocale locale,
     required bool isEn,
-    required bool showLunar,
-    required int firstDayOfWeek,
-    required CalendarProvider? calendar,
+    required DateTime today,
     required List<CountdownItem> countdowns,
     required List<Anniversary> anniversaries,
   }) {
-    final today = _dateOnly(DateTime.now());
     final nextHoliday = HolidayCalendar.nextHoliday(today);
     final highlights = _buildMonthHighlights(
       month: _focusedMonth,
@@ -508,16 +535,6 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
           ),
           const SizedBox(height: 12),
         ],
-        _buildPerpetualCalendarCard(
-          tokens: tokens,
-          locale: locale,
-          isEn: isEn,
-          showLunar: showLunar,
-          firstDayOfWeek: firstDayOfWeek,
-          today: today,
-          calendar: calendar,
-        ),
-        const SizedBox(height: 12),
         _buildMonthHighlightsCard(
           tokens: tokens,
           locale: locale,
@@ -545,10 +562,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
       frosted: tokens.isLiquidGlass,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       color: tokens.accentSoft,
-      border: Border.all(
-        color: tokens.accentBorder,
-        width: DesktopWebTokens.hairlineWidth,
-      ),
+      border: tokens.controlBorder(color: tokens.accentBorder),
       onTap: () {
         setState(() => _holidayYear = nextHoliday.year);
         _selectTab(2);
@@ -603,10 +617,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
             decoration: BoxDecoration(
               color: tokens.panelSurface,
               borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-              border: Border.all(
-                color: tokens.accentBorder,
-                width: DesktopWebTokens.hairlineWidth,
-              ),
+              border: tokens.controlBorder(color: tokens.accentBorder),
             ),
             child: Text(
               daysLeft <= 0
@@ -693,11 +704,10 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                     borderRadius: BorderRadius.circular(
                       DesktopWebTokens.radiusXs,
                     ),
-                    border: Border.all(
+                    border: tokens.controlBorder(
                       color: _isSameDay(_selectedDate, today)
                           ? tokens.accentBorder
                           : tokens.hairlineBorder,
-                      width: DesktopWebTokens.hairlineWidth,
                     ),
                   ),
                   child: Text(
@@ -960,10 +970,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               color: bgColor,
               borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
               border: isSelected && !isToday
-                  ? Border.all(
-                      color: tokens.accent,
-                      width: DesktopWebTokens.hairlineWidth,
-                    )
+                  ? tokens.controlBorder(color: tokens.accent)
                   : null,
             ),
             child: Stack(
@@ -1340,7 +1347,6 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
 
   Widget _buildTabBar({
     required DesktopWebTokens tokens,
-    required AppLocale locale,
     required bool isEn,
   }) {
     final tabs = <(int, IconData, String)>[
@@ -1350,76 +1356,46 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
       (3, Icons.swap_horiz_rounded, isEn ? 'Tools & BaZi' : '日期工具 & 节气八字'),
     ];
 
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: tokens.panelSurface,
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
-        boxShadow: tokens.cardShadow,
-      ),
-      child: Row(
-        children: [
-          for (final (idx, icon, label) in tabs)
-            Expanded(
-              child: InkWell(
-                key: ValueKey('almanac_tab_$idx'),
-                onTap: () => _selectTab(idx),
-                borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 140),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _activeTab == idx
-                        ? tokens.accentSoft
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusSm,
-                    ),
-                    border: _activeTab == idx
-                        ? Border.all(
-                            color: tokens.accentBorder,
-                            width: DesktopWebTokens.hairlineWidth,
-                          )
-                        : null,
-                  ),
+    final style = tokens.captionStyle.copyWith(fontSize: 12.5);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final narrow = constraints.maxWidth < 520;
+        return DesktopPanelCard(
+          padding: const EdgeInsets.all(4),
+          child: TabBar(
+            controller: _tabs,
+            onTap: _selectTab,
+            isScrollable: true,
+            tabAlignment: narrow ? TabAlignment.start : TabAlignment.center,
+            labelPadding: EdgeInsets.symmetric(horizontal: narrow ? 10 : 16),
+            labelStyle: style,
+            unselectedLabelStyle: style,
+            labelColor: tokens.accent,
+            unselectedLabelColor: tokens.textSecondary,
+            dividerColor: Colors.transparent,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: BoxDecoration(
+              color: tokens.accentSoft,
+              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
+            ),
+            tabs: [
+              for (final (idx, icon, label) in tabs)
+                Tab(
+                  key: ValueKey('almanac_tab_$idx'),
+                  height: 34,
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        icon,
-                        size: 15,
-                        color: _activeTab == idx
-                            ? tokens.accent
-                            : tokens.textSecondary,
-                      ),
+                      Icon(icon, size: 15),
                       const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tokens.captionStyle.copyWith(
-                            fontSize: 12.5,
-                            color: _activeTab == idx
-                                ? tokens.accent
-                                : tokens.textSecondary,
-                          ),
-                        ),
-                      ),
+                      Text(label, softWrap: false),
                     ],
                   ),
                 ),
-              ),
-            ),
-        ],
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -1507,7 +1483,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // 1. Hero Date + Lunar + Ganzhi + Zodiac + XingZuo + HuangDao Badge
+        // Date and observances
         DesktopPanelCard(
           frosted: tokens.isLiquidGlass,
           padding: const EdgeInsets.all(18),
@@ -1517,34 +1493,13 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               Row(
                 children: [
                   Expanded(
-                    child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        _BadgePill(
-                          label: relativeLabel,
-                          color: diffDays == 0
-                              ? tokens.accent
-                              : tokens.textSecondary,
-                          tokens: tokens,
-                        ),
-                        _BadgePill(
-                          label: AlmanacUiCopy.isoWeekBadge(
-                            detail.isoWeekNumber,
-                            locale,
-                          ),
-                          color: tokens.textSecondary,
-                          tokens: tokens,
-                        ),
-                        _BadgePill(
-                          label: AlmanacUiCopy.dayOfYearBadge(
-                            detail.dayOfYear,
-                            locale,
-                          ),
-                          color: tokens.textSecondary,
-                          tokens: tokens,
-                        ),
-                      ],
+                    child: Text(
+                      [
+                        relativeLabel,
+                        AlmanacUiCopy.isoWeekBadge(detail.isoWeekNumber, locale),
+                        AlmanacUiCopy.dayOfYearBadge(detail.dayOfYear, locale),
+                      ].join(' · '),
+                      style: tokens.captionStyle,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -1597,61 +1552,13 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                     ),
                   ),
                   if (showLunar)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
+                    Text(
+                      AlmanacLocaleFormat.formatFullLunarDate(
+                        detail.lunarDate,
+                        locale: locale,
                       ),
-                      decoration: BoxDecoration(
-                        color: tokens.accentSoft,
-                        borderRadius: BorderRadius.circular(
-                          DesktopWebTokens.radiusSm,
-                        ),
-                        border: Border.all(
-                          color: tokens.accentBorder,
-                          width: DesktopWebTokens.hairlineWidth,
-                        ),
-                      ),
-                      child: Text(
-                        AlmanacLocaleFormat.formatFullLunarDate(
-                          detail.lunarDate,
-                          locale: locale,
-                        ),
-                        style: tokens.bodyStyle.copyWith(color: tokens.accent),
-                      ),
+                      style: tokens.bodyMutedStyle,
                     ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                AlmanacLocaleFormat.formatGanzhiLine(detail, locale),
-                style: tokens.bodyMutedStyle,
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  _BadgePill(
-                    label:
-                        '${isEn ? 'Zodiac' : '生肖'} · ${AlmanacLocaleFormat.formatZodiac(detail.yearZodiac, locale)}',
-                    color: tokens.info,
-                    tokens: tokens,
-                  ),
-                  _BadgePill(
-                    label: AlmanacLocaleFormat.formatXingZuo(
-                      detail.xingZuo,
-                      locale,
-                    ),
-                    color: tokens.info,
-                    tokens: tokens,
-                  ),
-                  _BadgePill(
-                    label:
-                        '${detail.isHuangDao ? AlmanacUiCopy.huangDaoLabel : AlmanacUiCopy.heiDaoLabel} · ${AlmanacLocaleFormat.formatTianShen(detail.tianShen, locale)} (${AlmanacLocaleFormat.formatTianShenLuck(detail.tianShenLuck, locale)})',
-                    color: detail.isHuangDao ? tokens.success : tokens.warning,
-                    tokens: tokens,
-                  ),
                   if (isHoliday)
                     _BadgePill(
                       label:
@@ -1665,19 +1572,28 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                       color: tokens.warning,
                       tokens: tokens,
                     ),
-                  if (detail.currentSolarTerm != null)
-                    _BadgePill(
-                      label: _formatCurrentTermBadge(detail, locale),
-                      color: tokens.success,
-                      tokens: tokens,
-                    ),
-                  for (final f in festivals)
-                    _BadgePill(
-                      label: AlmanacLocaleFormat.formatFestival(f, locale) ?? f,
-                      color: tokens.warning,
-                      tokens: tokens,
-                    ),
                 ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                AlmanacLocaleFormat.formatGanzhiLine(detail, locale),
+                style: tokens.bodyMutedStyle,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                [
+                  '${isEn ? 'Zodiac' : '生肖'} · ${AlmanacLocaleFormat.formatZodiac(detail.yearZodiac, locale)}',
+                  AlmanacLocaleFormat.formatXingZuo(detail.xingZuo, locale),
+                  detail.isHuangDao
+                      ? AlmanacUiCopy.huangDaoLabel
+                      : AlmanacUiCopy.heiDaoLabel,
+                  '${AlmanacLocaleFormat.formatTianShen(detail.tianShen, locale)} (${AlmanacLocaleFormat.formatTianShenLuck(detail.tianShenLuck, locale)})',
+                  if (detail.currentSolarTerm != null)
+                    _formatCurrentTermBadge(detail, locale),
+                  for (final f in festivals)
+                    AlmanacLocaleFormat.formatFestival(f, locale) ?? f,
+                ].join(' · '),
+                style: tokens.captionStyle.copyWith(height: 1.55),
               ),
             ],
           ),
@@ -2030,10 +1946,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                           borderRadius: BorderRadius.circular(
                             DesktopWebTokens.radiusXs,
                           ),
-                          border: Border.all(
-                            color: tokens.hairlineBorder,
-                            width: DesktopWebTokens.hairlineWidth,
-                          ),
+                          border: Border.fromBorderSide(tokens.hairline),
                         ),
                         child: Text(
                           AlmanacLocaleFormat.formatActivityTerm(term, locale),
@@ -2191,10 +2104,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               decoration: BoxDecoration(
                 color: tokens.accentSoft,
                 borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-                border: Border.all(
-                  color: tokens.accentBorder,
-                  width: DesktopWebTokens.hairlineWidth,
-                ),
+                border: tokens.controlBorder(color: tokens.accentBorder),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2267,10 +2177,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
       decoration: BoxDecoration(
         color: tokens.mutedSurface,
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
+        border: Border.fromBorderSide(tokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2288,24 +2195,16 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                 ),
                 style: tokens.cardTitleStyle.copyWith(fontSize: 14),
               ),
-              _BadgePill(
-                label: item.range,
-                color: tokens.textSecondary,
-                tokens: tokens,
+              Text(
+                [
+                  item.range,
+                  AlmanacLocaleFormat.formatGanZhi(item.ganzhi, locale),
+                  '${AlmanacLocaleFormat.formatTianShen(item.deity, locale)} (${AlmanacLocaleFormat.formatTianShenType(item.tianShenType, locale)})',
+                  if (item.naYin.isNotEmpty)
+                    '${AlmanacUiCopy.hourNaYinLabel} ${AlmanacLocaleFormat.formatNaYin(item.naYin, locale)}',
+                ].join(' · '),
+                style: tokens.captionStyle,
               ),
-              _BadgePill(
-                label:
-                    '${AlmanacLocaleFormat.formatGanZhi(item.ganzhi, locale)} · ${AlmanacLocaleFormat.formatTianShen(item.deity, locale)} (${AlmanacLocaleFormat.formatTianShenType(item.tianShenType, locale)})',
-                color: item.isAuspicious ? tokens.success : tokens.warning,
-                tokens: tokens,
-              ),
-              if (item.naYin.isNotEmpty)
-                _BadgePill(
-                  label:
-                      '${AlmanacUiCopy.hourNaYinLabel}: ${AlmanacLocaleFormat.formatNaYin(item.naYin, locale)}',
-                  color: tokens.info,
-                  tokens: tokens,
-                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -2603,10 +2502,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
             frosted: tokens.isLiquidGlass,
             padding: const EdgeInsets.all(18),
             color: tokens.accentSoft,
-            border: Border.all(
-              color: tokens.accentBorder,
-              width: DesktopWebTokens.hairlineWidth,
-            ),
+            border: tokens.controlBorder(color: tokens.accentBorder),
             child: Row(
               children: [
                 Expanded(
@@ -2839,63 +2735,21 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
             ],
           ),
           const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: tokens.mutedSurface,
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${AlmanacUiCopy.calendarDaysLabel}: ${result.calendarDays} ${isEn ? 'days' : '天'}'
-                  '  (${result.exactYears}${isEn ? 'y ' : '年'}${result.exactMonths}${isEn ? 'm ' : '月'}${result.exactDays}${isEn ? 'd' : '天'})',
-                  style: tokens.bodyStyle.copyWith(
-                    fontSize: 13.5,
-                    color: tokens.accent,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _StatChip(
-                      label: AlmanacUiCopy.workdaysLabel,
-                      value: '${result.workdays}',
-                      color: tokens.info,
-                      tokens: tokens,
-                    ),
-                    _StatChip(
-                      label: AlmanacUiCopy.restDaysLabel,
-                      value: '${result.restDays}',
-                      color: tokens.success,
-                      tokens: tokens,
-                    ),
-                    _StatChip(
-                      label: AlmanacUiCopy.weekendDaysLabel,
-                      value: '${result.weekendDays}',
-                      color: tokens.textSecondary,
-                      tokens: tokens,
-                    ),
-                    _StatChip(
-                      label: AlmanacUiCopy.holidayDaysLabel,
-                      value: '${result.holidayDays}',
-                      color: tokens.success,
-                      tokens: tokens,
-                    ),
-                    _StatChip(
-                      label: AlmanacUiCopy.makeupDaysLabel,
-                      value: '${result.makeupWorkdays}',
-                      color: tokens.warning,
-                      tokens: tokens,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          _DateResultRows(
+            rows: [
+              (
+                AlmanacUiCopy.calendarDaysLabel,
+                '${result.calendarDays} ${isEn ? 'days' : '天'} '
+                    '(${result.exactYears}${isEn ? 'y ' : '年'}'
+                    '${result.exactMonths}${isEn ? 'm ' : '月'}'
+                    '${result.exactDays}${isEn ? 'd' : '天'})',
+              ),
+              (AlmanacUiCopy.workdaysLabel, '${result.workdays}'),
+              (AlmanacUiCopy.restDaysLabel, '${result.restDays}'),
+              (AlmanacUiCopy.weekendDaysLabel, '${result.weekendDays}'),
+              (AlmanacUiCopy.holidayDaysLabel, '${result.holidayDays}'),
+              (AlmanacUiCopy.makeupDaysLabel, '${result.makeupWorkdays}'),
+            ],
           ),
         ],
       ),
@@ -3013,41 +2867,31 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
             ],
           ),
           const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: tokens.mutedSurface,
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${AlmanacUiCopy.targetDateLabel}: ${AlmanacUiCopy.fullDateTitle(result.targetDate, locale, null)}',
-                        style: tokens.bodyStyle.copyWith(
-                          fontSize: 13.5,
-                          color: tokens.accent,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        '${result.lunarLabel} · ${AlmanacUiCopy.isoWeekBadge(result.isoWeekNumber, locale)} · '
-                        '${result.isHoliday ? AlmanacUiCopy.holidayBadge : (result.isWorkMakeupDay ? AlmanacUiCopy.makeupWorkdayBadge : (result.isWorkday ? (isEn ? 'Workday' : '工作日') : (isEn ? 'Rest day' : '休息日')))}',
-                        style: tokens.captionStyle,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                OutlinedButton(
-                  onPressed: () => _selectDate(result.targetDate),
-                  child: Text(isEn ? 'View' : '定位'),
-                ),
-              ],
+          _DateResultRows(
+            rows: [
+              (
+                AlmanacUiCopy.targetDateLabel,
+                AlmanacUiCopy.fullDateTitle(result.targetDate, locale, null),
+              ),
+              if (result.lunarLabel.isNotEmpty)
+                (isEn ? 'Lunar' : '农历', result.lunarLabel),
+              (
+                AlmanacUiCopy.isoWeekBadge(result.isoWeekNumber, locale),
+                result.isHoliday
+                    ? AlmanacUiCopy.holidayBadge
+                    : result.isWorkMakeupDay
+                    ? AlmanacUiCopy.makeupWorkdayBadge
+                    : result.isWorkday
+                    ? (isEn ? 'Workday' : '工作日')
+                    : (isEn ? 'Rest day' : '休息日'),
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerRight,
+            child: OutlinedButton(
+              onPressed: () => _selectDate(result.targetDate),
+              child: Text(isEn ? 'View' : '定位'),
             ),
           ),
         ],
@@ -3330,95 +3174,47 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               AlmanacUiCopy.unavailable,
               style: tokens.bodyMutedStyle,
             )
-          else
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: tokens.mutedSurface,
-                borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _converterSolarToLunar
-                              ? AlmanacLocaleFormat.formatFullLunarDate(
-                                  conversion.lunarDate,
-                                  includeGanzhi: true,
-                                  locale: locale,
-                                )
-                              : AlmanacUiCopy.fullDateTitle(
-                                  conversion.solarDate,
-                                  locale,
-                                  null,
-                                ),
-                          style: tokens.bodyStyle.copyWith(
-                            fontSize: 14.5,
-                            color: tokens.accent,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${isEn ? 'Solar' : '公历'}: ${I18nDateFormat.date(conversion.solarDate, locale: locale)} · '
-                          '${isEn ? 'Lunar' : '农历'}: ${AlmanacLocaleFormat.formatLunarDate(conversion.lunarDate, locale)}',
-                          style: tokens.captionStyle.copyWith(
-                            color: tokens.textPrimary,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            _BadgePill(
-                              label: AlmanacLocaleFormat.formatZodiac(
-                                conversion.zodiac,
-                                locale,
-                              ),
-                              color: tokens.info,
-                              tokens: tokens,
-                            ),
-                            _BadgePill(
-                              label: AlmanacLocaleFormat.formatXingZuo(
-                                conversion.xingZuo,
-                                locale,
-                              ),
-                              color: tokens.info,
-                              tokens: tokens,
-                            ),
-                            _BadgePill(
-                              label: AlmanacUiCopy.isoWeekBadge(
-                                conversion.isoWeekNumber,
-                                locale,
-                              ),
-                              color: tokens.textSecondary,
-                              tokens: tokens,
-                            ),
-                            if (conversion.tianShen.isNotEmpty)
-                              _BadgePill(
-                                label:
-                                    '${AlmanacLocaleFormat.formatTianShenType(conversion.tianShenType, locale)} · ${AlmanacLocaleFormat.formatTianShen(conversion.tianShen, locale)}',
-                                color: conversion.tianShenType == '黄道'
-                                    ? tokens.success
-                                    : tokens.warning,
-                                tokens: tokens,
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
+          else ...[
+            _DateResultRows(
+              rows: [
+                (
+                  isEn ? 'Solar' : '公历',
+                  AlmanacUiCopy.fullDateTitle(conversion.solarDate, locale, null),
+                ),
+                (
+                  isEn ? 'Lunar' : '农历',
+                  AlmanacLocaleFormat.formatFullLunarDate(
+                    conversion.lunarDate,
+                    includeGanzhi: true,
+                    locale: locale,
                   ),
-                  const SizedBox(width: 10),
-                  OutlinedButton(
-                    onPressed: () => _selectDate(conversion.solarDate),
-                    child: Text(isEn ? 'Jump to Date' : '跳到此日'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              [
+                AlmanacLocaleFormat.formatZodiac(conversion.zodiac, locale),
+                AlmanacLocaleFormat.formatXingZuo(conversion.xingZuo, locale),
+                AlmanacUiCopy.isoWeekBadge(conversion.isoWeekNumber, locale),
+                if (conversion.tianShen.isNotEmpty) ...[
+                  AlmanacLocaleFormat.formatTianShenType(
+                    conversion.tianShenType,
+                    locale,
                   ),
+                  AlmanacLocaleFormat.formatTianShen(conversion.tianShen, locale),
                 ],
+              ].join(' · '),
+              style: tokens.captionStyle,
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: OutlinedButton(
+                onPressed: () => _selectDate(conversion.solarDate),
+                child: Text(isEn ? 'Jump to Date' : '跳到此日'),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -3529,10 +3325,7 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                             borderRadius: BorderRadius.circular(
                               DesktopWebTokens.radiusSm,
                             ),
-                            border: Border.all(
-                              color: tokens.hairlineBorder,
-                              width: DesktopWebTokens.hairlineWidth,
-                            ),
+                            border: Border.fromBorderSide(tokens.hairline),
                           ),
                           child: Column(
                             children: [
@@ -3569,28 +3362,21 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
               },
             ),
             const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _BadgePill(
-                  label:
-                      '${AlmanacUiCopy.dayMasterLabel}: ${info.dayMaster} (${AlmanacLocaleFormat.formatWuXing(info.dayMasterWuXing, locale)})',
-                  color: tokens.accent,
-                  tokens: tokens,
+            _DateResultRows(
+              rows: [
+                (
+                  AlmanacUiCopy.dayMasterLabel,
+                  '${info.dayMaster} (${AlmanacLocaleFormat.formatWuXing(info.dayMasterWuXing, locale)})',
                 ),
-                _BadgePill(
-                  label:
-                      '${isEn ? 'Zodiac' : '生肖'}: ${AlmanacLocaleFormat.formatZodiac(info.zodiac, locale)}',
-                  color: tokens.info,
-                  tokens: tokens,
+                (
+                  isEn ? 'Zodiac' : '生肖',
+                  AlmanacLocaleFormat.formatZodiac(info.zodiac, locale),
                 ),
-                _BadgePill(
-                  label:
-                      '${AlmanacUiCopy.wuXingSummaryLabel}: ${info.wuXingCounts.entries.map((e) => '${AlmanacLocaleFormat.formatWuXing(e.key, locale)} ${e.value}').join(' · ')}',
-                  color: tokens.textSecondary,
-                  tokens: tokens,
+                (
+                  AlmanacUiCopy.wuXingSummaryLabel,
+                  info.wuXingCounts.entries
+                      .map((e) => '${AlmanacLocaleFormat.formatWuXing(e.key, locale)} ${e.value}')
+                      .join(' · '),
                 ),
               ],
             ),
@@ -3699,14 +3485,13 @@ class _DesktopAlmanacViewState extends State<DesktopAlmanacView> {
                             borderRadius: BorderRadius.circular(
                               DesktopWebTokens.radiusSm,
                             ),
-                            border: Border.all(
+                            border: tokens.controlBorder(
                               color: (nextTerm != null &&
                                       nextTerm.name == term.name &&
                                       nextTerm.exactDateTime.year ==
                                           term.exactDateTime.year)
                                   ? tokens.accentBorder
                                   : tokens.hairlineBorder,
-                              width: DesktopWebTokens.hairlineWidth,
                             ),
                           ),
                           child: Row(
@@ -4067,10 +3852,7 @@ class _TopBarActionPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: tokens.mutedSurface,
           borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-          border: Border.all(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
+          border: Border.fromBorderSide(tokens.hairline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -4126,9 +3908,8 @@ class _PickerPillButtonState extends State<_PickerPillButton> {
           decoration: BoxDecoration(
             color: _hovered ? tokens.hoverSurface : tokens.mutedSurface,
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-            border: Border.all(
+            border: tokens.controlBorder(
               color: _hovered ? tokens.strongBorder : tokens.hairlineBorder,
-              width: DesktopWebTokens.hairlineWidth,
             ),
           ),
           child: Row(
@@ -4178,10 +3959,7 @@ class _SquareIconButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: tokens.mutedSurface,
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-            border: Border.all(
-              color: tokens.hairlineBorder,
-              width: DesktopWebTokens.hairlineWidth,
-            ),
+            border: Border.fromBorderSide(tokens.hairline),
           ),
           child: Icon(
             icon,
@@ -4279,10 +4057,7 @@ class _DirectionTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.mutedSurface,
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
+        border: Border.fromBorderSide(tokens.hairline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -4411,9 +4186,8 @@ class _ShichenTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? tokens.accentSoft : tokens.mutedSurface,
           borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-          border: Border.all(
+          border: tokens.controlBorder(
             color: selected ? tokens.accent : tokens.hairlineBorder,
-            width: selected ? 1.0 : DesktopWebTokens.hairlineWidth,
           ),
         ),
         child: Column(
@@ -4528,10 +4302,7 @@ class _InlineHourTermRow extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: tokens.panelSurface,
                       borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: tokens.hairlineBorder,
-                        width: DesktopWebTokens.hairlineWidth,
-                      ),
+                      border: Border.fromBorderSide(tokens.hairline),
                     ),
                     child: Text(
                       AlmanacLocaleFormat.formatActivityTerm(t, locale),
@@ -4574,9 +4345,8 @@ class _FilterChoicePill extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? tokens.accentSoft : tokens.mutedSurface,
           borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-          border: Border.all(
+          border: tokens.controlBorder(
             color: selected ? tokens.accentBorder : tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
           ),
         ),
         child: Text(
@@ -4612,10 +4382,7 @@ class _DatePickChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: tokens.mutedSurface,
           borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-          border: Border.all(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
+          border: Border.fromBorderSide(tokens.hairline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -4695,11 +4462,10 @@ class _ZodiacAvoidMenu extends StatelessWidget {
               ? tokens.accentSoft
               : tokens.mutedSurface,
           borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-          border: Border.all(
+          border: tokens.controlBorder(
             color: selectedZodiac != null
                 ? tokens.accentBorder
                 : tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
           ),
         ),
         child: Row(
@@ -4763,9 +4529,8 @@ class _AuspiciousResultCard extends StatelessWidget {
     return DesktopPanelCard(
       frosted: tokens.isLiquidGlass,
       padding: const EdgeInsets.all(13),
-      border: Border.all(
+      border: tokens.controlBorder(
         color: selected ? tokens.accent : tokens.hairlineBorder,
-        width: DesktopWebTokens.hairlineWidth,
       ),
       onTap: onJumpCalendar,
       child: Column(
@@ -4795,20 +4560,6 @@ class _AuspiciousResultCard extends StatelessWidget {
                         color: tokens.textSecondary,
                       ),
                     ),
-                    _BadgePill(
-                      label:
-                          '${AlmanacLocaleFormat.formatTianShenType(match.tianShenType, locale)} · ${AlmanacLocaleFormat.formatTianShen(match.tianShen, locale)}',
-                      color: match.isHuangDao ? tokens.success : tokens.warning,
-                      tokens: tokens,
-                    ),
-                    _BadgePill(
-                      label: AlmanacLocaleFormat.formatZhiXing(
-                        match.zhiXing,
-                        locale,
-                      ),
-                      color: tokens.info,
-                      tokens: tokens,
-                    ),
                     if (match.isHoliday)
                       _BadgePill(
                         label: match.holidayName ?? AlmanacUiCopy.holidayTag,
@@ -4822,11 +4573,7 @@ class _AuspiciousResultCard extends StatelessWidget {
                         tokens: tokens,
                       )
                     else if (match.isWeekend)
-                      _BadgePill(
-                        label: AlmanacUiCopy.weekendTag,
-                        color: tokens.accent,
-                        tokens: tokens,
-                      ),
+                      Text(AlmanacUiCopy.weekendTag, style: tokens.captionStyle),
                   ],
                 ),
               ),
@@ -4845,6 +4592,15 @@ class _AuspiciousResultCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
+          Text(
+            [
+              AlmanacLocaleFormat.formatTianShenType(match.tianShenType, locale),
+              AlmanacLocaleFormat.formatTianShen(match.tianShen, locale),
+              AlmanacLocaleFormat.formatZhiXing(match.zhiXing, locale),
+            ].join(' · '),
+            style: tokens.captionStyle,
+          ),
+          const SizedBox(height: 4),
           Text(
             '${AlmanacUiCopy.auspiciousLabel}: $suitablePreview',
             maxLines: 2,
@@ -4918,13 +4674,9 @@ class _HolidayScheduleCard extends StatelessWidget {
                       item.localizedName(locale),
                       style: tokens.cardTitleStyle.copyWith(fontSize: 15),
                     ),
-                    _BadgePill(
-                      label: AlmanacUiCopy.holidayDaysBadge(
-                        item.totalDays,
-                        locale,
-                      ),
-                      color: tokens.success,
-                      tokens: tokens,
+                    Text(
+                      AlmanacUiCopy.holidayDaysBadge(item.totalDays, locale),
+                      style: tokens.captionStyle,
                     ),
                     Text(
                       '${I18nDateFormat.monthDay(item.startDate)} – ${I18nDateFormat.monthDay(item.endDate)}',
@@ -4977,10 +4729,9 @@ class _HolidayScheduleCard extends StatelessWidget {
                   ),
                 ),
               if (item.makeupDates.isEmpty)
-                _BadgePill(
-                  label: AlmanacUiCopy.noMakeupWorkdaysLabel,
-                  color: tokens.success,
-                  tokens: tokens,
+                Text(
+                  AlmanacUiCopy.noMakeupWorkdaysLabel,
+                  style: tokens.captionStyle,
                 )
               else
                 for (final m in item.makeupDates)
@@ -5036,37 +4787,44 @@ class _HolidayScheduleCard extends StatelessWidget {
   }
 }
 
-class _StatChip extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color color;
-  final DesktopWebTokens tokens;
+class _DateResultRows extends StatelessWidget {
+  final List<(String, String)> rows;
 
-  const _StatChip({
-    required this.label,
-    required this.value,
-    required this.color,
-    required this.tokens,
-  });
+  const _DateResultRows({required this.rows});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: tokens.panelSurface,
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
-      ),
-      child: Text(
-        '$label $value',
-        style: tokens.captionStyle.copyWith(
-          color: color,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+    final tokens = DesktopWebTokens.of(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(border: Border(top: tokens.hairline)),
+      child: Column(
+        children: [
+          for (final (label, value) in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: Text(label, style: tokens.captionStyle),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      style: tokens.bodyMutedStyle.copyWith(
+                        color: tokens.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -5094,10 +4852,7 @@ class _StepperPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: tokens.mutedSurface,
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
+        border: Border.fromBorderSide(tokens.hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -5213,9 +4968,8 @@ class _ShichenDropdownButtonState extends State<_ShichenDropdownButton> {
           decoration: BoxDecoration(
             color: _hovered ? tokens.hoverSurface : tokens.mutedSurface,
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-            border: Border.all(
+            border: tokens.controlBorder(
               color: _hovered ? tokens.strongBorder : tokens.hairlineBorder,
-              width: DesktopWebTokens.hairlineWidth,
             ),
           ),
           child: Row(
@@ -5504,10 +5258,7 @@ class _AlmanacPopoverGridPillState extends State<_AlmanacPopoverGridPill> {
           decoration: BoxDecoration(
             color: bg,
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-            border: Border.all(
-              color: borderColor,
-              width: DesktopWebTokens.hairlineWidth,
-            ),
+            border: tokens.controlBorder(color: borderColor),
           ),
           child: Text(
             widget.label,

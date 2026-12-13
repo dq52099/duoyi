@@ -31,16 +31,10 @@ Color _countdownCardSurface(BuildContext context) {
   final isDark = theme.brightness == Brightness.dark;
   final surfaceStyle = appSurfaceStyleOf(context);
   if (isDark) {
-    return Color.alphaBlend(
-      Colors.white.withValues(alpha: 0.055),
-      cs.surface,
-    );
+    return Color.alphaBlend(Colors.white.withValues(alpha: 0.055), cs.surface);
   }
   if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    return Color.alphaBlend(
-      Colors.white.withValues(alpha: 0.80),
-      cs.surface,
-    );
+    return Color.alphaBlend(Colors.white.withValues(alpha: 0.80), cs.surface);
   }
   return cs.surface;
 }
@@ -222,7 +216,7 @@ class _CountdownScreenState extends State<CountdownScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final compactHeight = MediaQuery.sizeOf(context).height < 500;
     final isLargeText = MediaQuery.textScalerOf(context).scale(13) >= 18;
-    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final routeBackground = theme.scaffoldBackgroundColor;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final cardSurface = _countdownCardSurface(context);
@@ -333,6 +327,7 @@ class _CountdownScreenState extends State<CountdownScreen> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           AppSurfaceCard(
+                            border: appCardBorder(context),
                             color: cardSurface,
                             padding: EdgeInsets.symmetric(
                               horizontal: compactHeight || isLargeText
@@ -343,115 +338,27 @@ class _CountdownScreenState extends State<CountdownScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                LayoutBuilder(
-                                  builder: (context, constraints) {
-                                    final stackHeaderDesc =
-                                        isLargeText ||
-                                        constraints.maxWidth < 290;
-                                    final iconSize =
-                                        compactHeight || isLargeText
-                                        ? 34.0
-                                        : 40.0;
-                                    final iconBadge = Container(
-                                      width: iconSize,
-                                      height: iconSize,
-                                      decoration: BoxDecoration(
-                                        color: spotlightBg,
-                                        borderRadius: BorderRadius.circular(11),
-                                        border: Border.all(
-                                          color: cs.primary.withValues(
-                                            alpha: 0.20,
-                                          ),
-                                          width: 0.5,
+                                Text(
+                                  nearest == null
+                                      ? I18n.tr('countdown.nearest.empty')
+                                      : '${I18n.tr('countdown.nearest.prefix')}${nearest.title} · '
+                                            '${I18n.tr('countdown.nearest.days_prefix')}${nearest.daysRemaining} '
+                                            '${I18n.tr('unit.day')}',
+                                  softWrap: true,
+                                  style: appSecondaryControlLabelStyle(context)
+                                      .copyWith(
+                                        fontSize: isLargeText ? 12 : 12.5,
+                                        height: 1.32,
+                                        color: _countdownMutedInk(
+                                          context,
+                                          cardSurface,
                                         ),
                                       ),
-                                      child: Icon(
-                                        Icons.event_outlined,
-                                        color: spotlightIconFg,
-                                        size: compactHeight || isLargeText
-                                            ? 18
-                                            : 21,
-                                      ),
-                                    );
-                                    final nearestText = Text(
-                                      nearest == null
-                                          ? I18n.tr('countdown.nearest.empty')
-                                          : '${I18n.tr('countdown.nearest.prefix')}${nearest.title} · '
-                                                '${I18n.tr('countdown.nearest.days_prefix')}${nearest.daysRemaining} '
-                                                '${I18n.tr('unit.day')}',
-                                      softWrap: true,
-                                      style:
-                                          appSecondaryControlLabelStyle(
-                                            context,
-                                          ).copyWith(
-                                            fontSize: isLargeText ? 12 : 12.5,
-                                            height: 1.32,
-                                            color: _countdownMutedInk(
-                                              context,
-                                              cardSurface,
-                                            ),
-                                          ),
-                                    );
-                                    if (stackHeaderDesc) {
-                                      return Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          Row(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.center,
-                                            children: [
-                                              iconBadge,
-                                              const SizedBox(width: 10),
-                                              Expanded(
-                                                child: Text(
-                                                  I18n.tr('countdown.title'),
-                                                  style: routeTitleStyle,
-                                                  softWrap: true,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 6),
-                                          nearestText,
-                                        ],
-                                      );
-                                    }
-                                    return Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        iconBadge,
-                                        const SizedBox(width: 12),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                I18n.tr('countdown.title'),
-                                                style: routeTitleStyle,
-                                                softWrap: true,
-                                              ),
-                                              const SizedBox(height: 3),
-                                              nearestText,
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    );
-                                  },
                                 ),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    vertical: compactHeight || isLargeText
-                                        ? 7
-                                        : 9,
-                                  ),
-                                  child: Container(
-                                    height: 0.5,
-                                    color: dividerColor,
-                                  ),
+                                Divider(
+                                  height: 16,
+                                  thickness: 0.5,
+                                  color: dividerColor,
                                 ),
                                 _CountdownSummaryStats(
                                   dividerColor: dividerColor,
@@ -571,7 +478,6 @@ class _CountdownScreenState extends State<CountdownScreen> {
                           ),
                           AppSectionHeader(
                             title: I18n.tr('countdown.list.title'),
-                            subtitle: I18n.tr('countdown.list.subtitle'),
                             padding: EdgeInsets.fromLTRB(
                               4,
                               0,
@@ -900,17 +806,10 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
             mainAxisSize: isVertical ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                isSelected ? Icons.check : defaultIcon,
-                size: 18,
-              ),
+              Icon(isSelected ? Icons.check : defaultIcon, size: 18),
               const SizedBox(width: 8),
               Flexible(
-                child: Text(
-                  label,
-                  softWrap: true,
-                  textAlign: TextAlign.center,
-                ),
+                child: Text(label, softWrap: true, textAlign: TextAlign.center),
               ),
             ],
           ),
@@ -935,7 +834,10 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
             color: groupBg,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(
+                appSurfaceStyleOf(context)?.smallTileRadius ??
+                    DesignTokens.radiusControl,
+              ),
               side: hairline,
             ),
             child: Padding(padding: const EdgeInsets.all(12), child: child),
@@ -969,9 +871,9 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
         FilledButton(
           key: const ValueKey('countdown_editor_save_button'),
           onPressed: _saving ? null : _save,
-          style: appSecondaryFilledButtonStyle(context).copyWith(
-            minimumSize: const WidgetStatePropertyAll(Size(56, 44)),
-          ),
+          style: appSecondaryFilledButtonStyle(
+            context,
+          ).copyWith(minimumSize: const WidgetStatePropertyAll(Size(56, 44))),
           child: dateItemWriting
               ? const SizedBox.square(
                   dimension: 16,
@@ -1106,9 +1008,10 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
                               style: const ButtonStyle(
                                 visualDensity: VisualDensity.standard,
                                 tapTargetSize: MaterialTapTargetSize.padded,
-                                padding: WidgetStatePropertyAll<EdgeInsetsGeometry>(
-                                  EdgeInsets.zero,
-                                ),
+                                padding:
+                                    WidgetStatePropertyAll<EdgeInsetsGeometry>(
+                                      EdgeInsets.zero,
+                                    ),
                               ),
                               segments: [
                                 ButtonSegment<ReminderKind>(
@@ -1329,10 +1232,6 @@ class _SummaryStat extends StatelessWidget {
               decoration: BoxDecoration(
                 color: squircleBg,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: color.withValues(alpha: 0.16),
-                  width: 0.5,
-                ),
               ),
               child: Icon(icon, size: 14, color: color),
             ),
@@ -1439,9 +1338,6 @@ class _CountdownCardState extends State<_CountdownCard>
     final color = isPast
         ? cs.onSurfaceVariant
         : (item.daysRemaining <= 3 ? cs.error : cs.primary);
-    final categoryAccent = isDark
-        ? const Color(0xFF9CA8BC)
-        : const Color(0xFF475569);
     final status = item.isPinned
         ? I18n.tr('countdown.status.pinned')
         : isPast
@@ -1455,11 +1351,9 @@ class _CountdownCardState extends State<_CountdownCard>
       context,
     ).copyWith(color: _countdownMutedInk(context, cardSurface));
 
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final cardBorder = surfaceStyle == AppSurfaceStyle.liquidGlass
-        ? (surfaceStyle?.cardBorder ??
-              Border.all(color: color.withValues(alpha: 0.12), width: 0.45))
-        : appCardBorder(context);
+    final radius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+    );
     final badgeBg = Color.alphaBlend(
       color.withValues(alpha: isDark ? 0.14 : 0.08),
       cardSurface,
@@ -1475,308 +1369,288 @@ class _CountdownCardState extends State<_CountdownCard>
               if (mounted && widget.origin.isCurrent()) widget.onTap();
             },
       onLongPress: _setPinned,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: radius,
       child: AppSurfaceCard(
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.zero,
         color: cardSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: cardBorder,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              right: null,
-              child: Container(
-                width: 5,
+        borderRadius: radius,
+        border: appCardBorder(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final daysLabel = isPast
+                  ? I18n.tr('countdown.days.elapsed')
+                  : I18n.tr('countdown.days.remaining');
+              final textScaler = MediaQuery.textScalerOf(context);
+              final textDirection = Directionality.of(context);
+              final defaultStyle = DefaultTextStyle.of(context).style;
+
+              final resolvedDaysLabelStyle = defaultStyle.merge(
+                metaStyle.copyWith(color: badgeMetaInk),
+              );
+              final resolvedNumberStyle = defaultStyle.merge(
+                TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.normal,
+                  color: badgeInk,
+                  height: 1.0,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              );
+              final resolvedUnitStyle = defaultStyle.merge(
+                TextStyle(
+                  fontSize: 11,
+                  color: badgeMetaInk,
+                  fontWeight: FontWeight.normal,
+                ),
+              );
+
+              double daysLabelWidth = 0.0;
+              final daysLabelPainter = TextPainter(
+                text: TextSpan(text: daysLabel, style: resolvedDaysLabelStyle),
+                textDirection: textDirection,
+                textScaler: textScaler,
+              );
+              try {
+                daysLabelPainter.layout();
+                daysLabelWidth = daysLabelPainter.width;
+              } finally {
+                daysLabelPainter.dispose();
+              }
+
+              double numberWidth = 0.0;
+              final numberPainter = TextPainter(
+                text: TextSpan(text: '$absDays', style: resolvedNumberStyle),
+                textDirection: textDirection,
+                textScaler: textScaler,
+              );
+              try {
+                numberPainter.layout();
+                numberWidth = numberPainter.width;
+              } finally {
+                numberPainter.dispose();
+              }
+
+              double unitWidth = 0.0;
+              final unitPainter = TextPainter(
+                text: TextSpan(
+                  text: I18n.tr('unit.day'),
+                  style: resolvedUnitStyle,
+                ),
+                textDirection: textDirection,
+                textScaler: textScaler,
+              );
+              try {
+                unitPainter.layout();
+                unitWidth = unitPainter.width;
+              } finally {
+                unitPainter.dispose();
+              }
+
+              const double numberUnitSpacing = 4.0;
+              final numberRowWidth =
+                  numberWidth + numberUnitSpacing + unitWidth;
+
+              final measuredRightWidth = math.max(
+                54.0,
+                math.max(daysLabelWidth, numberRowWidth) + 22.0,
+              );
+              final availableLeftWidth =
+                  constraints.maxWidth - measuredRightWidth - 12;
+              final isNarrowOrSqueezed =
+                  availableLeftWidth < 215 ||
+                  constraints.maxWidth < 310 ||
+                  textScaler.scale(1.0) >= 1.4;
+
+              final titleRow = Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (item.isPinned)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2, right: 6),
+                      child: Icon(Icons.push_pin, size: 14, color: pinInk),
+                    ),
+                  Expanded(
+                    child: Text(item.title, style: titleStyle, softWrap: true),
+                  ),
+                ],
+              );
+
+              final metadata = Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                runSpacing: 4,
+                children: [
+                  Text(status, style: metaStyle),
+                  Text(
+                    DateItemUiCopy.countdownCategory(item),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: metaStyle,
+                  ),
+                  if (item.remind)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.notifications_active_outlined,
+                          size: 14,
+                          color: metaStyle.color,
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            '${_formatCountdownReminderAdvance(item.remindDaysBefore)} '
+                            '${I18nDateFormat.timeOfDay(hour: item.remindHour, minute: item.remindMinute)}',
+                            style: metaStyle,
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              );
+
+              final targetDate = Text(
+                '${I18n.tr('countdown.target.prefix')}'
+                '${AppDateFormat.date(context, item.targetDate)}',
+                softWrap: true,
+                style: metaStyle,
+              );
+
+              final badgeChild = Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: isPast ? 0.42 : 0.78),
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(14),
+                  color: badgeBg,
+                  borderRadius: BorderRadius.circular(
+                    appSurfaceStyleOf(context)?.smallTileRadius ??
+                        DesignTokens.radiusControl,
                   ),
                 ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final daysLabel = isPast
-                      ? I18n.tr('countdown.days.elapsed')
-                      : I18n.tr('countdown.days.remaining');
-                  final textScaler = MediaQuery.textScalerOf(context);
-                  final textDirection = Directionality.of(context);
-                  final defaultStyle = DefaultTextStyle.of(context).style;
-
-                  final resolvedDaysLabelStyle = defaultStyle.merge(
-                    metaStyle.copyWith(color: badgeMetaInk),
-                  );
-                  final resolvedNumberStyle = defaultStyle.merge(
-                    TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.normal,
-                      color: badgeInk,
-                      height: 1.0,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  );
-                  final resolvedUnitStyle = defaultStyle.merge(
-                    TextStyle(
-                      fontSize: 11,
-                      color: badgeMetaInk,
-                      fontWeight: FontWeight.normal,
-                    ),
-                  );
-
-                  double daysLabelWidth = 0.0;
-                  final daysLabelPainter = TextPainter(
-                    text: TextSpan(
-                      text: daysLabel,
-                      style: resolvedDaysLabelStyle,
-                    ),
-                    textDirection: textDirection,
-                    textScaler: textScaler,
-                  );
-                  try {
-                    daysLabelPainter.layout();
-                    daysLabelWidth = daysLabelPainter.width;
-                  } finally {
-                    daysLabelPainter.dispose();
-                  }
-
-                  double numberWidth = 0.0;
-                  final numberPainter = TextPainter(
-                    text: TextSpan(
-                      text: '$absDays',
-                      style: resolvedNumberStyle,
-                    ),
-                    textDirection: textDirection,
-                    textScaler: textScaler,
-                  );
-                  try {
-                    numberPainter.layout();
-                    numberWidth = numberPainter.width;
-                  } finally {
-                    numberPainter.dispose();
-                  }
-
-                  double unitWidth = 0.0;
-                  final unitPainter = TextPainter(
-                    text: TextSpan(
-                      text: I18n.tr('unit.day'),
-                      style: resolvedUnitStyle,
-                    ),
-                    textDirection: textDirection,
-                    textScaler: textScaler,
-                  );
-                  try {
-                    unitPainter.layout();
-                    unitWidth = unitPainter.width;
-                  } finally {
-                    unitPainter.dispose();
-                  }
-
-                  const double numberUnitSpacing = 4.0;
-                  final numberRowWidth =
-                      numberWidth + numberUnitSpacing + unitWidth;
-
-                  final measuredRightWidth = math.max(
-                    54.0,
-                    math.max(daysLabelWidth, numberRowWidth) + 22.0,
-                  );
-                  final availableLeftWidth =
-                      constraints.maxWidth - measuredRightWidth - 12;
-                  final isNarrowOrSqueezed =
-                      availableLeftWidth < 215 ||
-                      constraints.maxWidth < 310 ||
-                      textScaler.scale(1.0) >= 1.4;
-
-                  final titleRow = Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (item.isPinned)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2, right: 6),
-                          child: Icon(
-                            Icons.push_pin,
-                            size: 14,
-                            color: pinInk,
+                child: isNarrowOrSqueezed
+                    ? Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            daysLabel,
+                            style: metaStyle.copyWith(color: badgeMetaInk),
                           ),
-                        ),
-                      Expanded(
-                        child: Text(
-                          item.title,
-                          style: titleStyle,
-                          softWrap: true,
-                        ),
-                      ),
-                    ],
-                  );
-
-                  final pills = Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      _StatusPill(label: status, color: color),
-                      _StatusPill(
-                        label: DateItemUiCopy.countdownCategory(item),
-                        color: categoryAccent,
-                        cardSurface: cardSurface,
-                      ),
-                      if (item.remind)
-                        _StatusPill(
-                          label:
-                              '${_formatCountdownReminderAdvance(item.remindDaysBefore)} '
-                              '${I18nDateFormat.timeOfDay(hour: item.remindHour, minute: item.remindMinute)}',
-                          color: cs.primary,
-                          cardSurface: cardSurface,
-                          icon: Icons.notifications_active_outlined,
-                        ),
-                    ],
-                  );
-
-                  final targetDate = Text(
-                    '${I18n.tr('countdown.target.prefix')}'
-                    '${AppDateFormat.date(context, item.targetDate)}',
-                    softWrap: true,
-                    style: metaStyle,
-                  );
-
-                  final badgeChild = Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(
-                        color: color.withValues(alpha: 0.16),
-                        width: 0.45,
-                      ),
-                    ),
-                    child: isNarrowOrSqueezed
-                        ? Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 6,
-                            runSpacing: 4,
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.end,
+                            spacing: 4,
                             children: [
                               Text(
-                                daysLabel,
-                                style: metaStyle.copyWith(color: badgeMetaInk),
+                                '$absDays',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.normal,
+                                  color: badgeInk,
+                                  height: 1.0,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
                               ),
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.end,
-                                spacing: 4,
-                                children: [
-                                  Text(
-                                    '$absDays',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.normal,
-                                      color: badgeInk,
-                                      height: 1.0,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    I18n.tr('unit.day'),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: badgeMetaInk,
-                                      fontWeight: FontWeight.normal,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          )
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
                               Text(
-                                daysLabel,
-                                style: metaStyle.copyWith(color: badgeMetaInk),
-                              ),
-                              const SizedBox(height: 3),
-                              Wrap(
-                                crossAxisAlignment: WrapCrossAlignment.end,
-                                alignment: WrapAlignment.end,
-                                spacing: 4,
-                                children: [
-                                  Text(
-                                    '$absDays',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.normal,
-                                      color: badgeInk,
-                                      height: 1.0,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                  Text(
-                                    I18n.tr('unit.day'),
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: badgeMetaInk,
-                                      fontWeight: FontWeight.normal,
-                                    ),
-                                  ),
-                                ],
+                                I18n.tr('unit.day'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: badgeMetaInk,
+                                  fontWeight: FontWeight.normal,
+                                ),
                               ),
                             ],
                           ),
-                  );
+                        ],
+                      )
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            daysLabel,
+                            style: metaStyle.copyWith(color: badgeMetaInk),
+                          ),
+                          const SizedBox(height: 3),
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.end,
+                            alignment: WrapAlignment.end,
+                            spacing: 4,
+                            children: [
+                              Text(
+                                '$absDays',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.normal,
+                                  color: badgeInk,
+                                  height: 1.0,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                I18n.tr('unit.day'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: badgeMetaInk,
+                                  fontWeight: FontWeight.normal,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+              );
 
-                  if (isNarrowOrSqueezed) {
-                    return Column(
+              if (isNarrowOrSqueezed) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleRow,
+                    const SizedBox(height: 4),
+                    targetDate,
+                    const SizedBox(height: 4),
+                    metadata,
+                    const SizedBox(height: 8),
+                    badgeChild,
+                  ],
+                );
+              }
+
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         titleRow,
-                        const SizedBox(height: 6),
-                        pills,
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         targetDate,
-                        const SizedBox(height: 8),
-                        badgeChild,
+                        const SizedBox(height: 4),
+                        metadata,
                       ],
-                    );
-                  }
-
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            titleRow,
-                            const SizedBox(height: 6),
-                            pills,
-                            const SizedBox(height: 6),
-                            targetDate,
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minWidth: 54,
-                          maxWidth: math.max(116.0, measuredRightWidth),
-                        ),
-                        child: badgeChild,
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minWidth: 54,
+                      maxWidth: math.max(116.0, measuredRightWidth),
+                    ),
+                    child: badgeChild,
+                  ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1849,7 +1723,9 @@ class _CountdownInlineSwipeActions extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.74),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+        ),
       ),
       alignment: Alignment.centerRight,
       child: SizedBox(
@@ -1905,69 +1781,6 @@ class _CountdownInlineSwipeButton extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: textStyle,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusPill extends StatelessWidget {
-  final String label;
-  final Color color;
-  final Color? cardSurface;
-  final IconData? icon;
-
-  const _StatusPill({
-    required this.label,
-    required this.color,
-    this.cardSurface,
-    this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final resolvedSurface = cardSurface ?? _countdownCardSurface(context);
-    final pillBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.16 : 0.10),
-      resolvedSurface,
-    );
-    final pillFg = _countdownReadableOn(pillBg, color);
-    final maxWidth = (MediaQuery.sizeOf(context).width - 88)
-        .clamp(112.0, 210.0)
-        .toDouble();
-    final iconWidget = icon == null
-        ? null
-        : Padding(
-            padding: const EdgeInsets.only(right: 4),
-            child: Icon(icon, size: 12, color: pillFg),
-          );
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: pillBg,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: color.withValues(alpha: 0.10), width: 0.45),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ?iconWidget,
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: pillFg,
-                  fontWeight: FontWeight.normal,
-                ),
-              ),
             ),
           ],
         ),

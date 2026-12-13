@@ -32,16 +32,10 @@ Color _anniversaryCardSurface(BuildContext context) {
   final isDark = theme.brightness == Brightness.dark;
   final surfaceStyle = appSurfaceStyleOf(context);
   if (isDark) {
-    return Color.alphaBlend(
-      Colors.white.withValues(alpha: 0.055),
-      cs.surface,
-    );
+    return Color.alphaBlend(Colors.white.withValues(alpha: 0.055), cs.surface);
   }
   if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    return Color.alphaBlend(
-      Colors.white.withValues(alpha: 0.80),
-      cs.surface,
-    );
+    return Color.alphaBlend(Colors.white.withValues(alpha: 0.80), cs.surface);
   }
   return cs.surface;
 }
@@ -240,9 +234,7 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
     final theme = Theme.of(context);
     final cs = Theme.of(context).colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final routeBackground = theme.brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final routeBackground = theme.scaffoldBackgroundColor;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final fixedType = widget.fixedType;
@@ -273,6 +265,9 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
         bottom: fixedType == null
             ? TabBar(
                 controller: _tabs,
+                isScrollable: true,
+                tabAlignment: TabAlignment.center,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 14),
                 labelStyle: appSecondaryMenuItemTextStyle(context),
                 unselectedLabelStyle: appSecondaryMenuItemTextStyle(context),
                 labelColor: cs.onSurface,
@@ -371,7 +366,9 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                     child: Text(
                       I18n.tr('anniversary.upcoming_empty'),
                       style: appSecondaryControlTextStyle(sheetContext)
-                          .copyWith(color: _anniversaryMutedInk(sheetContext, cardBg)),
+                          .copyWith(
+                            color: _anniversaryMutedInk(sheetContext, cardBg),
+                          ),
                     ),
                   ),
                 )
@@ -379,7 +376,10 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                   color: _anniversaryGroupSurface(sheetContext),
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(
+                      appSurfaceStyleOf(sheetContext)?.smallTileRadius ??
+                          DesignTokens.radiusControl,
+                    ),
                     side: appControlBorderSide(sheetContext),
                   ),
                   child: ListView.separated(
@@ -410,7 +410,10 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             color: badgeBg,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(
+                              appSurfaceStyleOf(itemContext)?.smallTileRadius ??
+                                  DesignTokens.radiusControl,
+                            ),
                             border: appControlBorder(
                               itemContext,
                               color: accent.withValues(alpha: 0.22),
@@ -422,7 +425,9 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                               fontSize: 13.5,
                               color: badgeFg,
                               fontWeight: FontWeight.normal,
-                              fontFeatures: const [FontFeature.tabularFigures()],
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
                         ),
@@ -528,7 +533,6 @@ class _AnniversaryListState extends State<_AnniversaryList> {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final compactHeight = MediaQuery.sizeOf(context).height < 500;
-    final titleStyle = appSecondaryRouteTitleTextStyle(context);
     final cardSurface = _anniversaryCardSurface(context);
     final dividerColor = appControlBorderSide(context).color;
     final upcoming = items.where((item) => item.daysRemaining >= 0).toList()
@@ -545,7 +549,9 @@ class _AnniversaryListState extends State<_AnniversaryList> {
       _AnniversaryQuickFilter.all => items,
       _AnniversaryQuickFilter.soon30 =>
         items
-            .where((item) => item.daysRemaining >= 0 && item.daysRemaining <= 30)
+            .where(
+              (item) => item.daysRemaining >= 0 && item.daysRemaining <= 30,
+            )
             .toList(),
       _AnniversaryQuickFilter.lunar =>
         items
@@ -554,17 +560,6 @@ class _AnniversaryListState extends State<_AnniversaryList> {
       _AnniversaryQuickFilter.pinned =>
         items.where((item) => item.isPinned).toList(),
     };
-    final spotlightAccent = fixedType == AnniversaryType.birthday
-        ? const Color(0xFFD97757)
-        : cs.primary;
-    final spotlightBg = Color.alphaBlend(
-      spotlightAccent.withValues(alpha: isDark ? 0.16 : 0.10),
-      cardSurface,
-    );
-    final spotlightIconFg = _anniversaryReadableOn(
-      spotlightBg,
-      spotlightAccent,
-    );
     final totalSquircleBg = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
       cardSurface,
@@ -590,18 +585,18 @@ class _AnniversaryListState extends State<_AnniversaryList> {
     );
     final selectedChipFg = _anniversaryReadableOn(selectedChipBg, cs.primary);
     final chipItems = <(_AnniversaryQuickFilter, String, int)>[
-      (_AnniversaryQuickFilter.all, I18n.tr('anniversary.tab.all'), items.length),
+      (
+        _AnniversaryQuickFilter.all,
+        I18n.tr('anniversary.tab.all'),
+        items.length,
+      ),
       (
         _AnniversaryQuickFilter.soon30,
         I18n.tr('anniversary.summary.within_30_days'),
         soonCount,
       ),
       if (lunarCount > 0 || _filter == _AnniversaryQuickFilter.lunar)
-        (
-          _AnniversaryQuickFilter.lunar,
-          I18n.tr('calendar.lunar'),
-          lunarCount,
-        ),
+        (_AnniversaryQuickFilter.lunar, I18n.tr('calendar.lunar'), lunarCount),
       if (pinnedCount > 0 || _filter == _AnniversaryQuickFilter.pinned)
         (
           _AnniversaryQuickFilter.pinned,
@@ -654,72 +649,32 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                         children: [
                           AppSurfaceCard(
                             color: cardSurface,
-                            padding: EdgeInsets.all(compactHeight ? 12 : 14),
+                            border: appCardBorder(context),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: compactHeight ? 34 : 40,
-                                      height: compactHeight ? 34 : 40,
-                                      decoration: BoxDecoration(
-                                        color: spotlightBg,
-                                        borderRadius: BorderRadius.circular(11),
-                                        border: appControlBorder(
-                                          context,
-                                          color: spotlightAccent.withValues(
-                                            alpha: 0.20,
-                                          ),
-                                        ),
-                                      ),
-                                      child: Icon(
-                                        fixedType == AnniversaryType.birthday
-                                            ? Icons.cake_outlined
-                                            : Icons.favorite_border_rounded,
-                                        color: spotlightIconFg,
-                                        size: compactHeight ? 19 : 21,
-                                      ),
+                                Text(
+                                  nearest == null
+                                      ? I18n.tr('countdown.nearest.empty')
+                                      : '${I18n.tr('countdown.nearest.prefix')}${nearest.title} · '
+                                            '${I18n.tr('countdown.nearest.days_prefix')}${nearest.daysRemaining} '
+                                            '${I18n.tr('unit.day')}',
+                                  softWrap: true,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: _anniversaryMutedInk(
+                                      context,
+                                      cardSurface,
                                     ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(listTitle, style: titleStyle),
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            nearest == null
-                                                ? I18n.tr(
-                                                    'countdown.nearest.empty',
-                                                  )
-                                                : '${I18n.tr('countdown.nearest.prefix')}${nearest.title} · '
-                                                      '${I18n.tr('countdown.nearest.days_prefix')}${nearest.daysRemaining} '
-                                                      '${I18n.tr('unit.day')}',
-                                            softWrap: true,
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color: _anniversaryMutedInk(
-                                                    context,
-                                                    cardSurface,
-                                                  ),
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
-                                Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    vertical: compactHeight ? 8 : 10,
-                                  ),
-                                  child: Container(
-                                    height: 0.5,
-                                    color: dividerColor,
-                                  ),
+                                Divider(
+                                  height: 16,
+                                  thickness: 0.5,
+                                  color: dividerColor,
                                 ),
                                 _AnniversarySummaryStats(
                                   dividerColor: dividerColor,
@@ -757,7 +712,7 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                               ],
                             ),
                           ),
-                          SizedBox(height: compactHeight ? 8 : 10),
+                          const SizedBox(height: 8),
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
@@ -786,7 +741,8 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                                     selected: _filter == filter,
                                     showCheckmark: false,
                                     onSelected: (_) => setState(
-                                      () => _filter = _filter == filter &&
+                                      () => _filter =
+                                          _filter == filter &&
                                               filter !=
                                                   _AnniversaryQuickFilter.all
                                           ? _AnniversaryQuickFilter.all
@@ -817,7 +773,7 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                               ],
                             ),
                           ),
-                          SizedBox(height: compactHeight ? 8 : 10),
+                          const SizedBox(height: 6),
                           AppSectionHeader(
                             title: I18n.current == AppLocale.en
                                 ? '$listTitle ${I18n.tr('anniversary.list.suffix')}'
@@ -855,7 +811,22 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  I18n.tr('anniversary.upcoming_empty'),
+                                  switch (_filter) {
+                                    _AnniversaryQuickFilter.soon30 => I18n.tr(
+                                      'anniversary.upcoming_empty',
+                                    ),
+                                    _AnniversaryQuickFilter.lunar =>
+                                      I18n.current == AppLocale.en
+                                          ? 'No lunar calendar events'
+                                          : '暂无农历纪念记录',
+                                    _AnniversaryQuickFilter.pinned =>
+                                      I18n.current == AppLocale.en
+                                          ? 'No pinned events'
+                                          : '暂无置顶纪念记录',
+                                    _AnniversaryQuickFilter.all => I18n.tr(
+                                      'anniversary.empty',
+                                    ),
+                                  },
                                   textAlign: TextAlign.center,
                                   style: appSecondaryControlTextStyle(context)
                                       .copyWith(
@@ -884,7 +855,9 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                           return const SizedBox(height: 20);
                         }
                         final item = filtered[index];
-                        final origin = DateItemActionOrigin.anniversary(context);
+                        final origin = DateItemActionOrigin.anniversary(
+                          context,
+                        );
                         return _AnniversaryCard(
                           key: ValueKey((origin.identity, item.id)),
                           item: item,
@@ -1095,7 +1068,6 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final color = Color(item.colorValue);
     final days = item.daysRemaining;
     final isPast = item.type == AnniversaryType.normal && days < 0;
@@ -1108,11 +1080,9 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
     ).copyWith(color: _anniversaryMutedInk(context, cardSurface));
 
     final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final cardBorder = surfaceStyle == AppSurfaceStyle.liquidGlass
-        ? (surfaceStyle?.cardBorder ??
-              Border.all(color: color.withValues(alpha: 0.12), width: 0.45))
-        : appCardBorder(context);
+    final radius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+    );
     final badgeBg = Color.alphaBlend(
       color.withValues(alpha: isDark ? 0.14 : 0.08),
       cardSurface,
@@ -1129,207 +1099,180 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
               showAnniversaryEditor(context, item: item, fixedType: item.type);
             },
       onLongPress: _setPinned,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: radius,
       child: AppSurfaceCard(
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.zero,
         color: cardSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: cardBorder,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              right: null,
-              child: Container(
-                width: 5,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: isPast ? 0.42 : 0.78),
-                  borderRadius: const BorderRadius.horizontal(
-                    left: Radius.circular(14),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final stacked =
-                      constraints.maxWidth < 330 ||
-                      MediaQuery.textScalerOf(context).scale(14) > 20;
-                  final leftCol = Column(
+        borderRadius: radius,
+        border: appCardBorder(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stacked =
+                  constraints.maxWidth < 330 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 20;
+              final leftCol = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          if (item.isPinned)
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: 2,
-                                right: 6,
-                              ),
-                              child: Icon(
-                                Icons.push_pin,
-                                size: 14,
-                                color: pinInk,
-                              ),
-                            ),
-                          Expanded(
-                            child: Text(
-                              item.title,
-                              style: titleStyle,
-                              softWrap: true,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _AnniversaryPill(
-                            label: _typeLabel(),
-                            color: color,
-                          ),
-                          if (item.calendarType ==
-                              AnniversaryCalendarType.lunar)
-                            _AnniversaryPill(
-                              label: I18n.tr('calendar.lunar'),
-                              color: DesignTokens.defaultWarning,
-                              cardSurface: cardSurface,
-                            ),
-                          if (item.remind)
-                            _AnniversaryPill(
-                              label:
-                                  '${_formatAnniversaryAdvance(item.remindDaysBefore)} '
-                                  '${I18nDateFormat.timeOfDay(hour: item.remindHour, minute: item.remindMinute)}',
-                              color: cs.primary,
-                              cardSurface: cardSurface,
-                              icon: Icons.notifications_active_outlined,
-                            ),
-                          if (item.yearsPassed != null &&
-                              item.yearsPassed! > 0)
-                            Text(
-                              '${I18n.tr('anniversary.years_elapsed.prefix')}${item.yearsPassed}${I18n.tr('anniversary.years_elapsed.suffix')}',
-                              style: metaStyle,
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        item.calendarType == AnniversaryCalendarType.lunar
-                            ? '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)} (${I18n.tr('calendar.chinese_lunar')}: ${AlmanacLocaleFormat.formatLunarDate(lunar)})'
-                            : '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)}',
-                        style: metaStyle,
-                      ),
-                      if (item.description != null &&
-                          item.description!.isNotEmpty)
+                      if (item.isPinned)
                         Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(
-                            item.description!,
-                            softWrap: true,
-                            style: metaStyle,
-                          ),
+                          padding: const EdgeInsets.only(top: 2, right: 6),
+                          child: Icon(Icons.push_pin, size: 14, color: pinInk),
+                        ),
+                      Expanded(
+                        child: Text(
+                          item.title,
+                          style: titleStyle,
+                          softWrap: true,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 10,
+                    runSpacing: 4,
+                    children: [
+                      Text(_typeLabel(), style: metaStyle),
+                      if (item.calendarType == AnniversaryCalendarType.lunar)
+                        Text(I18n.tr('calendar.lunar'), style: metaStyle),
+                      if (item.remind)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.notifications_active_outlined,
+                              size: 14,
+                              color: metaStyle.color,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                '${_formatAnniversaryAdvance(item.remindDaysBefore)} '
+                                '${I18nDateFormat.timeOfDay(hour: item.remindHour, minute: item.remindMinute)}',
+                                style: metaStyle,
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (item.yearsPassed != null && item.yearsPassed! > 0)
+                        Text(
+                          '${I18n.tr('anniversary.years_elapsed.prefix')}${item.yearsPassed}${I18n.tr('anniversary.years_elapsed.suffix')}',
+                          style: metaStyle,
                         ),
                     ],
-                  );
-                  final badgeBox = ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: 54,
-                      maxWidth: stacked ? constraints.maxWidth : 112,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    item.calendarType == AnniversaryCalendarType.lunar
+                        ? '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)} (${I18n.tr('calendar.chinese_lunar')}: ${AlmanacLocaleFormat.formatLunarDate(lunar)})'
+                        : '${I18n.tr('anniversary.next.prefix')}${AppDateFormat.date(context, next)}',
+                    style: metaStyle,
+                  ),
+                  if (item.description != null && item.description!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        item.description!,
+                        softWrap: true,
+                        style: metaStyle,
+                      ),
                     ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
+                ],
+              );
+              final badgeBox = ConstrainedBox(
+                constraints: BoxConstraints(
+                  minWidth: 54,
+                  maxWidth: stacked ? constraints.maxWidth : 112,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: badgeBg,
+                    borderRadius: BorderRadius.circular(
+                      appSurfaceStyleOf(context)?.smallTileRadius ??
+                          DesignTokens.radiusControl,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        isPast
+                            ? I18n.tr('countdown.days.elapsed')
+                            : (days == 0
+                                  ? I18n.tr('today.anniversary.today')
+                                  : I18n.tr('countdown.days.remaining')),
+                        style: metaStyle.copyWith(color: badgeMetaInk),
                       ),
-                      decoration: BoxDecoration(
-                        color: badgeBg,
-                        borderRadius: BorderRadius.circular(11),
-                        border: appControlBorder(
-                          context,
-                          color: color.withValues(alpha: 0.16),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                      const SizedBox(height: 3),
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 4,
+                        runSpacing: 4,
                         children: [
                           Text(
-                            isPast
-                                ? I18n.tr('countdown.days.elapsed')
-                                : (days == 0
-                                      ? I18n.tr('today.anniversary.today')
-                                      : I18n.tr('countdown.days.remaining')),
-                            style: metaStyle.copyWith(color: badgeMetaInk),
+                            days == 0
+                                ? I18n.tr('anniversary.today_short')
+                                : days.abs().toString(),
+                            style: TextStyle(
+                              fontSize: days == 0 ? 14 : 18,
+                              height: 1,
+                              fontWeight: FontWeight.normal,
+                              color: badgeInk,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
-                          const SizedBox(height: 3),
-                          Wrap(
-                            alignment: WrapAlignment.end,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 4,
-                            runSpacing: 4,
-                            children: [
-                              Text(
-                                days == 0
-                                    ? I18n.tr('anniversary.today_short')
-                                    : days.abs().toString(),
-                                style: TextStyle(
-                                  fontSize: days == 0 ? 14 : 18,
-                                  height: 1,
-                                  fontWeight: FontWeight.normal,
-                                  color: badgeInk,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                          if (days != 0)
+                            Text(
+                              I18n.tr('unit.day'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: badgeMetaInk,
+                                fontWeight: FontWeight.normal,
                               ),
-                              if (days != 0)
-                                Text(
-                                  I18n.tr('unit.day'),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: badgeMetaInk,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                                ),
-                            ],
-                          ),
+                            ),
                         ],
                       ),
-                    ),
-                  );
-                  return SizedBox(
-                    width: constraints.maxWidth,
-                    child: stacked
-                        ? Wrap(
-                            alignment: WrapAlignment.end,
-                            spacing: 12,
-                            runSpacing: 12,
-                            children: [
-                              SizedBox(
-                                width: constraints.maxWidth,
-                                child: leftCol,
-                              ),
-                              badgeBox,
-                            ],
-                          )
-                        : Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: leftCol),
-                              const SizedBox(width: 12),
-                              badgeBox,
-                            ],
-                          ),
-                  );
-                },
-              ),
-            ),
-          ],
+                    ],
+                  ),
+                ),
+              );
+              return SizedBox(
+                width: constraints.maxWidth,
+                child: stacked
+                    ? Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 12,
+                        runSpacing: 12,
+                        children: [
+                          SizedBox(width: constraints.maxWidth, child: leftCol),
+                          badgeBox,
+                        ],
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: leftCol),
+                          const SizedBox(width: 12),
+                          badgeBox,
+                        ],
+                      ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -1402,7 +1345,9 @@ class _AnniversaryInlineSwipeActions extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.74),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+        ),
       ),
       alignment: Alignment.centerRight,
       child: SizedBox(
@@ -1458,71 +1403,6 @@ class _AnniversaryInlineSwipeButton extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: textStyle,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AnniversaryPill extends StatelessWidget {
-  final String label;
-  final Color color;
-  final Color? cardSurface;
-  final IconData? icon;
-
-  const _AnniversaryPill({
-    required this.label,
-    required this.color,
-    this.cardSurface,
-    this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final resolvedSurface = cardSurface ?? _anniversaryCardSurface(context);
-    final pillBg = Color.alphaBlend(
-      color.withValues(alpha: isDark ? 0.16 : 0.10),
-      resolvedSurface,
-    );
-    final pillFg = _anniversaryReadableOn(pillBg, color);
-    final maxWidth = (MediaQuery.sizeOf(context).width - 64)
-        .clamp(160.0, 240.0)
-        .toDouble();
-    final iconWidget = icon == null
-        ? null
-        : Padding(
-            padding: const EdgeInsets.only(right: 5),
-            child: Icon(icon, size: 12, color: pillFg),
-          );
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: maxWidth),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(
-          color: pillBg,
-          borderRadius: BorderRadius.circular(999),
-          border: appControlBorder(
-            context,
-            color: color.withValues(alpha: 0.22),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ?iconWidget,
-            Flexible(
-              child: Text(
-                label,
-                softWrap: true,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  color: pillFg,
-                  fontWeight: FontWeight.normal,
-                ),
-              ),
             ),
           ],
         ),
@@ -1894,7 +1774,10 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
       color: groupBg,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
+        ),
         side: hairline,
       ),
       child: Padding(padding: const EdgeInsets.all(12), child: child),
@@ -1937,9 +1820,9 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
           FilledButton(
             key: const ValueKey('anniversary_editor_save_button'),
             onPressed: _saving ? null : _save,
-            style: appSecondaryFilledButtonStyle(context).copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size(56, 44)),
-            ),
+            style: appSecondaryFilledButtonStyle(
+              context,
+            ).copyWith(minimumSize: const WidgetStatePropertyAll(Size(56, 44))),
             child: dateItemWriting
                 ? const SizedBox.square(
                     dimension: 16,
@@ -2036,7 +1919,9 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
                     const SizedBox(height: 6),
                     _AnniversaryHorizontalScroller(
                       child: SegmentedButton<AnniversaryCalendarType>(
-                        key: const ValueKey('anniversary_calendar_type_segments'),
+                        key: const ValueKey(
+                          'anniversary_calendar_type_segments',
+                        ),
                         segments: [
                           ButtonSegment(
                             value: AnniversaryCalendarType.solar,

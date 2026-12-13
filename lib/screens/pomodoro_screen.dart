@@ -63,7 +63,7 @@ Color _pomodoroCardSurface(BuildContext context) {
   return Color.alphaBlend(cardFill, theme.scaffoldBackgroundColor);
 }
 
-Border? _pomodoroFlatHairlineBorder(
+Border _pomodoroFlatHairlineBorder(
   BuildContext context, {
   Color? accentColor,
 }) {
@@ -74,7 +74,7 @@ Border? _pomodoroFlatHairlineBorder(
       color: accentColor.withValues(alpha: isDark ? 0.36 : 0.30),
     );
   }
-  return null;
+  return appCardBorder(context);
 }
 
 Color _pomodoroReadableForeground(
@@ -1074,16 +1074,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                               : (isBreak
                                     ? MainUiCopy.pomodoroStatusBreakPaused
                                     : MainUiCopy.pomodoroStatusPaused));
-                    final statusBg = Color.alphaBlend(
-                      color.withValues(alpha: isDark ? 0.20 : 0.10),
-                      cardSurface,
-                    );
-                    final statusFg = _pomodoroReadableForeground(
-                      statusBg,
-                      cs.onSurface,
-                      cs.onSurface,
-                    );
-
                     final latestFocusId = slice.latestFocusSessionId;
                     final showCompletionLoopBanner =
                         completedTodo != null &&
@@ -1240,139 +1230,13 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                         selectedColor: chipSelectedBg,
                         disabledColor: chipUnselectedBg.withValues(alpha: 0.72),
                         shape: const StadiumBorder(),
-                        side: appControlBorderSide(
-                          context,
-                          color: selected
-                              ? color.withValues(alpha: isDark ? 0.48 : 0.38)
-                              : null,
-                        ),
+                        side: BorderSide.none,
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
                           vertical: 2,
                         ),
                       );
                     }
-
-                    final headerIconBadge = Container(
-                      width: tight ? 32 : 36,
-                      height: tight ? 32 : 36,
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: isDark ? 0.16 : 0.10),
-                        borderRadius: BorderRadius.circular(
-                          surfaceStyle?.smallTileRadius ??
-                              DesignTokens.radiusControl,
-                        ),
-                        border: appControlBorder(
-                          context,
-                          color: color.withValues(alpha: isDark ? 0.28 : 0.20),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.timer_outlined,
-                        color: color,
-                        size: tight ? 18 : 20,
-                      ),
-                    );
-                    final backdropBadge = !hasCustomBackdrop
-                        ? null
-                        : Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: tight ? 7 : 9,
-                              vertical: tight ? 4 : 5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: backdropBadgeBg,
-                              borderRadius: BorderRadius.circular(999),
-                              border: appControlBorder(
-                                context,
-                                color: focusBackdrop.colors.first.withValues(
-                                  alpha: 0.24,
-                                ),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  focusBackdrop.icon,
-                                  size: 13,
-                                  color: backdropBadgeFg,
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    DataSettingsUiCopy.focusBackdropName(
-                                      focusBackdrop.id,
-                                      focusBackdrop.name,
-                                    ),
-                                    softWrap: true,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.normal,
-                                      color: backdropBadgeFg,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                    final headerTitleColumn = Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          slice.isCountUp
-                              ? MainUiCopy.pomodoroFreeTimer
-                              : typeLabel(slice.type),
-                          softWrap: true,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(
-                                fontSize: tight ? 15 : 16.5,
-                                color: cs.onSurface,
-                                fontWeight: FontWeight.normal,
-                              ),
-                        ),
-                        const SizedBox(height: 1),
-                        Text(
-                          '${slice.sessionCountToday} ${s.focusCompletedSuffix}',
-                          softWrap: true,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                fontSize: 12.5,
-                                color: cs.onSurface,
-                                fontWeight: FontWeight.normal,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                      ],
-                    );
-                    final statusBadge = Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: tight ? 8 : 10,
-                        vertical: tight ? 4 : 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: statusBg,
-                        borderRadius: BorderRadius.circular(999),
-                        border: appControlBorder(
-                          context,
-                          color: color.withValues(alpha: isDark ? 0.34 : 0.24),
-                        ),
-                      ),
-                      child: Text(
-                        statusText,
-                        softWrap: true,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.normal,
-                          color: statusFg,
-                        ),
-                      ),
-                    );
-                    final stackHeaderBadges =
-                        (innerCardWidth / textScale) <
-                        (hasCustomBackdrop ? 250 : 220);
 
                     final heroCard = AppSurfaceCard(
                       padding: cardPadding,
@@ -1383,37 +1247,51 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (stackHeaderBadges) ...[
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                headerIconBadge,
-                                const SizedBox(width: 10),
-                                Expanded(child: headerTitleColumn),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: [?backdropBadge, statusBadge],
-                            ),
-                          ] else
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                headerIconBadge,
-                                if (backdropBadge != null) ...[
-                                  const SizedBox(width: 8),
-                                  Flexible(child: backdropBadge),
-                                ],
-                                const SizedBox(width: 10),
-                                Expanded(child: headerTitleColumn),
-                                const SizedBox(width: 8),
-                                Flexible(child: statusBadge),
-                              ],
-                            ),
-                          SizedBox(height: tight ? 8 : 12),
+                          Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 10,
+                            runSpacing: 4,
+                            children: [
+                              Text(
+                                slice.isCountUp
+                                    ? MainUiCopy.pomodoroFreeTimer
+                                    : typeLabel(slice.type),
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              if (hasCustomBackdrop)
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      focusBackdrop.icon,
+                                      size: 14,
+                                      color: backdropBadgeFg,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        DataSettingsUiCopy.focusBackdropName(
+                                          focusBackdrop.id,
+                                          focusBackdrop.name,
+                                        ),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(color: backdropBadgeFg),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              Text(
+                                statusText,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: slice.isRunning
+                                      ? color
+                                      : cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
                           _FocusModePills(
                             selectedType: slice.type,
                             locale: locale,
@@ -1475,8 +1353,135 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                             completedSessions: slice.sessionCountToday,
                             completedSuffix: s.focusCompletedSuffix,
                             timerLabel: s.focusTabTimer,
-                            textColor: cs.onSurface,
+                            textColor: cs.onSurfaceVariant,
                             formatTime: _formatTime,
+                          ),
+                          SizedBox(height: tight ? 7 : 10),
+                          Builder(
+                            builder: (context) {
+                              final resetButton = IconButton(
+                                onPressed: () => _confirmStrictFocusExit(
+                                  context,
+                                  FocusPenaltyReason.reset,
+                                  provider.resetTimer,
+                                ),
+                                tooltip: MainUiCopy.pomodoroActionReset,
+                                icon: const Icon(Icons.refresh, size: 20),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  fixedSize: Size(
+                                    tight ? 44 : 46,
+                                    tight ? 44 : 46,
+                                  ),
+                                  backgroundColor: chipUnselectedBg,
+                                  foregroundColor: cs.onSurface,
+                                  shape: const CircleBorder(),
+                                ),
+                              );
+                              final mainActionButton = showExpandedActionLabel
+                                  ? FloatingActionButton.extended(
+                                      heroTag: 'pomodoro_main_timer_fab',
+                                      tooltip: mainButtonTooltip,
+                                      onPressed: provider.toggleTimer,
+                                      elevation: 0,
+                                      highlightElevation: 0,
+                                      focusElevation: 0,
+                                      hoverElevation: 0,
+                                      backgroundColor: color,
+                                      foregroundColor: actionFg,
+                                      shape: const StadiumBorder(),
+                                      icon: Icon(
+                                        slice.isRunning
+                                            ? Icons.pause
+                                            : Icons.play_arrow,
+                                        size: 22,
+                                        color: actionFg,
+                                      ),
+                                      label: Text(
+                                        mainButtonShortLabel,
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.normal,
+                                          color: actionFg,
+                                        ),
+                                      ),
+                                    )
+                                  : SizedBox(
+                                      width: circularFabSize,
+                                      height: circularFabSize,
+                                      child: FloatingActionButton(
+                                        heroTag: 'pomodoro_main_timer_fab',
+                                        tooltip: mainButtonTooltip,
+                                        onPressed: provider.toggleTimer,
+                                        elevation: 0,
+                                        highlightElevation: 0,
+                                        focusElevation: 0,
+                                        hoverElevation: 0,
+                                        shape: const CircleBorder(),
+                                        backgroundColor: color,
+                                        foregroundColor: actionFg,
+                                        child: Icon(
+                                          slice.isRunning
+                                              ? Icons.pause
+                                              : Icons.play_arrow,
+                                          size: tight ? 26 : 28,
+                                          color: actionFg,
+                                        ),
+                                      ),
+                                    );
+                              final skipButton = IconButton(
+                                onPressed: slice.isCountUp
+                                    ? provider.finishCurrentSession
+                                    : () => _confirmStrictFocusExit(
+                                        context,
+                                        FocusPenaltyReason.skip,
+                                        provider.skipSession,
+                                      ),
+                                tooltip: slice.isCountUp
+                                    ? MainUiCopy.pomodoroActionFinishCountUp
+                                    : MainUiCopy.pomodoroActionSkip,
+                                icon: Icon(
+                                  slice.isCountUp
+                                      ? Icons.stop
+                                      : Icons.skip_next,
+                                  size: 20,
+                                ),
+                                style: IconButton.styleFrom(
+                                  minimumSize: const Size(44, 44),
+                                  fixedSize: Size(
+                                    tight ? 44 : 46,
+                                    tight ? 44 : 46,
+                                  ),
+                                  backgroundColor: chipUnselectedBg,
+                                  foregroundColor: cs.onSurface,
+                                  shape: const CircleBorder(),
+                                ),
+                              );
+                              if (!showExpandedActionLabel &&
+                                  innerCardWidth < minCircularRowWidth + 8.0) {
+                                return Wrap(
+                                  alignment: WrapAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    resetButton,
+                                    mainActionButton,
+                                    skipButton,
+                                  ],
+                                );
+                              }
+                              return Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  resetButton,
+                                  SizedBox(width: effectiveActionGap),
+                                  mainActionButton,
+                                  SizedBox(width: effectiveActionGap),
+                                  skipButton,
+                                ],
+                              );
+                            },
                           ),
                           SizedBox(height: tight ? 7 : 10),
                           if (slice.taskName != null &&
@@ -1512,12 +1517,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                           ),
                                           borderRadius: BorderRadius.circular(
                                             999,
-                                          ),
-                                          border: appControlBorder(
-                                            context,
-                                            color: cs.primary.withValues(
-                                              alpha: isDark ? 0.34 : 0.24,
-                                            ),
                                           ),
                                         ),
                                         child: Row(
@@ -1630,12 +1629,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                 borderRadius: BorderRadius.circular(
                                   surfaceStyle?.smallTileRadius ??
                                       DesignTokens.radiusControl,
-                                ),
-                                border: appControlBorder(
-                                  context,
-                                  color: DesignTokens.defaultSuccess.withValues(
-                                    alpha: 0.28,
-                                  ),
                                 ),
                               ),
                               child: Column(
@@ -1775,135 +1768,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   ),
                             ],
                           ),
-                          SizedBox(height: tight ? 10 : 14),
-                          Builder(
-                            builder: (context) {
-                              final resetButton = IconButton(
-                                onPressed: () => _confirmStrictFocusExit(
-                                  context,
-                                  FocusPenaltyReason.reset,
-                                  provider.resetTimer,
-                                ),
-                                tooltip: MainUiCopy.pomodoroActionReset,
-                                icon: const Icon(Icons.refresh, size: 20),
-                                style: IconButton.styleFrom(
-                                  minimumSize: const Size(44, 44),
-                                  fixedSize: Size(
-                                    tight ? 44 : 46,
-                                    tight ? 44 : 46,
-                                  ),
-                                  backgroundColor: chipUnselectedBg,
-                                  foregroundColor: cs.onSurface,
-                                  side: appControlBorderSide(context),
-                                  shape: const CircleBorder(),
-                                ),
-                              );
-                              final mainActionButton = showExpandedActionLabel
-                                  ? FloatingActionButton.extended(
-                                      heroTag: 'pomodoro_main_timer_fab',
-                                      tooltip: mainButtonTooltip,
-                                      onPressed: provider.toggleTimer,
-                                      elevation: 0,
-                                      highlightElevation: 0,
-                                      focusElevation: 0,
-                                      hoverElevation: 0,
-                                      backgroundColor: color,
-                                      foregroundColor: actionFg,
-                                      shape: const StadiumBorder(),
-                                      icon: Icon(
-                                        slice.isRunning
-                                            ? Icons.pause
-                                            : Icons.play_arrow,
-                                        size: 22,
-                                        color: actionFg,
-                                      ),
-                                      label: Text(
-                                        mainButtonShortLabel,
-                                        style: TextStyle(
-                                          fontSize: 14.5,
-                                          fontWeight: FontWeight.normal,
-                                          color: actionFg,
-                                        ),
-                                      ),
-                                    )
-                                  : SizedBox(
-                                      width: circularFabSize,
-                                      height: circularFabSize,
-                                      child: FloatingActionButton(
-                                        heroTag: 'pomodoro_main_timer_fab',
-                                        tooltip: mainButtonTooltip,
-                                        onPressed: provider.toggleTimer,
-                                        elevation: 0,
-                                        highlightElevation: 0,
-                                        focusElevation: 0,
-                                        hoverElevation: 0,
-                                        shape: const CircleBorder(),
-                                        backgroundColor: color,
-                                        foregroundColor: actionFg,
-                                        child: Icon(
-                                          slice.isRunning
-                                              ? Icons.pause
-                                              : Icons.play_arrow,
-                                          size: tight ? 26 : 28,
-                                          color: actionFg,
-                                        ),
-                                      ),
-                                    );
-                              final skipButton = IconButton(
-                                onPressed: slice.isCountUp
-                                    ? provider.finishCurrentSession
-                                    : () => _confirmStrictFocusExit(
-                                        context,
-                                        FocusPenaltyReason.skip,
-                                        provider.skipSession,
-                                      ),
-                                tooltip: slice.isCountUp
-                                    ? MainUiCopy.pomodoroActionFinishCountUp
-                                    : MainUiCopy.pomodoroActionSkip,
-                                icon: Icon(
-                                  slice.isCountUp
-                                      ? Icons.stop
-                                      : Icons.skip_next,
-                                  size: 20,
-                                ),
-                                style: IconButton.styleFrom(
-                                  minimumSize: const Size(44, 44),
-                                  fixedSize: Size(
-                                    tight ? 44 : 46,
-                                    tight ? 44 : 46,
-                                  ),
-                                  backgroundColor: chipUnselectedBg,
-                                  foregroundColor: cs.onSurface,
-                                  side: appControlBorderSide(context),
-                                  shape: const CircleBorder(),
-                                ),
-                              );
-                              if (!showExpandedActionLabel &&
-                                  innerCardWidth < minCircularRowWidth + 8.0) {
-                                return Wrap(
-                                  alignment: WrapAlignment.center,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    resetButton,
-                                    mainActionButton,
-                                    skipButton,
-                                  ],
-                                );
-                              }
-                              return Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  resetButton,
-                                  SizedBox(width: effectiveActionGap),
-                                  mainActionButton,
-                                  SizedBox(width: effectiveActionGap),
-                                  skipButton,
-                                ],
-                              );
-                            },
-                          ),
                         ],
                       ),
                     );
@@ -2032,7 +1896,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                           SizedBox(height: tight ? 8 : 10),
                           Divider(
                             height: 1,
-                            thickness: 0.6,
+                            thickness: 0.5,
                             color: appControlBorderSide(context).color,
                           ),
                           SizedBox(height: tight ? 6 : 8),
@@ -2110,7 +1974,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                     return SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(
                         pagePadding,
-                        cardGap,
+                        tight ? 4 : 8,
                         pagePadding,
                         bottomPadding,
                       ),
@@ -2122,6 +1986,8 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              RepaintBoundary(child: heroCard),
+                              SizedBox(height: cardGap),
                               Selector<PomodoroProvider, _DailyGoalSlice>(
                                 selector: (_, p) => _DailyGoalSlice(
                                   persistedRevision: p.persistedRevision,
@@ -2142,8 +2008,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   ),
                                 ),
                               ),
-                              SizedBox(height: cardGap),
-                              RepaintBoundary(child: heroCard),
                               SizedBox(height: cardGap),
                               RepaintBoundary(child: setupCard),
                               SizedBox(height: cardGap),
@@ -5350,76 +5214,84 @@ class _FocusRoomCatalogSection extends StatelessWidget {
                         force: true,
                       );
                     },
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: Color(
-                              room.accentColor,
-                            ).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(
-                              appSurfaceStyleOf(context)?.smallTileRadius ??
-                                  DesignTokens.radiusControl,
-                            ),
-                          ),
-                          child: Icon(
-                            Icons.groups_2_outlined,
-                            color: Color(room.accentColor),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                room.nameFor(state.locale),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.normal),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final theme = Theme.of(context);
+                        final scale =
+                            MediaQuery.textScalerOf(context).scale(14) / 14;
+                        final stack = constraints.maxWidth < 380 * scale;
+                        final actions = Wrap(
+                          spacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (joined) ...[
+                              AppStatusBadge(
+                                label: FocusRoomUiCopy.joinedBadge(
+                                  state.locale,
+                                ),
+                                color: theme.colorScheme.primary,
+                                icon: Icons.check_circle_outline,
                               ),
-                              const SizedBox(height: 3),
+                              IconButton(
+                                tooltip: FocusRoomUiCopy.manageInvitesTooltip(
+                                  state.locale,
+                                ),
+                                onPressed: () => onManageInvites(room),
+                                icon: const Icon(Icons.key_outlined),
+                              ),
+                            ] else
                               Text(
-                                room.descriptionFor(state.locale),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall
-                                    ?.copyWith(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.62),
+                                FocusRoomUiCopy.joinAction(state.locale),
+                                style: TextStyle(
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                          ],
+                        );
+                        return Row(
+                          crossAxisAlignment: stack
+                              ? CrossAxisAlignment.start
+                              : CrossAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.groups_2_outlined,
+                              color: Color(room.accentColor),
+                              size: 24,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    room.nameFor(state.locale),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    room.descriptionFor(state.locale),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
                                     ),
+                                  ),
+                                  if (stack) ...[
+                                    const SizedBox(height: 6),
+                                    actions,
+                                  ],
+                                ],
                               ),
+                            ),
+                            if (!stack) ...[
+                              const SizedBox(width: 8),
+                              actions,
                             ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (joined) ...[
-                          AppStatusBadge(
-                            label: FocusRoomUiCopy.joinedBadge(state.locale),
-                            color: Theme.of(context).colorScheme.primary,
-                            icon: Icons.check_circle_outline,
-                          ),
-                          IconButton(
-                            tooltip: FocusRoomUiCopy.manageInvitesTooltip(
-                              state.locale,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            onPressed: () => onManageInvites(room),
-                            icon: const Icon(Icons.key_outlined),
-                          ),
-                        ] else
-                          Text(
-                            FocusRoomUiCopy.joinAction(state.locale),
-                            style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary,
-                            ),
-                          ),
-                      ],
+                          ],
+                        );
+                      },
                     ),
                   );
                 }),
@@ -7762,8 +7634,8 @@ class _TodayFocusStatsStrip extends StatelessWidget {
                         value: goalProgress,
                         strokeWidth: 2.2,
                         color: color,
-                        backgroundColor: cs.outlineVariant.withValues(
-                          alpha: isDark ? 0.34 : 0.42,
+                        backgroundColor: cs.onSurface.withValues(
+                          alpha: isDark ? 0.14 : 0.08,
                         ),
                       ),
                     ),
@@ -7924,7 +7796,10 @@ class _FocusModePills extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final trackBg = isDark
         ? cs.surfaceContainerHighest
-        : const Color(0xFFECEFF4);
+        : Color.alphaBlend(
+            cs.onSurface.withValues(alpha: 0.048),
+            theme.scaffoldBackgroundColor,
+          );
     final selectedBg = isDark ? cs.surfaceContainerHigh : Colors.white;
     final selectedFg = _pomodoroReadableForeground(
       selectedBg,
@@ -7953,7 +7828,7 @@ class _FocusModePills extends StatelessWidget {
           ? selectedBg
           : (inWrap ? trackBg : Colors.transparent);
       final fg = isSelected ? selectedFg : unselectedFg;
-      final border = isSelected || inWrap
+      final border = inWrap
           ? appControlBorder(context, selected: isSelected)
           : null;
       return Material(
@@ -8003,7 +7878,6 @@ class _FocusModePills extends StatelessWidget {
             decoration: BoxDecoration(
               color: trackBg,
               borderRadius: BorderRadius.circular(999),
-              border: appControlBorder(context),
             ),
             child: Row(
               children: [
@@ -8063,10 +7937,6 @@ class _PomodoroPillButton extends StatelessWidget {
       filledTint ? accentColor : cs.onSurface,
       cs.onSurface,
     );
-    final borderColor = filledTint
-        ? accentColor.withValues(alpha: isDark ? 0.36 : 0.28)
-        : null;
-
     return Opacity(
       opacity: onTap == null ? 0.55 : 1.0,
       child: Material(
@@ -8078,7 +7948,6 @@ class _PomodoroPillButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(999),
-              border: appControlBorder(context, color: borderColor),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 38),

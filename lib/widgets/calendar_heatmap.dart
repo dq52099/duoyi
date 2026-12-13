@@ -11,6 +11,7 @@ import '../core/i18n_date_format.dart';
 import '../core/design_tokens.dart';
 import 'app_date_format.dart';
 import 'app_date_picker.dart';
+import 'surface_components.dart' show appControlBorder, appControlBorderSide;
 
 /// Shared calendar geometry and date inspection. Compact cells have one keyboard
 /// focus; full-size date controls offer an alternative to tapping small cells.
@@ -392,7 +393,7 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
                               color: _focus.hasFocus
                                   ? cs.primary
                                   : Colors.transparent,
-                              width: 0.55,
+                              width: 0.5,
                             ),
                           ),
                           child: ClipRect(
@@ -472,169 +473,10 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
               );
             },
           ),
-          const SizedBox(height: DesignTokens.spaceMd),
+          const SizedBox(height: 6),
           widget.legend,
-          const SizedBox(height: DesignTokens.spaceSm),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final dateText = AppDateFormat.date(context, _selected);
-              final previousButton = IconButton(
-                key: const ValueKey('heatmap_previous_day'),
-                tooltip: locale == AppLocale.en ? 'Previous day' : '前一天',
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
-                ),
-                onPressed:
-                    HeatmapCalendarWindow.dateKey(_selected) ==
-                        HeatmapCalendarWindow.dateKey(widget.window.start)
-                    ? null
-                    : () => _move(-1),
-                icon: const Icon(Icons.chevron_left, size: 20),
-              );
-
-              final nextButton = IconButton(
-                key: const ValueKey('heatmap_next_day'),
-                tooltip: locale == AppLocale.en ? 'Next day' : '后一天',
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
-                ),
-                onPressed:
-                    HeatmapCalendarWindow.dateKey(_selected) ==
-                        HeatmapCalendarWindow.dateKey(widget.window.today)
-                    ? null
-                    : () => _move(1),
-                icon: const Icon(Icons.chevron_right, size: 20),
-              );
-
-              final todayButton = IconButton(
-                key: const ValueKey('heatmap_today'),
-                tooltip: copy.today,
-                constraints: const BoxConstraints.tightFor(
-                  width: 48,
-                  height: 48,
-                ),
-                onPressed: () => _select(widget.window.today),
-                icon: const Icon(Icons.today_outlined, size: 20),
-              );
-
-              final dateButton = TextButton(
-                key: const ValueKey('heatmap_selected_date'),
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: _pickDay,
-                child: Text(
-                  dateText,
-                  textAlign: TextAlign.center,
-                ),
-              );
-
-              final availableWidth = constraints.maxWidth;
-              final textStyle =
-                  Theme.of(context).textTheme.labelLarge ??
-                  DefaultTextStyle.of(context).style;
-              final painter = TextPainter(
-                text: TextSpan(text: dateText, style: textStyle),
-                textDirection: Directionality.of(context),
-                textScaler: MediaQuery.textScalerOf(context),
-              )..layout();
-              final naturalDateWidth = painter.width;
-              painter.dispose();
-
-              // Three 48dp icon buttons take 144dp, plus text button horizontal padding (24dp).
-              final fitsSingleRow =
-                  availableWidth.isFinite &&
-                  (naturalDateWidth + 168.0 <= availableWidth);
-
-              if (fitsSingleRow) {
-                return Row(
-                  children: [
-                    previousButton,
-                    Expanded(child: dateButton),
-                    nextButton,
-                    todayButton,
-                  ],
-                );
-              }
-
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: double.infinity,
-                    child: dateButton,
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      previousButton,
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          nextButton,
-                          todayButton,
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
-          Semantics(
-            liveRegion: true,
-            label:
-                '${AppDateFormat.date(context, _selected)} · ${widget.describeDay(_selected)}',
-            excludeSemantics: true,
-            child: AnimatedSwitcher(
-              duration: DesignTokens.durationFast,
-              child: KeyedSubtree(
-                key: ValueKey(_selectedKey),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(
-                      alpha: Theme.of(context).brightness == Brightness.dark
-                          ? 0.12
-                          : 0.06,
-                    ),
-                    borderRadius: BorderRadius.circular(
-                      DesignTokens.radiusControl,
-                    ),
-                    border: Border.all(
-                      color: cs.primary.withValues(alpha: 0.18),
-                      width: 0.45,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.insights_rounded,
-                        size: 14,
-                        color: cs.primary,
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          widget.describeDay(_selected),
-                          key: const ValueKey('heatmap_selected_detail'),
-                          style: TextStyle(
-                            fontSize: DesignTokens.fontSizeSecondary,
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
+          const SizedBox(height: 4),
+          _dayControls(context, locale, copy),
           if (widget.emptyLabel != null) ...[
             const SizedBox(height: DesignTokens.spaceXs),
             Text(
@@ -646,22 +488,136 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
               ),
             ),
           ],
-          Wrap(
-            spacing: 8,
-            children: [
-              if (widget.onOpenDay != null && widget.openDayLabel != null)
-                TextButton(
-                  key: const ValueKey('heatmap_open_day'),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: () => widget.onOpenDay!(_selected),
-                  child: Text(widget.openDayLabel!(_selected)),
-                ),
-            ],
-          ),
         ],
       );
     },
   );
+
+  Widget _dayControls(
+    BuildContext context,
+    AppLocale locale,
+    HeatmapUiCopy copy,
+  ) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final date = AppDateFormat.date(context, _selected);
+    final detail = widget.describeDay(_selected);
+    final openDay = widget.onOpenDay;
+    final openLabel = widget.openDayLabel;
+    const target = BoxConstraints.tightFor(width: 48, height: 48);
+    final buttonStyle = TextButton.styleFrom(
+      minimumSize: const Size(48, 48),
+      padding: EdgeInsets.zero,
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        fontSize: 13,
+        fontWeight: FontWeight.normal,
+      ),
+    );
+
+    // Keep the picker with its arrows and the selected detail with its action.
+    // Each group can take a full line without reducing the tap targets.
+    return OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowAlignment: OverflowBarAlignment.center,
+      spacing: 4,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              key: const ValueKey('heatmap_previous_day'),
+              tooltip: locale == AppLocale.en ? 'Previous day' : '前一天',
+              constraints: target,
+              onPressed: _selectedKey == _dayKeys.first
+                  ? null
+                  : () => _move(-1),
+              icon: const Icon(Icons.chevron_left, size: 20),
+            ),
+            Flexible(
+              child: TextButton(
+                key: const ValueKey('heatmap_selected_date'),
+                style: buttonStyle,
+                onPressed: _pickDay,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(date, maxLines: 1, softWrap: false),
+                ),
+              ),
+            ),
+            IconButton(
+              key: const ValueKey('heatmap_next_day'),
+              tooltip: locale == AppLocale.en ? 'Next day' : '后一天',
+              constraints: target,
+              onPressed: _selectedKey == _todayKey ? null : () => _move(1),
+              icon: const Icon(Icons.chevron_right, size: 20),
+            ),
+            IconButton(
+              key: const ValueKey('heatmap_today'),
+              tooltip: copy.today,
+              constraints: target,
+              onPressed: () => _select(widget.window.today),
+              icon: const Icon(Icons.today_outlined, size: 20),
+            ),
+          ],
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Semantics(
+                liveRegion: true,
+                label: '$date · $detail',
+                excludeSemantics: true,
+                child: AnimatedSwitcher(
+                  duration: DesignTokens.durationFast,
+                  child: Container(
+                    key: ValueKey(_selectedKey),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Color.alphaBlend(
+                        widget.colorForDay(_selected).withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? 0.16
+                              : 0.10,
+                        ),
+                        cs.surface,
+                      ),
+                      borderRadius: BorderRadius.circular(
+                        DesignTokens.radiusControl,
+                      ),
+                      border: appControlBorder(context),
+                    ),
+                    child: Text(
+                      detail,
+                      key: const ValueKey('heatmap_selected_detail'),
+                      style: TextStyle(
+                        fontSize: DesignTokens.fontSizeSecondary,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (openDay != null && openLabel != null) ...[
+              const SizedBox(width: 8),
+              Flexible(
+                child: TextButton(
+                  key: const ValueKey('heatmap_open_day'),
+                  style: buttonStyle,
+                  onPressed: () => openDay(_selected),
+                  child: Text(openLabel(_selected), textAlign: TextAlign.center),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _summaryBanner(BuildContext context, Widget child) {
     final theme = Theme.of(context);
@@ -671,10 +627,7 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
       decoration: BoxDecoration(
         color: cs.primary.withValues(alpha: dark ? 0.12 : 0.07),
         borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-        border: Border.all(
-          color: cs.primary.withValues(alpha: dark ? 0.22 : 0.12),
-          width: 0.6,
-        ),
+        border: Border.fromBorderSide(appControlBorderSide(context)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -730,7 +683,7 @@ class _CalendarHeatmapState extends State<CalendarHeatmap> {
                           borderRadius: BorderRadius.circular(
                             DesignTokens.radiusSm,
                           ),
-                          border: Border.all(color: cs.primary, width: 0.55),
+                          border: Border.all(color: cs.primary, width: 0.5),
                           boxShadow: [
                             BoxShadow(
                               color: cs.primary.withValues(alpha: 0.28),

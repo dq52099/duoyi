@@ -3127,7 +3127,6 @@ class _BackupScreenState extends State<BackupScreen> {
   Widget _buildStatusSummaryCard(
     BuildContext context, {
     required bool restoreFirst,
-    required String pageTitle,
     required Color routeBackground,
   }) {
     final isEn = DataSettingsUiCopy.isEn;
@@ -3241,23 +3240,26 @@ class _BackupScreenState extends State<BackupScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildSectionHeader(
-            context,
-            icon: restoreFirst
-                ? Icons.settings_backup_restore_outlined
-                : Icons.backup_outlined,
-            title: pageTitle,
-            subtitle: DataSettingsUiCopy.backupHeroSubtitle(restoreFirst),
-            pill: headerPill,
-            cardBackground: cardBg,
-            primaryTinted: true,
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              headerPill,
+              Text(
+                DataSettingsUiCopy.backupHeroSubtitle(restoreFirst),
+                style: appSecondaryControlLabelStyle(context).copyWith(
+                  color: mutedFg,
+                  height: 1.36,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
-          Container(height: 0.5, color: hairline),
-          const SizedBox(height: 11),
           LayoutBuilder(
             builder: (context, constraints) {
               final stackCells =
@@ -3326,7 +3328,6 @@ class _BackupScreenState extends State<BackupScreen> {
 
         final cardFill = _backupCardFill(context);
         final cardBg = Color.alphaBlend(cardFill, routeBackground);
-        final hairline = appControlBorderSide(context).color;
         final actionFg = _backupReadableOn(
           cardBg,
           isLiquidGlass ? cs.onSurface : cs.primary,
@@ -3350,7 +3351,6 @@ class _BackupScreenState extends State<BackupScreen> {
                 _buildStatusSummaryCard(
                   context,
                   restoreFirst: restoreFirst,
-                  pageTitle: pageTitle,
                   routeBackground: routeBackground,
                 ),
                 const SizedBox(height: 10),
@@ -3369,6 +3369,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 AppSurfaceCard(
                   padding: const EdgeInsets.all(14),
                   color: cardFill,
+                  border: appCardBorder(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -3379,12 +3380,10 @@ class _BackupScreenState extends State<BackupScreen> {
                         subtitle: DataSettingsUiCopy.singleModuleExportSubtitle,
                         cardBackground: cardBg,
                       ),
-                      const SizedBox(height: 11),
-                      Container(height: 0.5, color: hairline),
-                      const SizedBox(height: 11),
+                      const SizedBox(height: 8),
                       Wrap(
-                        spacing: 7,
-                        runSpacing: 7,
+                        spacing: 8,
+                        runSpacing: 4,
                         children: [
                           _chip(
                             DataSettingsUiCopy.exportChipTodoCsv,
@@ -3534,6 +3533,7 @@ class _BackupScreenState extends State<BackupScreen> {
                   AppSurfaceCard(
                     padding: const EdgeInsets.all(14),
                     color: cardFill,
+                    border: appCardBorder(context),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -3587,7 +3587,10 @@ class _BackupScreenState extends State<BackupScreen> {
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: codeBoxBg,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(
+                              surfaceStyle?.smallTileRadius ??
+                                  DesignTokens.radiusControl,
+                            ),
                             border: appControlBorder(context),
                           ),
                           height: 200,
@@ -3597,7 +3600,7 @@ class _BackupScreenState extends State<BackupScreen> {
                               _exported!,
                               style: TextStyle(
                                 fontFamily: 'monospace',
-                                fontSize: 11,
+                                fontSize: 12,
                                 height: 1.42,
                                 fontWeight: FontWeight.normal,
                                 color: codeBoxFg,
@@ -3613,6 +3616,7 @@ class _BackupScreenState extends State<BackupScreen> {
                 AppSurfaceCard(
                   padding: const EdgeInsets.all(14),
                   color: cardFill,
+                  border: appCardBorder(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -3722,7 +3726,8 @@ class _BackupScreenState extends State<BackupScreen> {
       backgroundColor: bg,
       shape: const StadiumBorder(),
       side: appControlBorderSide(context),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       onPressed: _busy ? null : onTap,
     );
   }
@@ -3736,6 +3741,7 @@ class _BackupScreenState extends State<BackupScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3846,6 +3852,7 @@ class _BackupScreenState extends State<BackupScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4036,6 +4043,7 @@ class _BackupScreenState extends State<BackupScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

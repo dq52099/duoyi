@@ -839,10 +839,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.36),
-          width: _kThemeHairlineWidth,
-        ),
+        border: appControlBorder(context),
       ),
       child: Align(
         alignment: Alignment.topLeft,
@@ -1463,7 +1460,11 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                     // Summary hero card (sole AppSurfaceCard with gradient != null
                     // to preserve summaryCardFinder() contract).
                     AppSurfaceCard(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      border: appCardBorder(context),
                       gradient: LinearGradient(
                         colors: [topStart, topEnd],
                         begin: Alignment.topLeft,
@@ -1473,16 +1474,13 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Container(
-                            width: 40,
-                            height: 40,
+                            width: 34,
+                            height: 34,
                             decoration: BoxDecoration(
                               color: heroSquircleBg,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: cs.primary.withValues(
-                                  alpha: isDark ? 0.28 : 0.18,
-                                ),
-                                width: _kThemeHairlineWidth,
+                              borderRadius: BorderRadius.circular(
+                                surfaceStyle?.smallTileRadius ??
+                                    DesignTokens.radiusControl,
                               ),
                             ),
                             child: Icon(
@@ -1491,10 +1489,10 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                 heroSquircleBg,
                                 cs.primary,
                               ),
-                              size: 20,
+                              size: 18,
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1522,7 +1520,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                                         ),
                                       ),
                                 ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 6),
                                 Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -1567,7 +1565,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     // 外观风格 / 主题色
                     AppSectionHeader(
                       title: I18n.tr('theme.section.styles'),

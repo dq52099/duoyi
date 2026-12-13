@@ -214,13 +214,10 @@ class _AdminScreenState extends State<AdminScreen>
               surfaceTintColor: Colors.transparent,
               constraints: const BoxConstraints(maxHeight: 320),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: cs.outlineVariant.withValues(
-                    alpha: isDark ? 0.24 : 0.32,
-                  ),
-                  width: 0.5,
+                borderRadius: BorderRadius.circular(
+                  surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
                 ),
+                side: appControlBorderSide(context),
               ),
               onSelected: (index) {
                 if (index != _tabs.index) {
@@ -287,19 +284,16 @@ class _AdminScreenState extends State<AdminScreen>
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
             labelPadding: const EdgeInsets.symmetric(horizontal: 6),
             indicatorSize: TabBarIndicatorSize.tab,
-            dividerColor: cs.outlineVariant.withValues(
-              alpha: isDark ? 0.18 : 0.24,
-            ),
+            dividerColor: appControlBorderSide(context).color,
             dividerHeight: 0.5,
             labelStyle: appSecondaryMenuItemTextStyle(context),
             unselectedLabelStyle: appSecondaryMenuItemTextStyle(context),
             indicator: BoxDecoration(
               color: tabIndicatorFill,
-              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-              border: Border.all(
-                color: cs.primary.withValues(alpha: isDark ? 0.28 : 0.22),
-                width: 0.5,
+              borderRadius: BorderRadius.circular(
+                surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
               ),
+              border: appControlBorder(context, selected: true),
             ),
             labelColor: cs.onSurface == tabActiveInk
                 ? cs.onSurface
@@ -748,15 +742,13 @@ class _AdminGlassControlTheme extends StatelessWidget {
       cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
       cardBackground,
     );
-    final selectedBorder = cs.primary.withValues(alpha: isDark ? 0.34 : 0.26);
+    final selectedSide = appControlBorderSide(context, selected: true);
     final selectedForeground = _adminHighContrastInk(
       selectedFill,
       cs.onSurface,
       isDark: isDark,
     );
-    final defaultBorder = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.20 : 0.26,
-    );
+    final controlSide = appControlBorderSide(context);
     final glassFill = isDark
         ? cs.surfaceContainerHighest.withValues(alpha: 0.24)
         : cs.surfaceContainerHighest.withValues(alpha: 0.38);
@@ -804,7 +796,7 @@ class _AdminGlassControlTheme extends StatelessWidget {
         elevation: 0,
         foregroundColor: outlinedButtonInk,
         disabledForegroundColor: cs.onSurface.withValues(alpha: 0.36),
-        side: BorderSide(color: defaultBorder, width: 0.5),
+        side: controlSide,
         textStyle: controlText.copyWith(color: outlinedButtonInk),
         minimumSize: surfaceStyle != null
             ? const Size(44, 44)
@@ -823,7 +815,7 @@ class _AdminGlassControlTheme extends StatelessWidget {
         foregroundColor: filledButtonInk,
         disabledBackgroundColor: glassFill.withValues(alpha: 0.42),
         disabledForegroundColor: cs.onSurface.withValues(alpha: 0.34),
-        side: BorderSide(color: defaultBorder, width: 0.5),
+        side: controlSide,
         textStyle: controlText.copyWith(color: filledButtonInk),
         minimumSize: surfaceStyle != null
             ? const Size(44, 44)
@@ -856,10 +848,9 @@ class _AdminGlassControlTheme extends StatelessWidget {
           checkmarkColor: selectedForeground,
           iconTheme: IconThemeData(size: 15, color: selectedForeground),
           side: WidgetStateBorderSide.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return BorderSide(color: selectedBorder, width: 0.5);
-            }
-            return BorderSide(color: defaultBorder, width: 0.5);
+            return states.contains(WidgetState.selected)
+                ? selectedSide
+                : controlSide;
           }),
           shape: const StadiumBorder(),
           padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
@@ -1047,14 +1038,10 @@ Widget _adminHairlineDivider(
   BuildContext context, {
   EdgeInsetsGeometry margin = EdgeInsets.zero,
 }) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
   final line = Divider(
     height: 1,
     thickness: 0.5,
-    color: theme.colorScheme.outlineVariant.withValues(
-      alpha: isDark ? 0.16 : 0.22,
-    ),
+    color: appControlBorderSide(context).color,
   );
   if (margin == EdgeInsets.zero) return line;
   return Padding(padding: margin, child: line);
@@ -1186,7 +1173,6 @@ class _AdminInfoBanner extends StatelessWidget {
       elevation: 0,
       boxShadow: const [],
       color: bannerBg,
-      borderRadius: BorderRadius.circular(12),
       border: Border.all(
         color: color.withValues(alpha: isDark ? 0.22 : 0.16),
         width: 0.5,
@@ -1232,24 +1218,6 @@ class _AdminInfoBanner extends StatelessWidget {
   }
 }
 
-Border _adminSubtleSectionBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final alpha = theme.brightness == Brightness.dark ? 0.14 : 0.10;
-  return Border.all(
-    color: theme.colorScheme.outline.withValues(alpha: alpha),
-    width: 0.45,
-  );
-}
-
-Border _adminSubtleListBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final alpha = theme.brightness == Brightness.dark ? 0.12 : 0.09;
-  return Border.all(
-    color: theme.colorScheme.outline.withValues(alpha: alpha),
-    width: 0.45,
-  );
-}
-
 class _AdminListTileCard extends StatelessWidget {
   final Widget? leading;
   final Widget title;
@@ -1272,8 +1240,7 @@ class _AdminListTileCard extends StatelessWidget {
     return AppSurfaceCard(
       margin: margin,
       padding: EdgeInsets.zero,
-      borderRadius: BorderRadius.circular(12),
-      border: _adminSubtleListBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: ListTile(
@@ -1303,8 +1270,7 @@ class _AdminSettingsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(16),
-      borderRadius: BorderRadius.circular(14),
-      border: _adminSubtleSectionBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Column(
@@ -1316,8 +1282,6 @@ class _AdminSettingsSection extends StatelessWidget {
             padding: EdgeInsets.zero,
             wrapText: true,
           ),
-          const SizedBox(height: 8),
-          _adminHairlineDivider(context),
           const SizedBox(height: 10),
           ...children,
         ],
@@ -1352,11 +1316,11 @@ class _AdminPermissionGroupPanel extends StatelessWidget {
       color: cs.surfaceContainerLowest.withValues(alpha: isDark ? 0.36 : 0.65),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.18 : 0.22),
-          width: 0.5,
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
         ),
+        side: appControlBorderSide(context),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 10, 4),
@@ -1368,18 +1332,18 @@ class _AdminPermissionGroupPanel extends StatelessWidget {
               children: [
                 Icon(group.icon, size: 16, color: cs.onSurfaceVariant),
                 const SizedBox(width: 6),
-                Text(
-                  AdminUiCopy.permissionGroupTitle(group.title, l),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: cs.onSurface,
-                    fontWeight: FontWeight.normal,
+                Expanded(
+                  child: Text(
+                    AdminUiCopy.permissionGroupTitle(group.title, l),
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: cs.onSurface,
+                      fontWeight: FontWeight.normal,
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
-            _adminHairlineDivider(context),
-            const SizedBox(height: 2),
             for (final permission in visiblePermissions)
               CheckboxListTile(
                 dense: true,
@@ -1433,8 +1397,7 @@ class _AdminGroupSummaryCard extends StatelessWidget {
     final statusColor = active ? _adminSageColor(isDark) : cs.onSurfaceVariant;
     return AppSurfaceCard(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      borderRadius: BorderRadius.circular(12),
-      border: _adminSubtleListBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Row(
@@ -1753,7 +1716,6 @@ class _DashboardTabState extends State<_DashboardTab> {
             AppSurfaceCard(
               elevation: 0,
               boxShadow: const [],
-              borderRadius: BorderRadius.circular(12),
               color: cs.errorContainer.withValues(alpha: 0.24),
               border: Border.all(
                 color: cs.error.withValues(alpha: 0.4),
@@ -1877,8 +1839,7 @@ class _DashboardTabState extends State<_DashboardTab> {
           AppSurfaceCard(
             elevation: 0,
             boxShadow: const [],
-            borderRadius: BorderRadius.circular(14),
-            border: _adminSubtleSectionBorder(context),
+            border: appCardBorder(context),
             padding: const EdgeInsets.all(14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1890,8 +1851,6 @@ class _DashboardTabState extends State<_DashboardTab> {
                     fontWeight: FontWeight.normal,
                   ),
                 ),
-                const SizedBox(height: 8),
-                _adminHairlineDivider(context),
                 const SizedBox(height: 8),
                 if (series.isEmpty)
                   Text(
@@ -1972,16 +1931,14 @@ class _GridCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final cs = Theme.of(context).colorScheme;
-    final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final cs = theme.colorScheme;
 
     Widget buildCard(_Kpi k) {
       return AppSurfaceCard(
         elevation: 0,
         boxShadow: const [],
         padding: const EdgeInsets.all(12),
-        borderRadius: BorderRadius.circular(12),
-        border: _adminSubtleListBorder(context),
+        border: appCardBorder(context),
         child: Row(
           children: [
             _adminIconSquircle(
@@ -1999,39 +1956,24 @@ class _GridCards extends StatelessWidget {
                 children: [
                   Text(
                     k.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    softWrap: true,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: cs.onSurface.withValues(alpha: 0.62),
                       fontWeight: FontWeight.normal,
                     ),
                   ),
-                  k.value.length > 8
-                      ? FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            k.value,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: cs.onSurface,
-                              fontWeight: FontWeight.normal,
-                              fontFeatures: _adminTabularFigures,
-                            ),
-                          ),
-                        )
-                      : Text(
-                          k.value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: cs.onSurface,
-                            fontWeight: FontWeight.normal,
-                            fontFeatures: _adminTabularFigures,
-                          ),
-                        ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(
+                      k.value,
+                      maxLines: 1,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: cs.onSurface,
+                        fontWeight: FontWeight.normal,
+                        fontFeatures: _adminTabularFigures,
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -2040,54 +1982,33 @@ class _GridCards extends StatelessWidget {
       );
     }
 
-    if (!isMobile) {
-      return GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 2,
-        childAspectRatio: 2.4,
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        children: items.map(buildCard).toList(),
-      );
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
-        final textScaler = MediaQuery.textScalerOf(context);
-        final isLargeText = textScaler.scale(1.0) >= 1.25;
-        final isNarrow = constraints.maxWidth < 360;
-        final crossAxisCount = (isNarrow || isLargeText) ? 1 : 2;
-        final bodySmall = theme.textTheme.bodySmall;
-        final titleMedium = theme.textTheme.titleMedium;
-        final titleHeight =
-            textScaler.scale(bodySmall?.fontSize ?? 12.5) *
-            (bodySmall?.height ?? 1.5) *
-            2;
-        final valueHeight =
-            textScaler.scale(titleMedium?.fontSize ?? 14.0) *
-            (titleMedium?.height ?? 1.28);
-        final textHeight = titleHeight + valueHeight;
-        final contentHeight = textHeight > 38.0 ? textHeight : 38.0;
-        final computedExtent = (24.0 + contentHeight).ceilToDouble() + 2.0;
-        final baseExtent = crossAxisCount == 1
-            ? 68.0
-            : (constraints.maxWidth < 340 ? 82.0 : 80.0);
-        final mainAxisExtent = computedExtent > baseExtent
-            ? computedExtent
-            : baseExtent;
-
-        return GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: crossAxisCount,
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            mainAxisExtent: mainAxisExtent,
-          ),
-          itemCount: items.length,
-          itemBuilder: (context, index) => buildCard(items[index]),
+        final largeText = MediaQuery.textScalerOf(context).scale(14) >= 17.5;
+        final singleColumn = constraints.maxWidth < (largeText ? 560 : 360);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 8,
+          children: [
+            if (singleColumn)
+              for (final item in items) buildCard(item)
+            else
+              // Let the taller card in each pair set the row height.
+              for (var i = 0; i < items.length; i += 2)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: buildCard(items[i])),
+                      const SizedBox(width: 8),
+                      if (i + 1 < items.length)
+                        Expanded(child: buildCard(items[i + 1]))
+                      else
+                        const Spacer(),
+                    ],
+                  ),
+                ),
+          ],
         );
       },
     );
@@ -5803,11 +5724,11 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
       key: const ValueKey('admin_backup_record_tabs'),
       decoration: BoxDecoration(
         color: cs.surfaceContainerLowest.withValues(alpha: isDark ? 0.30 : 0.42),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
-          width: 0.5,
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
         ),
+        border: appControlBorder(context),
       ),
       child: DefaultTabController(
         length: 2,
@@ -5817,9 +5738,7 @@ class _BackupSettingsTabState extends State<_BackupSettingsTab> {
               isScrollable: true,
               tabAlignment: TabAlignment.start,
               dividerHeight: 0.5,
-              dividerColor: cs.outlineVariant.withValues(
-                alpha: isDark ? 0.16 : 0.22,
-              ),
+              dividerColor: appControlBorderSide(context).color,
               indicatorSize: TabBarIndicatorSize.tab,
               indicatorPadding: const EdgeInsets.fromLTRB(6, 5, 6, 5),
               indicator: BoxDecoration(
@@ -8560,8 +8479,7 @@ class _UsersTabState extends State<_UsersTab> {
             elevation: 0,
             boxShadow: const [],
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            borderRadius: BorderRadius.circular(12),
-            border: _adminSubtleListBorder(context),
+            border: appCardBorder(context),
             onTap: () => _showUserDetails(origin, snapshot),
             child: Row(
               children: [
@@ -8726,8 +8644,7 @@ class _UsersTabState extends State<_UsersTab> {
           elevation: 0,
           boxShadow: const [],
           padding: const EdgeInsets.fromLTRB(10, 10, 4, 10),
-          borderRadius: BorderRadius.circular(12),
-          border: _adminSubtleListBorder(context),
+          border: appCardBorder(context),
           onTap: () => _showUserDetails(origin, snapshot),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -9144,7 +9061,6 @@ class _UsersTabState extends State<_UsersTab> {
                         AppSurfaceCard(
                           elevation: 0,
                           boxShadow: const [],
-                          borderRadius: BorderRadius.circular(12),
                           padding: EdgeInsets.fromLTRB(
                             compactAdminFilters ? 8 : 10,
                             compactAdminFilters ? 5 : 8,
@@ -9156,14 +9072,7 @@ class _UsersTabState extends State<_UsersTab> {
                                 ? 0.22
                                 : 0.34,
                           ),
-                          border: Border.all(
-                            color: cs.outlineVariant.withValues(
-                              alpha: theme.brightness == Brightness.dark
-                                  ? 0.16
-                                  : 0.22,
-                            ),
-                            width: 0.5,
-                          ),
+                          border: appCardBorder(context),
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               final summaryText = !_canManageUsers
@@ -10195,8 +10104,7 @@ class _AnnouncementsTabState extends State<_AnnouncementsTab> {
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
-      borderRadius: BorderRadius.circular(12),
-      border: _adminSubtleListBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Column(
@@ -11573,8 +11481,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
       margin: const EdgeInsets.only(bottom: 8),
-      borderRadius: BorderRadius.circular(12),
-      border: _adminSubtleListBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Column(
@@ -11935,8 +11842,7 @@ class _FeedbackTabState extends State<_FeedbackTab> {
     final feedbackCard = AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      borderRadius: BorderRadius.circular(12),
-      border: _adminSubtleListBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       onTap: () => unawaited(_showFeedbackDetail(origin, Map.of(item))),
@@ -12187,11 +12093,11 @@ class _AdminFeedbackSwipeActionsState
                           color: cs.surfaceContainerHighest.withValues(
                             alpha: 0.96,
                           ),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: cs.outlineVariant.withValues(alpha: 0.22),
-                            width: 0.5,
+                          borderRadius: BorderRadius.circular(
+                            appSurfaceStyleOf(context)?.cardRadius ??
+                                DesignTokens.radiusCard,
                           ),
+                          border: appControlBorder(context),
                           boxShadow: const [],
                         ),
                         child: Row(
@@ -13111,8 +13017,7 @@ class _InvitesTabState extends State<_InvitesTab> {
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
-      borderRadius: BorderRadius.circular(12),
-      border: _adminSubtleListBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Column(
@@ -13979,8 +13884,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
       key: ValueKey(('admin-audit-record', item['id'])),
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
-      borderRadius: BorderRadius.circular(12),
-      border: _adminSubtleListBorder(context),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Column(
@@ -14007,8 +13911,6 @@ class _AuditLogTabState extends State<_AuditLogTab> {
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          _adminHairlineDivider(context),
           const SizedBox(height: 8),
           SelectableText(
             AdminAuditUiCopy.actor(actor),

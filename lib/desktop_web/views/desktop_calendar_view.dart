@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -791,37 +793,36 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final canShowSideBySide =
-                      constraints.maxWidth >= 880 && _showInspector;
-                  if (constraints.maxWidth < 880 && _showInspector) {
+                  final canvas = _buildMainCalendarCanvas(
+                    tokens: tokens,
+                    locale: locale,
+                    calendar: calendar,
+                    firstDayOfWeek: firstDayOfWeek,
+                    showLunar: showLunar,
+                  );
+                  if (!_showInspector) return canvas;
+
+                  final inspector = _buildDayInspector(
+                    tokens: tokens,
+                    locale: locale,
+                    showLunar: showLunar,
+                    events: selectedDayEvents,
+                    todos: todos,
+                    habits: habits,
+                    diaries: diaries,
+                  );
+                  if (constraints.maxWidth < 880) {
                     return Column(
                       children: [
-                        Expanded(
-                          flex: 6,
-                          child: _buildMainCalendarCanvas(
-                            tokens: tokens,
-                            locale: locale,
-                            calendar: calendar,
-                            firstDayOfWeek: firstDayOfWeek,
-                            showLunar: showLunar,
-                          ),
-                        ),
+                        Expanded(child: canvas),
                         Divider(
                           height: DesktopWebTokens.hairlineWidth,
                           thickness: DesktopWebTokens.hairlineWidth,
                           color: tokens.hairlineBorder,
                         ),
-                        Expanded(
-                          flex: 5,
-                          child: _buildDayInspector(
-                            tokens: tokens,
-                            locale: locale,
-                            showLunar: showLunar,
-                            events: selectedDayEvents,
-                            todos: todos,
-                            habits: habits,
-                            diaries: diaries,
-                          ),
+                        SizedBox(
+                          height: math.min(232.0, constraints.maxHeight * 0.32),
+                          child: inspector,
                         ),
                       ],
                     );
@@ -830,34 +831,16 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                   return Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: _buildMainCalendarCanvas(
-                          tokens: tokens,
-                          locale: locale,
-                          calendar: calendar,
-                          firstDayOfWeek: firstDayOfWeek,
-                          showLunar: showLunar,
-                        ),
+                      Expanded(child: canvas),
+                      VerticalDivider(
+                        width: DesktopWebTokens.hairlineWidth,
+                        thickness: DesktopWebTokens.hairlineWidth,
+                        color: tokens.hairlineBorder,
                       ),
-                      if (canShowSideBySide) ...[
-                        VerticalDivider(
-                          width: DesktopWebTokens.hairlineWidth,
-                          thickness: DesktopWebTokens.hairlineWidth,
-                          color: tokens.hairlineBorder,
-                        ),
-                        SizedBox(
-                          width: DesktopWebTokens.calendarInspectorWidth,
-                          child: _buildDayInspector(
-                            tokens: tokens,
-                            locale: locale,
-                            showLunar: showLunar,
-                            events: selectedDayEvents,
-                            todos: todos,
-                            habits: habits,
-                            diaries: diaries,
-                          ),
-                        ),
-                      ],
+                      SizedBox(
+                        width: DesktopWebTokens.calendarInspectorWidth,
+                        child: inspector,
+                      ),
                     ],
                   );
                 },
@@ -887,12 +870,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: tokens.topbarBackground,
-        border: Border(
-          bottom: BorderSide(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
-        ),
+        border: Border(bottom: tokens.hairline),
       ),
       child: LayoutBuilder(
         builder: (context, constraints) {
@@ -1365,25 +1343,16 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
     final weekdays = CalendarDateNavigation.orderedWeekdays(firstDayOfWeek);
     final monthStart = DateTime(_focusedMonth.year, _focusedMonth.month, 1);
     final offset = (monthStart.weekday - firstDayOfWeek) % 7;
-    final gridStart = CalendarDateNavigation.tryShiftDays(monthStart, -offset);
-    final days = gridStart == null
-        ? List<DateTime?>.filled(42, null)
-        : List<DateTime?>.generate(
-            42,
-            (index) => CalendarDateNavigation.tryShiftDays(gridStart, index),
-          );
+    final dayCount = DateUtils.getDaysInMonth(monthStart.year, monthStart.month);
+    final weeks = (offset + dayCount + 6) ~/ 7;
+    final days = List<DateTime?>.generate(
+      weeks * 7,
+      (index) => CalendarDateNavigation.tryShiftDays(monthStart, index - offset),
+    );
     final today = _dateOnly(DateTime.now());
 
     return Container(
-      decoration: BoxDecoration(
-        color: tokens.panelSurface,
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
-        boxShadow: tokens.cardShadow,
-      ),
+      decoration: tokens.panelDecoration(),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
         child: Column(
@@ -1392,12 +1361,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
               height: 34,
               decoration: BoxDecoration(
                 color: tokens.mutedSurface,
-                border: Border(
-                  bottom: BorderSide(
-                    color: tokens.hairlineBorder,
-                    width: DesktopWebTokens.hairlineWidth,
-                  ),
-                ),
+                border: Border(bottom: tokens.hairline),
               ),
               child: Row(
                 children: [
@@ -1419,12 +1383,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                         alignment: Alignment.centerLeft,
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                         decoration: BoxDecoration(
-                          border: Border(
-                            left: BorderSide(
-                              color: tokens.hairlineBorder,
-                              width: DesktopWebTokens.hairlineWidth,
-                            ),
-                          ),
+                          border: Border(left: tokens.hairline),
                         ),
                         child: Text(
                           _weekdayName(weekdays[i], locale),
@@ -1444,17 +1403,12 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
             Expanded(
               child: Column(
                 children: [
-                  for (var week = 0; week < 6; week++)
+                  for (var week = 0; week < weeks; week++)
                     Expanded(
                       child: Container(
                         decoration: week > 0
                             ? BoxDecoration(
-                                border: Border(
-                                  top: BorderSide(
-                                    color: tokens.hairlineBorder,
-                                    width: DesktopWebTokens.hairlineWidth,
-                                  ),
-                                ),
+                                border: Border(top: tokens.hairline),
                               )
                             : null,
                         child: Row(
@@ -1575,14 +1529,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
     final now = DateTime.now();
 
     return Container(
-      decoration: BoxDecoration(
-        color: tokens.panelSurface,
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
-      ),
+      decoration: tokens.panelDecoration(),
       child: Column(
         children: [
           // Header + All-day strip
@@ -1592,12 +1539,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(DesktopWebTokens.radiusLg),
               ),
-              border: Border(
-                bottom: BorderSide(
-                  color: tokens.hairlineBorder,
-                  width: DesktopWebTokens.hairlineWidth,
-                ),
-              ),
+              border: Border(bottom: tokens.hairline),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1625,12 +1567,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                                         _isSameCivilDay(day, _selectedDate)
                                     ? tokens.accentSoft
                                     : null,
-                                border: Border(
-                                  left: BorderSide(
-                                    color: tokens.hairlineBorder,
-                                    width: DesktopWebTokens.hairlineWidth,
-                                  ),
-                                ),
+                                border: Border(left: tokens.hairline),
                               ),
                               child: day == null
                                   ? const SizedBox.shrink()
@@ -1744,12 +1681,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                         width: 54,
                         child: Container(
                           decoration: BoxDecoration(
-                            border: Border(
-                              top: BorderSide(
-                                color: tokens.hairlineBorder,
-                                width: DesktopWebTokens.hairlineWidth,
-                              ),
-                            ),
+                            border: Border(top: tokens.hairline),
                           ),
                         ),
                       ),
@@ -1762,14 +1694,8 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                             ),
                             decoration: BoxDecoration(
                               border: Border(
-                                left: BorderSide(
-                                  color: tokens.hairlineBorder,
-                                  width: DesktopWebTokens.hairlineWidth,
-                                ),
-                                top: BorderSide(
-                                  color: tokens.hairlineBorder,
-                                  width: DesktopWebTokens.hairlineWidth,
-                                ),
+                                left: tokens.hairline,
+                                top: tokens.hairline,
                               ),
                             ),
                             child: day == null
@@ -1891,14 +1817,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
     final now = DateTime.now();
 
     return Container(
-      decoration: BoxDecoration(
-        color: tokens.panelSurface,
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusLg),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
-      ),
+      decoration: tokens.panelDecoration(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1909,12 +1828,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(DesktopWebTokens.radiusLg),
               ),
-              border: Border(
-                bottom: BorderSide(
-                  color: tokens.hairlineBorder,
-                  width: DesktopWebTokens.hairlineWidth,
-                ),
-              ),
+              border: Border(bottom: tokens.hairline),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2066,22 +1980,19 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: 3,
-                                  height: 12,
-                                  decoration: BoxDecoration(
-                                    color: e.color,
-                                    borderRadius: BorderRadius.circular(2),
-                                  ),
-                                ),
+                                _EventDot(e.color),
                                 const SizedBox(width: 6),
-                                Text(
-                                  CalendarEventDisplayText.resolveTitle(e),
-                                  style: tokens.captionStyle.copyWith(
-                                    color: tokens.textPrimary,
-                                    decoration: e.isCompleted
-                                        ? TextDecoration.lineThrough
-                                        : null,
+                                Flexible(
+                                  child: Text(
+                                    CalendarEventDisplayText.resolveTitle(e),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: tokens.captionStyle.copyWith(
+                                      color: tokens.textPrimary,
+                                      decoration: e.isCompleted
+                                          ? TextDecoration.lineThrough
+                                          : null,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -2280,12 +2191,9 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
             return RepaintBoundary(
               child: DesktopPanelCard(
                 padding: const EdgeInsets.all(10),
-                border: Border.all(
-                  color: isFocusedMonth
-                      ? tokens.accentBorder
-                      : tokens.hairlineBorder,
-                  width: DesktopWebTokens.hairlineWidth,
-                ),
+                border: isFocusedMonth
+                    ? tokens.controlBorder(color: tokens.accentBorder)
+                    : null,
                 onTap: () {
                   setState(() {
                     _focusedMonth = DateTime(year, month);
@@ -2544,7 +2452,7 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
         controller: _inspectorScrollCtrl,
         padding: const EdgeInsets.all(14),
         children: [
-          // 1. Selected Date Hero Header
+          // Selected day and navigation
           DesktopPanelCard(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -2642,384 +2550,13 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
                     ),
                   ),
                 ),
-                if (showLunar && lunarDisplayParts.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    lunarDisplayParts.join(' · '),
-                    style: tokens.bodyMutedStyle.copyWith(
-                      color: (solarTerm != null || festival != null)
-                          ? tokens.accent
-                          : tokens.textSecondary,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _InspectorMetaBadge(
-                      label: AlmanacUiCopy.isoWeekBadge(
-                        LunarCalendar.isoWeekNumber(_selectedDate),
-                        locale,
-                      ),
-                      color: tokens.textSecondary,
-                      tokens: tokens,
-                    ),
-                    if (HolidayCalendar.isHoliday(_selectedDate))
-                      _InspectorMetaBadge(
-                        label:
-                            '${AlmanacUiCopy.holidayTag} · ${HolidayCalendar.holidayName(_selectedDate, locale: locale) ?? AlmanacUiCopy.holidayBadge}',
-                        color: tokens.success,
-                        tokens: tokens,
-                      )
-                    else if (HolidayCalendar.isWorkMakeupDay(_selectedDate))
-                      _InspectorMetaBadge(
-                        label:
-                            '${AlmanacUiCopy.makeupWorkdayTag} · ${AlmanacUiCopy.makeupWorkdayBadge}',
-                        color: tokens.warning,
-                        tokens: tokens,
-                      ),
-                    _InspectorMetaBadge(
-                      label: AlmanacLocaleFormat.formatXingZuo(
-                        almanac?.xingZuo ?? LunarCalendar.xingZuo(_selectedDate),
-                        locale,
-                      ),
-                      color: tokens.info,
-                      tokens: tokens,
-                    ),
-                    if (showLunar && almanac != null && almanac.tianShen.isNotEmpty)
-                      _InspectorMetaBadge(
-                        label:
-                            '${AlmanacLocaleFormat.formatTianShenType(almanac.tianShenType, locale)} · ${AlmanacLocaleFormat.formatTianShen(almanac.tianShen, locale)}',
-                        color: almanac.isHuangDao
-                            ? tokens.success
-                            : tokens.textSecondary,
-                        tokens: tokens,
-                      ),
-                  ],
-                ),
-                if (almanac?.nextSolarTerm != null) ...[
-                  const SizedBox(height: 7),
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.eco_outlined,
-                        size: 13,
-                        color: tokens.success,
-                      ),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(
-                          AlmanacUiCopy.solarTermCountdownText(
-                            almanac!.nextSolarTerm!,
-                            locale,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: tokens.captionStyle.copyWith(
-                            color: tokens.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (showLunar && almanac != null) ...[
-                  const SizedBox(height: 10),
-                  Divider(
-                    height: 1,
-                    thickness: DesktopWebTokens.hairlineWidth,
-                    color: tokens.hairlineBorder,
-                  ),
-                  const SizedBox(height: 10),
-                  _AlmanacClickableChipsRow(
-                    badge: isEn ? 'Fit' : '宜',
-                    badgeColor: tokens.success,
-                    rawTerms: almanac.suitable,
-                    locale: locale,
-                    tokens: tokens,
-                    onTapTerm: (term) => _showTermExplanationDialog(
-                      term,
-                      isSuitable: true,
-                      locale: locale,
-                      tokens: tokens,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  _AlmanacClickableChipsRow(
-                    badge: isEn ? 'Avoid' : '忌',
-                    badgeColor: tokens.warning,
-                    rawTerms: almanac.avoid,
-                    locale: locale,
-                    tokens: tokens,
-                    onTapTerm: (term) => _showTermExplanationDialog(
-                      term,
-                      isSuitable: false,
-                      locale: locale,
-                      tokens: tokens,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                InkWell(
-                  key: const ValueKey('desktop_calendar_open_almanac'),
-                  onTap: _openFullAlmanac,
-                  borderRadius: BorderRadius.circular(
-                    DesktopWebTokens.radiusSm,
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: tokens.accentSoft,
-                      borderRadius: BorderRadius.circular(
-                        DesktopWebTokens.radiusSm,
-                      ),
-                      border: Border.all(
-                        color: tokens.accentBorder,
-                        width: DesktopWebTokens.hairlineWidth,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.wb_twilight_rounded,
-                          size: 15,
-                          color: tokens.accent,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            AlmanacUiCopy.fullAlmanacAndAuspiciousAction,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: tokens.captionStyle.copyWith(
-                              color: tokens.accent,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right_rounded,
-                          size: 16,
-                          color: tokens.accent,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
 
           const SizedBox(height: 12),
 
-          // 2. Inline Quick Diary Card
-          DesktopPanelCard(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.menu_book_outlined,
-                      size: 16,
-                      color: tokens.accent,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      isEn ? 'Daily Journal' : '这一天的日记',
-                      style: tokens.cardTitleStyle.copyWith(fontSize: 14),
-                    ),
-                    if (_draftMood != null) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 1.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _moodColor(_draftMood!, tokens).withValues(
-                            alpha: tokens.isDark ? 0.20 : 0.12,
-                          ),
-                          borderRadius: BorderRadius.circular(
-                            DesktopWebTokens.radiusPill,
-                          ),
-                        ),
-                        child: Text(
-                          _draftMood!.labelFor(locale),
-                          style: tokens.captionStyle.copyWith(
-                            fontSize: 10.5,
-                            color: _moodColor(_draftMood!, tokens),
-                          ),
-                        ),
-                      ),
-                    ],
-                    const Spacer(),
-                    if (diaries != null)
-                      Tooltip(
-                        message: isEn ? 'Open full diary editor' : '打开完整日记编辑',
-                        child: InkWell(
-                          onTap: () => showDiaryEditor(
-                            context,
-                            entry: diaries.entryForDate(_selectedDate),
-                            initialDate: _selectedDate,
-                          ),
-                          borderRadius: BorderRadius.circular(
-                            DesktopWebTokens.radiusXs,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(4),
-                            child: Icon(
-                              Icons.open_in_new_rounded,
-                              size: 14,
-                              color: tokens.textMuted,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                // Mood selector pills
-                Row(
-                  children: [
-                    for (final mood in Mood.values)
-                      Expanded(
-                        child: Tooltip(
-                          message: mood.labelFor(locale),
-                          child: InkWell(
-                            onTap: diaries == null
-                                ? null
-                                : () => _saveInlineDiary(overrideMood: mood),
-                            borderRadius: BorderRadius.circular(
-                              DesktopWebTokens.radiusSm,
-                            ),
-                            child: Builder(
-                              builder: (_) {
-                                final selected = _draftMood == mood;
-                                final moodColor = _moodColor(mood, tokens);
-                                return Container(
-                                  margin: const EdgeInsets.symmetric(horizontal: 2),
-                                  padding: const EdgeInsets.symmetric(vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? moodColor.withValues(
-                                            alpha: tokens.isDark ? 0.22 : 0.13,
-                                          )
-                                        : tokens.mutedSurface,
-                                    borderRadius: BorderRadius.circular(
-                                      DesktopWebTokens.radiusSm,
-                                    ),
-                                    border: Border.all(
-                                      color: selected
-                                          ? moodColor.withValues(alpha: 0.48)
-                                          : Colors.transparent,
-                                      width: DesktopWebTokens.hairlineWidth,
-                                    ),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      switch (mood) {
-                                        Mood.awesome =>
-                                          Icons.sentiment_very_satisfied_outlined,
-                                        Mood.good =>
-                                          Icons.sentiment_satisfied_outlined,
-                                        Mood.okay =>
-                                          Icons.sentiment_neutral_outlined,
-                                        Mood.bad =>
-                                          Icons.sentiment_dissatisfied_outlined,
-                                        Mood.terrible =>
-                                          Icons.sentiment_very_dissatisfied_outlined,
-                                      },
-                                      size: 17,
-                                      color: selected
-                                          ? moodColor
-                                          : tokens.textSecondary,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  controller: _diaryCtrl,
-                  focusNode: _diaryFocus,
-                  minLines: 2,
-                  maxLines: 5,
-                  style: tokens.bodyStyle.copyWith(fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: isEn
-                        ? 'Write a quick note for this day...'
-                        : '写下这一天的日记...',
-                    hintStyle: tokens.bodyMutedStyle.copyWith(
-                      color: tokens.textMuted,
-                    ),
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        _diaryDirty
-                            ? (isEn ? 'Unsaved changes' : '有未保存内容')
-                            : (_diarySavedSnapshot.isNotEmpty
-                                  ? (isEn ? 'Saved' : '已记录')
-                                  : ''),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tokens.captionStyle.copyWith(
-                          color: _diaryDirty
-                              ? tokens.warning
-                              : tokens.textMuted,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    if (_diaryDirty || _diaryCtrl.text.trim().isNotEmpty)
-                      FilledButton.tonal(
-                        onPressed: _savingDiary ? null : () => _saveInlineDiary(),
-                        style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          minimumSize: const Size(0, 26),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        child: Text(
-                          _savingDiary
-                              ? (isEn ? 'Saving...' : '保存中...')
-                              : (isEn ? 'Save' : '保存日记'),
-                          style: tokens.captionStyle.copyWith(
-                            color: tokens.accent,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          // 3. Full Chronological Day Agenda + Quick Add
+          // Day agenda and quick add
           DesktopPanelCard(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -3253,6 +2790,382 @@ class _DesktopCalendarViewState extends State<DesktopCalendarView> {
               ],
             ),
           ),
+
+          const SizedBox(height: 12),
+
+          // Almanac and observances
+          DesktopPanelCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (showLunar && lunarDisplayParts.isNotEmpty) ...[
+                  Text(
+                    lunarDisplayParts.join(' · '),
+                    style: tokens.bodyMutedStyle.copyWith(
+                      color: (solarTerm != null || festival != null)
+                          ? tokens.accent
+                          : tokens.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      AlmanacUiCopy.isoWeekBadge(
+                        LunarCalendar.isoWeekNumber(_selectedDate),
+                        locale,
+                      ),
+                      style: tokens.bodyMutedStyle,
+                    ),
+                    if (HolidayCalendar.isHoliday(_selectedDate))
+                      _InspectorMetaBadge(
+                        label:
+                            '${AlmanacUiCopy.holidayTag} · ${HolidayCalendar.holidayName(_selectedDate, locale: locale) ?? AlmanacUiCopy.holidayBadge}',
+                        color: tokens.success,
+                        tokens: tokens,
+                      )
+                    else if (HolidayCalendar.isWorkMakeupDay(_selectedDate))
+                      _InspectorMetaBadge(
+                        label:
+                            '${AlmanacUiCopy.makeupWorkdayTag} · ${AlmanacUiCopy.makeupWorkdayBadge}',
+                        color: tokens.warning,
+                        tokens: tokens,
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  [
+                    AlmanacLocaleFormat.formatXingZuo(
+                      almanac?.xingZuo ?? LunarCalendar.xingZuo(_selectedDate),
+                      locale,
+                    ),
+                    if (showLunar && almanac != null && almanac.tianShen.isNotEmpty)
+                      '${AlmanacLocaleFormat.formatTianShenType(almanac.tianShenType, locale)} · ${AlmanacLocaleFormat.formatTianShen(almanac.tianShen, locale)}',
+                  ].join(' · '),
+                  style: tokens.captionStyle,
+                ),
+                if (almanac?.nextSolarTerm != null) ...[
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.eco_outlined,
+                        size: 13,
+                        color: tokens.success,
+                      ),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(
+                          AlmanacUiCopy.solarTermCountdownText(
+                            almanac!.nextSolarTerm!,
+                            locale,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: tokens.captionStyle.copyWith(
+                            color: tokens.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (showLunar && almanac != null) ...[
+                  const SizedBox(height: 10),
+                  Divider(
+                    height: 1,
+                    thickness: DesktopWebTokens.hairlineWidth,
+                    color: tokens.hairlineBorder,
+                  ),
+                  const SizedBox(height: 10),
+                  _AlmanacClickableChipsRow(
+                    badge: isEn ? 'Fit' : '宜',
+                    badgeColor: tokens.success,
+                    rawTerms: almanac.suitable,
+                    locale: locale,
+                    tokens: tokens,
+                    onTapTerm: (term) => _showTermExplanationDialog(
+                      term,
+                      isSuitable: true,
+                      locale: locale,
+                      tokens: tokens,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  _AlmanacClickableChipsRow(
+                    badge: isEn ? 'Avoid' : '忌',
+                    badgeColor: tokens.warning,
+                    rawTerms: almanac.avoid,
+                    locale: locale,
+                    tokens: tokens,
+                    onTapTerm: (term) => _showTermExplanationDialog(
+                      term,
+                      isSuitable: false,
+                      locale: locale,
+                      tokens: tokens,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                InkWell(
+                  key: const ValueKey('desktop_calendar_open_almanac'),
+                  onTap: _openFullAlmanac,
+                  borderRadius: BorderRadius.circular(
+                    DesktopWebTokens.radiusSm,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: tokens.accentSoft,
+                      borderRadius: BorderRadius.circular(
+                        DesktopWebTokens.radiusSm,
+                      ),
+                      border: Border.all(
+                        color: tokens.accentBorder,
+                        width: DesktopWebTokens.hairlineWidth,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.wb_twilight_rounded,
+                          size: 15,
+                          color: tokens.accent,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            AlmanacUiCopy.fullAlmanacAndAuspiciousAction,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: tokens.captionStyle.copyWith(
+                              color: tokens.accent,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 16,
+                          color: tokens.accent,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 12),
+          // Quick journal
+          DesktopPanelCard(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.menu_book_outlined,
+                      size: 16,
+                      color: tokens.accent,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isEn ? 'Daily Journal' : '这一天的日记',
+                      style: tokens.cardTitleStyle.copyWith(fontSize: 14),
+                    ),
+                    if (_draftMood != null) ...[
+                      const SizedBox(width: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 1.5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _moodColor(_draftMood!, tokens).withValues(
+                            alpha: tokens.isDark ? 0.20 : 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            DesktopWebTokens.radiusPill,
+                          ),
+                        ),
+                        child: Text(
+                          _draftMood!.labelFor(locale),
+                          style: tokens.captionStyle.copyWith(
+                            fontSize: 10.5,
+                            color: _moodColor(_draftMood!, tokens),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    if (diaries != null)
+                      Tooltip(
+                        message: isEn ? 'Open full diary editor' : '打开完整日记编辑',
+                        child: InkWell(
+                          onTap: () => showDiaryEditor(
+                            context,
+                            entry: diaries.entryForDate(_selectedDate),
+                            initialDate: _selectedDate,
+                          ),
+                          borderRadius: BorderRadius.circular(
+                            DesktopWebTokens.radiusXs,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: Icon(
+                              Icons.open_in_new_rounded,
+                              size: 14,
+                              color: tokens.textMuted,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // Mood selector pills
+                Row(
+                  children: [
+                    for (final mood in Mood.values)
+                      Expanded(
+                        child: Tooltip(
+                          message: mood.labelFor(locale),
+                          child: InkWell(
+                            onTap: diaries == null
+                                ? null
+                                : () => _saveInlineDiary(overrideMood: mood),
+                            borderRadius: BorderRadius.circular(
+                              DesktopWebTokens.radiusSm,
+                            ),
+                            child: Builder(
+                              builder: (_) {
+                                final selected = _draftMood == mood;
+                                final moodColor = _moodColor(mood, tokens);
+                                return Container(
+                                  margin: const EdgeInsets.symmetric(horizontal: 2),
+                                  padding: const EdgeInsets.symmetric(vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: selected
+                                        ? moodColor.withValues(
+                                            alpha: tokens.isDark ? 0.22 : 0.13,
+                                          )
+                                        : tokens.mutedSurface,
+                                    borderRadius: BorderRadius.circular(
+                                      DesktopWebTokens.radiusSm,
+                                    ),
+                                    border: Border.all(
+                                      color: selected
+                                          ? moodColor.withValues(alpha: 0.48)
+                                          : Colors.transparent,
+                                      width: DesktopWebTokens.hairlineWidth,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Icon(
+                                      switch (mood) {
+                                        Mood.awesome =>
+                                          Icons.sentiment_very_satisfied_outlined,
+                                        Mood.good =>
+                                          Icons.sentiment_satisfied_outlined,
+                                        Mood.okay =>
+                                          Icons.sentiment_neutral_outlined,
+                                        Mood.bad =>
+                                          Icons.sentiment_dissatisfied_outlined,
+                                        Mood.terrible =>
+                                          Icons.sentiment_very_dissatisfied_outlined,
+                                      },
+                                      size: 17,
+                                      color: selected
+                                          ? moodColor
+                                          : tokens.textSecondary,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _diaryCtrl,
+                  focusNode: _diaryFocus,
+                  minLines: 2,
+                  maxLines: 5,
+                  style: tokens.bodyStyle.copyWith(fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: isEn
+                        ? 'Write a quick note for this day...'
+                        : '写下这一天的日记...',
+                    hintStyle: tokens.bodyMutedStyle.copyWith(
+                      color: tokens.textMuted,
+                    ),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _diaryDirty
+                            ? (isEn ? 'Unsaved changes' : '有未保存内容')
+                            : (_diarySavedSnapshot.isNotEmpty
+                                  ? (isEn ? 'Saved' : '已记录')
+                                  : ''),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: tokens.captionStyle.copyWith(
+                          color: _diaryDirty
+                              ? tokens.warning
+                              : tokens.textMuted,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (_diaryDirty || _diaryCtrl.text.trim().isNotEmpty)
+                      FilledButton.tonal(
+                        onPressed: _savingDiary ? null : () => _saveInlineDiary(),
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
+                          ),
+                          minimumSize: const Size(0, 26),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: Text(
+                          _savingDiary
+                              ? (isEn ? 'Saving...' : '保存中...')
+                              : (isEn ? 'Save' : '保存日记'),
+                          style: tokens.captionStyle.copyWith(
+                            color: tokens.accent,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -3382,12 +3295,7 @@ class _MonthDayCellState extends State<_MonthDayCell> {
     final day = widget.day;
     final tokens = widget.tokens;
     final baseBorder = Border(
-      left: widget.isFirstCol
-          ? BorderSide.none
-          : BorderSide(
-              color: tokens.hairlineBorder,
-              width: DesktopWebTokens.hairlineWidth,
-            ),
+      left: widget.isFirstCol ? BorderSide.none : tokens.hairline,
     );
 
     if (day == null) {
@@ -3412,7 +3320,7 @@ class _MonthDayCellState extends State<_MonthDayCell> {
           behavior: HitTestBehavior.opaque,
           onTap: () => widget.onSelectDay(day),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
             decoration: BoxDecoration(
               color: bgColor,
               borderRadius: widget.isSelected
@@ -3428,7 +3336,7 @@ class _MonthDayCellState extends State<_MonthDayCell> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Day number + holiday badge + lunar/festival tag + hover '+'
+                // Reserve the first line for the date, day type and add action.
                 Row(
                   children: [
                     Container(
@@ -3458,60 +3366,22 @@ class _MonthDayCellState extends State<_MonthDayCell> {
                     ),
                     if (widget.isHoliday || widget.isWorkMakeupDay) ...[
                       const SizedBox(width: 2),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 3,
-                          vertical: 0.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (widget.isHoliday
-                                  ? tokens.success
-                                  : tokens.warning)
-                              .withValues(
-                                alpha: widget.isInCurrentMonth
-                                    ? (tokens.isDark ? 0.22 : 0.14)
-                                    : 0.08,
-                              ),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
+                      Expanded(
                         child: Text(
                           widget.isHoliday
                               ? AlmanacUiCopy.holidayTag
                               : AlmanacUiCopy.makeupWorkdayTag,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: tokens.captionStyle.copyWith(
-                            fontSize: 9.0,
-                            height: 1.1,
-                            color: (widget.isHoliday
-                                    ? tokens.success
-                                    : tokens.warning)
-                                .withValues(
-                                  alpha: widget.isInCurrentMonth ? 1.0 : 0.65,
-                                ),
+                            fontSize: 10,
+                            color: widget.isHoliday
+                                ? tokens.success
+                                : tokens.warning,
                           ),
                         ),
                       ),
-                    ],
-                    const SizedBox(width: 3),
-                    if (widget.lunarTag != null)
-                      Expanded(
-                        child: Text(
-                          widget.lunarTag!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.right,
-                          style: tokens.captionStyle.copyWith(
-                            fontSize: 10.5,
-                            color: widget.isLunarHighlighted
-                                ? tokens.accent
-                                : (widget.isInCurrentMonth
-                                      ? tokens.textMuted
-                                      : tokens.textMuted.withValues(
-                                          alpha: 0.55,
-                                        )),
-                          ),
-                        ),
-                      )
-                    else
+                    ] else
                       const Spacer(),
                     if (_hovered || widget.isSelected)
                       Tooltip(
@@ -3535,31 +3405,41 @@ class _MonthDayCellState extends State<_MonthDayCell> {
                       ),
                   ],
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
                 Expanded(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      if (constraints.maxHeight < 18 ||
-                          widget.events.isEmpty) {
-                        return const SizedBox.shrink();
-                      }
                       const pillHeight = 17.0;
                       const gap = 2.0;
-                      final maxSlots =
-                          ((constraints.maxHeight + gap) / (pillHeight + gap))
-                              .floor()
-                              .clamp(0, 4);
-                      if (maxSlots == 0) return const SizedBox.shrink();
-
-                      final hasOverflow = widget.events.length > maxSlots;
-                      final visibleCount = hasOverflow
-                          ? (maxSlots - 1).clamp(0, widget.events.length)
-                          : widget.events.length.clamp(0, maxSlots);
+                      final slots =
+                          (constraints.maxHeight + gap) ~/ (pillHeight + gap);
+                      if (slots < 1) return const SizedBox.shrink();
+                      final showLunar = widget.lunarTag != null &&
+                          (slots > 1 || widget.events.isEmpty);
+                      final maxSlots = math.min(4, slots - (showLunar ? 1 : 0));
+                      final visibleCount = widget.events.length > maxSlots
+                          ? math.max(0, maxSlots - 1)
+                          : widget.events.length;
                       final remaining = widget.events.length - visibleCount;
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (showLunar)
+                            SizedBox(
+                              height: pillHeight,
+                              child: Text(
+                                widget.lunarTag!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tokens.captionStyle.copyWith(
+                                  fontSize: 10.5,
+                                  color: widget.isLunarHighlighted
+                                      ? tokens.accent
+                                      : tokens.textMuted,
+                                ),
+                              ),
+                            ),
                           for (var i = 0; i < visibleCount; i++) ...[
                             if (i > 0) const SizedBox(height: gap),
                             _MonthEventPill(
@@ -3572,17 +3452,19 @@ class _MonthDayCellState extends State<_MonthDayCell> {
                               },
                             ),
                           ],
-                          if (hasOverflow && remaining > 0) ...[
-                            const SizedBox(height: gap),
-                            Text(
-                              widget.locale == AppLocale.en
-                                  ? '+$remaining more'
-                                  : '+$remaining 项',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: tokens.captionStyle.copyWith(
-                                fontSize: 10,
-                                color: tokens.textMuted,
+                          if (remaining > 0) ...[
+                            if (visibleCount > 0) const SizedBox(height: gap),
+                            Flexible(
+                              child: Text(
+                                widget.locale == AppLocale.en
+                                    ? '+$remaining more'
+                                    : '+$remaining 项',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tokens.captionStyle.copyWith(
+                                  fontSize: 10,
+                                  color: tokens.textMuted,
+                                ),
                               ),
                             ),
                           ],
@@ -3596,6 +3478,21 @@ class _MonthDayCellState extends State<_MonthDayCell> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _EventDot extends StatelessWidget {
+  final Color color;
+
+  const _EventDot(this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 6,
+      height: 6,
+      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
   }
 }
@@ -3626,22 +3523,9 @@ class _MonthEventPill extends StatelessWidget {
       child: Container(
         height: 17,
         padding: const EdgeInsets.only(left: 2, right: 4),
-        decoration: BoxDecoration(
-          color: event.color.withValues(
-            alpha: (tokens.isDark ? 0.22 : 0.13) * alphaFactor,
-          ),
-          borderRadius: BorderRadius.circular(4),
-        ),
         child: Row(
           children: [
-            Container(
-              width: 2.5,
-              height: 11,
-              decoration: BoxDecoration(
-                color: event.color.withValues(alpha: alphaFactor),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+            _EventDot(event.color.withValues(alpha: alphaFactor)),
             const SizedBox(width: 4),
             Expanded(
               child: Text(
@@ -3691,20 +3575,9 @@ class _AllDayMiniColumn extends StatelessWidget {
           borderRadius: BorderRadius.circular(3),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-            decoration: BoxDecoration(
-              color: e.color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(3),
-            ),
             child: Row(
               children: [
-                Container(
-                  width: 2.5,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: e.color,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+                _EventDot(e.color),
                 const SizedBox(width: 4),
                 Expanded(
                   child: Text(
@@ -3759,6 +3632,76 @@ class _TimelineHourRow extends StatelessWidget {
   }
 }
 
+// Minutes on the displayed civil day, independent of DST transitions.
+typedef _TimedSpan = ({CalendarEvent event, double start, double end});
+typedef _TimedLane = ({_TimedSpan span, int lane, int count});
+
+List<_TimedLane> _eventLanes(DateTime day, List<CalendarEvent> events) {
+  const dayEnd = 1440.0;
+  final spans = <_TimedSpan>[];
+  for (final event in events) {
+    final time = event.time!;
+    final start = _isSameCivilDay(day, event.date)
+        ? time.hour * 60.0 + time.minute
+        : 0.0;
+    if (start < 0 || start >= dayEnd) continue;
+    final endDate = event.endDate;
+    // Match the calendar aggregator's 30-minute fallback for missing ends.
+    final end = endDate == null
+        ? start + 30
+        : _isSameCivilDay(day, endDate)
+        ? endDate.hour * 60.0 +
+              endDate.minute +
+              endDate.second / 60 +
+              endDate.millisecond / 60000 +
+              endDate.microsecond / 60000000
+        : dayEnd;
+    spans.add((
+      event: event,
+      start: start,
+      end: math.min(dayEnd, end > start ? end : start + 30),
+    ));
+  }
+  spans.sort((a, b) {
+    final startOrder = a.start.compareTo(b.start);
+    if (startOrder != 0) return startOrder;
+    final durationOrder = b.end.compareTo(a.end);
+    return durationOrder != 0 ? durationOrder : a.event.id.compareTo(b.event.id);
+  });
+
+  // A connected group shares its peak lane count. Intervals are half-open,
+  // so back-to-back events can reuse a lane even within a longer meeting.
+  final result = <_TimedLane>[];
+  var first = 0;
+  while (first < spans.length) {
+    final laneEnds = <double>[];
+    final lanes = <int>[];
+    var groupEnd = spans[first].end;
+    var next = first;
+    while (next < spans.length && spans[next].start < groupEnd) {
+      final span = spans[next++];
+      groupEnd = math.max(groupEnd, span.end);
+      final free = laneEnds.indexWhere((end) => end <= span.start);
+      if (free < 0) {
+        lanes.add(laneEnds.length);
+        laneEnds.add(span.end);
+      } else {
+        lanes.add(free);
+        laneEnds[free] = span.end;
+      }
+    }
+    for (var i = first; i < next; i++) {
+      result.add((
+        span: spans[i],
+        lane: lanes[i - first],
+        count: laneEnds.length,
+      ));
+    }
+    first = next;
+  }
+  return result;
+}
+
 class _HourlyEventColumn extends StatelessWidget {
   final DateTime? day;
   final bool isSelected;
@@ -3784,25 +3727,11 @@ class _HourlyEventColumn extends StatelessWidget {
     required this.onTapEvent,
   });
 
-  double _durationHours(CalendarEvent event) {
-    if (event.endDate != null) {
-      final diffMin = event.endDate!.difference(event.date).inMinutes;
-      if (diffMin >= 20 && diffMin <= 12 * 60) {
-        return diffMin / 60.0;
-      }
-    }
-    return 0.9;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final sorted = List<CalendarEvent>.of(timedEvents)
-      ..sort((a, b) {
-        final am = a.time!.hour * 60 + a.time!.minute;
-        final bm = b.time!.hour * 60 + b.time!.minute;
-        return am.compareTo(bm);
-      });
-
+    final lanes = day == null
+        ? const <_TimedLane>[]
+        : _eventLanes(day!, timedEvents);
     final nowMinutes = now.hour * 60 + now.minute;
     final nowTop = (nowMinutes / 60.0) * hourHeight;
 
@@ -3814,12 +3743,7 @@ class _HourlyEventColumn extends StatelessWidget {
           color: isSelected
               ? tokens.accentSoft.withValues(alpha: tokens.accentSoft.a * 0.45)
               : null,
-          border: Border(
-            left: BorderSide(
-              color: tokens.hairlineBorder,
-              width: DesktopWebTokens.hairlineWidth,
-            ),
-          ),
+          border: Border(left: tokens.hairline),
         ),
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -3839,13 +3763,8 @@ class _HourlyEventColumn extends StatelessWidget {
                 ),
 
                 // Timed event blocks
-                for (var i = 0; i < sorted.length; i++)
-                  _buildPositionedEvent(
-                    sorted[i],
-                    index: i,
-                    all: sorted,
-                    colWidth: colWidth,
-                  ),
+                for (final lane in lanes)
+                  _buildPositionedEvent(context, lane, colWidth),
 
                 // Current-time red indicator line
                 if (isToday)
@@ -3883,102 +3802,89 @@ class _HourlyEventColumn extends StatelessWidget {
   }
 
   Widget _buildPositionedEvent(
-    CalendarEvent event, {
-    required int index,
-    required List<CalendarEvent> all,
-    required double colWidth,
-  }) {
-    final t = event.time!;
-    final startMin = t.hour * 60 + t.minute;
-    final top = (startMin / 60.0) * hourHeight;
-    final height = (_durationHours(event) * hourHeight).clamp(24.0, 240.0);
-
-    // Lightweight overlap lane offset
-    var lane = 0;
-    for (var prev = index - 1; prev >= 0; prev--) {
-      final pTime = all[prev].time!;
-      final pStart = pTime.hour * 60 + pTime.minute;
-      if ((startMin - pStart).abs() < 45) {
-        lane++;
-      } else {
-        break;
-      }
-    }
-    final clampedLane = lane.clamp(0, 2);
-    final leftInset = 3.0 + clampedLane * (colWidth * 0.22);
-
+    BuildContext context,
+    _TimedLane lane,
+    double colWidth,
+  ) {
+    final span = lane.span;
+    final event = span.event;
+    final laneWidth = colWidth / lane.count;
+    final gap = math.min(2.0, laneWidth * 0.08);
+    final height = (span.end - span.start) * hourHeight / 60;
+    final inset = math.min(1.0, height * 0.08);
+    final width = laneWidth - gap * 2;
     final title = CalendarEventDisplayText.resolveTitle(event);
     final sub = CalendarEventDisplayText.resolveSubtitle(event);
-    final timeStr = _formatEventTime(event);
+    final label = '${_formatEventTime(event)} $title';
+    final room = height - inset * 2;
+    final fontSize = room < 15 ? 10.0 : 11.0;
+    final lineHeight = MediaQuery.textScalerOf(context).scale(fontSize) * 1.15;
+    final radius = BorderRadius.circular(DesktopWebTokens.radiusXs);
 
     return Positioned(
-      top: top + 1,
-      left: leftInset,
-      right: 3,
-      height: height - 2,
-      child: InkWell(
-        onTap: () => onTapEvent(event),
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-          decoration: BoxDecoration(
-            color: event.color.withValues(alpha: tokens.isDark ? 0.28 : 0.16),
-            borderRadius: BorderRadius.circular(DesktopWebTokens.radiusXs),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 3,
-                decoration: BoxDecoration(
-                  color: event.color,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
+      top: span.start * hourHeight / 60 + inset,
+      left: lane.lane * laneWidth + gap,
+      width: width,
+      height: room,
+      child: Tooltip(
+        message: label,
+        child: InkWell(
+          onTap: () => onTapEvent(event),
+          borderRadius: radius,
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: width < 52 ? 2 : 6),
+            decoration: BoxDecoration(
+              color: event.color.withValues(alpha: tokens.isDark ? 0.28 : 0.15),
+              borderRadius: radius,
+            ),
+            child: room < lineHeight || width < 12
+                ? null
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Flexible(
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                width < 90 ? title : label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: tokens.captionStyle.copyWith(
+                                  fontSize: fontSize,
+                                  height: 1.15,
+                                  color: tokens.textPrimary,
+                                  decoration: event.isCompleted
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            if (event.hasConflict && width >= 52)
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                size: 12,
+                                color: tokens.warning,
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (showExtendedDetails &&
+                          room >= lineHeight * 2 + 2 &&
+                          sub != null)
+                        Flexible(
                           child: Text(
-                            '$timeStr $title',
+                            sub,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: tokens.captionStyle.copyWith(
-                              fontSize: 11,
-                              color: tokens.textPrimary,
-                              decoration: event.isCompleted
-                                  ? TextDecoration.lineThrough
-                                  : null,
+                              fontSize: 10.5,
+                              color: tokens.textSecondary,
                             ),
                           ),
                         ),
-                        if (event.hasConflict)
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 12,
-                            color: tokens.warning,
-                          ),
-                      ],
-                    ),
-                    if (showExtendedDetails && height >= 40 && sub != null)
-                      Text(
-                        sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: tokens.captionStyle.copyWith(
-                          fontSize: 10.5,
-                          color: tokens.textSecondary,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+                    ],
+                  ),
           ),
         ),
       ),
@@ -4163,14 +4069,7 @@ class _InspectorAgendaRow extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Container(
-              width: 3,
-              height: 26,
-              decoration: BoxDecoration(
-                color: event.color,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+            _EventDot(event.color),
             const SizedBox(width: 8),
             if (isTodo && todos != null && sourceId != null)
               InkWell(

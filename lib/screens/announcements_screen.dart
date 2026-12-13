@@ -196,26 +196,6 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
     return _cardBackground(context);
   }
 
-  Border _announcementCardBorder(BuildContext context, {Color? accent}) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
-    if (accent == null && surfaceStyle == AppSurfaceStyle.liquidGlass) {
-      final glassBorder = surfaceStyle?.cardBorder;
-      if (glassBorder != null) return glassBorder;
-    }
-    final base = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.24)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.78);
-    final resolved = accent == null
-        ? base
-        : (Color.lerp(base, accent, isDark ? 0.36 : 0.28) ?? base);
-    return Border.all(color: resolved, width: 0.5);
-  }
-
   Color _resolveAccessibleForeground(
     Color background,
     Color preferred, {
@@ -287,16 +267,16 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
       isDark: isDark,
       secondaryBackground: Color.alphaBlend(squircleTint, worstBg),
     );
-    final heroTitleColor = _resolveAccessibleForeground(
+    final titleColor = _resolveAccessibleForeground(
       cardBg,
       cs.onSurface,
       isDark: isDark,
       secondaryBackground: worstBg,
       minContrast: 5.0,
     );
-    final heroExplanationColor = _resolveAccessibleForeground(
+    final emptyMessageColor = _resolveAccessibleForeground(
       cardBg,
-      appSecondaryDescriptionColor(context, isHero: true),
+      appSecondaryDescriptionColor(context),
       isDark: isDark,
       secondaryBackground: worstBg,
       minContrast: 5.0,
@@ -326,69 +306,12 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(12, 12, 12, 20 + bottomInset),
             children: [
-              AppSurfaceCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 13,
-                ),
-                elevation: 0,
-                boxShadow: const [],
-                border: _announcementCardBorder(context),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: squircleTint,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: cs.primary.withValues(
-                            alpha: isDark ? 0.28 : 0.18,
-                          ),
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.campaign_outlined,
-                        color: squircleFg,
-                        size: 15,
-                      ),
-                    ),
-                    const SizedBox(width: 11),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            I18n.tr('announcement.center'),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.normal,
-                              color: heroTitleColor,
-                            ),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            I18n.tr('announcement.subtitle'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: heroExplanationColor,
-                              fontWeight: FontWeight.normal,
-                              height: 1.4,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
               AppSectionHeader(
                 title: I18n.tr('announcement.latest'),
-                padding: const EdgeInsets.symmetric(horizontal: 2),
+                subtitle: I18n.tr('announcement.subtitle'),
+                wrapText: true,
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
               ),
-              const SizedBox(height: 8),
               if (!accountReady)
                 AppInfoBanner(
                   icon: Icons.account_circle_outlined,
@@ -408,7 +331,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   padding: const EdgeInsets.all(14),
                   elevation: 0,
                   boxShadow: const [],
-                  border: _announcementCardBorder(context, accent: cs.error),
+                  border: appCardBorder(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -418,7 +341,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                           hasItems: _items.isNotEmpty,
                         ),
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: heroTitleColor,
+                          color: titleColor,
                           fontWeight: FontWeight.normal,
                           height: 1.45,
                         ),
@@ -448,7 +371,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   ),
                   elevation: 0,
                   boxShadow: const [],
-                  border: _announcementCardBorder(context),
+                  border: appCardBorder(context),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -476,7 +399,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         I18n.tr('announcement.empty'),
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: heroExplanationColor,
+                          color: emptyMessageColor,
                           fontWeight: FontWeight.normal,
                           height: 1.5,
                         ),
@@ -486,12 +409,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                         onPressed: refresh,
                         style: OutlinedButton.styleFrom(
                           minimumSize: const Size(44, 44),
-                          side: BorderSide(
-                            color: cs.outlineVariant.withValues(
-                              alpha: isDark ? 0.30 : 0.40,
-                            ),
-                            width: 0.5,
-                          ),
+                          side: appControlBorderSide(context),
                         ),
                         icon: const Icon(Icons.refresh, size: 16),
                         label: Text(I18n.tr('announcement.refresh')),
@@ -518,27 +436,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                   final isPinned =
                       a['pinned'] == true || a['is_pinned'] == true;
                   final versionTag = (a['version'] ?? '').toString().trim();
-                  final metaPillTint = cs.surfaceContainerHighest.withValues(
-                    alpha: isDark ? 0.28 : 0.38,
-                  );
-                  final metaPillFg = _resolveAccessibleForeground(
-                    Color.alphaBlend(metaPillTint, cardBg),
-                    cs.onSurfaceVariant,
-                    isDark: isDark,
-                    secondaryBackground: Color.alphaBlend(
-                      metaPillTint,
-                      worstBg,
-                    ),
-                    minContrast: 4.8,
-                  );
                   final titleText = (a['title'] ?? '').toString();
-                  final titleColor = _resolveAccessibleForeground(
-                    cardBg,
-                    cs.onSurface,
-                    isDark: isDark,
-                    secondaryBackground: worstBg,
-                    minContrast: 5.0,
-                  );
                   final titleStyle = theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.normal,
                     color: titleColor,
@@ -560,19 +458,13 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                     secondaryBackground: worstBg,
                     minContrast: 4.8,
                   );
-                  final dividerColor = cs.outlineVariant.withValues(
-                    alpha: isDark ? 0.18 : 0.26,
-                  );
 
                   return AppSurfaceCard(
                     margin: const EdgeInsets.only(bottom: 10),
                     padding: const EdgeInsets.all(14),
                     elevation: 0,
                     boxShadow: const [],
-                    border: _announcementCardBorder(
-                      context,
-                      accent: level == 'critical' ? levelColor : null,
-                    ),
+                    border: appCardBorder(context),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -647,86 +539,42 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                               child: Text(badgeLabel, style: badgeStyle),
                             );
 
+                            final metaStyle = TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.normal,
+                              color: timestampColor,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            );
                             final tagsRow = hasExtraTags
                                 ? Wrap(
-                                    spacing: 6,
+                                    spacing: 10,
                                     runSpacing: 4,
                                     crossAxisAlignment:
                                         WrapCrossAlignment.center,
                                     children: [
                                       badgeWidget,
                                       if (isPinned)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: metaPillTint,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.push_pin_outlined,
+                                              size: 12,
+                                              color: timestampColor,
                                             ),
-                                            border: Border.all(
-                                              color: cs.outlineVariant
-                                                  .withValues(
-                                                    alpha: isDark ? 0.24 : 0.34,
-                                                  ),
-                                              width: 0.5,
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(
-                                                Icons.push_pin_outlined,
-                                                size: 11,
-                                                color: metaPillFg,
-                                              ),
-                                              const SizedBox(width: 3),
-                                              Text(
+                                            const SizedBox(width: 3),
+                                            Flexible(
+                                              child: Text(
                                                 I18n.current == AppLocale.en
                                                     ? 'Pinned'
                                                     : '置顶',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.normal,
-                                                  color: metaPillFg,
-                                                ),
+                                                style: metaStyle,
                                               ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
                                       if (versionTag.isNotEmpty)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 7,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: metaPillTint,
-                                            borderRadius: BorderRadius.circular(
-                                              999,
-                                            ),
-                                            border: Border.all(
-                                              color: cs.outlineVariant
-                                                  .withValues(
-                                                    alpha: isDark ? 0.24 : 0.34,
-                                                  ),
-                                              width: 0.5,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            versionTag,
-                                            style: TextStyle(
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.normal,
-                                              color: metaPillFg,
-                                              fontFeatures: const [
-                                                FontFeature.tabularFigures(),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
+                                        Text(versionTag, style: metaStyle),
                                     ],
                                   )
                                 : badgeWidget;
@@ -757,9 +605,7 @@ class _AnnouncementsScreenState extends State<AnnouncementsScreen> {
                             );
                           },
                         ),
-                        const SizedBox(height: 9),
-                        Container(height: 0.5, color: dividerColor),
-                        const SizedBox(height: 9),
+                        const SizedBox(height: 8),
                         Text(
                           bodyText,
                           style: theme.textTheme.bodyMedium?.copyWith(

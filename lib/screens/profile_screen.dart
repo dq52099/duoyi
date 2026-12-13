@@ -47,34 +47,12 @@ Color _profileRenderedCardSurface(BuildContext context) {
   return Color.alphaBlend(cardFill, backdrop);
 }
 
-Border _profileFlatCardBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  if (accent != null) {
-    return Border.all(
-      color: accent.withValues(alpha: isDark ? 0.28 : 0.20),
-      width: 0.5,
-    );
-  }
-  final hairlineColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.22)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.75);
-  return Border.all(color: hairlineColor, width: 0.5);
-}
-
 Widget _profileHairlineDivider(BuildContext context, {double indent = 0}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
   return Divider(
     height: 0.5,
     thickness: 0.5,
     indent: indent,
-    color: theme.colorScheme.outlineVariant.withValues(
-      alpha: isDark ? 0.22 : 0.28,
-    ),
+    color: appControlBorderSide(context).color,
   );
 }
 
@@ -100,10 +78,7 @@ ButtonStyle _profileQuietActionButtonStyle(BuildContext context) {
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(radius),
-      side: BorderSide(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.24),
-        width: 0.5,
-      ),
+      side: appControlBorderSide(context),
     ),
     textStyle: appSecondaryControlTextStyle(context),
   );
@@ -1519,9 +1494,9 @@ class _ProfileMetricChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: chipTint,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
+          border: appControlBorder(
+            context,
             color: cs.primary.withValues(alpha: isDark ? 0.26 : 0.15),
-            width: 0.45,
           ),
         ),
         child: Row(
@@ -2491,7 +2466,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
             padding: const EdgeInsets.all(16),
             elevation: 0,
             boxShadow: const [],
-            border: _profileFlatCardBorder(context),
+            border: appCardBorder(context),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -2604,7 +2579,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
               padding: const EdgeInsets.all(16),
               elevation: 0,
               boxShadow: const [],
-              border: _profileFlatCardBorder(context),
+              border: appCardBorder(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2661,7 +2636,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
               padding: const EdgeInsets.all(16),
               elevation: 0,
               boxShadow: const [],
-              border: _profileFlatCardBorder(context),
+              border: appCardBorder(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2752,7 +2727,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
             padding: const EdgeInsets.all(16),
             elevation: 0,
             boxShadow: const [],
-            border: _profileFlatCardBorder(context),
+            border: appCardBorder(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -2816,12 +2791,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
                         : _retryProfileMirrorSync,
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(44, 44),
-                      side: BorderSide(
-                        color: cs.outlineVariant.withValues(
-                          alpha: isDark ? 0.24 : 0.28,
-                        ),
-                        width: 0.5,
-                      ),
+                      side: appControlBorderSide(context),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(controlRadius),
                       ),
@@ -2849,7 +2819,7 @@ class _AccountProfileEditorState extends State<_AccountProfileEditor> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             elevation: 0,
             boxShadow: const [],
-            border: _profileFlatCardBorder(context),
+            border: appCardBorder(context),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -3212,7 +3182,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
             padding: const EdgeInsets.all(16),
             elevation: 0,
             boxShadow: const [],
-            border: _profileFlatCardBorder(context),
+            border: appCardBorder(context),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -3357,7 +3327,7 @@ class _LocalProfileEditorState extends State<_LocalProfileEditor> {
               padding: const EdgeInsets.all(16),
               elevation: 0,
               boxShadow: const [],
-              border: _profileFlatCardBorder(context),
+              border: appCardBorder(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

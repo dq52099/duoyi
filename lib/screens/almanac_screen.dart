@@ -29,7 +29,6 @@ enum AlmanacEntryMode { calendar, almanac }
 /// 统一万年历与万年历工具共用的明/暗色语义调色板（传统朱砂/竹青/鎏金）。
 abstract final class AlmanacPalette {
   static const Color paperGold = Color(0xFFB08D57);
-  static const Color lightScaffoldBackground = Color(0xFFFFFEFC);
 
   static Color goldInk({required bool isDark}) =>
       isDark ? const Color(0xFFDFBE8B) : const Color(0xFF755729);
@@ -426,9 +425,7 @@ class _AlmanacScreenState extends State<AlmanacScreen> {
     );
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final routeBackground = theme.brightness == Brightness.dark
-        ? cs.surface
-        : cs.surfaceContainerLowest;
+    final routeBackground = theme.scaffoldBackgroundColor;
     final actionInk = almanacReadableInk(routeBackground, cs.onSurface);
 
     return Scaffold(
@@ -924,12 +921,7 @@ class _AlmanacQuickToolsBar extends StatelessWidget {
                 ).copyWith(color: textInk, fontWeight: FontWeight.normal),
               ),
               backgroundColor: chipBg,
-              side: BorderSide(
-                color: cs.outlineVariant.withValues(
-                  alpha: isDark ? 0.24 : 0.30,
-                ),
-                width: 0.5,
-              ),
+              side: appControlBorderSide(context),
               onPressed: () => onSelectTab(items[i].$1),
             ),
           ],
@@ -969,7 +961,7 @@ class _MonthHighlightsCardState extends State<_MonthHighlightsCard> {
         : highlights.take(12).toList(growable: false);
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardBg = almanacCardSurface(context);
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
+    final hairline = appControlBorderSide(context).color;
     final headerInk = almanacReadableInk(cardBg, cs.onSurface);
     final badgeBg = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.14 : 0.07),
@@ -987,10 +979,7 @@ class _MonthHighlightsCardState extends State<_MonthHighlightsCard> {
       borderRadius: BorderRadius.circular(
         surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-        width: 0.5,
-      ),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Column(
@@ -1221,10 +1210,7 @@ class _SelectedDateSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.07 : 0.035),
-      almanacCardSurface(context),
-    );
+    final bg = almanacCardSurface(context);
     final titleInk = almanacReadableInk(bg, cs.onSurface);
     final subtitleInk = almanacReadableInk(
       bg,
@@ -1262,10 +1248,7 @@ class _SelectedDateSummaryCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(
         surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-        width: 0.5,
-      ),
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       onTap: onOpenAlmanac,
@@ -1306,52 +1289,37 @@ class _SelectedDateSummaryCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 10),
-                    Container(
-                      width: 28,
-                      height: 28,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: cs.primary.withValues(
-                          alpha: isDark ? 0.14 : 0.08,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                          color: cs.primary.withValues(alpha: 0.18),
-                          width: 0.5,
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.chevron_right_rounded,
-                        size: 18,
-                        color: almanacReadableInk(bg, cs.primary),
-                      ),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: subtitleInk,
                     ),
                   ],
                 ),
                 if (detail != null || badges.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                    spacing: 12,
+                    runSpacing: 4,
                     children: [
                       if (detail != null) ...[
-                        _AlmanacBadge(
+                        _AlmanacMetadata(
                           text: AlmanacUiCopy.isoWeekBadge(
                             detail!.isoWeekNumber,
                           ),
-                          color: cs.primary,
+                          color: subtitleInk,
                           surfaceColor: bg,
                         ),
                         if (detail!.xingZuo.isNotEmpty)
-                          _AlmanacBadge(
+                          _AlmanacMetadata(
                             text: AlmanacLocaleFormat.formatXingZuo(
                               detail!.xingZuo,
                             ),
-                            color: cs.secondary,
+                            color: subtitleInk,
                             surfaceColor: bg,
                           ),
                         if (detail!.tianShen.isNotEmpty)
-                          _AlmanacBadge(
+                          _AlmanacMetadata(
                             text:
                                 '${AlmanacLocaleFormat.formatTianShen(detail!.tianShen)} · ${detail!.isHuangDao ? AlmanacUiCopy.huangDaoLabel : AlmanacUiCopy.heiDaoLabel}',
                             color: detail!.isHuangDao
@@ -1361,7 +1329,7 @@ class _SelectedDateSummaryCard extends StatelessWidget {
                           ),
                       ],
                       for (final badge in badges)
-                        _AlmanacBadge(
+                        _AlmanacMetadata(
                           text: badge.$1,
                           color: badge.$2,
                           surfaceColor: bg,
@@ -1430,10 +1398,6 @@ class _SummaryYijiLine extends StatelessWidget {
           appSurfaceStyleOf(context)?.smallTileRadius ??
               DesignTokens.radiusControl,
         ),
-        border: Border.all(
-          color: accent.withValues(alpha: isDark ? 0.26 : 0.18),
-          width: 0.5,
-        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1444,12 +1408,7 @@ class _SummaryYijiLine extends StatelessWidget {
             alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: pillBg,
-              shape: StadiumBorder(
-                side: BorderSide(
-                  color: accent.withValues(alpha: isDark ? 0.28 : 0.20),
-                  width: 0.5,
-                ),
-              ),
+              shape: const StadiumBorder(),
             ),
             child: Text(
               label,
@@ -1610,15 +1569,7 @@ class _AlmanacDetailPageState extends State<_AlmanacDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
-    final pageBackground = isDark
-        ? Color.alphaBlend(
-            AlmanacPalette.paperGold.withValues(alpha: 0.05),
-            cs.surface,
-          )
-        : AlmanacPalette.lightScaffoldBackground;
+    final pageBackground = Theme.of(context).scaffoldBackgroundColor;
     final title = _selectedDate != null
         ? AlmanacUiCopy.fullDateTitle(
             _selectedDate!,
@@ -1905,7 +1856,7 @@ class _SkippedCivilDayCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(
           appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
         ),
-        border: Border.all(color: lineColor, width: 0.55),
+        border: appControlBorder(context, color: lineColor),
       ),
       child: Center(
         child: Column(
@@ -2649,7 +2600,7 @@ class _ClassicalAlmanacCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(
               appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
             ),
-            border: Border.all(color: lineColor, width: 0.55),
+            border: appControlBorder(context, color: lineColor),
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(
@@ -2806,7 +2757,10 @@ class _VerticalYijiPanel extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: background,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(
+                appSurfaceStyleOf(context)?.smallTileRadius ??
+                    DesignTokens.radiusControl,
+              ),
               border: Border.all(
                 color: accent.withValues(alpha: 0.38),
                 width: 0.5,
@@ -3574,9 +3528,7 @@ void _showHourFortuneDialog(
           final cs = theme.colorScheme;
           final isDark = theme.brightness == Brightness.dark;
           final dialogBg = theme.dialogTheme.backgroundColor ?? cs.surface;
-          final lineColor = cs.outlineVariant.withValues(
-            alpha: isDark ? 0.28 : 0.36,
-          );
+          final lineColor = appControlBorderSide(context).color;
           final accent = fortune.isAuspicious
               ? AlmanacPalette.auspiciousGreen(isDark: isDark)
               : AlmanacPalette.inauspiciousRed(isDark: isDark);
@@ -3771,37 +3723,15 @@ class _HourDetailLine extends StatelessWidget {
   }
 }
 
-Color _resolveAlmanacBadgeForeground(
-  List<Color> candidateCardSurfaces,
-  Color accent,
-) {
-  final badgeSurfaces = [
-    for (final surface in candidateCardSurfaces)
-      Color.alphaBlend(accent.withValues(alpha: 0.10), surface),
-  ];
-
-  var worstBg = badgeSurfaces.first;
-  var worstRatio = double.infinity;
-  for (final bg in badgeSurfaces) {
-    final resolved = almanacReadableInk(bg, accent);
-    final ratio = appContrastRatio(bg, Color.alphaBlend(resolved, bg));
-    if (ratio < worstRatio) {
-      worstRatio = ratio;
-      worstBg = bg;
-    }
-  }
-  return almanacReadableInk(worstBg, accent);
-}
-
-class _AlmanacBadge extends StatelessWidget {
+class _AlmanacMetadata extends StatelessWidget {
   final String text;
   final Color color;
-  final Color? surfaceColor;
+  final Color surfaceColor;
 
-  const _AlmanacBadge({
+  const _AlmanacMetadata({
     required this.text,
     required this.color,
-    this.surfaceColor,
+    required this.surfaceColor,
   });
 
   @override
@@ -3810,45 +3740,16 @@ class _AlmanacBadge extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final baseAccent = AlmanacPalette.adapt(color, isDark: isDark);
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final cardFill = surfaceStyle?.cardFillColor;
-    final glassCardSurface = cardFill == null
-        ? null
-        : Color.alphaBlend(cardFill, theme.scaffoldBackgroundColor);
-    final candidateSurfaces = surfaceColor != null
-        ? <Color>[surfaceColor!]
-        : <Color>[
-            cs.surface,
-            Color.alphaBlend(
-              cs.primary.withValues(alpha: isDark ? 0.045 : 0.025),
-              cs.surface,
-            ),
-            ?glassCardSurface,
-          ];
-    final fgColor = _resolveAlmanacBadgeForeground(
-      candidateSurfaces,
-      baseAccent,
-    );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-      decoration: ShapeDecoration(
-        color: baseAccent.withValues(alpha: isDark ? 0.14 : 0.09),
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: baseAccent.withValues(alpha: 0.22),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: Text(
-        text,
-        softWrap: true,
-        style: TextStyle(
-          color: fgColor,
-          fontSize: 12,
-          fontWeight: FontWeight.normal,
-          fontFeatures: const [FontFeature.tabularFigures()],
-        ),
+    final muted =
+        Color.lerp(baseAccent, cs.onSurfaceVariant, 0.4) ?? baseAccent;
+    return Text(
+      text,
+      softWrap: true,
+      style: TextStyle(
+        color: almanacReadableInk(surfaceColor, muted),
+        fontSize: 12,
+        fontWeight: FontWeight.normal,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }
@@ -3893,12 +3794,14 @@ class _MonthCalendar extends StatelessWidget {
     final cellHeight = neededCellHeight > baseCellHeight
         ? neededCellHeight
         : baseCellHeight;
-    final cellRadius = compact ? 10.0 : 12.0;
+    final cellRadius =
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+        DesignTokens.radiusControl;
     final cellMargin = compact ? 0.0 : 1.5;
     final highlightByDay = {for (final item in highlights) item.date.day: item};
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardBg = almanacCardSurface(context);
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
+    final hairline = appControlBorderSide(context).color;
     final headerInk = almanacReadableInk(cardBg, cs.onSurface);
     final mutedInk = almanacReadableInk(
       cardBg,
@@ -3923,10 +3826,7 @@ class _MonthCalendar extends StatelessWidget {
             borderRadius: BorderRadius.circular(
               surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
             ),
-            border: Border.all(
-              color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-              width: 0.5,
-            ),
+            border: appCardBorder(context),
           ),
           child: Column(
             children: [
@@ -3969,12 +3869,7 @@ class _MonthCalendar extends StatelessWidget {
                                   decoration: ShapeDecoration(
                                     color: pillBg,
                                     shape: StadiumBorder(
-                                      side: BorderSide(
-                                        color: cs.outlineVariant.withValues(
-                                          alpha: isDark ? 0.24 : 0.28,
-                                        ),
-                                        width: 0.5,
-                                      ),
+                                      side: appControlBorderSide(context),
                                     ),
                                   ),
                                   child: Column(
@@ -4189,7 +4084,8 @@ class _MonthCalendar extends StatelessWidget {
                             ),
                             foregroundDecoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(cellRadius),
-                              border: Border.all(
+                              border: appControlBorder(
+                                context,
                                 color: isSelected
                                     ? cs.primary.withValues(
                                         alpha: isDark ? 0.55 : 0.45,
@@ -4199,11 +4095,8 @@ class _MonthCalendar extends StatelessWidget {
                                         alpha: isDark ? 0.38 : 0.30,
                                       )
                                     : hasHighlight
-                                    ? cs.outlineVariant.withValues(
-                                        alpha: isDark ? 0.20 : 0.24,
-                                      )
+                                    ? hairline
                                     : Colors.transparent,
-                                width: isSelected ? 0.6 : 0.5,
                               ),
                             ),
                             decoration: BoxDecoration(
@@ -4386,10 +4279,7 @@ class _MonthNavButton extends StatelessWidget {
         tapTargetSize: MaterialTapTargetSize.padded,
         foregroundColor: almanacReadableInk(btnBg, cs.onSurface),
         backgroundColor: btnBg,
-        side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.26),
-          width: 0.5,
-        ),
+        side: appControlBorderSide(context),
         shape: const CircleBorder(),
       ),
     );
@@ -4580,9 +4470,7 @@ void _showAlmanacTermDictionarySheet(
                 Divider(
                   height: 1,
                   thickness: 0.5,
-                  color: cs.outlineVariant.withValues(
-                    alpha: isDark ? 0.20 : 0.26,
-                  ),
+                  color: appControlBorderSide(context).color,
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -4692,7 +4580,7 @@ class _ExpandableYijiDictionaryCardState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isEn = AlmanacLocaleFormat.isEn;
     final cardBg = almanacCardSurface(context);
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
+    final hairline = appControlBorderSide(context).color;
     final suitableAll = _splitAlmanacTerms(widget.detail.suitable);
     final avoidAll = _splitAlmanacTerms(widget.detail.avoid);
     final hasOverflow =
@@ -4715,22 +4603,21 @@ class _ExpandableYijiDictionaryCardState
       borderRadius: BorderRadius.circular(
         appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-        width: 0.5,
-      ),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 4,
             children: [
-              Expanded(
-                child: Text(
-                  AlmanacUiCopy.tapTermForExplanationHint,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: almanacReadableInk(cardBg, cs.onSurfaceVariant),
-                  ),
+              Text(
+                AlmanacUiCopy.tapTermForExplanationHint,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: almanacReadableInk(cardBg, cs.onSurfaceVariant),
                 ),
               ),
               if (hasOverflow)
@@ -4886,12 +4773,7 @@ class _InteractiveTermChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: ShapeDecoration(
           color: chipBg,
-          shape: StadiumBorder(
-            side: BorderSide(
-              color: tint.withValues(alpha: isDark ? 0.30 : 0.22),
-              width: 0.5,
-            ),
-          ),
+          shape: const StadiumBorder(),
         ),
         child: Text(
           display,
@@ -4916,7 +4798,7 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = almanacCardSurface(context);
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
+    final hairline = appControlBorderSide(context).color;
     final huangColor = detail.isHuangDao
         ? AlmanacPalette.huangDaoInk(isDark: isDark)
         : cs.onSurfaceVariant;
@@ -4942,10 +4824,7 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(
         appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-        width: 0.5,
-      ),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4985,14 +4864,14 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
                 ],
               ),
               if (detail.tianShen.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text:
                       '${AlmanacUiCopy.tianShenLabel} ${AlmanacLocaleFormat.formatTianShen(detail.tianShen)} · ${detail.isHuangDao ? AlmanacUiCopy.huangDaoLabel : AlmanacUiCopy.heiDaoLabel}',
                   color: huangColor,
                   surfaceColor: cardBg,
                 ),
               if (detail.zhiXing.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text:
                       '${AlmanacUiCopy.zhiXingLabel}: ${AlmanacLocaleFormat.formatZhiXing(detail.zhiXing)}',
                   color: cs.primary,
@@ -5001,59 +4880,14 @@ class _DeitiesAndDirectionsCard extends StatelessWidget {
             ],
           ),
           if (directions.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final item in directions)
-                  Builder(
-                    builder: (context) {
-                      final dirBg = Color.alphaBlend(
-                        cs.primary.withValues(alpha: isDark ? 0.10 : 0.045),
-                        cardBg,
-                      );
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 7,
-                        ),
-                        decoration: BoxDecoration(
-                          color: dirBg,
-                          borderRadius: BorderRadius.circular(
-                            appSurfaceStyleOf(context)?.smallTileRadius ??
-                                DesignTokens.radiusSm,
-                          ),
-                          border: Border.all(color: hairline, width: 0.5),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              item.$1,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: almanacReadableInk(
-                                  dirBg,
-                                  cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              AlmanacLocaleFormat.formatDirection(item.$2),
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: almanacReadableInk(dirBg, cs.primary),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
+            Divider(height: 20, thickness: 0.5, color: hairline),
+            for (final item in directions)
+              _AlmanacTabularRow(
+                label: item.$1,
+                value: AlmanacLocaleFormat.formatDirection(item.$2),
+                labelColor: almanacReadableInk(cardBg, cs.onSurfaceVariant),
+                valueColor: almanacReadableInk(cardBg, cs.onSurface),
+              ),
           ],
           if (jiShenList.isNotEmpty || xiongShaList.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -5177,7 +5011,7 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = almanacCardSurface(context);
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.20 : 0.26);
+    final hairline = appControlBorderSide(context).color;
     final shuJiu = AlmanacLocaleFormat.formatShuJiu(detail.shuJiu);
     final sanFu = AlmanacLocaleFormat.formatSanFu(detail.sanFu);
     final iconBg = Color.alphaBlend(
@@ -5197,10 +5031,7 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(
         appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-        width: 0.5,
-      ),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5239,12 +5070,12 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
                   ),
                 ],
               ),
-              _AlmanacBadge(
+              _AlmanacMetadata(
                 text: AlmanacUiCopy.isoWeekBadge(detail.isoWeekNumber),
                 color: cs.primary,
                 surfaceColor: cardBg,
               ),
-              _AlmanacBadge(
+              _AlmanacMetadata(
                 text: AlmanacUiCopy.dayOfYearBadge(detail.dayOfYear),
                 color: cs.secondary,
                 surfaceColor: cardBg,
@@ -5257,41 +5088,41 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
             runSpacing: 6,
             children: [
               if (detail.xingZuo.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text:
                       '${AlmanacUiCopy.xingZuoLabel}: ${AlmanacLocaleFormat.formatXingZuo(detail.xingZuo)}',
                   color: cs.primary,
                   surfaceColor: cardBg,
                 ),
               if (detail.yueXiang.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text:
                       '${AlmanacUiCopy.yueXiangLabel}: ${AlmanacLocaleFormat.formatYueXiang(detail.yueXiang)}',
                   color: AlmanacPalette.makeupIndigo(isDark: isDark),
                   surfaceColor: cardBg,
                 ),
               if (detail.hou.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text:
                       '${AlmanacUiCopy.houLabel}: ${AlmanacLocaleFormat.formatHou(detail.hou)}',
                   color: AlmanacPalette.cinnabar(isDark: isDark),
                   surfaceColor: cardBg,
                 ),
               if (detail.wuHou.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text:
                       '${AlmanacUiCopy.wuHouLabel}: ${AlmanacLocaleFormat.formatWuHou(detail.wuHou)}',
                   color: AlmanacPalette.holidayTeal(isDark: isDark),
                   surfaceColor: cardBg,
                 ),
               if (shuJiu != null && shuJiu.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text: '${AlmanacUiCopy.shuJiuLabel}: $shuJiu',
                   color: AlmanacPalette.workdayBlue(isDark: isDark),
                   surfaceColor: cardBg,
                 ),
               if (sanFu != null && sanFu.isNotEmpty)
-                _AlmanacBadge(
+                _AlmanacMetadata(
                   text: '${AlmanacUiCopy.sanFuLabel}: $sanFu',
                   color: AlmanacPalette.sanFuOrange(isDark: isDark),
                   surfaceColor: cardBg,
@@ -5324,11 +5155,7 @@ class _PhenologyAndSeasonCard extends StatelessWidget {
                 color: bannerBg,
                 borderRadius: BorderRadius.circular(
                   appSurfaceStyleOf(context)?.smallTileRadius ??
-                      DesignTokens.radiusSm,
-                ),
-                border: Border.all(
-                  color: cs.primary.withValues(alpha: isDark ? 0.24 : 0.18),
-                  width: 0.5,
+                      DesignTokens.radiusControl,
                 ),
               ),
               child: Wrap(

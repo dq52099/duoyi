@@ -8,6 +8,16 @@ import '../core/i18n.dart';
 import '../core/todo_ui_copy.dart';
 import '../models/todo.dart';
 import '../providers/theme_provider.dart';
+import 'surface_components.dart';
+
+const _labelStyle = TextStyle(fontSize: 13.5, fontWeight: FontWeight.normal);
+const _subLabelStyle = TextStyle(fontSize: 11);
+const _countStyle = TextStyle(
+  fontSize: 11.5,
+  fontWeight: FontWeight.normal,
+  fontFeatures: [FontFeature.tabularFigures()],
+);
+const _countPadding = EdgeInsets.symmetric(horizontal: 6, vertical: 1.5);
 
 class EisenhowerMatrix extends StatelessWidget {
   final Map<EisenhowerQuadrant, List<TodoItem>> quadrantGroups;
@@ -99,36 +109,43 @@ class EisenhowerMatrix extends StatelessWidget {
                 columns;
             final scaler = MediaQuery.textScalerOf(context);
             final inheritedStyle = DefaultTextStyle.of(context).style;
-            double textHeight(String text, TextStyle style, double maxWidth) {
-              final painter = TextPainter(
-                text: TextSpan(text: text, style: inheritedStyle.merge(style)),
+            final locale = Localizations.maybeLocaleOf(context);
+            TextPainter measureHeader(String text, TextStyle style) {
+              return TextPainter(
+                text: TextSpan(
+                  text: text,
+                  style: inheritedStyle.merge(style),
+                  locale: locale,
+                ),
                 textDirection: Directionality.of(context),
                 textScaler: scaler,
-              )..layout(maxWidth: math.max(1.0, maxWidth));
-              final height = painter.height;
-              painter.dispose();
-              return height;
+                locale: locale,
+              )..layout();
             }
 
-            const titleStyle = TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.normal,
-            );
-            const subStyle = TextStyle(fontSize: 11);
+            final badgeSizes = <_QuadrantCard, Size>{};
+            for (final card in cards) {
+              if (card.items.isEmpty) continue;
+              final count = measureHeader('${card.items.length}', _countStyle);
+              badgeSizes[card] = Size(
+                count.width + _countPadding.horizontal,
+                count.height + _countPadding.vertical,
+              );
+              count.dispose();
+            }
+
+            // Card padding, then the 7px marker and its 6px gap.
+            double titleWidth(_QuadrantCard card) =>
+                width - 24 - 13 - (badgeSizes[card]?.width ?? 0.0);
+
             if (!fourColumn) {
               for (final card in cards) {
                 // CJK headings can wrap between characters. Preserve that
                 // grid; use one column when a Latin word cannot fit whole.
                 if (!RegExp(r'[A-Za-z]').hasMatch(card.label)) continue;
-                final painter = TextPainter(
-                  text: TextSpan(
-                    text: card.label,
-                    style: inheritedStyle.merge(titleStyle),
-                  ),
-                  textDirection: Directionality.of(context),
-                  textScaler: scaler,
-                )..layout();
-                final needsOneColumn = painter.minIntrinsicWidth > width - 40;
+                final painter = measureHeader(card.label, _labelStyle);
+                final needsOneColumn =
+                    painter.minIntrinsicWidth > titleWidth(card);
                 painter.dispose();
                 if (needsOneColumn) {
                   columns = 1;
@@ -137,36 +154,34 @@ class EisenhowerMatrix extends StatelessWidget {
                 }
               }
             }
+            double wrapHeight(
+              String text,
+              TextStyle style,
+              double maxWidth, {
+              double minHeight = 0.0,
+            }) {
+              final painter = measureHeader(text, style);
+              final baseline = math.max(minHeight, painter.height);
+              painter.layout(maxWidth: math.max(1.0, maxWidth));
+              final extra = math.max(0.0, painter.height - baseline);
+              painter.dispose();
+              return extra;
+            }
+
             var extraHeight = 0.0;
             for (final card in cards) {
-              var badgeWidth = 0.0;
-              if (card.items.isNotEmpty) {
-                final painter = TextPainter(
-                  text: TextSpan(
-                    text: '${card.items.length}',
-                    style: inheritedStyle.merge(
-                      const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                  ),
-                  textDirection: Directionality.of(context),
-                  textScaler: scaler,
-                )..layout();
-                badgeWidth = painter.width + 12 + 8;
-                painter.dispose();
-              }
-              final titleExtra =
-                  textHeight(card.label, titleStyle, width - 40) -
-                  textHeight(card.label, titleStyle, double.infinity);
-              final subExtra =
-                  textHeight(card.subLabel, subStyle, width - 28 - badgeWidth) -
-                  textHeight(card.subLabel, subStyle, double.infinity);
-              extraHeight = math.max(
-                extraHeight,
-                math.max(0.0, titleExtra) + math.max(0.0, subExtra),
+              final titleExtra = wrapHeight(
+                card.label,
+                _labelStyle,
+                titleWidth(card),
+                minHeight: badgeSizes[card]?.height ?? 0.0,
               );
+              final subExtra = wrapHeight(
+                card.subLabel,
+                _subLabelStyle,
+                width - 24,
+              );
+              extraHeight = math.max(extraHeight, titleExtra + subExtra);
             }
             // Keep all four cards equally tall while reserving the full header
             // height. Task preview space stays available after labels wrap.
@@ -295,33 +310,36 @@ class _QuadrantCard extends StatelessWidget {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final bg = _bgColor(isDark);
+    final surfaceStyle = appSurfaceStyleOf(context);
+    final cardRadius = BorderRadius.circular(
+      surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+    );
+    final cardFill = surfaceStyle?.cardFillColor ?? cs.surface;
     // The matrix reserves equal card heights, including wrapped headings.
     // Keep task row estimates consistent with the existing scaled preview.
     final fontScale = MediaQuery.textScalerOf(
       context,
     ).scale(1.0).clamp(1.0, 1.6).toDouble();
-    final card = GestureDetector(
+    Widget buildCard(bool hovering) => GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: DecoratedBox(
         decoration: BoxDecoration(
-          color: cs.surface,
-          borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.45),
-            width: 0.5,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.10 : 0.02),
-              blurRadius: 6,
-              offset: const Offset(0, 1.5),
-            ),
-          ],
+          color: hovering
+              ? Color.alphaBlend(
+                  bg.withValues(alpha: isDark ? 0.14 : 0.06),
+                  cardFill,
+                )
+              : cardFill,
+          borderRadius: cardRadius,
+          border: hovering
+              ? appControlBorder(context, color: bg.withValues(alpha: 0.55))
+              : appCardBorder(context),
+          boxShadow: surfaceStyle?.cardShadow ?? const [],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
+          borderRadius: cardRadius,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -329,8 +347,8 @@ class _QuadrantCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Container(
-                      width: 6,
-                      height: 6,
+                      width: 7,
+                      height: 7,
                       decoration: BoxDecoration(
                         color: bg,
                         shape: BoxShape.circle,
@@ -340,55 +358,38 @@ class _QuadrantCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         label,
-                        style: TextStyle(
-                          fontWeight: FontWeight.normal,
-                          color: cs.onSurface,
-                          fontSize: 14,
-                        ),
+                        style: _labelStyle.copyWith(color: cs.onSurface),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        subLabel,
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    if (items.isNotEmpty) ...[
-                      const SizedBox(width: 8),
+                    if (items.isNotEmpty)
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
+                        padding: _countPadding,
                         decoration: BoxDecoration(
-                          color: bg.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
+                          color: bg.withValues(alpha: isDark ? 0.18 : 0.10),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           '${items.length}',
-                          style: TextStyle(
-                            color: bg,
-                            fontWeight: FontWeight.normal,
-                            fontSize: 12,
-                            fontFeatures: const [
-                              FontFeature.tabularFigures(),
-                            ],
-                          ),
+                          style: _countStyle.copyWith(color: bg),
                         ),
                       ),
-                    ],
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 2),
+                Text(
+                  subLabel,
+                  style: _subLabelStyle.copyWith(
+                    color: cs.onSurfaceVariant.withValues(alpha: 0.78),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  height: 0.5,
+                  color: cs.outlineVariant.withValues(
+                    alpha: isDark ? 0.14 : 0.08,
+                  ),
+                ),
+                const SizedBox(height: 6),
                 if (items.isEmpty)
                   Expanded(
                     child: Center(
@@ -396,7 +397,7 @@ class _QuadrantCard extends StatelessWidget {
                         TodoUiCopy.eisenhowerEmpty,
                         style: TextStyle(
                           color: cs.onSurfaceVariant.withValues(
-                            alpha: 0.72,
+                            alpha: 0.55,
                           ),
                           fontSize: 12,
                         ),
@@ -465,7 +466,7 @@ class _QuadrantCard extends StatelessWidget {
                               onToggleTodo != null &&
                               (canEditTodo?.call(t) ?? true);
                           final rowLeadingWidth =
-                              interactiveCheck ? 48.0 : dotAndGap;
+                              interactiveCheck ? 24.0 : dotAndGap;
                           final visual =
                               CompletionVisibilityPolicy.visualState(t);
                           final stateColor =
@@ -484,7 +485,8 @@ class _QuadrantCard extends StatelessWidget {
                               ? stateColor
                               : bg.withValues(alpha: 0.8);
                           final titleStyle = TextStyle(
-                            fontSize: 12,
+                            fontSize: 12.5,
+                            height: 1.3,
                             color: isCompleted
                                 ? cs.onSurfaceVariant
                                 : isOverdue
@@ -561,10 +563,11 @@ class _QuadrantCard extends StatelessWidget {
                               statusStyle,
                               maxWidth: statusAvail,
                             ).height;
-                            contentHeight = math.max(
-                              24.0 * fontScale,
-                              math.max(interactiveCheck ? 44.0 : 6.0, titleH) + 2.0 + statusH,
+                            final firstLineHeight = math.max(
+                              interactiveCheck ? 24.0 : 6.0,
+                              titleH,
                             );
+                            contentHeight = firstLineHeight + 2.0 + statusH;
                           } else {
                             final titleAvail = constraints.maxWidth
                                 .isFinite
@@ -588,15 +591,15 @@ class _QuadrantCard extends StatelessWidget {
                                     maxLines: 1,
                                   ).height
                                 : 0.0;
-                            contentHeight = math.max(
-                              24.0 * fontScale,
-                              math.max(titleH, statusH),
-                            );
+                            contentHeight = math.max(titleH, statusH);
                           }
 
                           candidateRows.add((
                             item: t,
-                            height: math.max(contentHeight, interactiveCheck ? 44.0 : 0.0) + 6.0,
+                            height: math.max(
+                              contentHeight,
+                              interactiveCheck ? 24.0 * fontScale : 0.0,
+                            ) + 4.0,
                             stackStatus: stackStatus,
                             indentStatus: indentStatus,
                             isCompleted: isCompleted,
@@ -655,14 +658,15 @@ class _QuadrantCard extends StatelessWidget {
                                         checked: entry.isCompleted,
                                         label: t.title,
                                         child: SizedBox(
-                                          width: 44,
-                                          height: 44,
-                                          child: Center(
+                                          width: 20,
+                                          height: 24,
+                                          child: Align(
+                                            alignment: Alignment.centerLeft,
                                             child: Icon(
                                               entry.isCompleted
-                                                  ? Icons.check_circle
-                                                  : Icons.radio_button_unchecked,
-                                              size: 15,
+                                                  ? Icons.check_circle_rounded
+                                                  : Icons.radio_button_unchecked_rounded,
+                                              size: 16,
                                               color: entry.itemColor,
                                             ),
                                           ),
@@ -696,7 +700,7 @@ class _QuadrantCard extends StatelessWidget {
                               );
 
                               final row = Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.only(bottom: 4),
                                 child: entry.stackStatus
                                     ? Column(
                                         crossAxisAlignment:
@@ -795,24 +799,14 @@ class _QuadrantCard extends StatelessWidget {
       ),
     );
 
-    if (onTodoDropped == null) return card;
+    if (onTodoDropped == null) return buildCard(false);
     return DragTarget<TodoItem>(
       // 拒收同象限与无编辑权限的投放（防御性复查，拖拽源已按权限收口）。
       onWillAcceptWithDetails: (details) =>
           details.data.quadrant != quadrant &&
           (canEditTodo?.call(details.data) ?? true),
       onAcceptWithDetails: (details) => onTodoDropped!(details.data),
-      builder: (context, candidates, _) {
-        final hovering = candidates.isNotEmpty;
-        if (!hovering) return card;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-            border: Border.all(color: bg, width: 0.6),
-          ),
-          child: card,
-        );
-      },
+      builder: (context, candidates, _) => buildCard(candidates.isNotEmpty),
     );
   }
 }

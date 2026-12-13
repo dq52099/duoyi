@@ -67,22 +67,9 @@ Color _feedbackWorstLightGlassBackground(BuildContext context) {
   return _feedbackCardBackground(context);
 }
 
-Border _feedbackCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    final glassBorder = surfaceStyle?.cardBorder;
-    if (glassBorder != null) return glassBorder;
-  }
-  final hairline = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.24)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.78);
-  return Border.all(color: hairline, width: 0.5);
-}
+BorderRadius _feedbackCardRadius(BuildContext context) => BorderRadius.circular(
+  appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+);
 
 Color _resolveAccessibleForeground(
   Color background,
@@ -507,7 +494,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 ),
                 elevation: 0,
                 boxShadow: const [],
-                border: _feedbackCardBorder(context),
+                border: appCardBorder(context),
                 child: Row(
                   children: [
                     Container(
@@ -851,48 +838,34 @@ class _FeedbackDetailField extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final accent = tint ?? cs.outlineVariant;
     final rawDialogBg = theme.dialogTheme.backgroundColor ?? cs.surface;
     final dialogBg = Color.alphaBlend(
       rawDialogBg,
       isDark ? const Color(0xFF121212) : Colors.white,
     );
-    final fieldTint = accent.withValues(alpha: tint == null ? 0.06 : 0.08);
-    final fieldBg = Color.alphaBlend(fieldTint, dialogBg);
     final labelColor = _resolveAccessibleForeground(
-      fieldBg,
-      cs.onSurface.withValues(alpha: 0.78),
+      dialogBg,
+      tint ?? cs.onSurfaceVariant,
       isDark: isDark,
       minContrast: 5.0,
     );
     final valueColor = _resolveAccessibleForeground(
-      fieldBg,
+      dialogBg,
       cs.onSurface.withValues(alpha: multiline ? 0.88 : 0.78),
       isDark: isDark,
       minContrast: 5.0,
     );
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: fieldTint,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: accent.withValues(
-            alpha: tint == null ? (isDark ? 0.20 : 0.28) : 0.22,
-          ),
-          width: 0.5,
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: appSecondaryControlLabelStyle(
-              context,
-            ).copyWith(color: labelColor, fontWeight: FontWeight.normal),
+            style: appSecondaryControlLabelStyle(context).copyWith(
+              color: labelColor,
+              fontWeight: DesignTokens.fontWeightMedium,
+            ),
           ),
           const SizedBox(height: 4),
           SelectableText(
@@ -1135,19 +1108,14 @@ class _FeedbackSubmitScreenState extends State<FeedbackSubmitScreen> {
     final topPadding = math.max(14.0, textScaler.scale(18.0));
     final bottomPadding = math.max(10.0, textScaler.scale(12.0));
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final outlineColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.28 : 0.38,
-    );
     final inputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(color: outlineColor, width: 0.5),
-    );
-    final focusedInputBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(
-        color: cs.primary.withValues(alpha: isDark ? 0.54 : 0.44),
-        width: 0.6,
+      borderRadius: BorderRadius.circular(
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
       ),
+      borderSide: appControlBorderSide(context),
+    );
+    final focusedInputBorder = inputBorder.copyWith(
+      borderSide: appControlBorderSide(context, color: cs.primary),
     );
 
     final scaffold = Scaffold(
@@ -1167,7 +1135,7 @@ class _FeedbackSubmitScreenState extends State<FeedbackSubmitScreen> {
               padding: const EdgeInsets.all(16),
               elevation: 0,
               boxShadow: const [],
-              border: _feedbackCardBorder(context),
+              border: appCardBorder(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1178,13 +1146,6 @@ class _FeedbackSubmitScreenState extends State<FeedbackSubmitScreen> {
                         : FeedbackUiCopy.loginSubmitRequired(),
                     padding: EdgeInsets.zero,
                     wrapText: true,
-                  ),
-                  const SizedBox(height: 12),
-                  Container(
-                    height: 0.5,
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.20 : 0.28,
-                    ),
                   ),
                   const SizedBox(height: 12),
                   _FeedbackCategoryMenu(
@@ -1261,9 +1222,7 @@ class _FeedbackSubmitScreenState extends State<FeedbackSubmitScreen> {
                   const SizedBox(height: 14),
                   Container(
                     height: 0.5,
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.18 : 0.26,
-                    ),
+                    color: appControlBorderSide(context).color,
                   ),
                   const SizedBox(height: 12),
                   Align(
@@ -1560,25 +1519,12 @@ class _FeedbackRecordCard extends StatelessWidget {
       secondaryBackground: worstStatusPillBg,
       minContrast: 5.0,
     );
-    final replyTint = cs.primary.withValues(alpha: isDark ? 0.12 : 0.06);
-    final replyBoxBg = Color.alphaBlend(replyTint, cardBg);
-    final worstReplyBoxBg = Color.alphaBlend(replyTint, worstBg);
     final replyHeadingColor = _resolveAccessibleForeground(
-      replyBoxBg,
+      cardBg,
       cs.primary,
       isDark: isDark,
-      secondaryBackground: worstReplyBoxBg,
+      secondaryBackground: worstBg,
       minContrast: 5.0,
-    );
-    final replyBodyColor = _resolveAccessibleForeground(
-      replyBoxBg,
-      cs.onSurface,
-      isDark: isDark,
-      secondaryBackground: worstReplyBoxBg,
-      minContrast: 5.0,
-    );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.18 : 0.26,
     );
 
     return AppSurfaceCard(
@@ -1586,10 +1532,10 @@ class _FeedbackRecordCard extends StatelessWidget {
       padding: EdgeInsets.zero,
       elevation: 0,
       boxShadow: const [],
-      border: _feedbackCardBorder(context),
+      border: appCardBorder(context),
       child: InkWell(
         key: const ValueKey('feedback_record_card_tap_target'),
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: _feedbackCardRadius(context),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -1672,8 +1618,6 @@ class _FeedbackRecordCard extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 9),
-              Container(height: 0.5, color: dividerColor),
-              const SizedBox(height: 9),
               Text(
                 content,
                 maxLines: 4,
@@ -1686,41 +1630,28 @@ class _FeedbackRecordCard extends StatelessWidget {
               ),
               if (reply.trim().isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: replyTint,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: cs.primary.withValues(
-                        alpha: isDark ? 0.24 : 0.16,
-                      ),
-                      width: 0.5,
-                    ),
+                Divider(
+                  height: 0.5,
+                  thickness: 0.5,
+                  color: appControlBorderSide(context).color,
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  FeedbackUiCopy.detailReply(),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: replyHeadingColor,
+                    fontWeight: DesignTokens.fontWeightMedium,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        FeedbackUiCopy.detailReply(),
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: replyHeadingColor,
-                          fontWeight: FontWeight.normal,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        reply,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: replyBodyColor,
-                          fontWeight: FontWeight.normal,
-                          height: 1.44,
-                        ),
-                      ),
-                    ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  reply,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: titleFg,
+                    fontWeight: FontWeight.normal,
+                    height: 1.44,
                   ),
                 ),
               ],
@@ -1808,11 +1739,8 @@ class _FeedbackRecordSwipeActionsState
                         color: cs.surfaceContainerHighest.withValues(
                           alpha: 0.92,
                         ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: cs.outlineVariant.withValues(alpha: 0.18),
-                          width: 0.45,
-                        ),
+                        borderRadius: _feedbackCardRadius(context),
+                        border: appControlBorder(context),
                       ),
                       child: SizedBox(
                         width: _actionRailWidth,
@@ -1884,7 +1812,13 @@ class _FeedbackPagination extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(
+        appSurfaceStyleOf(context)?.smallTileRadius ??
+            DesignTokens.radiusControl,
+      ),
+    );
+    final buttonSide = appControlBorderSide(context);
     final pageLabel = Text(
       FeedbackUiCopy.paginationPage(page, totalPages),
       textAlign: TextAlign.center,
@@ -1895,17 +1829,17 @@ class _FeedbackPagination extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final compact = constraints.maxWidth < 360;
+        final compact =
+            constraints.maxWidth < 360 ||
+            MediaQuery.textScalerOf(context).scale(14) > 17;
         final controls = [
           Expanded(
             child: OutlinedButton.icon(
               onPressed: loading ? null : onPrevious,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 44),
-                side: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.36),
-                  width: 0.5,
-                ),
+                shape: buttonShape,
+                side: buttonSide,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               ),
               icon: const Icon(Icons.chevron_left, size: 18),
@@ -1922,10 +1856,8 @@ class _FeedbackPagination extends StatelessWidget {
               style: FilledButton.styleFrom(
                 minimumSize: const Size(0, 44),
                 elevation: 0,
-                side: BorderSide(
-                  color: cs.primary.withValues(alpha: 0.22),
-                  width: 0.5,
-                ),
+                shape: buttonShape,
+                side: buttonSide,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               ),
               icon: const Icon(Icons.chevron_right, size: 18),

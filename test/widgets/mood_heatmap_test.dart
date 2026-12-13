@@ -63,9 +63,13 @@ void main() {
       final cs = Theme.of(element).colorScheme;
       final colors = paintedDecorationColors(tester);
 
-      final empty = cs.surfaceContainerHighest.withValues(alpha: 0.22);
-      expect(colors, contains(empty), reason: '空格应取主题中性容器色');
+      final empty = Color.alphaBlend(
+        cs.onSurface.withValues(alpha: 0.055),
+        cs.surface,
+      );
+      expect(colors, contains(empty), reason: '空格应取暖纸主题中性填充色');
       expect(colors, isNot(contains(bannedLegacyEmpty)));
+      expect(colors, isNot(contains(const Color(0xFFECEFF4))));
       for (final shade in moodShades[Brightness.light]!) {
         expect(colors, contains(shade), reason: '图例应包含亮色档 $shade');
       }
@@ -78,8 +82,8 @@ void main() {
       final cs = Theme.of(element).colorScheme;
       final colors = paintedDecorationColors(tester);
 
-      final empty = cs.surfaceContainerHighest.withValues(alpha: 0.12);
-      expect(colors, contains(empty), reason: '暗色空格应为低不透明度容器色');
+      final empty = cs.surfaceContainerHigh;
+      expect(colors, contains(empty), reason: '暗色空格应为低对比主题容器色');
       expect(colors, isNot(contains(bannedLegacyEmpty)));
       for (final shade in moodShades[Brightness.dark]!) {
         expect(colors, contains(shade), reason: '图例应包含暗色档 $shade');
@@ -206,7 +210,9 @@ void main() {
 
         expect(
           cellDecorationColors('2026-05-15'),
-          contains(cs.surfaceContainerHighest.withValues(alpha: 0.22)),
+          contains(
+            Color.alphaBlend(cs.onSurface.withValues(alpha: 0.055), cs.surface),
+          ),
         );
         expect(
           cellDecorationColors('2026-05-16'),
@@ -293,9 +299,10 @@ void main() {
     test('mood_heatmap.dart 源码守卫：固定亮灰与 Colors.grey 清零，保留暗色分支', () {
       final source = File('lib/widgets/mood_heatmap.dart').readAsStringSync();
       expect(source, isNot(contains('0xFFEDEDED')));
+      expect(source, isNot(contains('0xFFECEFF4')));
       expect(source, isNot(contains('Colors.grey')));
       expect(source, contains('Brightness.dark'));
-      expect(source, contains('surfaceContainerHighest.withValues'));
+      expect(source, contains('surfaceContainerHigh'));
     });
 
     test('暗色档相邻两档（okay/bad）保持可分辨的明度差', () {

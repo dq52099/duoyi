@@ -574,12 +574,17 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
             final pane1Width = veryNarrow
                 ? 176.0
                 : (compactPanes ? 184.0 : DesktopWebTokens.paneListWidth);
-            final pane3Width = compactPanes ? 276.0 : DesktopWebTokens.paneInspectorWidth;
+            final pane3Width =
+                compactPanes ? 276.0 : DesktopWebTokens.paneInspectorWidth;
+            final showSidebar = width >= 580;
+            final centerWidth = width - (showSidebar ? pane1Width : 0) - pane3Width;
+            final showInspector =
+                !veryNarrow && (selectedTodo != null || centerWidth >= 520);
 
             Widget body = Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (width >= 580)
+                if (showSidebar)
                   SizedBox(
                     width: pane1Width,
                     child: _buildSidebarPane(
@@ -600,12 +605,12 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                     todoProvider: todoProvider,
                     share: share,
                     derived: derived,
-                    showNarrowListPicker: width < 580,
+                    showNarrowListPicker: !showSidebar,
                     listNames: mergedLists,
                     availableTags: availableTags,
                   ),
                 ),
-                if (!veryNarrow)
+                if (showInspector)
                   SizedBox(
                     width: pane3Width,
                     child: _buildInspectorPane(
@@ -618,7 +623,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                       selectedTodo: selectedTodo,
                       availableLists: mergedLists,
                       availableTags: availableTags,
-                      showCloseButton: false,
+                      showCloseButton: centerWidth < 520,
                     ),
                   ),
               ],
@@ -1080,7 +1085,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
           listNames: listNames,
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: _buildCenterQuickAddBar(
             tokens: tokens,
             isEn: isEn,
@@ -1640,7 +1645,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
     required List<String> listNames,
   }) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
       decoration: BoxDecoration(
         border: Border(
           bottom: BorderSide(
@@ -1650,8 +1655,8 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
         ),
       ),
       child: Wrap(
-        spacing: 10,
-        runSpacing: 8,
+        spacing: 8,
+        runSpacing: 6,
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
@@ -1704,30 +1709,25 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                       ),
                   ],
                 ),
-              Text(filterTitle, style: tokens.pageTitleStyle),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: tokens.mutedSurface,
-                  borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-                ),
+              Flexible(
                 child: Text(
-                  '$count',
-                  style: tokens.captionStyle.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  filterTitle,
+                  style: tokens.pageTitleStyle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 8),
+              Text('$count', style: tokens.captionStyle),
             ],
           ),
           Wrap(
-            spacing: 8,
-            runSpacing: 6,
+            spacing: 5,
+            runSpacing: 5,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               DesktopSearchField(
-                width: 200,
+                width: 156,
                 fieldKey: const ValueKey('desktop_todo_search_field'),
                 controller: _searchController,
                 hintText: isEn ? 'Search' : '搜索',
@@ -1749,7 +1749,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                     if (!_batchMode) _selectedIds.clear();
                   }),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
                     decoration: BoxDecoration(
                       color: _batchMode ? tokens.selectedSurface : tokens.mutedSurface,
                       borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
@@ -1774,7 +1774,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                     borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
                     onTap: () => setState(() => _showCompletedInList = !_showCompletedInList),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
                       decoration: BoxDecoration(
                         color: _showCompletedInList ? tokens.selectedSurface : tokens.mutedSurface,
                         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
@@ -2700,7 +2700,7 @@ class _DesktopTodoViewState extends State<DesktopTodoView> {
                                 decoration: BoxDecoration(
                                   color: tokens.elevatedSurface,
                                   borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-                                  border: Border.all(color: tokens.accentBorder),
+                                  border: tokens.controlBorder(color: tokens.accentBorder),
                                 ),
                                 child: Text(t.title, style: tokens.bodyStyle, maxLines: 1),
                               ),
@@ -3808,56 +3808,34 @@ class _SidebarNavTileShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: Stack(
-        alignment: Alignment.centerLeft,
-        children: [
-          DesktopHoverTile(
-            selected: selected,
-            onTap: onTap,
-            padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
-            child: Row(
-              children: [
-                leading,
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: tokens.navItemStyle.copyWith(
-                      color: selected ? tokens.accent : tokens.textPrimary,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+      child: DesktopHoverTile(
+        selected: selected,
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(
+                label,
+                style: tokens.navItemStyle.copyWith(
+                  color: selected ? tokens.accent : tokens.textPrimary,
                 ),
-                if (count > 0)
-                  Text(
-                    '$count',
-                    style: tokens.captionStyle.copyWith(
-                      color: selected ? tokens.accent : tokens.textMuted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (selected)
-            Positioned(
-              left: 3,
-              top: 7,
-              bottom: 7,
-              child: IgnorePointer(
-                child: Container(
-                  width: 3,
-                  decoration: BoxDecoration(
-                    color: tokens.accent,
-                    borderRadius: BorderRadius.circular(
-                      DesktopWebTokens.radiusPill,
-                    ),
-                  ),
-                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
             ),
-        ],
+            if (count > 0)
+              Text(
+                '$count',
+                style: tokens.captionStyle.copyWith(
+                  color: selected ? tokens.accent : tokens.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -3990,12 +3968,12 @@ class _ViewModeSwitcher extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         decoration: BoxDecoration(
           color: selected ? tokens.panelSurface : Colors.transparent,
           borderRadius: BorderRadius.circular(6),
           border: selected
-              ? Border.all(color: tokens.hairlineBorder, width: DesktopWebTokens.hairlineWidth)
+              ? tokens.controlBorder()
               : null,
         ),
         child: Text(

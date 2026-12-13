@@ -327,7 +327,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                 fillColor: cardFill,
                 radius: cardRadius,
                 child: Padding(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -336,7 +336,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                         usePrimaryAccent: true,
                         cardBackdrop: cardBackdropStops.first,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -348,7 +348,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                                 color: cs.onSurface,
                               ),
                             ),
-                            const SizedBox(height: 5),
+                            const SizedBox(height: 3),
                             Text(
                               I18n.tr('app_lock.hero.subtitle'),
                               style: theme.textTheme.bodySmall?.copyWith(
@@ -365,7 +365,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             wrapMaxWidth(
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
@@ -547,33 +547,18 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             wrapMaxWidth(
-              _buildGroupedMaterialCard(
-                fillColor: cardFill,
-                radius: cardRadius,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _LockIconSquircle(
-                        icon: Icons.info_outline_rounded,
-                        usePrimaryAccent: false,
-                        cardBackdrop: cardBackdropStops.first,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          I18n.tr('app_lock.tip'),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.normal,
-                            color: subtitleColor,
-                            height: 1.45,
-                          ),
-                        ),
-                      ),
-                    ],
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Text(
+                    I18n.tr('app_lock.tip'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: sectionHeaderColor,
+                      height: 1.45,
+                    ),
                   ),
                 ),
               ),

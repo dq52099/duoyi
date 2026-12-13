@@ -794,9 +794,9 @@ class _WidgetScreenState extends State<WidgetScreen>
               subtitle: item.subtitle,
               color: accent,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: DesignTokens.spaceMd),
             _WidgetShowcaseStage(
-              kind: item.kind,
+              accent: accent,
               child: item.previewBuilder(
                 _displayMode,
                 _hostPlatform == WidgetHostPlatform.android
@@ -804,7 +804,7 @@ class _WidgetScreenState extends State<WidgetScreen>
                     : TargetPlatform.iOS,
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: DesignTokens.spaceMd),
             ListenableBuilder(
               listenable: _pinRevisions[item.kind]!,
               builder: (context, _) => _AddWidgetButton(
@@ -1021,43 +1021,44 @@ class _WidgetGalleryFrame extends StatelessWidget {
 }
 
 class _WidgetShowcaseStage extends StatelessWidget {
-  const _WidgetShowcaseStage({required this.kind, required this.child});
+  const _WidgetShowcaseStage({required this.accent, required this.child});
 
-  final DuoyiWidgetKind kind;
+  final Color accent;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final isNarrow = MediaQuery.sizeOf(context).width < 350;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final colors = switch (kind) {
-      DuoyiWidgetKind.focus || DuoyiWidgetKind.goal => dark
-          ? const [Color(0xFF463B40), Color(0xFF332A2A)]
-          : const [Color(0xFFFFF1E4), Color(0xFFF4DCC8)],
-      DuoyiWidgetKind.habit ||
-      DuoyiWidgetKind.note ||
-      DuoyiWidgetKind.anniversary ||
-      DuoyiWidgetKind.diary => dark
-          ? const [Color(0xFF30474B), Color(0xFF203337)]
-          : const [Color(0xFFE7F6F0), Color(0xFFCCE8E0)],
-      _ => dark
-          ? const [Color(0xFF364661), Color(0xFF262D45)]
-          : const [Color(0xFFE7F2FF), Color(0xFFD1DFF7)],
-    };
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final base = theme.colorScheme.surface;
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(
-          appSurfaceStyleOf(context)?.cardRadius ?? 14,
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
         ),
-        border: appControlBorder(context),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: colors,
+          colors: [
+            Color.alphaBlend(
+              accent.withValues(alpha: dark ? 0.08 : 0.05),
+              base,
+            ),
+            Color.alphaBlend(
+              accent.withValues(alpha: dark ? 0.15 : 0.10),
+              base,
+            ),
+          ],
         ),
       ),
       child: Padding(
-        padding: EdgeInsets.all(isNarrow ? 12 : 16),
+        // Keep the preview width and its aspect-ratio sizing unchanged.
+        padding: EdgeInsets.symmetric(
+          horizontal: isNarrow ? 12 : 16,
+          vertical: isNarrow ? 10 : 12,
+        ),
         child: child,
       ),
     );
@@ -1131,9 +1132,9 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
                 color: accent,
               ),
               const SizedBox(height: 12),
-              const _WidgetShowcaseStage(
-                kind: DuoyiWidgetKind.calendar,
-                child: WidgetPreviewCard.calendar(
+              _WidgetShowcaseStage(
+                accent: accent,
+                child: const WidgetPreviewCard.calendar(
                   displayMode: WidgetDisplayMode.detailed,
                 ),
               ),
@@ -4070,7 +4071,7 @@ class _WidgetPreviewCalendarBody extends StatelessWidget {
               11,
               fontWeight: DesignTokens.fontWeightMedium,
             ).width +
-            20.9;
+            _WidgetPreviewQuickAdd.insets.horizontal;
         final headerHeight = today.heightFor(context, todayWidth);
         final cellsFit =
             dateSizes.every((size) => size.width + 8 <= cellWidth) &&
@@ -4739,6 +4740,12 @@ class _WidgetPreviewLineList extends StatelessWidget {
 }
 
 class _WidgetPreviewQuickAdd extends StatelessWidget {
+  // The preview's measured insets include both edges of the painted border.
+  static const insets = EdgeInsets.symmetric(
+    horizontal: 20.9 / 2,
+    vertical: 10.9 / 2,
+  );
+
   final String label;
   final double fontSize;
   final bool primary;
@@ -4755,11 +4762,11 @@ class _WidgetPreviewQuickAdd extends StatelessWidget {
           context,
           label,
           fontSize,
-          width: width - 20.9,
+          width: width - insets.horizontal,
           maxLines: null,
           fontWeight: DesignTokens.fontWeightMedium,
         ).height +
-        10.9;
+        insets.vertical;
     return height > 24 ? height : 24;
   }
 
@@ -4776,18 +4783,19 @@ class _WidgetPreviewQuickAdd extends StatelessWidget {
     final foregroundColor = primary
         ? cs.onPrimary
         : _widgetReadableColor(backgroundColor, cs.primary);
+    final border = appControlBorder(
+      context,
+      color: cs.primary.withValues(alpha: 0.18),
+    );
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: Container(
         constraints: const BoxConstraints(minHeight: 24),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        padding: insets.subtract(border.dimensions),
         decoration: BoxDecoration(
           color: backgroundColor,
           borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-          border: Border.all(
-            color: cs.primary.withValues(alpha: 0.18),
-            width: 0.45,
-          ),
+          border: border,
         ),
         child: Text(
           label,
@@ -4886,10 +4894,10 @@ class _WidgetPreviewLine extends StatelessWidget {
                   start: 0,
                   top: 1,
                   bottom: 1,
-                  width: 2.5,
+                  width: 0.5,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: cs.primary.withValues(alpha: 0.68),
+                      color: cs.primary.withValues(alpha: 0.50),
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),

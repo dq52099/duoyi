@@ -64,21 +64,12 @@ Color _todoFlatCardBackground(BuildContext context) {
 }
 
 Border _todoFlatBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  if (accent != null) {
-    return Border.all(
-      color: accent.withValues(alpha: isDark ? 0.30 : 0.22),
-      width: 0.5,
-    );
-  }
-  final hairlineColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.22)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.72);
-  return Border.all(color: hairlineColor, width: 0.5);
+  if (accent == null) return appCardBorder(context);
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return appControlBorder(
+    context,
+    color: accent.withValues(alpha: isDark ? 0.30 : 0.22),
+  );
 }
 
 Color _todoEnsureContrast(Color fg, Color bg, {double minContrast = 4.85}) {
@@ -112,15 +103,12 @@ Color _todoEnsureContrast(Color fg, Color bg, {double minContrast = 4.85}) {
 }
 
 Widget _todoHairlineDivider(BuildContext context, {double indent = 52}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
+  final side = appControlBorderSide(context);
   return Divider(
-    height: 0.5,
-    thickness: 0.5,
+    height: side.width,
+    thickness: side.width,
     indent: indent,
-    color: theme.colorScheme.outlineVariant.withValues(
-      alpha: isDark ? 0.22 : 0.28,
-    ),
+    color: side.color,
   );
 }
 
@@ -148,11 +136,9 @@ Widget _todoIconSquircle(
     decoration: BoxDecoration(
       color: squircleBg,
       borderRadius: BorderRadius.circular(8),
-      border: Border.all(
-        color: (active ? baseTint : cs.outlineVariant).withValues(
-          alpha: active ? 0.18 : 0.16,
-        ),
-        width: 0.5,
+      border: appControlBorder(
+        context,
+        color: active ? baseTint.withValues(alpha: 0.18) : null,
       ),
     ),
     child: Icon(icon, size: 15.5, color: fg),
@@ -1670,12 +1656,12 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                                               color: _todo.isCompleted
                                                   ? DesignTokens.defaultSuccess
                                                   : Colors.transparent,
-                                              border: Border.all(
+                                              border: appControlBorder(
+                                                context,
                                                 color: _todo.isCompleted
                                                     ? DesignTokens
                                                           .defaultSuccess
                                                     : cs.outline,
-                                                width: 0.6,
                                               ),
                                             ),
                                             child: _todo.isCompleted
@@ -1831,12 +1817,7 @@ class _TodoDetailScreenState extends State<TodoDetailScreen> {
                                         borderRadius: BorderRadius.circular(
                                           DesignTokens.radiusPill,
                                         ),
-                                        border: Border.all(
-                                          color: cs.outlineVariant.withValues(
-                                            alpha: 0.24,
-                                          ),
-                                          width: 0.5,
-                                        ),
+                                        border: appControlBorder(context),
                                       ),
                                       child: Text(
                                         listLabel,
@@ -3333,16 +3314,7 @@ class _TodoMarkdownToolbar extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.30),
-        border: Border(
-          top: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.32),
-            width: 0.5,
-          ),
-          bottom: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.32),
-            width: 0.5,
-          ),
-        ),
+        border: Border(top: appControlBorderSide(context)),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -3489,38 +3461,20 @@ class _TodoMarkdownPreviewBlock extends StatelessWidget {
       return Container(
         width: double.infinity,
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: colorScheme.primary.withValues(alpha: 0.18),
-            width: 0.5,
+          borderRadius: BorderRadius.circular(
+            appSurfaceStyleOf(context)?.smallTileRadius ??
+                DesignTokens.radiusControl,
           ),
           color: colorScheme.primary.withValues(alpha: 0.06),
         ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                width: 3,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  borderRadius: BorderRadius.circular(1.5),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _TodoInlineMarkdownText(
-                  text: block.text,
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    height: 1.55,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
+        child: _TodoInlineMarkdownText(
+          text: block.text,
+          style: TextStyle(
+            fontSize: 14.5,
+            height: 1.55,
+            color: colorScheme.onSurfaceVariant,
           ),
         ),
       );
@@ -3582,7 +3536,7 @@ class _TodoMarkdownPreviewBlock extends StatelessWidget {
     if (block.type == NoteBlockType.divider) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Divider(color: colorScheme.outlineVariant),
+        child: _todoHairlineDivider(context, indent: 0),
       );
     }
     return Padding(
@@ -4011,11 +3965,11 @@ class _PriorityChipRow extends StatelessWidget {
                 ),
                 selectedColor: fillBg,
                 backgroundColor: cardBg,
-                side: BorderSide(
+                side: appControlBorderSide(
+                  context,
                   color: isSelected
                       ? pColor.withValues(alpha: isDark ? 0.42 : 0.34)
-                      : cs.outlineVariant.withValues(alpha: 0.28),
-                  width: 0.5,
+                      : null,
                 ),
                 shape: const StadiumBorder(),
                 selected: isSelected,

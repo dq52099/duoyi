@@ -24,8 +24,10 @@ class DesktopWebTokens {
   static const double focusInspectorWidth = 340.0;
   static const double contentMaxWidth = 1520.0;
   static const double embeddedMaxWidth = 1120.0;
-  static const double hairlineWidth = 0.6;
+  static const double hairlineWidth = 0.5;
   static const double webChromeBlurSigma = 6.0;
+
+  static const Color _paperSecondary = Color(0xFF56524D);
 
   static const double radiusXs = 6.0;
   static const double radiusSm = 8.0;
@@ -143,7 +145,8 @@ class DesktopWebTokens {
       activeBrand = null;
     }
 
-    final frostedOverride = DesktopWebScope.maybeOf(context)?.frostedOverride;
+    final workspace = DesktopWebScope.maybeOf(context);
+    final frostedOverride = workspace?.frostedOverride;
     final hasTranslucentSurface =
         surfaceStyle?.cardFillColor != null &&
         surfaceStyle!.cardFillColor!.a < 0.99;
@@ -252,9 +255,28 @@ class DesktopWebTokens {
       textPrimary = const Color(0xFFF2F4F8);
       textSecondary = const Color(0xFFB5BECE);
       textMuted = const Color(0xFF8690A2);
+    } else if (activeBrand?.style == BrandStyle.defaultBrand ||
+        (activeBrand == null &&
+            workspace != null &&
+            cs.primary == DesignTokens.defaultPrimary)) {
+      // Share the default brand's paper canvas and inset surfaces with mobile.
+      canvasBackground = cs.surfaceContainerLowest;
+      sidebarBackground = const Color(0xFFFAF9F6);
+      topbarBackground = cs.surface;
+      panelSurface = cs.surface;
+      elevatedSurface = cs.surface;
+      mutedSurface = cs.surfaceContainerLow;
+      hoverSurface = DesignTokens.paperTextMuted.withValues(alpha: 0.07);
+      selectedSurface = accent.withValues(alpha: 0.08);
+      hairlineBorder = DesignTokens.paperCardBorder;
+      strongBorder = DesignTokens.paperHairline;
+      textPrimary = cs.onSurface;
+      textSecondary = _paperSecondary;
+      textMuted = DesignTokens.paperTextMuted;
     } else {
+      // Unbranded hosts and non-frosted glass retain their neutral fallback.
       final baseBg = isDefaultLike
-          ? const Color(0xFFF6F7F9)
+          ? DesignTokens.defaultPageBackground
           : theme.scaffoldBackgroundColor;
       final baseSurface = isDefaultLike
           ? const Color(0xFFFFFFFF)
@@ -452,6 +474,12 @@ class DesktopWebTokens {
     color: textMuted,
   );
 
+  BorderSide get hairline =>
+      BorderSide(color: hairlineBorder, width: hairlineWidth);
+
+  Border controlBorder({Color? color}) =>
+      Border.all(color: color ?? strongBorder, width: hairlineWidth);
+
   static RoundedRectangleBorder buildPopupShape({
     required Color borderColor,
     double radius = radiusLg,
@@ -583,6 +611,8 @@ class DesktopWebTokens {
     final wantDark = darkOverride ?? (base.brightness == Brightness.dark);
     final wantFrosted =
         frostedOverride ?? (brand.style == BrandStyle.liquidGlass);
+    final paper =
+        !wantDark && !wantFrosted && brand.style == BrandStyle.defaultBrand;
     final matchesBase =
         wantDark == (base.brightness == Brightness.dark) &&
         wantFrosted == (brand.style == BrandStyle.liquidGlass);
@@ -687,6 +717,13 @@ class DesktopWebTokens {
       textColor = const Color(0xFFF2F4F8);
       secondaryTextColor = const Color(0xFFB5BECE);
       mutedTextColor = const Color(0xFF8690A2);
+    } else if (paper) {
+      elevatedSurface = baseSurface;
+      hairlineBorder = DesignTokens.paperHairline;
+      hoverSurface = DesignTokens.paperTextMuted.withValues(alpha: 0.07);
+      textColor = base.colorScheme.onSurface;
+      secondaryTextColor = _paperSecondary;
+      mutedTextColor = DesignTokens.paperTextMuted;
     } else {
       elevatedSurface = baseSurface;
       hairlineBorder = const Color(0xFF181C24).withValues(alpha: 0.115);
@@ -950,6 +987,8 @@ class DesktopWebTokens {
         : Color.alphaBlend(primary.withValues(alpha: 0.12), baseSurface);
     final segUnselectedBg = wantDark
         ? Color.alphaBlend(Colors.white.withValues(alpha: 0.045), baseSurface)
+        : paper
+        ? scheme.surfaceContainerLow
         : Color.alphaBlend(
             const Color(0xFF181C24).withValues(alpha: 0.035),
             baseSurface,
@@ -1318,6 +1357,13 @@ class DesktopWebTokens {
 
     if (matchesBase) {
       return base.copyWith(
+        colorScheme: paper
+            ? scheme.copyWith(
+                outline: DesignTokens.paperHairline,
+                outlineVariant: DesignTokens.paperCardBorder,
+              )
+            : scheme,
+        dividerColor: paper ? DesignTokens.paperHairline : base.dividerColor,
         appBarTheme: isDefaultLike ? desktopAppBarTheme : base.appBarTheme,
         tabBarTheme: isDefaultLike ? desktopTabBarTheme : base.tabBarTheme,
         outlinedButtonTheme: desktopOutlinedButtonTheme,
@@ -1557,6 +1603,127 @@ class _DesktopPanelCardState extends State<DesktopPanelCard> {
         onTap: widget.onTap,
         child: content,
       ),
+    );
+  }
+}
+
+/// Balances summary metrics across rows on a shared surface.
+class DesktopMetricStrip extends StatelessWidget {
+  final List<DesktopMetricTile> children;
+
+  const DesktopMetricStrip({super.key, required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    if (children.isEmpty) return const SizedBox.shrink();
+    final tokens = DesktopWebTokens.of(context);
+    return DesktopPanelCard(
+      padding: const EdgeInsets.all(4),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
+          final minWidth = 176 * math.max(1.0, scale);
+          final capacity = math.max(
+            1,
+            (constraints.maxWidth / minWidth).floor(),
+          );
+          final rows = (children.length / capacity).ceil();
+          final columns = (children.length / rows).ceil();
+          return Column(
+            children: [
+              for (var i = 0; i < children.length; i += columns) ...[
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    thickness: DesktopWebTokens.hairlineWidth,
+                    color: tokens.hairlineBorder,
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final tile in children.skip(i).take(columns))
+                      Expanded(child: tile),
+                  ],
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class DesktopMetricTile extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final String? valueSuffix;
+  final String subtitle;
+  final double? progress;
+  final VoidCallback? onTap;
+
+  const DesktopMetricTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueSuffix,
+    required this.subtitle,
+    this.progress,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = DesktopWebTokens.of(context);
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 14, color: tokens.textMuted),
+              const SizedBox(width: 6),
+              Flexible(child: Text(label, style: tokens.bodyMutedStyle)),
+            ],
+          ),
+          const SizedBox(height: 3),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: Text(
+                  value,
+                  style: tokens.metricValueStyle.copyWith(fontSize: 19),
+                ),
+              ),
+              if (valueSuffix != null)
+                Text(valueSuffix!, style: tokens.captionStyle),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(subtitle, style: tokens.captionStyle),
+          if (progress != null) ...[
+            const SizedBox(height: 6),
+            LinearProgressIndicator(
+              value: progress,
+              minHeight: 2,
+              borderRadius: BorderRadius.circular(2),
+              backgroundColor: tokens.mutedSurface,
+              color: tokens.accent.withValues(alpha: 0.68),
+            ),
+          ],
+        ],
+      ),
+    );
+    if (onTap == null) return content;
+    return DesktopHoverTile(
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: content,
     );
   }
 }

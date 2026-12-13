@@ -143,6 +143,10 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final primaryColor = cs.primary;
+    final trackColor = Color.alphaBlend(
+      cs.onSurface.withValues(alpha: isDark ? 0.20 : 0.09),
+      cs.surface,
+    );
     final weekPercent = (weekAverage * 100).round();
     final todayStatusText = provider.habits.isEmpty
         ? MainUiCopy.habitNoHabits
@@ -156,16 +160,15 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
       key: const ValueKey('habit_weekly_overview_card'),
       margin: isNarrow
           ? const EdgeInsets.fromLTRB(10, 4, 10, 4)
-          : const EdgeInsets.fromLTRB(16, 8, 16, 10),
+          : const EdgeInsets.fromLTRB(16, 4, 16, 6),
       padding: isNarrow
           ? const EdgeInsets.fromLTRB(8, 6, 8, 7)
           : const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      borderRadius: BorderRadius.circular(DesignTokens.radiusCard),
-      color: cs.surface,
-      border: Border.all(
-        color: primaryColor.withValues(alpha: isDark ? 0.22 : 0.16),
-        width: 0.5,
+      borderRadius: BorderRadius.circular(
+        appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
       ),
+      color: cs.surface,
+      border: appCardBorder(context),
       elevation: 0,
       boxShadow: const [],
       child: Column(
@@ -176,8 +179,8 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
             children: [
               Container(
                 key: const ValueKey('habit_weekly_overview_icon_box'),
-                width: isNarrow ? 30 : 34,
-                height: isNarrow ? 30 : 34,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
                   color: primaryColor.withValues(alpha: isDark ? 0.18 : 0.11),
                   borderRadius: BorderRadius.circular(DesignTokens.radiusMd),
@@ -222,12 +225,9 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                 decoration: BoxDecoration(
-                  color: cs.surface.withValues(alpha: isDark ? 0.26 : 0.70),
+                  color: cs.surface.withValues(alpha: isDark ? 0.26 : 0.72),
                   borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: primaryColor.withValues(alpha: 0.14),
-                    width: 0.6,
-                  ),
+                  border: appControlBorder(context),
                 ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -264,7 +264,7 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
             child: LinearProgressIndicator(
               key: const ValueKey('habit_weekly_overview_progress_bar'),
               value: weekAverage.clamp(0.0, 1.0).toDouble(),
-              minHeight: isNarrow ? 3 : 5,
+              minHeight: 5,
               backgroundColor: cs.surfaceContainerHighest.withValues(
                 alpha: isDark ? 0.20 : 0.42,
               ),
@@ -289,9 +289,6 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
               final ringProgress = hasNoHabits || isFuture
                   ? 0.0
                   : allCompletedOnDay ? 1.0 : val.clamp(0.0, 1.0).toDouble();
-              final trackColor = isDark
-                  ? Color.alphaBlend(cs.onSurface.withValues(alpha: 0.20), cs.surface)
-                  : const Color(0xFFE6ECF5);
 
               final weekdayKey = switch (i) {
                 0 => 'mon',
@@ -405,15 +402,15 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
                                 track: trackColor,
                                 color: ringColor,
                               ),
-                              child: Center(
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Padding(
-                                  padding: const EdgeInsets.all(2.0),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4.5),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
                                   child: Text(
                                     dayValueText,
                                     style: TextStyle(
-                                      fontSize: 8.5,
+                                      fontSize: 7.5,
+                                      height: 1.0,
                                       color: textColor,
                                       fontWeight:
                                           DesignTokens.fontWeightRegular,
@@ -424,7 +421,6 @@ class _HabitWeeklyCardState extends State<HabitWeeklyCard> {
                                   ),
                                 ),
                               ),
-                            ),
                             ),
                           ),
                           const SizedBox(height: 3),
@@ -465,10 +461,11 @@ class _WeeklyProgressRing extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(0.6);
+    const strokeWidth = 1.5;
+    final rect = (Offset.zero & size).deflate(strokeWidth / 2);
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.6
+      ..strokeWidth = strokeWidth
       ..strokeCap = StrokeCap.round
       ..color = track;
     canvas.drawOval(rect, paint);

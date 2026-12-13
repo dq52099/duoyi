@@ -563,8 +563,6 @@ class _CalendarScreenState extends State<CalendarScreen>
   }) {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isLiquidGlass =
-        appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: FilterChip(
@@ -575,9 +573,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         showCheckmark: false,
         elevation: 0,
         pressElevation: 0,
-        backgroundColor: isLiquidGlass
-            ? cs.surface.withValues(alpha: 0.28)
-            : cs.surface,
+        backgroundColor: cs.surface.withValues(alpha: isDark ? 0.55 : 0.85),
         selectedColor: Color.alphaBlend(
           cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
           cs.surface,
@@ -588,7 +584,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.padded,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+          borderRadius: BorderRadius.circular(999),
         ),
         side: appControlBorderSide(context, selected: selected),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
@@ -948,138 +944,128 @@ class _CalendarScreenState extends State<CalendarScreen>
       body: Column(
         children: [
           Material(
-            type: appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass
-                ? MaterialType.transparency
-                : MaterialType.canvas,
-            color: appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass
-                ? null
-                : cs.surface,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(bottom: appControlBorderSide(context)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _CalendarNavigationHeader(
+            type: MaterialType.transparency,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _CalendarNavigationHeader(
+                  hPad: hPad,
+                  tabIndex: _tabController.index,
+                  monthLabel: monthLabel,
+                  weekLabel: weekLabel,
+                  dayLabel: AppDateFormat.date(context, _selectedDay),
+                  threeDayLabel: threeDayLabel,
+                  yearLabel: yearLabel,
+                  onPreviousMonth:
+                      CalendarDateNavigation.tryShiftMonths(
+                                _focusedMonth,
+                                -1,
+                              ) !=
+                              null &&
+                          CalendarDateNavigation.tryShiftMonths(
+                                _selectedDay,
+                                -1,
+                              ) !=
+                              null
+                      ? _previousMonth
+                      : null,
+                  onNextMonth:
+                      CalendarDateNavigation.tryShiftMonths(
+                                _focusedMonth,
+                                1,
+                              ) !=
+                              null &&
+                          CalendarDateNavigation.tryShiftMonths(
+                                _selectedDay,
+                                1,
+                              ) !=
+                              null
+                      ? _nextMonth
+                      : null,
+                  onPreviousWeek:
+                      CalendarDateNavigation.tryShiftDays(_selectedDay, -7) !=
+                          null
+                      ? _previousWeek
+                      : null,
+                  onNextWeek:
+                      CalendarDateNavigation.tryShiftDays(_selectedDay, 7) !=
+                          null
+                      ? _nextWeek
+                      : null,
+                  onPreviousDay:
+                      CalendarDateNavigation.tryShiftDays(_selectedDay, -1) !=
+                          null
+                      ? _previousDay
+                      : null,
+                  onNextDay:
+                      CalendarDateNavigation.tryShiftDays(_selectedDay, 1) !=
+                          null
+                      ? _nextDay
+                      : null,
+                  onPreviousThreeDays:
+                      CalendarDateNavigation.tryShiftDays(_selectedDay, -3) !=
+                          null
+                      ? _previousThreeDays
+                      : null,
+                  onNextThreeDays:
+                      CalendarDateNavigation.tryShiftDays(_selectedDay, 3) !=
+                          null
+                      ? _nextThreeDays
+                      : null,
+                  onPreviousYear:
+                      CalendarDateNavigation.tryShiftYears(
+                                _focusedMonth,
+                                -1,
+                              ) !=
+                              null &&
+                          CalendarDateNavigation.tryShiftYears(
+                                _selectedDay,
+                                -1,
+                              ) !=
+                              null
+                      ? _previousYear
+                      : null,
+                  onNextYear:
+                      CalendarDateNavigation.tryShiftYears(
+                                _focusedMonth,
+                                1,
+                              ) !=
+                              null &&
+                          CalendarDateNavigation.tryShiftYears(
+                                _selectedDay,
+                                1,
+                              ) !=
+                              null
+                      ? _nextYear
+                      : null,
+                  onPickDate: _pickDate,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: _CalendarViewModes(
                     hPad: hPad,
-                    tabIndex: _tabController.index,
-                    monthLabel: monthLabel,
-                    weekLabel: weekLabel,
-                    dayLabel: AppDateFormat.date(context, _selectedDay),
-                    threeDayLabel: threeDayLabel,
-                    yearLabel: yearLabel,
-                    onPreviousMonth:
-                        CalendarDateNavigation.tryShiftMonths(
-                                  _focusedMonth,
-                                  -1,
-                                ) !=
-                                null &&
-                            CalendarDateNavigation.tryShiftMonths(
-                                  _selectedDay,
-                                  -1,
-                                ) !=
-                                null
-                        ? _previousMonth
-                        : null,
-                    onNextMonth:
-                        CalendarDateNavigation.tryShiftMonths(
-                                  _focusedMonth,
-                                  1,
-                                ) !=
-                                null &&
-                            CalendarDateNavigation.tryShiftMonths(
-                                  _selectedDay,
-                                  1,
-                                ) !=
-                                null
-                        ? _nextMonth
-                        : null,
-                    onPreviousWeek:
-                        CalendarDateNavigation.tryShiftDays(_selectedDay, -7) !=
-                            null
-                        ? _previousWeek
-                        : null,
-                    onNextWeek:
-                        CalendarDateNavigation.tryShiftDays(_selectedDay, 7) !=
-                            null
-                        ? _nextWeek
-                        : null,
-                    onPreviousDay:
-                        CalendarDateNavigation.tryShiftDays(_selectedDay, -1) !=
-                            null
-                        ? _previousDay
-                        : null,
-                    onNextDay:
-                        CalendarDateNavigation.tryShiftDays(_selectedDay, 1) !=
-                            null
-                        ? _nextDay
-                        : null,
-                    onPreviousThreeDays:
-                        CalendarDateNavigation.tryShiftDays(_selectedDay, -3) !=
-                            null
-                        ? _previousThreeDays
-                        : null,
-                    onNextThreeDays:
-                        CalendarDateNavigation.tryShiftDays(_selectedDay, 3) !=
-                            null
-                        ? _nextThreeDays
-                        : null,
-                    onPreviousYear:
-                        CalendarDateNavigation.tryShiftYears(
-                                  _focusedMonth,
-                                  -1,
-                                ) !=
-                                null &&
-                            CalendarDateNavigation.tryShiftYears(
-                                  _selectedDay,
-                                  -1,
-                                ) !=
-                                null
-                        ? _previousYear
-                        : null,
-                    onNextYear:
-                        CalendarDateNavigation.tryShiftYears(
-                                  _focusedMonth,
-                                  1,
-                                ) !=
-                                null &&
-                            CalendarDateNavigation.tryShiftYears(
-                                  _selectedDay,
-                                  1,
-                                ) !=
-                                null
-                        ? _nextYear
-                        : null,
-                    onPickDate: _pickDate,
+                    controller: _tabController,
+                    labels: [
+                      s.calendarTabMonth,
+                      s.calendarTabWeek,
+                      s.calendarTabDay,
+                      CalendarUiCopy.tabThreeDay,
+                      CalendarUiCopy.tabYear,
+                    ],
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: _CalendarViewModes(
-                      hPad: hPad,
-                      controller: _tabController,
-                      labels: [
-                        s.calendarTabMonth,
-                        s.calendarTabWeek,
-                        s.calendarTabDay,
-                        CalendarUiCopy.tabThreeDay,
-                        CalendarUiCopy.tabYear,
-                      ],
-                    ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _calendarFilterStrip(
+                    hPad: hPad,
+                    workspaceOptions: workspaceOptions,
+                    effectiveWorkspaceId: effectiveWorkspaceId,
+                    projectOptions: projectOptions,
+                    effectiveProjectKey: effectiveProjectKey,
+                    workspaceTodos: workspaceTodos,
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: _calendarFilterStrip(
-                      hPad: hPad,
-                      workspaceOptions: workspaceOptions,
-                      effectiveWorkspaceId: effectiveWorkspaceId,
-                      projectOptions: projectOptions,
-                      effectiveProjectKey: effectiveProjectKey,
-                      workspaceTodos: workspaceTodos,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
           Expanded(
@@ -1119,6 +1105,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                         key: const ValueKey('calendar_month_grid_skin_card'),
                         margin: EdgeInsets.zero,
                         padding: EdgeInsets.zero,
+                        border: appCardBorder(context),
                         child: SizedBox(
                           key: const ValueKey('calendar_fixed_month_grid'),
                           height: monthGridHeight,
@@ -3022,8 +3009,9 @@ class _CalendarViewModes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final dark = cs.brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final scaler = MediaQuery.textScalerOf(context);
     final compact =
         scaler.scale(14) > 23 || MediaQuery.sizeOf(context).height < 400;
@@ -3040,10 +3028,17 @@ class _CalendarViewModes extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: hPad),
-      child: Material(
-        color: dark ? const Color(0xFF1D2129) : const Color(0xFFECEFF4),
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          color: isDark
+              ? cs.surfaceContainerHighest
+              : Color.alphaBlend(
+                  cs.onSurface.withValues(alpha: 0.048),
+                  theme.scaffoldBackgroundColor,
+                ),
+          borderRadius: radius,
+          border: appControlBorder(context),
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
             // Keep equal segments when possible. Long translated brand labels
@@ -3068,9 +3063,9 @@ class _CalendarViewModes extends StatelessWidget {
               indicatorPadding: const EdgeInsets.all(3),
               indicatorSize: TabBarIndicatorSize.tab,
               indicator: BoxDecoration(
-                color: dark ? cs.surfaceContainerHigh : Colors.white,
+                color: isDark ? cs.surfaceContainerHigh : Colors.white,
                 borderRadius: radius,
-                boxShadow: DesignTokens.shadowXs,
+                border: appControlBorder(context),
               ),
               splashBorderRadius: radius,
               dividerColor: Colors.transparent,
@@ -3176,8 +3171,6 @@ class _CalendarNavigationHeader extends StatelessWidget {
       _ => MainUiCopy.calendarNextDay,
     };
 
-    final isLiquidGlass =
-        appSurfaceStyleOf(context) == AppSurfaceStyle.liquidGlass;
     return Material(
       type: MaterialType.transparency,
       child: LayoutBuilder(
@@ -3186,7 +3179,7 @@ class _CalendarNavigationHeader extends StatelessWidget {
           return Padding(
             padding: EdgeInsets.symmetric(horizontal: hPad),
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: compact ? 48 : 52),
+              constraints: const BoxConstraints(minHeight: 48),
               child: DecoratedBox(
                 key: const ValueKey('calendar_navigation_header_bar'),
                 decoration: const BoxDecoration(),
@@ -3208,10 +3201,11 @@ class _CalendarNavigationHeader extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           elevation: 0,
                           foregroundColor: cs.onSurface,
-                          backgroundColor: isLiquidGlass
-                              ? cs.surface.withValues(alpha: 0.36)
-                              : cs.surface,
-                          minimumSize: const Size(0, 44),
+                          backgroundColor: cs.surface,
+                          side: appControlBorderSide(context),
+                          minimumSize: const Size(0, 40),
+                          tapTargetSize: MaterialTapTargetSize.padded,
+                          visualDensity: VisualDensity.standard,
                           padding: EdgeInsets.symmetric(
                             horizontal: compact ? 8 : 14,
                             vertical: 4,
@@ -3221,7 +3215,6 @@ class _CalendarNavigationHeader extends StatelessWidget {
                               appSurfaceStyleOf(context)?.smallTileRadius ??
                                   DesignTokens.radiusControl,
                             ),
-                            side: BorderSide.none,
                           ),
                           textStyle: Theme.of(context).textTheme.labelLarge
                               ?.copyWith(

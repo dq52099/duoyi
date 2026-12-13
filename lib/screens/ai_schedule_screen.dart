@@ -1023,7 +1023,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final routeBackground = theme.scaffoldBackgroundColor;
     final hasBrandSurface =
         DesktopEmbeddedHostScope.isHosted(context) ||
         context.findAncestorWidgetOfExactType<BrandRouteSurface>() != null ||
@@ -1031,7 +1031,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
     final aiEnabled = context.watch<AiService>().enabled;
     final error = _errorBuilder?.call();
     final media = MediaQuery.of(context);
-    final compactHeight = MediaQuery.sizeOf(context).height < 480;
+    final compactHeight = media.size.height - media.viewInsets.bottom < 480;
     final textScaler = media.textScaler;
     final scaleRatio = textScaler.scale(14.0) / 14.0;
     final hasCardSkin = _hasCustomCardSkin(context);
@@ -1064,15 +1064,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!aiEnabled) ...[
-                    AppInfoBanner(
-                      icon: Icons.offline_bolt_outlined,
-                      color: cs.tertiary,
-                      title: AiScheduleUiCopy.aiDisabledTitle,
-                      message: AiScheduleUiCopy.aiDisabledMessage,
-                    ),
-                    SizedBox(height: compactHeight ? 8 : 12),
-                  ],
                   _buildPromptAndConfigCard(
                     context,
                     cs: cs,
@@ -1080,8 +1071,16 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                     cardBg: cardBg,
                     hasCardSkin: hasCardSkin,
                     compactHeight: compactHeight,
-                    scaleRatio: scaleRatio,
                   ),
+                  if (!aiEnabled) ...[
+                    const SizedBox(height: 10),
+                    AppInfoBanner(
+                      icon: Icons.offline_bolt_outlined,
+                      color: cs.tertiary,
+                      title: AiScheduleUiCopy.aiDisabledTitle,
+                      message: AiScheduleUiCopy.aiDisabledMessage,
+                    ),
+                  ],
                   if (_loading) ...[
                     const SizedBox(height: 12),
                     _AiScheduleLoadingCard(
@@ -1203,12 +1202,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
                         cs.primary,
                         _aiScheduleOpaqueBackdrop(context),
                       ),
-                      side: BorderSide(
-                        color: cs.outlineVariant.withValues(
-                          alpha: isDark ? 0.34 : 0.45,
-                        ),
-                        width: 0.5,
-                      ),
+                      side: appControlBorderSide(context),
                       minimumSize: const Size.fromHeight(44),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -1237,7 +1231,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
     required Color cardBg,
     required bool hasCardSkin,
     required bool compactHeight,
-    required double scaleRatio,
   }) {
     final surfaceStyle = appSurfaceStyleOf(context);
     final controlRadius =
@@ -1247,11 +1240,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
       appSecondaryDescriptionColor(context),
       cardBg,
     );
-    final squircleBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.20 : 0.10),
-      cardBg,
-    );
-    final squircleFg = _ensureAiScheduleContrast(cs.primary, squircleBg);
     final inputBg = isDark
         ? Color.alphaBlend(Colors.white.withValues(alpha: 0.05), cardBg)
         : Color.alphaBlend(
@@ -1262,11 +1250,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
       appSecondaryDescriptionColor(context),
       inputBg,
     );
-    final inputHairline = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.28)
-        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                  DesignTokens.defaultBorder)
-              .withValues(alpha: 0.78);
+    final inputHairline = appControlBorderSide(context);
 
     final filledStyle = _aiSchedulePrimaryButtonStyle(
       context,
@@ -1289,362 +1273,277 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
     final anchorDisplayDate =
         _customAnchorDate ?? widget.initialDate ?? DateTime.now();
 
+    final titleWidget = Text(
+      AiScheduleUiCopy.inputTitle,
+      style: TextStyle(
+        fontSize: 15.5,
+        fontWeight: FontWeight.normal,
+        color: titleColor,
+        height: 1.28,
+      ),
+    );
+
+    final subtitleWidget = Text(
+      AiScheduleUiCopy.inputSubtitle,
+      style: TextStyle(
+        fontSize: 12.5,
+        fontWeight: FontWeight.normal,
+        color: subtitleColor,
+        height: compactHeight ? 1.28 : 1.38,
+      ),
+    );
+
+    final quickPresets = Wrap(
+      spacing: compactHeight ? 5 : 6,
+      runSpacing: compactHeight ? 5 : 6,
+      children: [
+        for (final kind in _QuickPresetKind.values)
+          _buildHairlineChoicePill(
+            context,
+            cardBg: cardBg,
+            label: _presetLabel(kind),
+            selected: _selectedPreset == kind,
+            compact: compactHeight,
+            icon: switch (kind) {
+              _QuickPresetKind.morning => Icons.wb_sunny_outlined,
+              _QuickPresetKind.noon => Icons.light_mode_outlined,
+              _QuickPresetKind.evening => Icons.nights_stay_outlined,
+              _QuickPresetKind.focus => Icons.center_focus_strong_outlined,
+              _QuickPresetKind.study => Icons.menu_book_outlined,
+              _QuickPresetKind.work => Icons.work_outline,
+            },
+            onTap: (_loading || _saving)
+                ? null
+                : () => _toggleQuickPreset(kind),
+          ),
+      ],
+    );
+
+    final configOptions = Wrap(
+      spacing: compactHeight ? 5 : 6,
+      runSpacing: compactHeight ? 5 : 6,
+      children: [
+        _buildHairlineChoicePill(
+          context,
+          cardBg: cardBg,
+          label: I18n.tr('picker.action.today'),
+          selected: _anchorChoice == _ScheduleAnchorChoice.today,
+          compact: compactHeight,
+          icon: Icons.today_outlined,
+          onTap: (_loading || _saving)
+              ? null
+              : () =>
+                    setState(() => _anchorChoice = _ScheduleAnchorChoice.today),
+        ),
+        _buildHairlineChoicePill(
+          context,
+          cardBg: cardBg,
+          label: I18n.tr('preferences.daily_reminder.scope.tomorrow'),
+          selected: _anchorChoice == _ScheduleAnchorChoice.tomorrow,
+          compact: compactHeight,
+          icon: Icons.event_outlined,
+          onTap: (_loading || _saving)
+              ? null
+              : () => setState(
+                  () => _anchorChoice = _ScheduleAnchorChoice.tomorrow,
+                ),
+        ),
+        _buildHairlineChoicePill(
+          context,
+          cardBg: cardBg,
+          label: _anchorChoice == _ScheduleAnchorChoice.custom
+              ? AppDateFormat.date(context, anchorDisplayDate)
+              : I18n.tr('picker.date.title'),
+          selected: _anchorChoice == _ScheduleAnchorChoice.custom,
+          compact: compactHeight,
+          icon: Icons.calendar_month_outlined,
+          onTap: (_loading || _saving) ? null : _selectCustomAnchorDate,
+        ),
+        _buildHairlineChoicePill(
+          context,
+          cardBg: cardBg,
+          label: I18n.tr('countdown.category.default'),
+          selected: _modeChoice == _ScheduleModeChoice.auto,
+          compact: compactHeight,
+          onTap: (_loading || _saving)
+              ? null
+              : () => setState(() => _modeChoice = _ScheduleModeChoice.auto),
+        ),
+        _buildHairlineChoicePill(
+          context,
+          cardBg: cardBg,
+          label: AiScheduleUiCopy.calendarType,
+          selected: _modeChoice == _ScheduleModeChoice.calendar,
+          compact: compactHeight,
+          icon: Icons.event_available_outlined,
+          onTap: (_loading || _saving)
+              ? null
+              : () =>
+                    setState(() => _modeChoice = _ScheduleModeChoice.calendar),
+        ),
+        _buildHairlineChoicePill(
+          context,
+          cardBg: cardBg,
+          label: AiScheduleUiCopy.todoType,
+          selected: _modeChoice == _ScheduleModeChoice.todo,
+          compact: compactHeight,
+          icon: Icons.checklist_rounded,
+          onTap: (_loading || _saving)
+              ? null
+              : () => setState(() => _modeChoice = _ScheduleModeChoice.todo),
+        ),
+        _buildHairlineChoicePill(
+          context,
+          cardBg: cardBg,
+          label: switch (_reminderPreference) {
+            true =>
+              '${AiScheduleUiCopy.reminderLabel}: ${I18n.tr('reminder.kind.push')}',
+            false =>
+              '${AiScheduleUiCopy.reminderLabel}: ${I18n.tr('reminder.kind.off')}',
+            null => AiScheduleUiCopy.reminderLabel,
+          },
+          selected: _reminderPreference == true,
+          compact: compactHeight,
+          icon: _reminderPreference == false
+              ? Icons.notifications_off_outlined
+              : Icons.notifications_active_outlined,
+          onTap: (_loading || _saving)
+              ? null
+              : () => setState(() {
+                  _reminderPreference = switch (_reminderPreference) {
+                    null => true,
+                    true => false,
+                    false => null,
+                  };
+                }),
+        ),
+      ],
+    );
+
+    final recognizeButton = FilledButton(
+      onPressed: (_loading || _saving) ? null : _recognize,
+      style: filledStyle,
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.center,
+        spacing: 8,
+        runSpacing: 4,
+        children: [
+          if (_loading)
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: loadingIndicatorColor,
+              ),
+            )
+          else
+            const Icon(Icons.manage_search_outlined, size: 18),
+          Text(
+            _loading
+                ? AiScheduleUiCopy.recognizing
+                : AiScheduleUiCopy.recognize,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.normal),
+          ),
+        ],
+      ),
+    );
     return AppSurfaceCard(
       padding: EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: compactHeight ? 10 : 16,
+        horizontal: 14,
+        vertical: compactHeight ? 10 : 14,
       ),
       elevation: 0,
       boxShadow: const [],
-      border: hasCardSkin ? null : _aiScheduleCardBorder(context),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final stackHeader =
-              constraints.maxWidth < 250 ||
-              (!compactHeight && scaleRatio >= 1.45);
-
-          final squircle = Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: squircleBg,
-              borderRadius: BorderRadius.circular(controlRadius),
-              border: Border.all(
-                color: cs.primary.withValues(alpha: isDark ? 0.30 : 0.18),
-                width: 0.5,
-              ),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.auto_awesome_outlined,
-              size: 17,
-              color: squircleFg,
-            ),
-          );
-
-          final titleWidget = Text(
-            AiScheduleUiCopy.inputTitle,
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.normal,
-              color: titleColor,
-              height: 1.28,
-            ),
-          );
-
-          final subtitleWidget = Text(
-            AiScheduleUiCopy.inputSubtitle,
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.normal,
-              color: subtitleColor,
-              height: compactHeight ? 1.28 : 1.38,
-            ),
-          );
-
-          final quickPresets = Wrap(
-            spacing: compactHeight ? 5 : 6,
-            runSpacing: compactHeight ? 5 : 6,
-            children: [
-              for (final kind in _QuickPresetKind.values)
-                _buildHairlineChoicePill(
-                  context,
-                  cardBg: cardBg,
-                  label: _presetLabel(kind),
-                  selected: _selectedPreset == kind,
-                  compact: compactHeight,
-                  icon: switch (kind) {
-                    _QuickPresetKind.morning => Icons.wb_sunny_outlined,
-                    _QuickPresetKind.noon => Icons.light_mode_outlined,
-                    _QuickPresetKind.evening => Icons.nights_stay_outlined,
-                    _QuickPresetKind.focus =>
-                      Icons.center_focus_strong_outlined,
-                    _QuickPresetKind.study => Icons.menu_book_outlined,
-                    _QuickPresetKind.work => Icons.work_outline,
-                  },
-                  onTap: (_loading || _saving)
-                      ? null
-                      : () => _toggleQuickPreset(kind),
+      border: hasCardSkin ? null : appCardBorder(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          titleWidget,
+          if (!compactHeight) ...[const SizedBox(height: 3), subtitleWidget],
+          SizedBox(height: compactHeight ? 6 : 10),
+          ValueListenableBuilder<TextEditingValue>(
+            key: const ValueKey('ai_schedule_prompt'),
+            valueListenable: _inputCtrl,
+            builder: (context, value, _) {
+              final showClear = value.text.isNotEmpty && !_loading && !_saving;
+              return TextField(
+                controller: _inputCtrl,
+                focusNode: _inputFocusNode,
+                autofocus:
+                    !_loading && _draft == null && _creationOutcome == null,
+                minLines: compactHeight ? 1 : 3,
+                maxLines: compactHeight ? 2 : 5,
+                scrollPadding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+                textInputAction: TextInputAction.newline,
+                style: TextStyle(
+                  fontSize: compactHeight ? 13.5 : 14.5,
+                  fontWeight: FontWeight.normal,
+                  color: titleColor,
+                  height: compactHeight ? 1.35 : 1.45,
                 ),
-            ],
-          );
-
-          final divider = Divider(
-            height: 0.5,
-            thickness: 0.5,
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
-          );
-
-          final configOptions = Wrap(
-            spacing: compactHeight ? 5 : 6,
-            runSpacing: compactHeight ? 5 : 6,
-            children: [
-              _buildHairlineChoicePill(
-                context,
-                cardBg: cardBg,
-                label: I18n.tr('picker.action.today'),
-                selected: _anchorChoice == _ScheduleAnchorChoice.today,
-                compact: compactHeight,
-                icon: Icons.today_outlined,
-                onTap: (_loading || _saving)
-                    ? null
-                    : () => setState(
-                        () => _anchorChoice = _ScheduleAnchorChoice.today,
-                      ),
-              ),
-              _buildHairlineChoicePill(
-                context,
-                cardBg: cardBg,
-                label: I18n.tr('preferences.daily_reminder.scope.tomorrow'),
-                selected: _anchorChoice == _ScheduleAnchorChoice.tomorrow,
-                compact: compactHeight,
-                icon: Icons.event_outlined,
-                onTap: (_loading || _saving)
-                    ? null
-                    : () => setState(
-                        () => _anchorChoice = _ScheduleAnchorChoice.tomorrow,
-                      ),
-              ),
-              _buildHairlineChoicePill(
-                context,
-                cardBg: cardBg,
-                label: _anchorChoice == _ScheduleAnchorChoice.custom
-                    ? AppDateFormat.date(context, anchorDisplayDate)
-                    : I18n.tr('picker.date.title'),
-                selected: _anchorChoice == _ScheduleAnchorChoice.custom,
-                compact: compactHeight,
-                icon: Icons.calendar_month_outlined,
-                onTap: (_loading || _saving) ? null : _selectCustomAnchorDate,
-              ),
-              _buildHairlineChoicePill(
-                context,
-                cardBg: cardBg,
-                label: I18n.tr('countdown.category.default'),
-                selected: _modeChoice == _ScheduleModeChoice.auto,
-                compact: compactHeight,
-                onTap: (_loading || _saving)
-                    ? null
-                    : () => setState(
-                        () => _modeChoice = _ScheduleModeChoice.auto,
-                      ),
-              ),
-              _buildHairlineChoicePill(
-                context,
-                cardBg: cardBg,
-                label: AiScheduleUiCopy.calendarType,
-                selected: _modeChoice == _ScheduleModeChoice.calendar,
-                compact: compactHeight,
-                icon: Icons.event_available_outlined,
-                onTap: (_loading || _saving)
-                    ? null
-                    : () => setState(
-                        () => _modeChoice = _ScheduleModeChoice.calendar,
-                      ),
-              ),
-              _buildHairlineChoicePill(
-                context,
-                cardBg: cardBg,
-                label: AiScheduleUiCopy.todoType,
-                selected: _modeChoice == _ScheduleModeChoice.todo,
-                compact: compactHeight,
-                icon: Icons.checklist_rounded,
-                onTap: (_loading || _saving)
-                    ? null
-                    : () => setState(
-                        () => _modeChoice = _ScheduleModeChoice.todo,
-                      ),
-              ),
-              _buildHairlineChoicePill(
-                context,
-                cardBg: cardBg,
-                label: switch (_reminderPreference) {
-                  true =>
-                    '${AiScheduleUiCopy.reminderLabel}: ${I18n.tr('reminder.kind.push')}',
-                  false =>
-                    '${AiScheduleUiCopy.reminderLabel}: ${I18n.tr('reminder.kind.off')}',
-                  null => AiScheduleUiCopy.reminderLabel,
-                },
-                selected: _reminderPreference == true,
-                compact: compactHeight,
-                icon: _reminderPreference == false
-                    ? Icons.notifications_off_outlined
-                    : Icons.notifications_active_outlined,
-                onTap: (_loading || _saving)
-                    ? null
-                    : () => setState(() {
-                        _reminderPreference = switch (_reminderPreference) {
-                          null => true,
-                          true => false,
-                          false => null,
-                        };
-                      }),
-              ),
-            ],
-          );
-
-          final recognizeButton = Row(
-            children: [
-              Expanded(
-                child: FilledButton(
-                  onPressed: (_loading || _saving) ? null : _recognize,
-                  style: filledStyle,
-                  child: Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
-                      if (_loading)
-                        SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: loadingIndicatorColor,
-                          ),
-                        )
-                      else
-                        const Icon(Icons.manage_search_outlined, size: 18),
-                      Text(
-                        _loading
-                            ? AiScheduleUiCopy.recognizing
-                            : AiScheduleUiCopy.recognize,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontWeight: FontWeight.normal),
-                      ),
-                    ],
+                decoration: InputDecoration(
+                  hintText: AiScheduleUiCopy.inputHint,
+                  hintStyle: TextStyle(
+                    fontSize: compactHeight ? 13.5 : 14,
+                    fontWeight: FontWeight.normal,
+                    color: hintColor,
                   ),
+                  filled: true,
+                  fillColor: inputBg,
+                  contentPadding: compactHeight
+                      ? const EdgeInsets.fromLTRB(12, 8, 12, 8)
+                      : const EdgeInsets.fromLTRB(14, 12, 12, 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(controlRadius),
+                    borderSide: inputHairline,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(controlRadius),
+                    borderSide: inputHairline,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(controlRadius),
+                    borderSide: appControlBorderSide(
+                      context,
+                      color: cs.primary,
+                    ),
+                  ),
+                  suffixIcon: showClear
+                      ? IconButton(
+                          tooltip: I18n.tr('action.clear'),
+                          icon: Icon(
+                            Icons.close_rounded,
+                            size: 17,
+                            color: hintColor,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _inputCtrl.clear();
+                              _selectedPreset = null;
+                              _lastPresetSnippet = null;
+                            });
+                          },
+                        )
+                      : null,
                 ),
-              ),
-            ],
-          );
-
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (stackHeader) ...[
-                squircle,
-                const SizedBox(height: 8),
-                titleWidget,
-                const SizedBox(height: 3),
-                subtitleWidget,
-              ] else ...[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    squircle,
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          titleWidget,
-                          const SizedBox(height: 2),
-                          subtitleWidget,
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              SizedBox(height: compactHeight ? 8 : 12),
-              ValueListenableBuilder<TextEditingValue>(
-                valueListenable: _inputCtrl,
-                builder: (context, value, _) {
-                  final showClear =
-                      value.text.isNotEmpty && !_loading && !_saving;
-                  return TextField(
-                    controller: _inputCtrl,
-                    focusNode: _inputFocusNode,
-                    autofocus:
-                        !_loading && _draft == null && _creationOutcome == null,
-                    minLines: compactHeight ? 1 : 3,
-                    maxLines: compactHeight ? 2 : 5,
-                    scrollPadding: compactHeight
-                        ? const EdgeInsets.all(8)
-                        : const EdgeInsets.all(20),
-                    textInputAction: TextInputAction.newline,
-                    style: TextStyle(
-                      fontSize: compactHeight ? 13.5 : 14.5,
-                      fontWeight: FontWeight.normal,
-                      color: titleColor,
-                      height: compactHeight ? 1.35 : 1.45,
-                    ),
-                    decoration: InputDecoration(
-                      hintText: AiScheduleUiCopy.inputHint,
-                      hintStyle: TextStyle(
-                        fontSize: compactHeight ? 13.5 : 14,
-                        fontWeight: FontWeight.normal,
-                        color: hintColor,
-                      ),
-                      filled: true,
-                      fillColor: inputBg,
-                      contentPadding: compactHeight
-                          ? const EdgeInsets.fromLTRB(12, 8, 12, 8)
-                          : const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(controlRadius),
-                        borderSide: BorderSide(
-                          color: inputHairline,
-                          width: 0.5,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(controlRadius),
-                        borderSide: BorderSide(
-                          color: inputHairline,
-                          width: 0.5,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(controlRadius),
-                        borderSide: BorderSide(color: cs.primary, width: 0.6),
-                      ),
-                      suffixIcon: showClear
-                          ? IconButton(
-                              tooltip: I18n.tr('action.clear'),
-                              icon: Icon(
-                                Icons.close_rounded,
-                                size: 17,
-                                color: hintColor,
-                              ),
-                              onPressed: () {
-                                setState(() {
-                                  _inputCtrl.clear();
-                                  _selectedPreset = null;
-                                  _lastPresetSnippet = null;
-                                });
-                              },
-                            )
-                          : null,
-                    ),
-                  );
-                },
-              ),
-              if (compactHeight) ...[
-                // Keep the primary recognition action directly beneath the
-                // input in short landscape so both remain inside the viewport.
-                const SizedBox(height: 8),
-                recognizeButton,
-                const SizedBox(height: 8),
-                divider,
-                const SizedBox(height: 8),
-                quickPresets,
-                const SizedBox(height: 6),
-                configOptions,
-              ] else ...[
-                const SizedBox(height: 10),
-                quickPresets,
-                const SizedBox(height: 10),
-                divider,
-                const SizedBox(height: 10),
-                configOptions,
-                const SizedBox(height: 12),
-                recognizeButton,
-              ],
-            ],
-          );
-        },
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          recognizeButton,
+          const SizedBox(height: 10),
+          if (compactHeight) ...[subtitleWidget, const SizedBox(height: 8)],
+          quickPresets,
+          Divider(
+            height: 16,
+            thickness: 0.5,
+            color: appControlBorderSide(context).color,
+          ),
+          configOptions,
+        ],
       ),
     );
   }
@@ -1688,7 +1587,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
       padding: const EdgeInsets.all(14),
       elevation: 0,
       boxShadow: const [],
-      border: hasCardSkin ? null : _aiScheduleCardBorder(context),
+      border: hasCardSkin ? null : appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1747,7 +1646,6 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
   }) {
     final cs = Theme.of(context).colorScheme;
     final backdrop = _aiScheduleOpaqueBackdrop(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final detailsFg = _ensureAiScheduleContrast(cs.onSurface, backdrop);
     final buttonStyle = _aiSchedulePrimaryButtonStyle(
       context,
@@ -1759,10 +1657,7 @@ class _AiScheduleScreenState extends State<AiScheduleScreen> {
       onPressed: () => _showCompletionDialog(_creationOutcome!),
       style: OutlinedButton.styleFrom(
         foregroundColor: detailsFg,
-        side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.45),
-          width: 0.5,
-        ),
+        side: appControlBorderSide(context),
         minimumSize: const Size.fromHeight(48),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       ),
@@ -1860,32 +1755,6 @@ Color _aiScheduleCardBackground(BuildContext context) {
   return Color.alphaBlend(effectiveFill, backdrop);
 }
 
-Border _aiScheduleCardBorder(BuildContext context, {bool highlighted = false}) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  if (highlighted) {
-    return Border.all(color: cs.primary, width: 0.6);
-  }
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final themeBorder = surfaceStyle?.cardBorder;
-  final hasEmptyThemeBorder =
-      themeBorder != null &&
-      themeBorder.top == BorderSide.none &&
-      themeBorder.right == BorderSide.none &&
-      themeBorder.bottom == BorderSide.none &&
-      themeBorder.left == BorderSide.none;
-  final hairlineColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.22)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.72);
-  if (themeBorder == null || hasEmptyThemeBorder) {
-    return Border.all(color: hairlineColor, width: 0.5);
-  }
-  return themeBorder;
-}
-
 Color _ensureAiScheduleContrast(
   Color preferred,
   Color bg, {
@@ -1981,10 +1850,6 @@ Widget _buildHairlineChoicePill(
     selected ? cs.primary : cs.onSurfaceVariant,
     fillBg,
   );
-  final borderColor = selected
-      ? cs.primary.withValues(alpha: isDark ? 0.44 : 0.34)
-      : cs.outlineVariant.withValues(alpha: isDark ? 0.26 : 0.36);
-
   return ChoiceChip(
     selected: selected,
     showCheckmark: false,
@@ -1995,11 +1860,11 @@ Widget _buildHairlineChoicePill(
     backgroundColor: fillBg,
     selectedColor: fillBg,
     disabledColor: fillBg,
-    side: BorderSide(color: borderColor, width: 0.5),
+    side: appControlBorderSide(context, selected: selected),
     shape: const StadiumBorder(),
     padding: EdgeInsets.symmetric(
-      horizontal: compact ? 9 : 10,
-      vertical: compact ? 3.5 : 5,
+      horizontal: compact ? 8 : 9,
+      vertical: compact ? 3 : 4,
     ),
     labelPadding: EdgeInsets.zero,
     visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
@@ -2057,7 +1922,7 @@ class _AiScheduleLoadingCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       elevation: 0,
       boxShadow: const [],
-      border: hasCardSkin ? null : _aiScheduleCardBorder(context),
+      border: hasCardSkin ? null : appCardBorder(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -2283,7 +2148,6 @@ class _AiScheduleDraftCard extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final surfaceStyle = appSurfaceStyleOf(context);
     final hasCardSkin = _hasCustomCardSkin(context);
     final cardBg = _aiScheduleCardBackground(context);
     final semanticAccent = draft.isCalendar
@@ -2327,274 +2191,187 @@ class _AiScheduleDraftCard extends StatelessWidget {
     );
     final durationFg = _ensureAiScheduleContrast(cs.primary, durationBg);
 
-    final textScaler = MediaQuery.textScalerOf(context);
-    final scaleRatio = textScaler.scale(14.0) / 14.0;
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.24 : 0.34,
-    );
+    final dividerColor = appControlBorderSide(context).color;
 
     return AppSurfaceCard(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.all(14),
       elevation: 0,
       boxShadow: const [],
-      border: hasCardSkin ? null : _aiScheduleCardBorder(context),
-      child: Stack(
+      border: hasCardSkin ? null : appCardBorder(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Positioned(
-            left: 6,
-            top: 14,
-            bottom: 14,
-            width: 3,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: includeMain
-                    ? semanticAccent
-                    : cs.outlineVariant.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(999),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  draft.title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: includeMain ? titleColor : mutedColor,
+                    decoration: includeMain ? null : TextDecoration.lineThrough,
+                    fontWeight: FontWeight.normal,
+                    height: 1.38,
+                  ),
+                ),
+              ),
+              if (!readOnly) ...[
+                const SizedBox(width: 8),
+                _DraftCheckToggle(
+                  checked: includeMain,
+                  accent: semanticAccent,
+                  cardBg: cardBg,
+                  onTap: onToggleIncludeMain,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          InkWell(
+            onTap: readOnly ? null : onEditTime,
+            borderRadius: BorderRadius.circular(8),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Icon(
+                      Icons.schedule,
+                      size: 15,
+                      color: accentTextColor,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      _formatTimeRange(context, draft),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: mutedColor,
+                        fontWeight: FontWeight.normal,
+                        height: 1.4,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final stackHeader =
-                    scaleRatio >= 1.45 || constraints.maxWidth < 250;
-
-                final squircle = Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    color: accentPillBg,
-                    borderRadius: BorderRadius.circular(
-                      surfaceStyle?.smallTileRadius ?? 9,
-                    ),
-                    border: Border.all(
-                      color: semanticAccent.withValues(
-                        alpha: isDark ? 0.30 : 0.20,
-                      ),
-                      width: 0.5,
-                    ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _TimelineBadge(
+                bg: accentPillBg,
+                fg: accentPillFg,
+                borderColor: semanticAccent.withValues(
+                  alpha: isDark ? 0.32 : 0.22,
+                ),
+                icon: draft.isCalendar
+                    ? Icons.event_available_outlined
+                    : Icons.check_circle_outline,
+                label: draft.isCalendar
+                    ? AiScheduleUiCopy.calendarType
+                    : AiScheduleUiCopy.todoType,
+                onTap: readOnly ? null : onToggleType,
+              ),
+              if (durationLabel != null)
+                _TimelineBadge(
+                  bg: durationBg,
+                  fg: durationFg,
+                  borderColor: cs.primary.withValues(
+                    alpha: isDark ? 0.28 : 0.18,
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(
-                    draft.isCalendar
-                        ? Icons.event_available_outlined
-                        : Icons.check_circle_outline,
-                    size: 16,
-                    color: accentPillFg,
-                  ),
-                );
-
-                final confirmTitle = Text(
-                  AiScheduleUiCopy.confirmCardTitle,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    color: titleColor,
-                    fontWeight: FontWeight.normal,
-                    height: 1.28,
-                  ),
-                );
-
-                final includeToggle = readOnly
-                    ? null
-                    : _DraftCheckToggle(
-                        checked: includeMain,
-                        accent: semanticAccent,
-                        cardBg: cardBg,
-                        onTap: onToggleIncludeMain,
-                      );
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (stackHeader) ...[
-                      Row(children: [squircle, const Spacer(), ?includeToggle]),
-                      const SizedBox(height: 8),
-                      confirmTitle,
-                    ] else ...[
-                      Row(
-                        children: [
-                          squircle,
-                          const SizedBox(width: 10),
-                          Expanded(child: confirmTitle),
-                          if (includeToggle != null) ...[
-                            const SizedBox(width: 8),
-                            includeToggle,
-                          ],
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _TimelineBadge(
-                          bg: accentPillBg,
-                          fg: accentPillFg,
-                          borderColor: semanticAccent.withValues(
-                            alpha: isDark ? 0.32 : 0.22,
-                          ),
-                          icon: draft.isCalendar
-                              ? Icons.event_available_outlined
-                              : Icons.check_circle_outline,
-                          label: draft.isCalendar
-                              ? AiScheduleUiCopy.calendarType
-                              : AiScheduleUiCopy.todoType,
-                          onTap: readOnly ? null : onToggleType,
-                        ),
-                        if (durationLabel != null)
-                          _TimelineBadge(
-                            bg: durationBg,
-                            fg: durationFg,
-                            borderColor: cs.primary.withValues(
-                              alpha: isDark ? 0.28 : 0.18,
-                            ),
-                            icon: Icons.timelapse_outlined,
-                            label: durationLabel,
-                            onTap: readOnly ? null : onCycleDuration,
-                          ),
-                        _TimelineBadge(
-                          bg: reminderBg,
-                          fg: reminderFg,
-                          borderColor:
-                              (draft.reminderEnabled
-                                      ? cs.primary
-                                      : cs.outlineVariant)
-                                  .withValues(alpha: isDark ? 0.30 : 0.22),
-                          icon: draft.reminderEnabled
-                              ? Icons.notifications_active_outlined
-                              : Icons.notifications_off_outlined,
-                          label: draft.reminderEnabled
-                              ? AiScheduleUiCopy.reminderEnabled
-                              : AiScheduleUiCopy.reminderDisabled,
-                          onTap: readOnly ? null : onToggleReminder,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      draft.title,
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        color: includeMain ? titleColor : mutedColor,
-                        decoration: includeMain
-                            ? null
-                            : TextDecoration.lineThrough,
-                        fontWeight: FontWeight.normal,
-                        height: 1.38,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    InkWell(
-                      onTap: readOnly ? null : onEditTime,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Icon(
-                                Icons.schedule,
-                                size: 15,
-                                color: accentTextColor,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                _formatTimeRange(context, draft),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  color: mutedColor,
-                                  fontWeight: FontWeight.normal,
-                                  height: 1.4,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (!readOnly) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _TimelineBadge(
-                            bg: cardBg,
-                            fg: mutedColor,
-                            borderColor: dividerColor,
-                            icon: Icons.calendar_today_outlined,
-                            label: I18n.tr('calendar.picker.start_date'),
-                            onTap: onEditDate,
-                          ),
-                          _TimelineBadge(
-                            bg: cardBg,
-                            fg: mutedColor,
-                            borderColor: dividerColor,
-                            icon: Icons.access_time_outlined,
-                            label: I18n.tr('calendar.picker.start_time'),
-                            onTap: onEditTime,
-                          ),
-                        ],
-                      ),
-                    ],
-                    if (draft.notes.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Divider(height: 0.5, thickness: 0.5, color: dividerColor),
-                      const SizedBox(height: 10),
-                      Text(
-                        draft.notes,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          color: mutedColor,
-                          fontWeight: FontWeight.normal,
-                          height: 1.45,
-                        ),
-                      ),
-                    ],
-                    if (rawDraft.subtasks.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Divider(height: 0.5, thickness: 0.5, color: dividerColor),
-                      const SizedBox(height: 10),
-                      Text(
-                        AiScheduleUiCopy.subtasksLabel,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: mutedColor,
-                          fontWeight: FontWeight.normal,
-                          height: 1.3,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      for (var i = 0; i < rawDraft.subtasks.length; i++)
-                        _SubtaskToggleRow(
-                          title: rawDraft.subtasks[i],
-                          included: !excludedSubtasks.contains(i),
-                          readOnly: readOnly,
-                          accent: semanticAccent,
-                          cardBg: cardBg,
-                          titleColor: titleColor,
-                          mutedColor: mutedColor,
-                          onToggle: readOnly
-                              ? null
-                              : () => onToggleSubtask?.call(i),
-                        ),
-                    ],
-                  ],
-                );
-              },
-            ),
+                  icon: Icons.timelapse_outlined,
+                  label: durationLabel,
+                  onTap: readOnly ? null : onCycleDuration,
+                ),
+              _TimelineBadge(
+                bg: reminderBg,
+                fg: reminderFg,
+                borderColor: draft.reminderEnabled
+                    ? appControlBorderSide(context, selected: true).color
+                    : dividerColor,
+                icon: draft.reminderEnabled
+                    ? Icons.notifications_active_outlined
+                    : Icons.notifications_off_outlined,
+                label: draft.reminderEnabled
+                    ? AiScheduleUiCopy.reminderEnabled
+                    : AiScheduleUiCopy.reminderDisabled,
+                onTap: readOnly ? null : onToggleReminder,
+              ),
+            ],
           ),
+          if (!readOnly) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                _TimelineBadge(
+                  bg: cardBg,
+                  fg: mutedColor,
+                  borderColor: dividerColor,
+                  icon: Icons.calendar_today_outlined,
+                  label: I18n.tr('calendar.picker.start_date'),
+                  onTap: onEditDate,
+                ),
+                _TimelineBadge(
+                  bg: cardBg,
+                  fg: mutedColor,
+                  borderColor: dividerColor,
+                  icon: Icons.access_time_outlined,
+                  label: I18n.tr('calendar.picker.start_time'),
+                  onTap: onEditTime,
+                ),
+              ],
+            ),
+          ],
+          if (draft.notes.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Divider(height: 0.5, thickness: 0.5, color: dividerColor),
+            const SizedBox(height: 10),
+            Text(
+              draft.notes,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: mutedColor,
+                fontWeight: FontWeight.normal,
+                height: 1.45,
+              ),
+            ),
+          ],
+          if (rawDraft.subtasks.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Divider(height: 0.5, thickness: 0.5, color: dividerColor),
+            const SizedBox(height: 10),
+            Text(
+              AiScheduleUiCopy.subtasksLabel,
+              style: TextStyle(
+                fontSize: 12.5,
+                color: mutedColor,
+                fontWeight: FontWeight.normal,
+                height: 1.3,
+              ),
+            ),
+            const SizedBox(height: 6),
+            for (var i = 0; i < rawDraft.subtasks.length; i++)
+              _SubtaskToggleRow(
+                title: rawDraft.subtasks[i],
+                included: !excludedSubtasks.contains(i),
+                readOnly: readOnly,
+                accent: semanticAccent,
+                cardBg: cardBg,
+                titleColor: titleColor,
+                mutedColor: mutedColor,
+                onToggle: readOnly ? null : () => onToggleSubtask?.call(i),
+              ),
+          ],
         ],
       ),
     );
@@ -2623,7 +2400,7 @@ class _TimelineBadge extends StatelessWidget {
     final decoration = BoxDecoration(
       color: bg,
       borderRadius: BorderRadius.circular(999),
-      border: Border.all(color: borderColor, width: 0.5),
+      border: appControlBorder(context, color: borderColor),
     );
     final content = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -2680,7 +2457,7 @@ class _DraftCheckToggle extends StatelessWidget {
     final checkFg = appReadableForeground(accent, Colors.white);
     final borderColor = checked
         ? accent
-        : cs.outlineVariant.withValues(alpha: 0.72);
+        : cs.onSurfaceVariant.withValues(alpha: 0.55);
     return Semantics(
       button: true,
       toggled: checked,
@@ -2697,7 +2474,7 @@ class _DraftCheckToggle extends StatelessWidget {
             decoration: BoxDecoration(
               color: checked ? accent : cardBg,
               borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: borderColor, width: 0.55),
+              border: appControlBorder(context, color: borderColor),
             ),
             alignment: Alignment.center,
             child: checked
@@ -2737,7 +2514,7 @@ class _SubtaskToggleRow extends StatelessWidget {
     final checkFg = appReadableForeground(accent, Colors.white);
     final borderColor = included
         ? accent
-        : cs.outlineVariant.withValues(alpha: 0.72);
+        : cs.onSurfaceVariant.withValues(alpha: 0.55);
 
     return InkWell(
       onTap: readOnly ? null : onToggle,
@@ -2754,7 +2531,7 @@ class _SubtaskToggleRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: included ? accent : cardBg,
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: borderColor, width: 0.55),
+                border: appControlBorder(context, color: borderColor),
               ),
               alignment: Alignment.center,
               child: included

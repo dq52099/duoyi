@@ -2310,14 +2310,15 @@ class _TodoQuickFocusButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final tooltip = I18n.current == AppLocale.en ? 'Start focus' : '开始专注';
-    final size = compact ? 26.0 : 32.0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final size = compact ? 26.0 : 30.0;
     return Tooltip(
       message: tooltip,
       child: Semantics(
         button: true,
         label: tooltip,
         child: Material(
-          color: cs.primary.withValues(alpha: 0.08),
+          color: cs.onSurface.withValues(alpha: isDark ? 0.08 : 0.04),
           shape: const CircleBorder(),
           child: InkWell(
             customBorder: const CircleBorder(),
@@ -2327,7 +2328,7 @@ class _TodoQuickFocusButton extends StatelessWidget {
               child: Icon(
                 Icons.play_arrow_rounded,
                 size: compact ? 16 : 18,
-                color: cs.primary,
+                color: cs.onSurfaceVariant.withValues(alpha: 0.72),
               ),
             ),
           ),
@@ -2374,114 +2375,129 @@ class _TodoViewSwitcher extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final selectedBackground = isDark ? cs.surfaceContainerHigh : Colors.white;
-    final unselectedBackground = isDark
+    final selectedBackground = isDark ? cs.surfaceContainerHigh : cs.surface;
+    final trackColor = isDark
         ? cs.surfaceContainerHighest
-        : const Color(0xFFECEFF4);
+        : Color.alphaBlend(
+            cs.onSurface.withValues(alpha: 0.048),
+            theme.scaffoldBackgroundColor,
+          );
     final selectedForeground = _resolveSelectedForeground(
       selectedBackground,
       cs.primary,
       cs.onSurface,
     );
-    final unselectedForeground = appReadableForeground(
-      unselectedBackground,
-      cs.onSurface,
-    );
-    final segmentForeground = WidgetStateProperty.resolveWith<Color?>((states) {
-      if (states.contains(WidgetState.disabled)) {
-        return unselectedForeground.withValues(alpha: 0.45);
-      }
-      return states.contains(WidgetState.selected)
-          ? selectedForeground
-          : unselectedForeground;
-    });
+    final textStyle =
+        theme.textTheme.labelLarge ?? const TextStyle(fontSize: 14);
+    final segments = [
+      (_TodoViewMode.matrix, TodoBoardUiCopy.viewMatrix, Icons.grid_view),
+      (_TodoViewMode.list, TodoBoardUiCopy.viewList, Icons.view_list_outlined),
+      (
+        _TodoViewMode.kanban,
+        TodoBoardUiCopy.viewKanban,
+        Icons.view_kanban_outlined,
+      ),
+    ];
+    final segmentRadius = BorderRadius.circular(9);
+    final border = appControlBorder(context);
+
     return Padding(
-      padding: _todoHeaderInsets(context, top: 4),
+      padding: _todoHeaderInsets(context, top: 2, bottom: 6),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final labels = [
-            TodoBoardUiCopy.viewMatrix,
-            TodoBoardUiCopy.viewList,
-            TodoBoardUiCopy.viewKanban,
-          ];
-          final textStyle =
-              theme.textTheme.labelLarge ??
-              const TextStyle(fontSize: 14);
           var labelWidth = 0.0;
-          for (final label in labels) {
+          for (final (_, label, _) in segments) {
             labelWidth = math.max(
               labelWidth,
               _TodoTextWidths.measure(context, label, textStyle),
             );
           }
-          final showIcons = constraints.maxWidth >= (labelWidth + 46) * 3;
-          final horizontalPadding = showIcons ? 8.0 : 4.0;
-          final requiredWidth =
-              (labelWidth + horizontalPadding * 2 + 4 + (showIcons ? 26 : 0)) *
-              3;
-          final needsScroll = constraints.maxWidth < requiredWidth;
-          Widget label(String value) =>
-              Text(value, maxLines: 1, softWrap: false);
-          final control = SizedBox(
-            width: needsScroll ? requiredWidth : constraints.maxWidth,
-            child: SegmentedButton<_TodoViewMode>(
-              key: const ValueKey('todo_view_switcher'),
-              expandedInsets: EdgeInsets.zero,
-              style: ButtonStyle(
-                textStyle: WidgetStatePropertyAll(textStyle),
-                minimumSize: const WidgetStatePropertyAll(Size(0, 40)),
-                padding: WidgetStatePropertyAll(
-                  EdgeInsets.symmetric(horizontal: horizontalPadding),
+          final available = (constraints.maxWidth - 6) / segments.length;
+          final showIcons = available >= labelWidth + 42;
+          final requiredWidth = (labelWidth + 16) * segments.length + 6;
+
+          Widget segment(_TodoViewMode mode, String label, IconData icon) {
+            final isSelected = mode == selected;
+            final ink = isSelected ? selectedForeground : cs.onSurfaceVariant;
+            return Expanded(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                decoration: BoxDecoration(
+                  color: isSelected ? selectedBackground : Colors.transparent,
+                  borderRadius: segmentRadius,
+                  boxShadow: [
+                    if (isSelected)
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: isDark ? 0.18 : 0.045,
+                        ),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                  ],
                 ),
-                shape: WidgetStatePropertyAll(
-                  RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(
-                      appSurfaceStyleOf(context)?.smallTileRadius ?? 11,
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: segmentRadius,
+                  border: isSelected ? border : null,
+                ),
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: Semantics(
+                    button: true,
+                    selected: isSelected,
+                    child: InkWell(
+                      borderRadius: segmentRadius,
+                      onTap: () => onChanged(mode),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 36),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (showIcons) ...[
+                              Icon(icon, size: 16, color: ink),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                softWrap: false,
+                                style: textStyle.copyWith(color: ink),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-                elevation: const WidgetStatePropertyAll<double?>(0.0),
-                surfaceTintColor: const WidgetStatePropertyAll<Color?>(
-                  Colors.transparent,
-                ),
-                side: WidgetStatePropertyAll(appControlBorderSide(context)),
-                backgroundColor: WidgetStateProperty.resolveWith(
-                  (states) => states.contains(WidgetState.selected)
-                      ? selectedBackground
-                      : unselectedBackground,
-                ),
-                foregroundColor: segmentForeground,
-                iconColor: segmentForeground,
               ),
-              segments: [
-                ButtonSegment(
-                  value: _TodoViewMode.matrix,
-                  icon: showIcons
-                      ? const Icon(Icons.grid_view, size: 17)
-                      : null,
-                  label: label(labels[0]),
+            );
+          }
+
+          final control = SizedBox(
+            key: const ValueKey('todo_view_switcher'),
+            width: math.max(requiredWidth, constraints.maxWidth),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: trackColor,
+                borderRadius: BorderRadius.circular(
+                  appSurfaceStyleOf(context)?.smallTileRadius ?? 12,
                 ),
-                ButtonSegment(
-                  value: _TodoViewMode.list,
-                  icon: showIcons
-                      ? const Icon(Icons.view_list_outlined, size: 17)
-                      : null,
-                  label: label(labels[1]),
+                border: border,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: Row(
+                  children: [
+                    for (final (mode, label, icon) in segments)
+                      segment(mode, label, icon),
+                  ],
                 ),
-                ButtonSegment(
-                  value: _TodoViewMode.kanban,
-                  icon: showIcons
-                      ? const Icon(Icons.view_kanban_outlined, size: 17)
-                      : null,
-                  label: label(labels[2]),
-                ),
-              ],
-              selected: {selected},
-              showSelectedIcon: false,
-              onSelectionChanged: (values) => onChanged(values.first),
+              ),
             ),
           );
-          return needsScroll
+          return constraints.maxWidth < requiredWidth
               ? SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: control,
@@ -2543,95 +2559,86 @@ class _TodoTodaySummaryCard extends StatelessWidget {
                   todo.quadrant == EisenhowerQuadrant.urgentImportant),
         )
         .length;
-    final chips = <_TodoSummaryChipData>[
-      _TodoSummaryChipData(
-        icon: Icons.check_circle_outline,
-        label: TodoBoardUiCopy.todaySummaryChipToday,
-        value: '$todayDone/$todayTotal',
-        color: cs.primary,
-        onTap: onTodayTap,
-        tooltip: TodoBoardUiCopy.todaySummaryChipFilterTodayTooltip,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final header = Tooltip(
+      message: TodoBoardUiCopy.todaySummaryBreakdown(
+        dailyRemaining,
+        todoCount,
+        activeGoalCount,
       ),
-      _TodoSummaryChipData(
-        icon: Icons.priority_high_outlined,
-        label: TodoBoardUiCopy.todaySummaryChipKey,
-        value: '$urgentCount',
-        color: DesignTokens.defaultWarning,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: cs.primary,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              TodoBoardUiCopy.todayRemainingTasks(remaining),
+              style: TextStyle(
+                fontSize: 12.5,
+                color: cs.onSurface.withValues(alpha: 0.84),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
       ),
-      _TodoSummaryChipData(
-        icon: Icons.warning_amber_outlined,
-        label: TodoBoardUiCopy.todaySummaryChipOverdue,
-        value: '$overdueCount',
-        color: cs.error,
-        onTap: onOverdueTap,
-        tooltip: TodoBoardUiCopy.todaySummaryChipFilterOverdueTooltip,
-      ),
-    ];
+    );
+    final metrics = Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        _TodoSummaryChip(
+          label: TodoBoardUiCopy.todaySummaryChipToday,
+          value: '$todayDone/$todayTotal',
+          color: cs.primary,
+          onTap: onTodayTap,
+          tooltip: TodoBoardUiCopy.todaySummaryChipFilterTodayTooltip,
+        ),
+        _TodoSummaryChip(
+          label: TodoBoardUiCopy.todaySummaryChipKey,
+          value: '$urgentCount',
+          color: urgentCount > 0
+              ? (isDark ? Colors.amber.shade300 : Colors.brown.shade700)
+              : null,
+        ),
+        _TodoSummaryChip(
+          label: TodoBoardUiCopy.todaySummaryChipOverdue,
+          value: '$overdueCount',
+          color: overdueCount > 0 ? cs.error : null,
+          onTap: onOverdueTap,
+          tooltip: TodoBoardUiCopy.todaySummaryChipFilterOverdueTooltip,
+        ),
+      ],
+    );
 
-    return AppSurfaceCard(
+    return Padding(
       key: const ValueKey('todo_today_summary_card'),
-      margin: _todoHeaderInsets(context, bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: _todoHeaderInsets(context, bottom: 6),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final compact =
-              constraints.maxWidth < 360 ||
-              MediaQuery.textScalerOf(context).scale(1) > 1.15 ||
-              TodoBoardUiCopy.isEn;
-          final header = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                TodoBoardUiCopy.todayRemainingTasks(remaining),
-                style: TextStyle(
-                  fontSize: 13,
-                  color: cs.onSurface,
-                  fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                TodoBoardUiCopy.todaySummaryBreakdown(
-                  dailyRemaining,
-                  todoCount,
-                  activeGoalCount,
-                ),
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: appSecondaryDescriptionColor(context),
-                  fontWeight: DesignTokens.fontWeightRegular,
-                ),
-              ),
-            ],
-          );
-          final chipRow = Wrap(
+          final compact = constraints.maxWidth < 320 ||
+              MediaQuery.textScalerOf(context).scale(1) > 1.15;
+          if (compact) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [header, const SizedBox(height: 6), metrics],
+            );
+          }
+          // Let long translations and large counts move the metrics together.
+          return Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 6,
             runSpacing: 6,
-            children: chips
-                .map((chip) => _TodoSummaryChip(data: chip))
-                .toList(),
-          );
-          if (compact) {
-            final compactColumn = Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [header, const SizedBox(height: 8), chipRow],
-            );
-            return constraints.hasBoundedWidth
-                ? SizedBox(width: constraints.maxWidth, child: compactColumn)
-                : compactColumn;
-          }
-          return Row(
-            children: [
-              Expanded(child: header),
-              const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: math.min(220.0, constraints.maxWidth * 0.62),
-                ),
-                child: chipRow,
-              ),
-            ],
+            children: [header, metrics],
           );
         },
       ),
@@ -2720,118 +2727,62 @@ class _TodoCloudSyncNoticeBanner extends StatelessWidget {
   }
 }
 
-class _TodoSummaryChipData {
-  final IconData icon;
+class _TodoSummaryChip extends StatelessWidget {
   final String label;
   final String value;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
   final String? tooltip;
 
-  const _TodoSummaryChipData({
-    required this.icon,
+  const _TodoSummaryChip({
     required this.label,
     required this.value,
     required this.color,
     this.onTap,
     this.tooltip,
   });
-}
-
-class _TodoSummaryChip extends StatelessWidget {
-  final _TodoSummaryChipData data;
-
-  const _TodoSummaryChip({required this.data});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final isInteractive = data.onTap != null;
-    final borderRadius = BorderRadius.circular(8);
-    final chipBg = isDark
-        ? cs.surfaceContainerHighest.withValues(alpha: 0.45)
-        : cs.surfaceContainerLowest;
-    final chipBorder = appControlBorder(context);
-    final chipIconColor = appReadableForeground(chipBg, data.color);
-
-    final chipContent = ConstrainedBox(
-      constraints: BoxConstraints(
-        minWidth: 52,
-        maxWidth:
-            TodoBoardUiCopy.isEn ||
-                MediaQuery.textScalerOf(context).scale(1) > 1.2
-            ? 156
-            : 96,
-      ),
-      child: Container(
-        constraints: BoxConstraints(minHeight: isInteractive ? 28.0 : 26.0),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-        alignment: Alignment.center,
-        child: Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 3,
-          runSpacing: 2,
-          children: [
-            Icon(data.icon, size: 13, color: chipIconColor),
-            Text(
-              data.label,
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontSize: 11.5,
-                color: cs.onSurfaceVariant,
-              ),
-            ),
-            Text(
-              data.value,
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontSize: 12,
-                color: cs.onSurface,
-                fontWeight: DesignTokens.fontWeightSemibold,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    if (!isInteractive) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: chipBg,
-          borderRadius: borderRadius,
-          border: chipBorder,
-        ),
-        child: chipContent,
-      );
-    }
-
-    final interactiveChip = Material(
-      color: Colors.transparent,
-      child: Ink(
-        decoration: BoxDecoration(
-          color: chipBg,
-          borderRadius: borderRadius,
-          border: chipBorder,
-        ),
-        child: InkWell(
-          onTap: data.onTap,
-          borderRadius: borderRadius,
-          child: Semantics(
-            button: true,
-            label: TodoBoardUiCopy.chipSemantics(data.label, data.value),
-            child: chipContent,
+    final radius = BorderRadius.circular(999);
+    final fill = color?.withValues(alpha: isDark ? 0.16 : 0.08) ??
+        cs.onSurface.withValues(alpha: isDark ? 0.08 : 0.04);
+    final content = Container(
+      constraints: const BoxConstraints(minHeight: 28),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Center(
+        widthFactor: 1,
+        heightFactor: 1,
+        child: Text(
+          '$label $value',
+          style: TextStyle(
+            fontSize: 12,
+            height: 1.3,
+            color: color ?? cs.onSurfaceVariant.withValues(alpha: 0.78),
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
       ),
     );
-
-    if (data.tooltip != null) {
-      return Tooltip(message: data.tooltip!, child: interactiveChip);
-    }
-    return interactiveChip;
+    final chip = Material(
+      color: fill,
+      borderRadius: radius,
+      child: onTap == null
+          ? content
+          : Semantics(
+              button: true,
+              label: TodoBoardUiCopy.chipSemantics(label, value),
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: radius,
+                child: ExcludeSemantics(child: content),
+              ),
+            ),
+    );
+    return tooltip == null ? chip : Tooltip(message: tooltip!, child: chip);
   }
 }
 
@@ -2874,7 +2825,7 @@ class _TodoFilterBar extends StatelessWidget {
 
     return AppSecondaryControlTheme(
       child: Padding(
-        padding: _todoHeaderInsets(context),
+        padding: _todoHeaderInsets(context, bottom: 6),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2935,30 +2886,23 @@ class _TodoFilterBar extends StatelessWidget {
               onQueryChanged: (q) => onChanged(filter.copyWith(query: q)),
               onSortChanged: (s) => onChanged(filter.copyWith(sortOrder: s)),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
                   if (filter.todayOverview) ...[
-                    FilterChip(
+                    _TodoQuickFilterChip(
+                      label: TodoBoardUiCopy.filterTodayOverview,
                       selected: true,
-                      showCheckmark: false,
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      avatar: const Icon(Icons.today_outlined, size: 15),
-                      label: Text(TodoBoardUiCopy.filterTodayOverview),
-                      onSelected: (_) =>
+                      showClose: true,
+                      onPressed: () =>
                           onChanged(filter.copyWith(todayOverview: false)),
-                      onDeleted: () =>
-                          onChanged(filter.copyWith(todayOverview: false)),
-                      deleteIcon: const Icon(Icons.close, size: 14),
                     ),
                     const SizedBox(width: 6),
                   ],
                   _TodoQuickFilterChip(
                     label: isEn ? 'All' : '全部',
-                    icon: Icons.layers_outlined,
                     selected: !active,
                     onPressed: onClear,
                   ),
@@ -2966,7 +2910,6 @@ class _TodoFilterBar extends StatelessWidget {
                   _TodoQuickFilterChip(
                     label: TodoBoardUiCopy.filterToday,
                     count: todayCount,
-                    icon: Icons.today_outlined,
                     selected: filter.due == TodoDueFilter.dueToday,
                     onPressed: () => onChanged(
                       filter.copyWith(
@@ -2979,9 +2922,21 @@ class _TodoFilterBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   _TodoQuickFilterChip(
+                    label: isEn ? 'Important' : '重要',
+                    count: importantCount,
+                    selected: filter.priority == TodoPriority.high,
+                    onPressed: () => onChanged(
+                      filter.copyWith(
+                        priority: filter.priority == TodoPriority.high
+                            ? null
+                            : TodoPriority.high,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _TodoQuickFilterChip(
                     label: TodoBoardUiCopy.filterOverdue,
                     count: overdueCount,
-                    icon: Icons.warning_amber_outlined,
                     selected: filter.due == TodoDueFilter.overdue,
                     onPressed: () => onChanged(
                       filter.copyWith(
@@ -2994,23 +2949,8 @@ class _TodoFilterBar extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   _TodoQuickFilterChip(
-                    label: isEn ? 'Important' : '重要',
-                    count: importantCount,
-                    icon: Icons.star_outline_rounded,
-                    selected: filter.priority == TodoPriority.high,
-                    onPressed: () => onChanged(
-                      filter.copyWith(
-                        priority: filter.priority == TodoPriority.high
-                            ? null
-                            : TodoPriority.high,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  _TodoQuickFilterChip(
                     label: TodoBoardUiCopy.filterNext7Days,
                     count: next7DaysCount,
-                    icon: Icons.date_range_outlined,
                     selected: filter.due == TodoDueFilter.next7Days,
                     onPressed: () => onChanged(
                       filter.copyWith(
@@ -3025,7 +2965,6 @@ class _TodoFilterBar extends StatelessWidget {
                   _TodoQuickFilterChip(
                     label: TodoBoardUiCopy.filterCompleted,
                     count: completedCount,
-                    icon: Icons.check_circle_outline,
                     selected:
                         filter.completion == TodoCompletionFilter.completed,
                     onPressed: () => onChanged(
@@ -3040,11 +2979,16 @@ class _TodoFilterBar extends StatelessWidget {
                   const SizedBox(width: 6),
                   _TodoQuickFilterChip(
                     label: TodoBoardUiCopy.filterIncludeArchived,
-                    icon: Icons.inventory_2_outlined,
                     selected: filter.includeArchived,
                     onPressed: () => onChanged(
                       filter.copyWith(includeArchived: !filter.includeArchived),
                     ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    width: 0.5,
+                    height: 16,
+                    color: appControlBorderSide(context).color,
                   ),
                   const SizedBox(width: 8),
                   _TodoFilterMenu<EisenhowerQuadrant>(
@@ -3177,56 +3121,86 @@ class _TodoFilterBar extends StatelessWidget {
 class _TodoQuickFilterChip extends StatelessWidget {
   final String label;
   final int? count;
-  final IconData icon;
+  final bool showClose;
   final bool selected;
   final VoidCallback onPressed;
 
   const _TodoQuickFilterChip({
     required this.label,
     this.count,
-    required this.icon,
+    this.showClose = false,
     required this.selected,
     required this.onPressed,
   });
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final fg = selected ? cs.primary : cs.onSurfaceVariant;
-    final showCount = count != null && count! > 0;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final color = selected ? cs.primary : cs.onSurfaceVariant;
     return FilterChip(
       selected: selected,
       showCheckmark: false,
       visualDensity: VisualDensity.compact,
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      elevation: 0,
+      pressElevation: 0,
+      surfaceTintColor: Colors.transparent,
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      labelPadding: const EdgeInsets.symmetric(horizontal: 3),
-      backgroundColor: cs.surface.withValues(alpha: 0.78),
-      selectedColor: cs.primary.withValues(alpha: 0.11),
+      labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+      backgroundColor: cs.surface.withValues(alpha: isDark ? 0.50 : 0.82),
+      selectedColor: cs.primary.withValues(alpha: isDark ? 0.20 : 0.11),
       side: appControlBorderSide(context, selected: selected),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
-      avatar: Icon(icon, size: 14, color: fg),
+      shape: const StadiumBorder(),
       label: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 12.5, color: selected ? cs.primary : cs.onSurface),
-          ),
-          if (showCount) ...[
+          Text(label, style: TextStyle(fontSize: 12.5, color: color)),
+          if (count != null && count! > 0) ...[
             const SizedBox(width: 4),
             Text(
               '$count',
               style: TextStyle(
                 fontSize: 11.5,
-                color: selected ? cs.primary : cs.onSurfaceVariant,
+                color: color,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
+          if (showClose) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.close_rounded, size: 14, color: color),
+          ],
         ],
       ),
       onSelected: (_) => onPressed(),
+    );
+  }
+}
+
+class _TodoFilterPill extends StatelessWidget {
+  final bool selected;
+  final Widget child;
+
+  const _TodoFilterPill({required this.selected, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 30),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: selected
+            ? cs.primary.withValues(alpha: isDark ? 0.20 : 0.11)
+            : cs.surface.withValues(alpha: isDark ? 0.50 : 0.82),
+        borderRadius: BorderRadius.circular(999),
+        border: appControlBorder(context, selected: selected),
+      ),
+      child: child,
     );
   }
 }
@@ -3284,40 +3258,25 @@ class _TodoFilterMenu<T> extends StatelessWidget {
             ),
           ),
       ],
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        child: Center(
-          widthFactor: 1.0,
-          heightFactor: 1.0,
-          child: Container(
-            height: 32,
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            decoration: BoxDecoration(
-              color: selected
-                  ? cs.primary.withValues(alpha: 0.1)
-                  : cs.surface.withValues(alpha: 0.78),
-              borderRadius: BorderRadius.circular(999),
-              border: appControlBorder(context, selected: selected),
+      child: _TodoFilterPill(
+        selected: selected,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 132),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: color),
+              ),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: color),
-                const SizedBox(width: 4),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 132),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: color),
-                  ),
-                ),
-                const SizedBox(width: 2),
-                Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: color),
-              ],
-            ),
-          ),
+            const SizedBox(width: 2),
+            Icon(Icons.keyboard_arrow_down_rounded, size: 15, color: color),
+          ],
         ),
       ),
     );
@@ -3859,7 +3818,16 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
   @override
   Widget build(BuildContext context) {
     final isEn = I18n.current == AppLocale.en;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final sorted = widget.sortOrder != TodoSortOrder.manual;
+    final sortColor = sorted ? cs.primary : cs.onSurfaceVariant;
+    final radius = BorderRadius.circular(12);
+    final border = OutlineInputBorder(
+      borderRadius: radius,
+      borderSide: appControlBorderSide(context),
+    );
     return Row(
       children: [
         Expanded(
@@ -3868,50 +3836,51 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
             controller: _ctrl,
             onChanged: widget.onQueryChanged,
             textInputAction: TextInputAction.search,
+            textAlignVertical: TextAlignVertical.center,
             style: appSecondaryControlTextStyle(context),
             decoration: InputDecoration(
+              constraints: const BoxConstraints(minHeight: 38),
               isDense: true,
               filled: true,
-              fillColor: cs.surface.withValues(alpha: 0.85),
+              fillColor: isDark ? cs.surfaceContainerHigh : cs.surface,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 10,
                 vertical: 8,
               ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: appControlBorderSide(context),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: appControlBorderSide(context),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
+              border: border,
+              enabledBorder: border,
+              focusedBorder: border.copyWith(
                 borderSide: appControlBorderSide(
                   context,
                   color: cs.primary.withValues(alpha: 0.65),
                 ),
               ),
-              prefixIcon: const Icon(Icons.search, size: 17),
-              prefixIconConstraints: const BoxConstraints(
-                minWidth: 32,
-                minHeight: 32,
+              prefixIcon: Icon(
+                Icons.search,
+                size: 16,
+                color: cs.onSurfaceVariant,
               ),
+              prefixIconConstraints: const BoxConstraints.tightFor(width: 34),
               suffixIcon: widget.query.isNotEmpty
                   ? IconButton(
                       tooltip: TodoBoardUiCopy.clear,
                       icon: const Icon(Icons.close_rounded, size: 16),
+                      padding: EdgeInsets.zero,
                       onPressed: () {
                         _ctrl.clear();
                         widget.onQueryChanged('');
                       },
                     )
                   : null,
-              suffixIconConstraints: const BoxConstraints(
-                minWidth: 32,
-                minHeight: 32,
+              suffixIconConstraints: const BoxConstraints.tightFor(
+                width: 34,
+                height: 34,
               ),
               hintText: isEn ? 'Search tasks, notes, tags...' : '搜索待办、备注或标签...',
+              hintMaxLines: 1,
+              hintStyle: appSecondaryControlTextStyle(context).copyWith(
+                color: cs.onSurfaceVariant.withValues(alpha: 0.72),
+              ),
             ),
           ),
         ),
@@ -3939,59 +3908,37 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                           : cs.onSurfaceVariant,
                     ),
                     const SizedBox(width: 8),
-                    AppSecondaryMenuText(_sortLabel(order, isEn)),
+                    Flexible(
+                      child: AppSecondaryMenuText(_sortLabel(order, isEn)),
+                    ),
                   ],
                 ),
               ),
           ],
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            child: Center(
-              widthFactor: 1.0,
-              heightFactor: 1.0,
-              child: Container(
-                height: 36,
-                padding: const EdgeInsets.symmetric(horizontal: 10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: appControlBorder(
-                    context,
-                    selected: widget.sortOrder != TodoSortOrder.manual,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 38, maxWidth: 132),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: appControlBorder(context, selected: sorted),
+              color: cs.surface,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.swap_vert_rounded, size: 16, color: sortColor),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    _sortLabel(widget.sortOrder, isEn),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: appSecondaryControlLabelStyle(context).copyWith(
+                      color: sortColor,
+                    ),
                   ),
-                  color: widget.sortOrder != TodoSortOrder.manual
-                      ? cs.primary.withValues(alpha: 0.08)
-                      : Colors.transparent,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.swap_vert,
-                      size: 16,
-                      color: widget.sortOrder != TodoSortOrder.manual
-                          ? cs.primary
-                          : cs.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _sortLabel(widget.sortOrder, isEn),
-                      style: appSecondaryControlLabelStyle(context).copyWith(
-                        color: widget.sortOrder != TodoSortOrder.manual
-                            ? cs.primary
-                            : cs.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 16,
-                      color: widget.sortOrder != TodoSortOrder.manual
-                          ? cs.primary
-                          : cs.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
           ),
         ),
@@ -4267,11 +4214,15 @@ class _TodoKanbanView extends StatelessWidget {
               children: [
                 Icon(Icons.account_tree_outlined, size: 16, color: cs.primary),
                 const SizedBox(width: 6),
-                Text(
-                  TodoBoardUiCopy.kanbanGrouping(config.groupMode.label),
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    color: cs.onSurface.withValues(alpha: 0.66),
+                Expanded(
+                  child: Text(
+                    TodoBoardUiCopy.kanbanGrouping(config.groupMode.label),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: cs.onSurface.withValues(alpha: 0.66),
+                    ),
                   ),
                 ),
               ],
@@ -4497,6 +4448,9 @@ class _KanbanColumn extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
     final color = Color(column.colorValue);
+    final trayColor = isDark
+        ? cs.surfaceContainerLow
+        : Color.alphaBlend(cs.onSurface.withValues(alpha: 0.025), cs.surface);
     final groupedTodos = _groupKanbanTodos(todos, groupMode, DateTime.now());
     final listEntries = <_KanbanColumnListEntry>[
       for (final group in groupedTodos) ...[
@@ -4522,9 +4476,9 @@ class _KanbanColumn extends StatelessWidget {
             color: hovering
                 ? Color.alphaBlend(
                     color.withValues(alpha: isDark ? 0.09 : 0.045),
-                    cs.surface,
+                    trayColor,
                   )
-                : null,
+                : trayColor,
             borderRadius: BorderRadius.circular(
               surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
             ),
@@ -4878,31 +4832,28 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
       (s) => s.canEdit(todo.workspaceId),
     );
     final visual = CompletionVisibilityPolicy.visualState(todo);
-    final stateColor = CompletionVisibilityPolicy.colorFor(visual);
+    final stateColor = CompletionVisibilityPolicy.colorFor(
+      visual,
+      isDark: Theme.of(context).brightness == Brightness.dark,
+    );
     final isCompleted = visual == TodoVisualState.completed;
     final isOverdue = visual == TodoVisualState.overdue;
     final isDueSoon = visual == TodoVisualState.dueSoon;
-    final statusColor = isCompleted || isOverdue || isDueSoon
-        ? stateColor
-        : widget.color;
-    final statusBackground = isCompleted || isOverdue || isDueSoon
-        ? Color.alphaBlend(
-            stateColor.withValues(alpha: isCompleted ? 0.06 : 0.08),
-            cs.surfaceContainerHighest,
-          )
-        : cs.surfaceContainerHighest.withValues(alpha: 0.42);
+    final total = todo.subtasks.length;
+    final done = todo.subtasks.where((s) => s.isCompleted).length;
+    final cardRadius = BorderRadius.circular(12);
     final card = Material(
       color: widget.selected
-          ? widget.color.withValues(alpha: 0.14)
-          : isCompleted || isOverdue || isDueSoon
-          ? statusBackground
+          ? Color.alphaBlend(widget.color.withValues(alpha: 0.14), cs.surface)
           : cs.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: appControlBorderSide(
-          context,
-          color: widget.selected ? widget.color.withValues(alpha: 0.45) : null,
-        ),
+        borderRadius: cardRadius,
+        side: widget.selected
+            ? appControlBorderSide(
+                context,
+                color: widget.color.withValues(alpha: 0.45),
+              )
+            : appCardBorder(context).top,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -5043,68 +4994,45 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                 children: [
                   Expanded(
                     child: Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+                      spacing: 10,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         if (todo.priority != TodoPriority.none)
-                          AppStatusBadge(
+                          _MetaPill(
                             label: todo.priority.label,
                             color: priorityColor(todo.priority),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
+                          ),
+                        if (isCompleted)
+                          _MetaPill(
+                            label: TodoBoardUiCopy.cardCompletedBadge,
+                            icon: Icons.check_circle,
+                            color: stateColor,
+                          ),
+                        if (isOverdue)
+                          _MetaPill(
+                            label: TodoBoardUiCopy.cardOverdueBadge,
+                            color: stateColor,
+                          ),
+                        if (isDueSoon)
+                          _TodoInlineMeta(
+                            TodoBoardUiCopy.cardDueSoonBadge,
+                            icon: Icons.alarm,
+                            color: stateColor,
                           ),
                         if (todo.dueDate != null)
-                          AppStatusBadge(
-                            label: I18nDateFormat.compactDateTime(
+                          _TodoInlineMeta(
+                            I18nDateFormat.compactDateTime(
                               todo.dueDate!,
                               omitTimeWhenMidnight: true,
                             ),
-                            color: statusColor,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
+                            icon: Icons.calendar_today_outlined,
+                            color: isOverdue ? cs.error : cs.onSurfaceVariant,
                           ),
-                        if (isCompleted)
-                          AppStatusBadge(
-                            label: TodoBoardUiCopy.cardCompletedBadge,
-                            color: statusColor,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                          ),
-                        if (isOverdue)
-                          AppStatusBadge(
-                            label: TodoBoardUiCopy.cardOverdueBadge,
-                            color: statusColor,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                          ),
-                        if (isDueSoon)
-                          AppStatusBadge(
-                            label: TodoBoardUiCopy.cardDueSoonBadge,
-                            color: statusColor,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
-                          ),
-                        if (todo.subtasks.isNotEmpty)
-                          AppStatusBadge(
-                            label: TodoBoardUiCopy.cardSubtasksBadge(
-                              todo.subtasks.where((s) => s.isCompleted).length,
-                              todo.subtasks.length,
-                            ),
-                            color: cs.secondary,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 3,
-                            ),
+                        if (total > 0)
+                          _TodoInlineMeta(
+                            TodoBoardUiCopy.cardSubtasksBadge(done, total),
+                            icon: Icons.account_tree_outlined,
                           ),
                       ],
                     ),
@@ -5155,6 +5083,7 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
                   Positioned.fill(
                     child: RepaintBoundary(
                       child: _TodoInlineSwipeActions(
+                        cardRadius: cardRadius,
                         margin: EdgeInsets.zero,
                         onToggleCompletion: () => _toggleCompletion(context),
                         onDelete: () => _confirmDelete(deleteOrigin),
@@ -5596,6 +5525,13 @@ class _ListGroupShareButton extends StatelessWidget {
     return IconButton(
       tooltip: TodoBoardUiCopy.shareListTooltip,
       onPressed: () => _shareTodoListGroup(origin),
+      iconSize: 17,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints.tightFor(width: 34, height: 32),
+      style: IconButton.styleFrom(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       icon: const Icon(Icons.ios_share_outlined),
     );
   }
@@ -5933,181 +5869,116 @@ class _ListGroupHeader extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final isNarrow = MediaQuery.widthOf(context) < 350;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        isNarrow ? 12 : 16,
-        14,
-        isNarrow ? 12 : 16,
-        8,
-      ),
-      child: _buildCard(context),
-    );
-  }
+  Widget build(BuildContext context) => _buildListGroupHeading(
+    context,
+    key: key,
+    groupName: groupName,
+    todos: todos,
+    expanded: expanded,
+    onToggle: onToggle,
+    shareButton: _ListGroupShareButton(groupName: groupName),
+  );
+}
 
-  Widget _buildCard(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final todoProvider = context.watch<TodoProvider>();
-    final shareProvider = context.watch<ShareProvider>();
-    final workspaceId = todoProvider.workspaceForListGroup(groupName);
-    final workspace = workspaceId == null
-        ? null
-        : shareProvider.workspaces
-              .where((candidate) => candidate.id == workspaceId)
-              .firstOrNull;
-    final displayName = _todoListDisplayName(groupName, todos);
-    final isUngrouped = todos.every(
-      (todo) => todo.listGroupName?.trim().isNotEmpty != true,
-    );
+Widget _buildListGroupHeading(
+  BuildContext context, {
+  Key? key,
+  required String groupName,
+  required List<TodoItem> todos,
+  required bool expanded,
+  required VoidCallback onToggle,
+  required Widget shareButton,
+}) {
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final hInset = MediaQuery.widthOf(context) < 350 ? 12.0 : 16.0;
+  final workspaceId = context.watch<TodoProvider>().workspaceForListGroup(
+    groupName,
+  );
+  final shareProvider = context.watch<ShareProvider>();
+  final workspace = workspaceId == null
+      ? null
+      : shareProvider.workspaces
+            .where((item) => item.id == workspaceId)
+            .firstOrNull;
+  final displayName = _todoListDisplayName(groupName, todos);
+  final isUngrouped = displayName == TodoBoardUiCopy.ungroupedListLabel;
 
-    final leadingWidget = Container(
-      width: 36,
-      height: 36,
-      decoration: BoxDecoration(
-        color: cs.primary.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Icon(
-        expanded ? Icons.expand_less : Icons.expand_more,
-        color: cs.primary,
-      ),
-    );
-
-    final trailingWidget = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (workspace != null)
-          Icon(Icons.groups_2_outlined, size: 18, color: cs.primary),
-        _ListGroupShareButton(groupName: groupName),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: cs.primary.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(999),
+  return Padding(
+    key: key,
+    padding: EdgeInsets.fromLTRB(hInset, 12, hInset, 4),
+    child: InkWell(
+      onTap: onToggle,
+      borderRadius: BorderRadius.circular(10),
+      child: Row(
+        children: [
+          Icon(
+            expanded
+                ? Icons.keyboard_arrow_down_rounded
+                : Icons.keyboard_arrow_right_rounded,
+            size: 18,
+            color: cs.onSurfaceVariant,
           ),
-          child: Text(
-            '${todos.length}',
-            style: TextStyle(
-              color: cs.primary,
-              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
-            ),
-          ),
-        ),
-      ],
-    );
-
-    final subtitleWidget = workspace == null
-        ? null
-        : Text(
-            TodoBoardUiCopy.sharedWorkspacePrefix(workspace.name),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12.5),
-          );
-
-    // 自定义长组保留原 ellipsis 策略及原 ListTile 结构与几何交互
-    if (!isUngrouped) {
-      return AppSurfaceCard(
-        key: key,
-        padding: EdgeInsets.zero,
-        child: ListTile(
-          leading: leadingWidget,
-          title: Text(
-            displayName,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14.5,
-              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
-            ),
-          ),
-          subtitle: subtitleWidget,
-          trailing: trailingWidget,
-          onTap: onToggle,
-        ),
-      );
-    }
-
-    final titleStyle = Theme.of(context).textTheme.bodyLarge?.copyWith(
-          fontSize: 13.0,
-          fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
-        ) ??
-        const TextStyle(fontSize: 13.0);
-
-    return AppSurfaceCard(
-      key: key,
-      padding: EdgeInsets.zero,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final titleWidth = _TodoTextWidths.measure(
-            context,
-            displayName,
-            titleStyle,
-          );
-
-          final trailingWidth =
-              (workspace != null ? 18.0 : 0.0) + 48.0 + 32.0;
-          final availableTitleWidth =
-              constraints.maxWidth - 32.0 - 36.0 - 16.0 - trailingWidth - 16.0;
-
-          final shouldWrapTrailing = titleWidth > availableTitleWidth;
-
-          if (!shouldWrapTrailing) {
-            return ListTile(
-              leading: leadingWidget,
-              title: Text(
-                displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: titleStyle,
-              ),
-              subtitle: subtitleWidget,
-              trailing: trailingWidget,
-              onTap: onToggle,
-            );
-          }
-
-          return InkWell(
-            onTap: onToggle,
-            borderRadius: BorderRadius.circular(
-              appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  leadingWidget,
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          displayName,
-                          style: titleStyle,
+          const SizedBox(width: 4),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        displayName,
+                        maxLines: isUngrouped ? null : 1,
+                        overflow: isUngrouped ? null : TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          color: cs.onSurface.withValues(alpha: 0.80),
+                          fontWeight: theme.textTheme.titleMedium?.fontWeight,
                         ),
-                        if (subtitleWidget != null) ...[
-                          const SizedBox(height: 2),
-                          subtitleWidget,
-                        ],
-                        const SizedBox(height: 4),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: trailingWidget,
-                        ),
-                      ],
+                      ),
                     ),
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.onSurface.withValues(
+                          alpha: isDark ? 0.12 : 0.06,
+                        ),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '${todos.length}',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: cs.onSurfaceVariant,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (workspace != null)
+                  Text(
+                    TodoBoardUiCopy.sharedWorkspacePrefix(workspace.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                   ),
-                ],
-              ),
+              ],
             ),
-          );
-        },
+          ),
+          if (workspace != null)
+            Icon(Icons.groups_2_outlined, size: 16, color: cs.onSurfaceVariant),
+          shareButton,
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _ListGroupTile extends StatefulWidget {
@@ -6138,80 +6009,19 @@ class _ListGroupTileState extends State<_ListGroupTile> {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final todoProvider = context.watch<TodoProvider>();
     final shareProvider = context.watch<ShareProvider>();
-    final workspaceId = todoProvider.workspaceForListGroup(widget.groupName);
-    final workspace = workspaceId == null
-        ? null
-        : shareProvider.workspaces
-              .where((workspace) => workspace.id == workspaceId)
-              .firstOrNull;
-    return AppSurfaceCard(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      padding: EdgeInsets.zero,
-      child: Column(
-        children: [
-          ListTile(
-            leading: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: cs.primary.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                _expanded ? Icons.expand_less : Icons.expand_more,
-                color: cs.primary,
-              ),
-            ),
-            title: Text(
-              _todoListDisplayName(widget.groupName, widget.todos),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
-              ),
-            ),
-            subtitle: workspace == null
-                ? null
-                : Text(
-                    TodoBoardUiCopy.sharedWorkspacePrefix(workspace.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12.5),
-                  ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (workspace != null)
-                  Icon(Icons.groups_2_outlined, size: 18, color: cs.primary),
-                _ListGroupShareButton(groupName: widget.groupName),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: cs.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Text(
-                    '${widget.todos.length}',
-                    style: TextStyle(
-                      color: cs.primary,
-                      fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            onTap: () => setState(() => _expanded = !_expanded),
-          ),
-          if (_expanded) _buildTodoList(context, shareProvider),
-        ],
-      ),
+    return Column(
+      children: [
+        _buildListGroupHeading(
+          context,
+          groupName: widget.groupName,
+          todos: widget.todos,
+          expanded: _expanded,
+          onToggle: () => setState(() => _expanded = !_expanded),
+          shareButton: _ListGroupShareButton(groupName: widget.groupName),
+        ),
+        if (_expanded) _buildTodoList(context, shareProvider),
+      ],
     );
   }
 
@@ -6415,26 +6225,17 @@ class _TodoTileState extends State<_TodoTile> {
     final canEdit = context.select<ShareProvider, bool>(
       (s) => s.canEdit(todo.workspaceId),
     );
-    final cs = Theme.of(context).colorScheme;
-    final qColor = _quadrantColor(todo.quadrant);
-    final stateColor = CompletionVisibilityPolicy.colorFor(visual);
-    final visualAccentColor = switch (visual) {
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
+    final stateColor = CompletionVisibilityPolicy.colorFor(
+      visual,
+      isDark: theme.brightness == Brightness.dark,
+    );
+    final statusBackground = switch (visual) {
       TodoVisualState.completed ||
       TodoVisualState.overdue ||
-      TodoVisualState.dueSoon => stateColor,
-      _ => qColor,
-    };
-    final statusBackground = switch (visual) {
-      TodoVisualState.completed => Color.alphaBlend(
-        stateColor.withValues(alpha: 0.06),
-        cs.surface,
-      ),
-      TodoVisualState.overdue => Color.alphaBlend(
-        stateColor.withValues(alpha: 0.08),
-        cs.surface,
-      ),
       TodoVisualState.dueSoon => Color.alphaBlend(
-        stateColor.withValues(alpha: 0.07),
+        stateColor.withValues(alpha: 0.04),
         cs.surface,
       ),
       _ => cs.surface,
@@ -6442,111 +6243,123 @@ class _TodoTileState extends State<_TodoTile> {
     final isNarrow = MediaQuery.widthOf(context) < 350;
     final margin = EdgeInsets.symmetric(
       horizontal: isNarrow ? 10 : 16,
-      vertical: 5,
+      vertical: 4,
+    );
+    final cardRadius = BorderRadius.circular(
+      appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+    );
+    final isChecked = widget.batchMode ? widget.selected : todo.isCompleted;
+    final checkedColor = widget.batchMode ? cs.primary : stateColor;
+    final firstLine = _TitleRow.firstLineHeight(context);
+    final mutedRing = cs.onSurfaceVariant.withValues(alpha: 0.45);
+    final ringColor = switch (visual) {
+      _ when widget.batchMode => widget.selected ? cs.primary : mutedRing,
+      TodoVisualState.overdue || TodoVisualState.dueSoon => stateColor,
+      _ when _isImportantTodo(todo) => priorityColor(todo.priority),
+      _ => mutedRing,
+    };
+    final toggle = Semantics(
+      button: true,
+      checked: isChecked,
+      enabled: canEdit,
+      label: todo.title,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: canEdit
+            ? () {
+                if (widget.batchMode) {
+                  widget.onToggleSelection(todo.id);
+                } else {
+                  _toggleTodoCompletionFromSwipe(context, todo);
+                }
+              }
+            : null,
+        child: SizedBox(
+          width: 32,
+          height: math.max(32.0, firstLine),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(
+              height: firstLine,
+              child: Center(
+                child: Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isChecked ? checkedColor : null,
+                    border: isChecked
+                        ? null
+                        : Border.all(color: ringColor, width: 1.75),
+                  ),
+                  child: isChecked
+                      ? const Icon(
+                          Icons.check_rounded,
+                          size: 13,
+                          color: Colors.white,
+                        )
+                      : null,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
     final content = Container(
       margin: margin,
       decoration: BoxDecoration(
         color: widget.selected
-            ? cs.primary.withValues(alpha: 0.08)
+            ? Color.alphaBlend(cs.primary.withValues(alpha: 0.08), cs.surface)
             : statusBackground,
-        borderRadius: DesignTokens.borderRadiusMd,
+        borderRadius: cardRadius,
         border: _todoConsistentCardBorder(context),
-        boxShadow:
-            appSurfaceStyleOf(context)?.cardShadow ?? DesignTokens.shadowXs,
+        boxShadow: appSurfaceStyleOf(context)?.cardShadow ?? const [],
       ),
-      // Paint the selection ring without changing the card's content insets.
       foregroundDecoration: widget.selected
           ? BoxDecoration(
-              borderRadius: DesignTokens.borderRadiusMd,
+              borderRadius: cardRadius,
               border: appControlBorder(context, selected: true),
             )
           : null,
-      child: ClipRRect(
-        borderRadius: DesignTokens.borderRadiusMd,
-        child: Stack(
-          children: [
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 2.5,
-              child: DecoratedBox(
-                decoration: BoxDecoration(color: visualAccentColor),
-              ),
-            ),
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: widget.batchMode
-                    ? canEdit
-                          ? () => widget.onToggleSelection(todo.id)
-                          : null
-                    : _swipeOpen
-                    ? _closeSwipe
-                    : () => _openDetails(context),
-                onLongPress: canEdit
-                    ? () => widget.onEnterBatchMode(todo.id)
-                    : null,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
-                  child: Row(
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: cardRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.batchMode
+              ? canEdit
+                    ? () => widget.onToggleSelection(todo.id)
+                    : null
+              : _swipeOpen
+              ? _closeSwipe
+              : () => _openDetails(context),
+          onLongPress: canEdit ? () => widget.onEnterBatchMode(todo.id) : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                toggle,
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          top: DesignTokens.spaceXxs,
-                        ),
-                        child: SizedBox(
-                          width: 32,
-                          height: 32,
-                          child: Checkbox(
-                            value: widget.batchMode
-                                ? widget.selected
-                                : todo.isCompleted,
-                            shape: const CircleBorder(),
-                            activeColor: visualAccentColor,
-                            onChanged: canEdit
-                                ? (_) {
-                                    if (widget.batchMode) {
-                                      widget.onToggleSelection(todo.id);
-                                    } else {
-                                      _toggleTodoCompletionFromSwipe(
-                                        context,
-                                        todo,
-                                      );
-                                    }
-                                  }
-                                : null,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _TitleRow(todo: todo, visual: visual),
-                            const SizedBox(height: 6),
-                            _MetaRow(
-                              todo: todo,
-                              quadrantColor: qColor,
-                              visual: visual,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (!widget.batchMode && !todo.isCompleted) ...[
-                        const SizedBox(width: 4),
-                        _TodoQuickFocusButton(todo: todo),
-                      ],
-                      if (widget.trailing != null) widget.trailing!,
+                      _TitleRow(todo: todo, visual: visual),
+                      _MetaRow(todo: todo, visual: visual),
                     ],
                   ),
                 ),
-              ),
+                if (!widget.batchMode && !todo.isCompleted) ...[
+                  const SizedBox(width: 4),
+                  _TodoQuickFocusButton(todo: todo),
+                ],
+                if (widget.trailing != null)
+                  SizedBox(height: 32, child: Center(child: widget.trailing!)),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -6594,6 +6407,7 @@ class _TodoTileState extends State<_TodoTile> {
                   Positioned.fill(
                     child: RepaintBoundary(
                       child: _TodoInlineSwipeActions(
+                        cardRadius: cardRadius,
                         margin: margin,
                         onToggleCompletion: () => _toggleCompletion(context),
                         onDelete: () => _confirmDelete(deleteOrigin),
@@ -6616,12 +6430,14 @@ class _TodoTileState extends State<_TodoTile> {
 }
 
 class _TodoInlineSwipeActions extends StatelessWidget {
+  final BorderRadius cardRadius;
   final EdgeInsetsGeometry margin;
   final VoidCallback onToggleCompletion;
   final VoidCallback onDelete;
   final bool completed;
 
   const _TodoInlineSwipeActions({
+    required this.cardRadius,
     required this.margin,
     required this.onToggleCompletion,
     required this.onDelete,
@@ -6636,7 +6452,7 @@ class _TodoInlineSwipeActions extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.74),
-        borderRadius: DesignTokens.borderRadiusMd,
+        borderRadius: cardRadius,
       ),
       alignment: Alignment.centerRight,
       child: SizedBox(
@@ -6742,269 +6558,173 @@ Future<void> _toggleTodoCompletionFromSwipe(
   await completeTodoWithOptionalTimeRecord(context, todo);
 }
 
-/// 标题 + 优先级色点。
 class _TitleRow extends StatelessWidget {
+  static const _fontSize = DesignTokens.fontSizeListTitle;
+  static const _lineHeight = 1.35;
+
+  static double firstLineHeight(BuildContext context) => math.max(
+    20.0,
+    MediaQuery.textScalerOf(context).scale(_fontSize) * _lineHeight,
+  );
+
   final TodoItem todo;
   final TodoVisualState visual;
   const _TitleRow({required this.todo, required this.visual});
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final isCompleted = visual == TodoVisualState.completed;
-    final baseColor = Theme.of(context).colorScheme.onSurface;
-    final titleColor = isCompleted
-        ? baseColor.withValues(alpha: DesignTokens.completedTextOpacity)
-        : null;
+    final ink = theme.colorScheme.onSurface;
+    return Text(
+      todo.title,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: _fontSize,
+        height: _lineHeight,
+        color: isCompleted
+            ? ink.withValues(alpha: DesignTokens.completedTextOpacity)
+            : ink,
+        fontWeight: theme.textTheme.titleMedium?.fontWeight,
+        decoration: isCompleted ? TextDecoration.lineThrough : null,
+      ),
+    );
+  }
+}
 
+class _TodoInlineMeta extends StatelessWidget {
+  final String label;
+  final IconData? icon;
+  final Color? color;
+
+  const _TodoInlineMeta(this.label, {this.icon, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final text = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 12,
+        color: ink,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+    if (icon == null) return text;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        if (todo.priority != TodoPriority.none) ...[
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: priorityColor(todo.priority),
-              shape: BoxShape.circle,
-            ),
-          ),
-          const SizedBox(width: DesignTokens.spaceXs),
-        ],
-        Expanded(
-          child: Text(
-            todo.title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: DesignTokens.fontSizeBase,
-              color: titleColor,
-              fontWeight: Theme.of(context).textTheme.titleMedium?.fontWeight,
-              decoration: isCompleted ? TextDecoration.lineThrough : null,
-            ),
-          ),
-        ),
+        Icon(icon, size: 12, color: ink),
+        const SizedBox(width: 3),
+        Flexible(child: text),
       ],
     );
   }
 }
 
-/// 元信息行：优先级胶囊、重复、过期、子任务、标签、目标时长、下次提醒、截止日。
 class _MetaRow extends StatelessWidget {
   final TodoItem todo;
-  final Color quadrantColor;
   final TodoVisualState visual;
 
-  const _MetaRow({
-    required this.todo,
-    required this.quadrantColor,
-    required this.visual,
-  });
+  const _MetaRow({required this.todo, required this.visual});
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    Color pillForeground(Color color) => appReadableForeground(
-      Color.alphaBlend(
-        color.withValues(alpha: isDark ? 0.18 : 0.12),
-        cs.surface,
-      ),
-      color,
+    final stateColor = CompletionVisibilityPolicy.colorFor(
+      visual,
+      isDark: isDark,
     );
     final chips = <Widget>[];
 
-    if (todo.priority != TodoPriority.none) {
-      final c = priorityColor(todo.priority);
+    if (_isImportantTodo(todo)) {
       chips.add(
         _MetaPill(
-          color: c,
-          child: Text(
-            todo.priority.label,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: c,
-              fontWeight: DesignTokens.fontWeightRegular,
-            ),
-          ),
+          label: todo.priority.label,
+          color: priorityColor(todo.priority),
         ),
       );
+    } else if (todo.priority != TodoPriority.none) {
+      chips.add(_TodoInlineMeta(todo.priority.label));
     }
 
-    if (todo.recurrence.isActive) {
-      chips.add(Icon(Icons.repeat, size: 12, color: cs.onSurfaceVariant));
-    }
-
-    // 已完成：绿色 "已完成" 徽章。
     if (visual == TodoVisualState.completed) {
-      final c = CompletionVisibilityPolicy.colorFor(TodoVisualState.completed);
       final brandId = context.watch<ThemeProvider?>()?.brand.id;
-      final isTargetLightBrand = !isDark &&
+      final useDarkGreen = !isDark &&
           (brandId == null ||
               brandId == 'defaultBrand' ||
               brandId == 'liquidGlass');
-      final completedForeground =
-          isTargetLightBrand ? const Color(0xFF1B5E20) : c;
       chips.add(
         _MetaPill(
-          color: c,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.check_circle, size: 11, color: completedForeground),
-              const SizedBox(width: 2),
-              Text(
-                TodoBoardUiCopy.cardCompletedBadge,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: completedForeground,
-                  fontWeight: DesignTokens.fontWeightRegular,
-                ),
-              ),
-            ],
-          ),
+          label: TodoBoardUiCopy.cardCompletedBadge,
+          icon: Icons.check_circle,
+          color: stateColor,
+          foreground: useDarkGreen ? const Color(0xFF1B5E20) : null,
         ),
+      );
+    } else if (visual == TodoVisualState.dueSoon) {
+      chips.add(
+        _MetaPill(
+          label: TodoBoardUiCopy.badgeDueSoon,
+          icon: Icons.alarm,
+          color: stateColor,
+        ),
+      );
+    } else if (visual == TodoVisualState.overdue) {
+      chips.add(
+        _MetaPill(label: TodoBoardUiCopy.badgeOverdue, color: stateColor),
       );
     }
 
-    // 临期：橙色 "临期" 胶囊 + 闪烁 alarm icon。
-    if (visual == TodoVisualState.dueSoon) {
-      final c = CompletionVisibilityPolicy.colorFor(TodoVisualState.dueSoon);
+    final dueDate = todo.dueDate;
+    if (dueDate != null) {
       chips.add(
-        _MetaPill(
-          color: c,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _BlinkingIcon(icon: Icons.alarm, color: c, size: 11),
-              const SizedBox(width: 2),
-              Text(
-                TodoBoardUiCopy.badgeDueSoon,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: c,
-                  fontWeight: DesignTokens.fontWeightRegular,
-                ),
-              ),
-            ],
-          ),
+        _TodoInlineMeta(
+          I18nDateFormat.monthDay(dueDate),
+          icon: Icons.calendar_today,
+          color: visual == TodoVisualState.overdue
+              ? cs.error
+              : DateUtils.isSameDay(dueDate, DateTime.now())
+              ? cs.primary
+              : cs.onSurfaceVariant,
         ),
       );
     }
-
-    // 已过期：红色 "过期" 胶囊。沿用已有视觉语义，统一 token 色。
-    if (visual == TodoVisualState.overdue) {
-      final c = CompletionVisibilityPolicy.colorFor(TodoVisualState.overdue);
-      chips.add(
-        _MetaPill(
-          color: c,
-          child: Text(
-            TodoBoardUiCopy.badgeOverdue,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: c,
-              fontWeight: DesignTokens.fontWeightRegular,
-            ),
-          ),
-        ),
-      );
+    if (todo.recurrence.isActive) {
+      chips.add(Icon(Icons.repeat, size: 12, color: cs.onSurfaceVariant));
     }
-
     if (todo.subtasks.isNotEmpty) {
+      final done = todo.subtasks.where((s) => s.isCompleted).length;
       chips.add(
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.account_tree_outlined,
-              size: 12,
-              color: cs.onSurfaceVariant,
-            ),
-            const SizedBox(width: 2),
-            Text(
-              '${todo.subtasks.where((s) => s.isCompleted).length}/${todo.subtasks.length}',
-              style: TextStyle(
-                fontSize: 13,
-                color: cs.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
+        _TodoInlineMeta(
+          '$done/${todo.subtasks.length}',
+          icon: Icons.account_tree_outlined,
         ),
       );
     }
 
-    // 标签：最多展示前 3 个，多出部分以 "+N" 汇总。
-    if (todo.tags.isNotEmpty) {
-      const maxShown = 3;
-      final shown = todo.tags.take(maxShown).toList();
-      final tagColor = cs.primary;
-      final tagFg = pillForeground(tagColor);
-      for (final t in shown) {
-        chips.add(
-          _MetaPill(
-            color: tagColor,
-            child: Text(
-              '#$t',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                color: tagFg,
-              ),
-            ),
-          ),
-        );
-      }
-      final overflow = todo.tags.length - shown.length;
-      if (overflow > 0) {
-        final overflowColor = cs.onSurfaceVariant;
-        final overflowFg = pillForeground(overflowColor);
-        chips.add(
-          _MetaPill(
-            color: overflowColor,
-            child: Text(
-              '+$overflow',
-              style: TextStyle(
-                fontSize: 12.5,
-                color: overflowFg,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ),
-        );
-      }
+    const maxShown = 3;
+    for (final tag in todo.tags.take(maxShown)) {
+      chips.add(_TodoInlineMeta('#$tag'));
     }
+    final overflow = todo.tags.length - maxShown;
+    if (overflow > 0) chips.add(_TodoInlineMeta('+$overflow'));
 
-    // 目标时长
-    final tSec = todo.timeTargetSeconds;
-    if (tSec != null && tSec > 0) {
-      final durationColor = DesignTokens.defaultAccent;
-      final durationFg = pillForeground(durationColor);
+    final target = todo.timeTargetSeconds;
+    if (target != null && target > 0) {
       chips.add(
-        _MetaPill(
-          color: durationColor,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.hourglass_bottom, size: 11, color: durationFg),
-              const SizedBox(width: 2),
-              Flexible(
-                child: Text(
-                  TodoBoardUiCopy.badgeTargetMinutes(tSec ~/ 60),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: durationFg,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
-          ),
+        _TodoInlineMeta(
+          TodoBoardUiCopy.badgeTargetMinutes(target ~/ 60),
+          icon: Icons.hourglass_bottom,
         ),
       );
     }
 
-    // 下一次提醒。临期状态下把 alarm icon 也闪烁一下，强化提示。
     final r = todo.reminder;
     if (r.enabled && r.hour != null && r.minute != null) {
       final reminderTime = I18nDateFormat.timeOfDay(
@@ -7016,126 +6736,39 @@ class _MetaRow extends StatelessWidget {
           : r.kind == ReminderKind.popup
           ? Icons.open_in_new
           : Icons.notifications;
-      final reminderColor = visual == TodoVisualState.dueSoon
-          ? CompletionVisibilityPolicy.colorFor(TodoVisualState.dueSoon)
-          : DesignTokens.defaultInfo;
-      final reminderFg = pillForeground(reminderColor);
-      final iconWidget = visual == TodoVisualState.dueSoon
-          ? _BlinkingIcon(icon: icon, color: reminderFg, size: 11)
-          : Icon(icon, size: 11, color: reminderFg);
       chips.add(
-        _MetaPill(
-          color: reminderColor,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              iconWidget,
-              const SizedBox(width: 2),
-              Flexible(
-                child: Text(
-                  TodoBoardUiCopy.badgeNextReminder(reminderTime),
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: reminderFg,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
-            ],
-          ),
+        _TodoInlineMeta(
+          TodoBoardUiCopy.badgeNextReminder(reminderTime),
+          icon: icon,
         ),
       );
     }
-
-    if (todo.dueDate != null) {
-      chips.add(
-        _MetaPill(
-          color: quadrantColor,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.calendar_today, size: 10, color: quadrantColor),
-              const SizedBox(width: 4),
-              Text(
-                I18nDateFormat.monthDay(todo.dueDate!),
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: quadrantColor,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     if (todo.workspaceId != 'private') {
       chips.add(
-        _MetaPill(
-          color: Theme.of(context).colorScheme.primary,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.groups_2_outlined,
-                size: 11,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(width: 2),
-              Text(
-                TodoBoardUiCopy.badgeShared,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
+        _TodoInlineMeta(
+          TodoBoardUiCopy.badgeShared,
+          icon: Icons.groups_2_outlined,
         ),
       );
     }
-
     final assigneeName = context.select<ShareProvider, String?>(
       (s) => _assigneeName(s, todo),
     );
     if (assigneeName != null) {
-      final assigneeColor = cs.tertiary;
-      final assigneeFg = pillForeground(assigneeColor);
       chips.add(
-        _MetaPill(
-          color: assigneeColor,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.assignment_ind_outlined,
-                size: 11,
-                color: assigneeFg,
-              ),
-              const SizedBox(width: 2),
-              Flexible(
-                child: Text(
-                  '@$assigneeName',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: assigneeFg,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _TodoInlineMeta('@$assigneeName', icon: Icons.assignment_ind_outlined),
       );
     }
 
     if (chips.isEmpty) return const SizedBox.shrink();
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: chips,
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: chips,
+      ),
     );
   }
 
@@ -7154,43 +6787,49 @@ class _MetaRow extends StatelessWidget {
   }
 }
 
-class _BlinkingIcon extends StatelessWidget {
-  final IconData icon;
+class _MetaPill extends StatelessWidget {
+  final String label;
   final Color color;
-  final double size;
+  final Color? foreground;
+  final IconData? icon;
 
-  const _BlinkingIcon({
-    required this.icon,
+  const _MetaPill({
+    required this.label,
     required this.color,
-    this.size = 12,
+    this.foreground,
+    this.icon,
   });
 
   @override
-  Widget build(BuildContext context) =>
-      Icon(icon, size: size, color: color.withValues(alpha: 0.92));
-}
-
-/// 统一的元信息胶囊（带 12% 底色）。
-class _MetaPill extends StatelessWidget {
-  final Color color;
-  final Widget child;
-
-  const _MetaPill({required this.color, required this.child});
-
-  @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 160),
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: DesignTokens.spaceXs,
-          vertical: 1,
-        ),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: DesignTokens.borderRadiusSm,
-        ),
-        child: child,
+    final theme = Theme.of(context);
+    final fill = color.withValues(
+      alpha: theme.brightness == Brightness.dark ? 0.18 : 0.10,
+    );
+    final ink = appReadableForeground(
+      Color.alphaBlend(fill, theme.colorScheme.surface),
+      foreground ?? color,
+    );
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 11, color: ink),
+            const SizedBox(width: 3),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(fontSize: 12, height: 1.25, color: ink),
+            ),
+          ),
+        ],
       ),
     );
   }

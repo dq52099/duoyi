@@ -971,18 +971,18 @@ class _DesktopHabitViewState extends State<DesktopHabitView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            _HabitMetricsSummaryBar(
-                              key: const ValueKey('desktop_habit_metrics_bar'),
-                              locale: locale,
-                              completedToday: completedTodayCount,
-                              activeTodayTotal: activeTodayHabits.length,
-                              todayCheckinCount: provider.todayTotalCompletions,
-                              completionRate: completionRate,
-                              bestStreak: bestStreak,
-                              currentStreak: currentStreak,
-                              totalActiveHabits: allHabits.length,
-                            ),
                             if (allHabits.isNotEmpty) ...[
+                              _HabitMetricsSummaryBar(
+                                key: const ValueKey('desktop_habit_metrics_bar'),
+                                locale: locale,
+                                completedToday: completedTodayCount,
+                                activeTodayTotal: activeTodayHabits.length,
+                                todayCheckinCount: provider.todayTotalCompletions,
+                                completionRate: completionRate,
+                                bestStreak: bestStreak,
+                                currentStreak: currentStreak,
+                                totalActiveHabits: provider.activeHabits.length,
+                              ),
                               const SizedBox(height: DesktopWebTokens.spaceLg),
                               _HabitFilterBar(
                                 locale: locale,
@@ -994,6 +994,7 @@ class _DesktopHabitViewState extends State<DesktopHabitView> {
                                 endedCount: endedCount,
                                 onlyScheduledToday: _onlyScheduledToday,
                                 showHeatmap: _showHeatmap,
+                                heatmapWeeks: _heatmapWeeks,
                                 onSelectCategory: (cat) =>
                                     setState(() => _selectedCategory = cat),
                                 onSelectTag: (tag) =>
@@ -1022,7 +1023,6 @@ class _DesktopHabitViewState extends State<DesktopHabitView> {
                               ),
                             ],
                             if (allHabits.isEmpty) ...[
-                              const SizedBox(height: DesktopWebTokens.spaceLg),
                               _HabitStarterEmptyState(
                                 key: const ValueKey(
                                   'desktop_habit_empty_state',
@@ -1193,26 +1193,23 @@ class _HabitMetricsSummaryBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEn = locale == AppLocale.en;
-    final t = DesktopWebTokens.of(context);
     final ratePercent = (completionRate * 100).round();
     final dayUnit = isEn ? 'd' : '天';
 
     final cards = [
-      _MetricTile(
+      DesktopMetricTile(
         icon: Icons.task_alt_rounded,
-        iconColor: t.success,
         label: isEn ? 'Checked In Today' : '今日已打卡',
         value: '$completedToday / $activeTodayTotal',
-        caption: isEn
+        subtitle: isEn
             ? '$todayCheckinCount total check-ins'
             : '累计记录 $todayCheckinCount 次',
       ),
-      _MetricTile(
+      DesktopMetricTile(
         icon: Icons.pie_chart_outline_rounded,
-        iconColor: t.accent,
         label: isEn ? 'Completion Rate' : '打卡率',
         value: '$ratePercent%',
-        caption: isEn
+        subtitle: isEn
             ? (ratePercent >= 100 && activeTodayTotal > 0
                   ? 'All done today'
                   : 'Today')
@@ -1220,126 +1217,25 @@ class _HabitMetricsSummaryBar extends StatelessWidget {
                   ? '今日已全部达标'
                   : '今日生效'),
       ),
-      _MetricTile(
+      DesktopMetricTile(
         icon: Icons.local_fire_department_outlined,
-        iconColor: t.warning,
         label: isEn ? 'Best Streak' : '最佳连胜',
         value: '$bestStreak $dayUnit',
-        caption: isEn
+        subtitle: isEn
             ? 'Current peak: $currentStreak $dayUnit'
             : '当前最高连胜 $currentStreak $dayUnit',
       ),
-      _MetricTile(
+      DesktopMetricTile(
         icon: Icons.repeat_rounded,
-        iconColor: t.info,
         label: isEn ? 'Active Habits' : '活跃习惯数',
         value: '$totalActiveHabits',
-        caption: isEn
+        subtitle: isEn
             ? '$activeTodayTotal scheduled today'
             : '今日生效 $activeTodayTotal 项',
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= 820;
-        if (wide) {
-          return Row(
-            children: [
-              for (var i = 0; i < cards.length; i++) ...[
-                if (i > 0) const SizedBox(width: DesktopWebTokens.spaceMd),
-                Expanded(child: cards[i]),
-              ],
-            ],
-          );
-        }
-        return Wrap(
-          spacing: DesktopWebTokens.spaceMd,
-          runSpacing: DesktopWebTokens.spaceMd,
-          children: [
-            for (final card in cards)
-              SizedBox(
-                width: math.max(
-                  180.0,
-                  (constraints.maxWidth - DesktopWebTokens.spaceMd) / 2,
-                ),
-                child: card,
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _MetricTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final String value;
-  final String caption;
-
-  const _MetricTile({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.value,
-    required this.caption,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final t = DesktopWebTokens.of(context);
-    return DesktopPanelCard(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Row(
-        children: [
-          Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: t.isDark ? 0.18 : 0.12),
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
-            ),
-            child: Icon(icon, size: 20, color: iconColor),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.captionStyle,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.metricValueStyle.copyWith(
-                    fontSize: 20,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  caption,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.captionStyle.copyWith(
-                    color: t.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return DesktopMetricStrip(children: cards);
   }
 }
 
@@ -1353,6 +1249,7 @@ class _HabitFilterBar extends StatelessWidget {
   final int endedCount;
   final bool onlyScheduledToday;
   final bool showHeatmap;
+  final int heatmapWeeks;
   final ValueChanged<String> onSelectCategory;
   final ValueChanged<String?> onSelectTag;
   final ValueChanged<_DesktopHabitStatusFilter> onSelectStatusFilter;
@@ -1370,6 +1267,7 @@ class _HabitFilterBar extends StatelessWidget {
     required this.endedCount,
     required this.onlyScheduledToday,
     required this.showHeatmap,
+    required this.heatmapWeeks,
     required this.onSelectCategory,
     required this.onSelectTag,
     required this.onSelectStatusFilter,
@@ -1417,7 +1315,7 @@ class _HabitFilterBar extends StatelessWidget {
             _FilterPill(
               key: const ValueKey('desktop_habit_filter_heatmap'),
               icon: Icons.grid_view_rounded,
-              label: isEn ? '12w Heatmap' : '热力图',
+              label: isEn ? '${heatmapWeeks}w Heatmap' : '$heatmapWeeks 周热力图',
               selected: showHeatmap,
               onTap: onToggleHeatmap,
             ),
@@ -1989,65 +1887,32 @@ class _DesktopHabitMatrixCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (todayCount > 0) ...[
-                  const SizedBox(width: 8),
-                  Tooltip(
-                    message: isEn ? 'Undo once' : '撤回一次',
-                    child: OutlinedButton(
-                      key: ValueKey('desktop_habit_undo_${habit.id}'),
-                      onPressed: onUndo,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(36, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                        side: BorderSide(
-                          color: t.hairlineBorder,
-                          width: DesktopWebTokens.hairlineWidth,
-                        ),
-                      ),
-                      child: const Icon(Icons.undo_rounded, size: 16),
-                    ),
+                if (todayCount > 0)
+                  IconButton(
+                    key: ValueKey('desktop_habit_undo_${habit.id}'),
+                    tooltip: isEn ? 'Undo once' : '撤回一次',
+                    onPressed: onUndo,
+                    color: t.textSecondary,
+                    icon: const Icon(Icons.undo_rounded, size: 16),
                   ),
-                ],
-                const SizedBox(width: 8),
-                Tooltip(
-                  message: isEn ? 'Today reflection' : '心得笔记',
-                  child: OutlinedButton(
-                    key: ValueKey('desktop_habit_note_${habit.id}'),
-                    onPressed: () => _openNoteDialog(context, now),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(36, 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      side: BorderSide(
-                        color: habit.noteForDate(now) != null
-                            ? t.accentBorder
-                            : t.hairlineBorder,
-                        width: DesktopWebTokens.hairlineWidth,
-                      ),
-                    ),
-                    child: Icon(
-                      habit.noteForDate(now) != null
-                          ? Icons.sticky_note_2_outlined
-                          : Icons.edit_note_outlined,
-                      size: 16,
-                    ),
+                IconButton(
+                  key: ValueKey('desktop_habit_note_${habit.id}'),
+                  tooltip: isEn ? 'Today reflection' : '心得笔记',
+                  onPressed: () => _openNoteDialog(context, now),
+                  color: habit.noteForDate(now) != null ? t.accent : t.textMuted,
+                  icon: Icon(
+                    habit.noteForDate(now) != null
+                        ? Icons.sticky_note_2_outlined
+                        : Icons.edit_note_outlined,
+                    size: 18,
                   ),
                 ),
               ],
-              const SizedBox(width: 8),
-              Tooltip(
-                message: isEn ? 'Habit Details' : '习惯详情',
-                child: OutlinedButton(
-                  onPressed: onOpenDetail,
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(36, 36),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    side: BorderSide(
-                      color: t.hairlineBorder,
-                      width: DesktopWebTokens.hairlineWidth,
-                    ),
-                  ),
-                  child: const Icon(Icons.open_in_new_rounded, size: 15),
-                ),
+              IconButton(
+                tooltip: isEn ? 'Habit Details' : '习惯详情',
+                onPressed: onOpenDetail,
+                color: t.textMuted,
+                icon: const Icon(Icons.open_in_new_rounded, size: 15),
               ),
             ],
           ),
@@ -2580,13 +2445,7 @@ class _DesktopHabitHeatmapCardState extends State<_DesktopHabitHeatmapCard> {
   }
 
   static Color _levelColor(DesktopWebTokens t, int level) {
-    final baseEmpty = t.isLiquidGlass
-        ? (t.isDark
-              ? Colors.white.withValues(alpha: 0.06)
-              : const Color(0xFF17233B).withValues(alpha: 0.055))
-        : (t.isDark
-              ? Colors.white.withValues(alpha: 0.065)
-              : const Color(0xFF181C24).withValues(alpha: 0.055));
+    final baseEmpty = t.mutedSurface;
     if (level <= 0) return baseEmpty;
     const steps = <double>[0.22, 0.38, 0.56, 0.76, 0.96];
     final weight = steps[(level - 1).clamp(0, steps.length - 1)];

@@ -86,26 +86,6 @@ Color _shareReadableInk(
   return safe;
 }
 
-Border _shareCardBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  if (accent == null && surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    final glassBorder = surfaceStyle?.cardBorder;
-    if (glassBorder != null) return glassBorder;
-  }
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.24)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.78);
-  final resolved = accent == null
-      ? base
-      : (Color.lerp(base, accent, isDark ? 0.34 : 0.26) ?? base);
-  return Border.all(color: resolved, width: 0.5);
-}
-
 class ShareScreen extends StatefulWidget implements LocaleStatePreservingRoute {
   const ShareScreen({super.key});
 
@@ -347,7 +327,7 @@ class _ShareScreenState extends State<ShareScreen> {
                           padding: EdgeInsets.all(mediaWidth < 360 ? 13 : 15),
                           elevation: 0,
                           boxShadow: const [],
-                          border: _shareCardBorder(context),
+                          border: appCardBorder(context),
                           child: LayoutBuilder(
                             builder: (context, constraints) {
                               final isCompact = constraints.maxWidth < 360;
@@ -1116,9 +1096,7 @@ class _WorkspaceCard extends StatelessWidget {
       secondaryBackground: worstBg,
       minContrast: 4.8,
     );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.18 : 0.26,
-    );
+    final divider = appControlBorderSide(context);
     final roleLabel = role.labelFor(effectiveLocale);
     final membersSubtitle = ShareUiCopy.membersCount(
       workspace.members.length,
@@ -1150,10 +1128,12 @@ class _WorkspaceCard extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       elevation: 0,
       boxShadow: const [],
-      border: _shareCardBorder(
-        context,
-        accent: workspace.isPrivate ? null : color,
-      ),
+      border: workspace.isPrivate
+          ? appCardBorder(context)
+          : appControlBorder(
+              context,
+              color: color.withValues(alpha: isDark ? 0.34 : 0.26),
+            ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final cardWidth = constraints.maxWidth;
@@ -1324,7 +1304,7 @@ class _WorkspaceCard extends StatelessWidget {
               ],
               if (workspace.members.isNotEmpty) ...[
                 const SizedBox(height: 11),
-                Container(height: 0.5, color: dividerColor),
+                Container(height: divider.width, color: divider.color),
                 const SizedBox(height: 11),
                 Wrap(
                   spacing: 8,
@@ -1652,27 +1632,21 @@ class _WorkspaceCollaborationSheetState
 
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final sheetBg = _shareCardBackground(context);
+        final divider = appControlBorderSide(context);
         final outlineBorder = OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.38),
-            width: 0.5,
+          borderRadius: BorderRadius.circular(
+            appSurfaceStyleOf(context)?.smallTileRadius ??
+                DesignTokens.radiusControl,
           ),
+          borderSide: divider,
         );
-        final focusedBorder = OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(
-            color: cs.primary.withValues(alpha: isDark ? 0.52 : 0.42),
-            width: 0.6,
-          ),
+        final focusedBorder = outlineBorder.copyWith(
+          borderSide: appControlBorderSide(context, color: cs.primary),
         );
         final sectionTitleFg = _shareReadableInk(
           sheetBg,
           cs.onSurface,
           minContrast: 5.0,
-        );
-        final dividerColor = cs.outlineVariant.withValues(
-          alpha: isDark ? 0.18 : 0.26,
         );
 
         return AppModalSheet(
@@ -1740,7 +1714,7 @@ class _WorkspaceCollaborationSheetState
                   ),
                 ),
                 const SizedBox(height: 6),
-                Container(height: 0.5, color: dividerColor),
+                Container(height: divider.width, color: divider.color),
                 const SizedBox(height: 4),
                 if (leaderboard.isEmpty)
                   _EmptyCollaborationLine(
@@ -1770,7 +1744,7 @@ class _WorkspaceCollaborationSheetState
                   ),
                 ),
                 const SizedBox(height: 6),
-                Container(height: 0.5, color: dividerColor),
+                Container(height: divider.width, color: divider.color),
                 const SizedBox(height: 4),
                 if (comments.isEmpty)
                   _EmptyCollaborationLine(
@@ -1794,7 +1768,7 @@ class _WorkspaceCollaborationSheetState
                   ),
                 ),
                 const SizedBox(height: 6),
-                Container(height: 0.5, color: dividerColor),
+                Container(height: divider.width, color: divider.color),
                 const SizedBox(height: 4),
                 if (activities.isEmpty)
                   _EmptyCollaborationLine(
@@ -2269,10 +2243,7 @@ class _MemberChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: chipTint,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
-            width: 0.5,
-          ),
+          border: appControlBorder(context),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -2372,9 +2343,7 @@ class _WorkspaceMemberAvatar extends StatelessWidget {
     final color = _memberColor(
       member.userId.isEmpty ? member.username : member.userId,
     );
-    final ringColor = member.role == WorkspaceRole.owner
-        ? cs.primary
-        : cs.outlineVariant;
+    final showOwnerRing = showRoleRing && member.role == WorkspaceRole.owner;
     return Tooltip(
       message:
           '${_memberName(member, effectiveLocale)} · ${member.role.labelFor(effectiveLocale)}',
@@ -2383,11 +2352,9 @@ class _WorkspaceMemberAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: cs.surface,
-          border: Border.all(
-            color: showRoleRing
-                ? ringColor
-                : cs.outlineVariant.withValues(alpha: 0.24),
-            width: 0.5,
+          border: appControlBorder(
+            context,
+            color: showOwnerRing ? cs.primary : null,
           ),
           boxShadow: const [],
         ),
@@ -2442,7 +2409,7 @@ class _IdentityAvatar extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: cs.surface,
-          border: Border.all(color: cs.surface, width: 0.45),
+          border: appControlBorder(context),
         ),
         child: CircleAvatar(
           radius: radius,
@@ -2489,10 +2456,7 @@ class _RankBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         shape: BoxShape.circle,
-        border: Border.all(
-          color: cs.surface.withValues(alpha: 0.86),
-          width: 0.45,
-        ),
+        border: appControlBorder(context),
       ),
       child: Text(
         '$rank',
@@ -2520,7 +2484,7 @@ class _ExtraMemberAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: cs.surface,
-        border: Border.all(color: cs.surface, width: 0.45),
+        border: appControlBorder(context),
       ),
       child: CircleAvatar(
         radius: 14,

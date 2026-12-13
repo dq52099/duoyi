@@ -113,20 +113,14 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final cardBg = _effectiveCardBackground(context);
-    final radius =
-        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
     final bodyFg = appReadableForeground(cardBg, cs.onSurface);
     final labelFg = appReadableForeground(
       cardBg,
       cs.onSurface.withValues(alpha: 0.66),
     );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.28 : 0.22,
-    );
+    final dividerColor = appControlBorderSide(context).color;
     final sections = <Widget>[];
 
     if (review.overview != null) {
@@ -142,7 +136,7 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
 
     if (review.observation != null || review.metrics.isNotEmpty) {
       if (sections.isNotEmpty) {
-        sections.add(Divider(height: 1, thickness: 0.45, color: dividerColor));
+        sections.add(Divider(height: 1, thickness: 0.5, color: dividerColor));
       }
       sections.add(
         Column(
@@ -174,105 +168,64 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
     }
 
     if (review.actions.isNotEmpty) {
-      final actionTint = cs.surfaceContainerHighest.withValues(
-        alpha: isDark ? 0.34 : 0.40,
-      );
-      final actionBg = Color.alphaBlend(actionTint, cardBg);
-      final badgeBg = Color.alphaBlend(
-        cs.primary.withValues(alpha: isDark ? 0.22 : 0.12),
-        actionBg,
-      );
-      final badgeFg = appReadableForeground(badgeBg, cs.primary);
-      final headerIconFg = appReadableForeground(actionBg, cs.primary);
-      final headerLabelFg = appReadableForeground(
-        actionBg,
-        cs.onSurface.withValues(alpha: 0.72),
-      );
-      final actionBodyFg = appReadableForeground(actionBg, cs.onSurface);
+      if (sections.isNotEmpty) {
+        sections.add(Divider(height: 1, thickness: 0.5, color: dividerColor));
+      }
+      final accentFg = appReadableForeground(cardBg, cs.primary);
       final actionsTitle = review.actionsHeading ??
           (review.isEnglish ? 'Next week' : '下周行动');
 
       sections.add(
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: actionTint,
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.20),
-              width: 0.45,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ExcludeSemantics(
-                    child: Icon(
-                      Icons.flag_outlined,
-                      size: 14.5,
-                      color: headerIconFg,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ExcludeSemantics(
+                  child: Icon(
+                    Icons.flag_outlined,
+                    size: 14.5,
+                    color: accentFg,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    actionsTitle,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.25,
+                      color: labelFg,
+                      fontWeight: FontWeight.normal,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (var i = 0; i < review.actions.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _ReviewNumber(i + 1, color: accentFg),
+                  const SizedBox(width: 8),
+                  Expanded(
                     child: Text(
-                      actionsTitle,
+                      review.actions[i],
                       style: TextStyle(
-                        fontSize: 12.5,
-                        height: 1.25,
-                        color: headerLabelFg,
+                        fontSize: 14.5,
+                        height: 1.5,
+                        color: bodyFg,
                         fontWeight: FontWeight.normal,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              for (var i = 0; i < review.actions.length; i++) ...[
-                if (i > 0) const SizedBox(height: 8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      width: 22,
-                      height: 22,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: badgeBg,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(
-                        '${i + 1}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.1,
-                          color: badgeFg,
-                          fontWeight: FontWeight.normal,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        review.actions[i],
-                        style: TextStyle(
-                          fontSize: 14.5,
-                          height: 1.5,
-                          color: actionBodyFg,
-                          fontWeight: FontWeight.normal,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       );
     }
@@ -301,6 +254,30 @@ class _StructuredWeeklyReviewView extends StatelessWidget {
             sections[i],
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _ReviewNumber extends StatelessWidget {
+  final int number;
+  final Color color;
+
+  const _ReviewNumber(this.number, {required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 18, maxWidth: 80),
+      child: Text(
+        '$number.',
+        textAlign: TextAlign.end,
+        style: TextStyle(
+          fontSize: 14.5,
+          height: 1.5,
+          color: color,
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
       ),
     );
   }
@@ -464,8 +441,8 @@ class _MarkdownFallbackBody extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Divider(
                 height: 1,
-                thickness: 0.45,
-                color: cs.outlineVariant.withValues(alpha: 0.35),
+                thickness: 0.5,
+                color: appControlBorderSide(context).color,
               ),
             ),
           );
@@ -488,7 +465,6 @@ class _MarkdownFallbackBody extends StatelessWidget {
           );
           final quoteBg = Color.alphaBlend(quoteTint, cardBg);
           final quoteFg = appReadableForeground(quoteBg, cs.onSurface);
-          final barFg = appReadableForeground(quoteBg, cs.primary);
           widgets.add(
             Container(
               width: double.infinity,
@@ -497,33 +473,16 @@ class _MarkdownFallbackBody extends StatelessWidget {
                 color: quoteTint,
                 borderRadius: BorderRadius.circular(radius),
               ),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Container(
-                      width: 2.5,
-                      decoration: BoxDecoration(
-                        color: barFg,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _RichInlineText(
-                        text: block.text,
-                        baseStyle: TextStyle(
-                          fontSize: 14,
-                          height: 1.5,
-                          color: quoteFg,
-                          fontWeight: FontWeight.normal,
-                        ),
-                        cardBg: quoteBg,
-                        cs: cs,
-                      ),
-                    ),
-                  ],
+              child: _RichInlineText(
+                text: block.text,
+                baseStyle: TextStyle(
+                  fontSize: 14,
+                  height: 1.5,
+                  color: quoteFg,
+                  fontWeight: FontWeight.normal,
                 ),
+                cardBg: quoteBg,
+                cs: cs,
               ),
             ),
           );
@@ -563,37 +522,11 @@ class _MarkdownFallbackBody extends StatelessWidget {
             ),
           );
         case _MdBlockType.ordered:
-          final badgeBg = Color.alphaBlend(
-            cs.primary.withValues(alpha: isDark ? 0.22 : 0.11),
-            cardBg,
-          );
-          final badgeFg = appReadableForeground(badgeBg, cs.primary);
           widgets.add(
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Container(
-                    width: 20,
-                    height: 20,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: badgeBg,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      '${block.order}',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.1,
-                        color: badgeFg,
-                        fontWeight: FontWeight.normal,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
-                ),
+                _ReviewNumber(block.order, color: accentFg),
                 const SizedBox(width: 8),
                 Expanded(
                   child: _RichInlineText(

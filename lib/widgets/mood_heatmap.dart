@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import '../core/heatmap_calendar.dart';
 import '../core/heatmap_ui_copy.dart';
 import '../core/i18n.dart';
 import '../core/design_tokens.dart';
 import 'calendar_heatmap.dart';
+import 'surface_components.dart';
 import '../models/diary_entry.dart';
 
 /// 近 N 周心情热图：每格代表一天，颜色由当天日记的心情决定；无日记则中性灰。
@@ -45,16 +45,6 @@ class MoodHeatmap extends StatelessWidget {
     };
   }
 
-  /// The translucent semantic layer is retained over a visible tile backing.
-  Color _emptyColor(ColorScheme cs, bool isDark) {
-    return cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.12 : 0.22);
-  }
-
-  Color _colorFor(Mood? m, ColorScheme cs, bool isDark) {
-    if (m == null) return _emptyColor(cs, isDark);
-    return _moodColor(m, isDark);
-  }
-
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<AppLocale>(
     valueListenable: I18n.localeListenable,
@@ -75,6 +65,9 @@ class MoodHeatmap extends StatelessWidget {
         return entry.mood == null ? copy.noMood : copy.mood(entry.mood!);
       }
 
+      final emptyColor = isDark
+          ? cs.surfaceContainerHigh
+          : Color.alphaBlend(cs.onSurface.withValues(alpha: 0.055), cs.surface);
       final noMoodColor = Color.alphaBlend(
         cs.onSurface.withValues(alpha: 0.16),
         cs.surface,
@@ -82,7 +75,7 @@ class MoodHeatmap extends StatelessWidget {
       Color colorFor(DateTime day) {
         final entry = entryFor(day);
         return entry == null
-            ? _emptyColor(cs, isDark)
+            ? emptyColor
             : entry.mood == null
             ? noMoodColor
             : _moodColor(entry.mood!, isDark);
@@ -92,18 +85,15 @@ class MoodHeatmap extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            width: 12,
-            height: 12,
+            width: 10,
+            height: 10,
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(DesignTokens.radiusXs),
-              border: Border.all(
-                color: cs.outlineVariant.withValues(alpha: 0.24),
-                width: 0.5,
-              ),
+              border: appControlBorder(context),
             ),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 3),
           Flexible(
             child: Text(
               label,
@@ -118,27 +108,34 @@ class MoodHeatmap extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            copy.moodTitle,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.normal),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 2,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  copy.moodTitle,
+                  style: const TextStyle(fontSize: 13),
+                ),
+                Text(
+                  copy.loggedDays(loggedDays),
+                  style: TextStyle(
+                    fontSize: DesignTokens.fontSizeSecondary,
+                    color: cs.primary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 6),
-          _MoodEmptyTileBacking(
-            empty: _emptyColor(cs, isDark),
-            backing: isDark
-                ? Color.alphaBlend(cs.onSurface.withValues(alpha: 0.30), cs.surface)
-                : const Color(0xFFECEFF4),
-            child: CalendarHeatmap(
+          const SizedBox(height: 4),
+          CalendarHeatmap(
             window: window,
             title: copy.moodTitle,
             showTitle: false,
-            summary: Text(
-              copy.loggedDays(loggedDays),
-              style: TextStyle(
-                fontSize: DesignTokens.fontSizeSecondary,
-                color: cs.primary,
-              ),
-            ),
             emptyLabel: loggedDays == 0 ? copy.emptyMood : null,
             describeDay: describe,
             colorForDay: colorFor,
@@ -149,94 +146,25 @@ class MoodHeatmap extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Wrap(
-                  spacing: 12,
-                  runSpacing: 6,
+                  spacing: 6,
+                  runSpacing: 4,
                   children: [
-                    sample(_emptyColor(cs, isDark), copy.noEntry),
+                    sample(emptyColor, copy.noEntry),
                     sample(noMoodColor, copy.noMood),
                     for (final mood in Mood.values)
-                      sample(_colorFor(mood, cs, isDark), copy.mood(mood)),
+                      sample(_moodColor(mood, isDark), copy.mood(mood)),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   copy.moodHint,
                   style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
                 ),
               ],
             ),
-            ),
           ),
         ],
       );
     },
   );
-}
-
-/// Paint only beneath the existing empty decorations, preserving the shared
-/// calendar's geometry, selection, semantics and legacy theme-color contract.
-class _MoodEmptyTileBacking extends SingleChildRenderObjectWidget {
-  final Color empty;
-  final Color backing;
-
-  const _MoodEmptyTileBacking({
-    required this.empty,
-    required this.backing,
-    required super.child,
-  });
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderMoodEmptyTileBacking(empty, backing);
-
-  @override
-  void updateRenderObject(BuildContext context, _RenderMoodEmptyTileBacking renderObject) {
-    renderObject.update(empty, backing);
-  }
-}
-
-class _RenderMoodEmptyTileBacking extends RenderProxyBox {
-  Color _empty;
-  Color _backing;
-
-  _RenderMoodEmptyTileBacking(this._empty, this._backing);
-
-  void update(Color empty, Color backing) {
-    if (_empty == empty && _backing == backing) return;
-    _empty = empty;
-    _backing = backing;
-    markNeedsPaint();
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) {
-    void visit(RenderObject object, Rect clip) {
-      var visible = clip;
-      if (object is RenderClipRect && object.hasSize) {
-        visible = visible.intersect(MatrixUtils.transformRect(
-          object.getTransformTo(this), Offset.zero & object.size,
-        ));
-      }
-      if (visible.isEmpty) return;
-      if (object is RenderDecoratedBox &&
-          object.decoration is BoxDecoration &&
-          (object.decoration as BoxDecoration).color == _empty) {
-        final rect = MatrixUtils.transformRect(
-          object.getTransformTo(this), Offset.zero & object.size,
-        );
-        final decoration = object.decoration as BoxDecoration;
-        context.canvas.save();
-        context.canvas.clipRect(visible.shift(offset));
-        context.canvas.drawRRect(
-          (decoration.borderRadius?.resolve(TextDirection.ltr) ?? BorderRadius.zero)
-              .toRRect(rect.shift(offset)),
-          Paint()..color = _backing,
-        );
-        context.canvas.restore();
-      }
-      object.visitChildren((child) => visit(child, visible));
-    }
-    child?.visitChildren((object) => visit(object, Offset.zero & size));
-    super.paint(context, offset);
-  }
 }

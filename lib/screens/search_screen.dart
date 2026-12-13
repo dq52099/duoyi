@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../core/design_tokens.dart' show AppSurfaceStyle, DesignTokens;
+import '../core/design_tokens.dart' show AppSurfaceStyle;
 import '../core/desktop_tokens.dart';
 import '../core/global_search.dart';
 import '../core/i18n.dart';
@@ -105,29 +105,6 @@ Color _searchSteppedColor(
     }
   }
   return safeInk;
-}
-
-Border _searchCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final themeBorder = surfaceStyle?.cardBorder;
-  final hasEmptyThemeBorder =
-      themeBorder != null &&
-      themeBorder.top == BorderSide.none &&
-      themeBorder.right == BorderSide.none &&
-      themeBorder.bottom == BorderSide.none &&
-      themeBorder.left == BorderSide.none;
-  final hairlineColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.22)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.72);
-  if (themeBorder == null || hasEmptyThemeBorder) {
-    return Border.all(color: hairlineColor, width: 0.5);
-  }
-  return themeBorder;
 }
 
 class SearchScreen extends StatefulWidget
@@ -520,18 +497,13 @@ class _SearchScreenState extends State<SearchScreen> {
     final idx = lower.indexOf(qLower);
     if (idx < 0) return Text(text);
     final end = idx + q.length;
-    return RichText(
-      textScaler: MediaQuery.textScalerOf(context),
-      text: TextSpan(
-        style: DefaultTextStyle.of(context).style,
+    return Text.rich(
+      TextSpan(
         children: [
           TextSpan(text: text.substring(0, idx)),
           TextSpan(
             text: text.substring(idx, end),
-            style: TextStyle(
-              color: highlightColor,
-              fontWeight: FontWeight.normal,
-            ),
+            style: TextStyle(color: highlightColor),
           ),
           TextSpan(text: text.substring(end)),
         ],
@@ -623,7 +595,7 @@ class _SearchScreenState extends State<SearchScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       elevation: 0,
       boxShadow: const [],
-      border: _searchCardBorder(context),
+      border: appCardBorder(context),
       onTap: () => _open(h),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -802,7 +774,7 @@ class _SearchScreenState extends State<SearchScreen> {
               padding: const EdgeInsets.all(14),
               elevation: 0,
               boxShadow: const [],
-              border: _searchCardBorder(context),
+              border: appCardBorder(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -854,12 +826,7 @@ class _SearchScreenState extends State<SearchScreen> {
                           decoration: BoxDecoration(
                             color: scopeBg,
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: cs.outlineVariant.withValues(
-                                alpha: isDark ? 0.24 : 0.34,
-                              ),
-                              width: 0.5,
-                            ),
+                            border: appControlBorder(context),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -870,12 +837,14 @@ class _SearchScreenState extends State<SearchScreen> {
                                 color: scopeFg,
                               ),
                               const SizedBox(width: 4),
-                              Text(
-                                _kindLabelFor(kind),
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.normal,
-                                  color: scopeFg,
+                              Flexible(
+                                child: Text(
+                                  _kindLabelFor(kind),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.normal,
+                                    color: scopeFg,
+                                  ),
                                 ),
                               ),
                             ],
@@ -893,7 +862,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 padding: const EdgeInsets.all(14),
                 elevation: 0,
                 boxShadow: const [],
-                border: _searchCardBorder(context),
+                border: appCardBorder(context),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -955,12 +924,7 @@ class _SearchScreenState extends State<SearchScreen> {
                               ),
                             ),
                             backgroundColor: scopeBg,
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(
-                                alpha: isDark ? 0.26 : 0.36,
-                              ),
-                              width: 0.5,
-                            ),
+                            side: appControlBorderSide(context),
                             shape: const StadiumBorder(),
                             onPressed: () => _selectRecentQuery(q),
                           ),
@@ -1028,12 +992,7 @@ class _SearchScreenState extends State<SearchScreen> {
         shape: const StadiumBorder(),
         backgroundColor: cardBg,
         selectedColor: selectedBg,
-        side: BorderSide(
-          color: selected
-              ? cs.primary.withValues(alpha: isDark ? 0.42 : 0.30)
-              : cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
-          width: 0.5,
-        ),
+        side: appControlBorderSide(context, selected: selected),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         labelPadding: const EdgeInsets.symmetric(horizontal: 4),
         visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
@@ -1052,7 +1011,7 @@ class _SearchScreenState extends State<SearchScreen> {
     }
 
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 4),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
@@ -1144,7 +1103,7 @@ class _SearchScreenState extends State<SearchScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final routeBackground = theme.scaffoldBackgroundColor;
     final hasBrandBackground =
         DesktopEmbeddedHostScope.isHosted(context) ||
         context.findAncestorWidgetOfExactType<BrandBackground>() != null;
@@ -1152,43 +1111,27 @@ class _SearchScreenState extends State<SearchScreen> {
         ? _hits
         : _hits.where((h) => h.kind == _selectedKind).toList(growable: false);
     const transparentBackground = Colors.transparent;
-    final hasQuery = _query.trim().isNotEmpty;
 
-    final cardBg = _searchCardBackground(context);
+    final summaryBackground = _searchOpaqueBackdrop(context);
     final worstGlassBg = _searchWorstLightGlassBackground(context);
     final fieldFill = Color.alphaBlend(
       cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.34 : 0.44),
       routeBackground,
     );
-    final fieldOutline = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.28 : 0.38,
-    );
+    final fieldOutline = appControlBorderSide(context);
     final fieldMutedFg = _searchSteppedColor(
       fieldFill,
       cs.onSurfaceVariant,
       minContrast: 4.8,
     );
-    final squircleBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
-      cardBg,
-    );
-    final squircleFg = _searchSteppedColor(
-      squircleBg,
-      cs.primary,
-      secondaryBackground: Color.alphaBlend(
-        cs.primary.withValues(alpha: isDark ? 0.16 : 0.09),
-        worstGlassBg,
-      ),
-      minContrast: 4.8,
-    );
     final summaryTitleFg = _searchSteppedColor(
-      cardBg,
+      summaryBackground,
       cs.onSurface,
       secondaryBackground: worstGlassBg,
       minContrast: 5.0,
     );
     final summarySubtitleFg = _searchSteppedColor(
-      cardBg,
+      summaryBackground,
       cs.onSurfaceVariant,
       secondaryBackground: worstGlassBg,
       minContrast: 4.8,
@@ -1198,9 +1141,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
     final scaffold = Scaffold(
       backgroundColor: transparentBackground,
-      resizeToAvoidBottomInset: hasQuery
-          ? _hits.isNotEmpty
-          : _recentQueries.isNotEmpty,
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(
         backgroundColor: routeBackground.withValues(alpha: 0.96),
         surfaceTintColor: Colors.transparent,
@@ -1264,18 +1205,15 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide(color: fieldOutline, width: 0.5),
+                borderSide: fieldOutline,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide(color: fieldOutline, width: 0.5),
+                borderSide: fieldOutline,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(999),
-                borderSide: BorderSide(
-                  color: cs.primary.withValues(alpha: 0.55),
-                  width: 0.6,
-                ),
+                borderSide: appControlBorderSide(context, color: cs.primary),
               ),
             ),
             onChanged: _onChanged,
@@ -1287,10 +1225,15 @@ class _SearchScreenState extends State<SearchScreen> {
         child: _query.isEmpty
             ? _buildEmptyOrHistory(context, theme, cs)
             : _hits.isEmpty
-            ? EmptyState(
-                icon: Icons.search_off_rounded,
-                message:
-                    '${I18n.tr('search.no_results.prefix')}"$_query"${I18n.tr('search.no_results.suffix')}',
+            // EmptyState owns its vertical scroll view. Keep it bounded by
+            // the keyboard-resized body so even long queries can scroll.
+            ? SafeArea(
+                top: false,
+                child: EmptyState(
+                  icon: Icons.search_off_rounded,
+                  message:
+                      '${I18n.tr('search.no_results.prefix')}"$_query"${I18n.tr('search.no_results.suffix')}',
+                ),
               )
             : Center(
                 child: ConstrainedBox(
@@ -1300,62 +1243,32 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: ListView(
                     padding: EdgeInsets.fromLTRB(12, 10, 12, bottomPadding),
                     children: [
-                      AppSurfaceCard(
+                      Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 11,
+                          horizontal: 4,
+                          vertical: 2,
                         ),
-                        elevation: 0,
-                        boxShadow: const [],
-                        border: _searchCardBorder(context),
-                        child: Row(
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Container(
-                              width: 28,
-                              height: 28,
-                              decoration: BoxDecoration(
-                                color: squircleBg,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: cs.primary.withValues(
-                                    alpha: isDark ? 0.24 : 0.16,
+                            Text(
+                              I18n.tr('search.results.title'),
+                              style: appSecondaryMenuItemTextStyle(context)
+                                  .copyWith(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.normal,
+                                    color: summaryTitleFg,
                                   ),
-                                  width: 0.5,
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.search_rounded,
-                                size: 16,
-                                color: squircleFg,
-                              ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    I18n.tr('search.results.title'),
-                                    style:
-                                        appSecondaryMenuItemTextStyle(
-                                          context,
-                                        ).copyWith(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.normal,
-                                          color: summaryTitleFg,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    '${I18n.tr('search.results.summary_prefix')}$_query${I18n.tr('search.results.summary_middle')}${_hits.length}${I18n.tr('search.results.summary_suffix')}',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: summarySubtitleFg,
-                                      fontWeight: FontWeight.normal,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
+                            Text(
+                              '${I18n.tr('search.results.summary_prefix')}$_query${I18n.tr('search.results.summary_middle')}${_hits.length}${I18n.tr('search.results.summary_suffix')}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: summarySubtitleFg,
+                                fontWeight: FontWeight.normal,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
                                 ],
                               ),
                             ),

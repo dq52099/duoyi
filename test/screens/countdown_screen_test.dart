@@ -252,14 +252,14 @@ void main() {
         expect(card, contains('child: AppSurfaceCard('));
         expect(card, contains('margin: const EdgeInsets.only(bottom: 12)'));
         expect(card, contains('padding: EdgeInsets.zero'));
-        expect(card, contains('borderRadius: BorderRadius.circular(14)'));
         expect(
           card,
           contains(
-            'Border.all(color: color.withValues(alpha: 0.12), width: 0.45)',
+            'appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard',
           ),
         );
-        expect(card, contains('width: 5'));
+        expect(card, contains('border: appCardBorder(context)'));
+        expect(card, isNot(contains('width: 5')));
         expect(
           card,
           contains('padding: const EdgeInsets.fromLTRB(14, 12, 12, 12)'),

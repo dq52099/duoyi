@@ -276,7 +276,7 @@ class _MoreApplicationsBody extends StatelessWidget {
       context.watch<PreferencesProvider>(),
       visibleBottomNavTabs: visibleBottomNavTabs,
     );
-    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final routeBackground = theme.scaffoldBackgroundColor;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
 
@@ -501,7 +501,9 @@ class _MoreApplicationsBody extends StatelessWidget {
                           horizontal: DesignTokens.spaceLg,
                           vertical: DesignTokens.spaceLg,
                         ),
-                        borderRadius: DesignTokens.borderRadiusLg,
+                        borderRadius: BorderRadius.circular(
+                          surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
+                        ),
                         border: appCardBorder(context),
                         child: Row(
                           children: [
@@ -511,9 +513,9 @@ class _MoreApplicationsBody extends StatelessWidget {
                                 decoration: BoxDecoration(
                                   color: emptySquircleBg,
                                   borderRadius: BorderRadius.circular(
-                                    DesignTokens.radiusControl,
+                                    surfaceStyle?.smallTileRadius ??
+                                        DesignTokens.radiusControl,
                                   ),
-                                  border: appControlBorder(context),
                                 ),
                                 child: Icon(
                                   Icons.check_circle_outline,
@@ -693,9 +695,11 @@ class MoreApplicationButton extends StatelessWidget {
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final cardRadius = BorderRadius.circular(
-      surfaceStyle?.smallTileRadius ?? DesignTokens.radiusCard,
+      surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
     );
-    final squircleRadius = BorderRadius.circular(DesignTokens.radiusControl);
+    final squircleRadius = BorderRadius.circular(
+      surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
+    );
 
     final cardFill = isDark
         ? Color.alphaBlend(Colors.white.withValues(alpha: 0.045), cs.surface)
@@ -772,7 +776,6 @@ class MoreApplicationButton extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: squircleTint,
                         borderRadius: squircleRadius,
-                        border: appControlBorder(context),
                       ),
                       child: Icon(app.icon, color: iconColor, size: 17),
                     ),

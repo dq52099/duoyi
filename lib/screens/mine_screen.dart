@@ -67,9 +67,6 @@ import 'profile_screen.dart';
 import 'more_apps_screen.dart';
 import 'notification_history_screen.dart';
 
-const double _mineHeaderCompactHeight = 102;
-const double _mineHeaderRegularHeight = 84;
-
 typedef _MineThemeSlice = ({BrandStrings strings, String brandName});
 
 typedef _MineAuthSlice = ({
@@ -167,6 +164,8 @@ class _MineScreenState extends State<MineScreen> {
             .split(',')
             .map(int.parse)
             .toList(growable: false);
+        const overviewCount = 3;
+        final itemCount = overviewCount + mineMenuOrder.length;
         Widget capped(Widget child) => isWidescreen
             ? Center(
                 child: ConstrainedBox(
@@ -204,11 +203,11 @@ class _MineScreenState extends State<MineScreen> {
             restorationId: 'mine_screen_list',
             // Header, metrics, assistant and menu cards isolate their own paint.
             addRepaintBoundaries: false,
-            itemCount: 10,
+            itemCount: itemCount,
             itemBuilder: (context, index) {
-              final slotIndex = (index >= 4 && index < 10)
-                  ? mineMenuOrder[index - 4]
-                  : index;
+              final slotIndex = index < overviewCount
+                  ? index
+                  : mineMenuOrder[index - overviewCount];
               Widget buildSlot() {
                 switch (slotIndex) {
                 case 0:
@@ -217,8 +216,6 @@ class _MineScreenState extends State<MineScreen> {
                   return capped(mineStats);
                 case 2:
                   return capped(aiAssistant);
-                case 3:
-                  return const SizedBox(height: 14);
                 case 4:
                   return capped(
                       _TileGroup(
@@ -501,7 +498,7 @@ class _MineScreenState extends State<MineScreen> {
               }
 
               final item = buildSlot();
-              return index == 9
+              return index == itemCount - 1
                   ? Padding(
                       padding: const EdgeInsets.only(bottom: 32),
                       child: item,
@@ -1383,10 +1380,10 @@ class _MineHeaderSection extends StatelessWidget {
     return RepaintBoundary(
       child: AppSurfaceCard(
         margin: EdgeInsets.fromLTRB(hPad, 8, hPad, 12),
-        padding: ultraCompact
-            ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
-            : const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        padding: const EdgeInsets.all(14),
+        border: appCardBorder(context),
         child: LayoutBuilder(
+          key: const ValueKey('mine_header_stable_box'),
           builder: (context, constraints) {
             final compact = constraints.maxWidth < 360;
             final avatarSize = compact ? 50.0 : 56.0;
@@ -1399,12 +1396,6 @@ class _MineHeaderSection extends StatelessWidget {
             final stackAccountAction = constraints.maxWidth < 220 ||
                 (textScale > 1.15 &&
                     (compact || constraints.maxWidth < 220 * textScale));
-            final baseHeaderHeight = compact
-                ? _mineHeaderCompactHeight
-                : _mineHeaderRegularHeight;
-            final headerHeight = textScale > 1.15
-                ? baseHeaderHeight * textScale.clamp(1.0, 1.55)
-                : baseHeaderHeight;
             final avatar = SizedBox.square(
               dimension: avatarSize + 2,
               child: Stack(
@@ -1657,73 +1648,62 @@ class _MineHeaderSection extends StatelessWidget {
                   color: cs.primary,
                 ),
             ];
-            return ConstrainedBox(
-              key: const ValueKey('mine_header_stable_box'),
-              constraints: BoxConstraints(minHeight: headerHeight),
-              child: Row(
-                key: const ValueKey('mine_user_info_row'),
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Center(key: const ValueKey('mine_avatar_row'), child: avatar),
-                  SizedBox(width: ultraCompact ? 10 : 12),
-                  Expanded(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: headerHeight),
-                      child: Semantics(
-                        button: true,
-                        label: I18n.tr('mine.view_profile_semantics'),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(
-                            DesignTokens.radiusCard,
-                          ),
-                          onTap: () => onOpenProfileEditor(context),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 4,
-                              horizontal: 2,
+            return Row(
+              key: const ValueKey('mine_user_info_row'),
+              children: [
+                Center(key: const ValueKey('mine_avatar_row'), child: avatar),
+                SizedBox(width: ultraCompact ? 10 : 12),
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    label: I18n.tr('mine.view_profile_semantics'),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(
+                        surfaceStyle?.smallTileRadius ??
+                            DesignTokens.radiusControl,
+                      ),
+                      onTap: () => onOpenProfileEditor(context),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              nameText,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 16,
+                                fontWeight: DesignTokens.fontWeightMedium,
+                                color: cs.onSurface,
+                                height: 1.2,
+                              ),
                             ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  nameText,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontSize: 16,
-                                        fontWeight: DesignTokens.fontWeightMedium,
-                                        color: cs.onSurface,
-                                        height: 1.2,
-                                      ),
-                                ),
-                                const SizedBox(height: 6),
-                                _MineHeaderMetadata(
-                                  compact: compact,
-                                  identityChip: identityChip,
-                                  rewardChips: rewardChips,
-                                ),
-                                if (stackAccountAction) ...[
-                                  const SizedBox(height: 8),
-                                  Align(
-                                    alignment: AlignmentDirectional.centerEnd,
-                                    child: accountAction,
-                                  ),
-                                ],
-                              ],
+                            const SizedBox(height: 5),
+                            _MineHeaderMetadata(
+                              compact: compact,
+                              identityChip: identityChip,
+                              rewardChips: rewardChips,
                             ),
-                          ),
+                            if (stackAccountAction) ...[
+                              const SizedBox(height: 8),
+                              Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: accountAction,
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ),
                   ),
-                  if (!stackAccountAction) ...[
-                    const SizedBox(width: 8),
-                    Center(child: accountAction),
-                  ],
+                ),
+                if (!stackAccountAction) ...[
+                  const SizedBox(width: 8),
+                  Center(child: accountAction),
                 ],
-              ),
+              ],
             );
           },
         ),
@@ -1752,7 +1732,8 @@ class _MineStatsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hPad = MediaQuery.widthOf(context) < 350 ? 12.0 : 16.0;
-    final cs = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final cs = theme.colorScheme;
     final hasTodos = context.select<TodoProvider, bool>(
       (provider) => provider.todos.isNotEmpty,
     );
@@ -1771,9 +1752,16 @@ class _MineStatsSection extends StatelessWidget {
       );
     });
 
-    final valueStyle = Theme.of(context).textTheme.titleMedium?.copyWith(
+    final muted = appSecondaryDescriptionColor(context);
+    final labelStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12,
+      height: 1.25,
+      color: muted,
+      fontWeight: DesignTokens.fontWeightMedium,
+    );
+    final valueStyle = theme.textTheme.titleMedium?.copyWith(
       color: cs.onSurface,
-      fontSize: 20,
+      fontSize: DesignTokens.fontSizeLg,
       height: 1.15,
       fontWeight: DesignTokens.fontWeightSemibold,
       fontFeatures: const [FontFeature.tabularFigures()],
@@ -1783,25 +1771,49 @@ class _MineStatsSection extends StatelessWidget {
       required String title,
       required String value,
       required IconData icon,
-      required Color color,
       String? unit,
     }) {
-      return AppMetricCard(
-        title: title,
-        titleMaxLines: null,
-        value: value,
-        valueStyle: valueStyle,
-        icon: icon,
-        color: color,
-        unit: unit,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      return MergeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: muted),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(title, softWrap: true, style: labelStyle),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text.rich(
+                TextSpan(
+                  text: value,
+                  children: [
+                    if (unit != null)
+                      TextSpan(
+                        text: unit == '%' ? '%' : ' $unit',
+                        style: labelStyle,
+                      ),
+                  ],
+                ),
+                style: valueStyle,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
       );
     }
 
     return Padding(
       padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 12),
       child: _MineStatsGrid(
-        cards: [
+        cells: [
           metric(
             title: I18n.tr('mine.stats.todos'),
             value: hasTodos
@@ -1809,14 +1821,12 @@ class _MineStatsSection extends StatelessWidget {
                 : AccountUiCopy.noDataPlaceholder,
             unit: hasTodos ? '%' : null,
             icon: Icons.check_circle_outline,
-            color: cs.primary,
           ),
           metric(
             title: I18n.tr('mine.stats.streak'),
             value: '${profile.currentStreak}',
             unit: I18n.tr('unit.day'),
             icon: Icons.repeat,
-            color: cs.mineSage,
           ),
           metric(
             title: I18n.tr('mine.stats.focus'),
@@ -1827,13 +1837,11 @@ class _MineStatsSection extends StatelessWidget {
                 ? I18n.tr('unit.minute')
                 : null,
             icon: Icons.timer_outlined,
-            color: cs.mineAmber,
           ),
           metric(
             title: I18n.tr('mine.stats.productivity'),
             value: '${profile.productivityScore}',
             icon: Icons.auto_awesome,
-            color: cs.mineIndigo,
           ),
         ],
       ),
@@ -1891,49 +1899,35 @@ class _MineAiDisabledCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final isEn = I18n.current == AppLocale.en;
-    final iconRadius =
-        appSurfaceStyleOf(context)?.smallTileRadius ?? DesignTokens.radiusControl;
-    final iconTint = cs.surfaceContainerHighest.withValues(
-      alpha: isDark ? 0.36 : 0.55,
+    final cardBg = Color.alphaBlend(
+      appSurfaceStyleOf(context)?.cardFillColor ?? cs.surface,
+      theme.scaffoldBackgroundColor,
     );
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final cardBg = surfaceStyle?.cardFillColor != null
-        ? Color.alphaBlend(surfaceStyle!.cardFillColor!, theme.scaffoldBackgroundColor)
-        : cs.surface;
-    final iconFg = appReadableForeground(
-      Color.alphaBlend(iconTint, cardBg),
-      cs.primary,
+    final muted = appReadableForeground(
+      cardBg,
+      appSecondaryDescriptionColor(context),
     );
 
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      border: appCardBorder(context),
       onTap: isAdmin ? onOpenAdmin : null,
       child: Row(
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: iconTint,
-              borderRadius: BorderRadius.circular(iconRadius),
-            ),
-            child: Icon(Icons.auto_awesome, color: iconFg, size: 18),
-          ),
+          Icon(Icons.auto_awesome, color: muted, size: 20),
           const SizedBox(width: 10),
           Expanded(
             child: Wrap(
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 10,
-              runSpacing: 6,
+              runSpacing: 4,
               children: [
                 Text(
                   title,
                   style: TextStyle(
-                    fontSize: 15,
+                    fontSize: 14,
                     color: cs.onSurface,
                     fontWeight: DesignTokens.fontWeightMedium,
                   ),
@@ -1965,10 +1959,7 @@ class _MineAiDisabledCard extends StatelessWidget {
                     isEn ? 'Off' : '未启用',
                     style: TextStyle(
                       fontSize: 12.5,
-                      color: appReadableForeground(
-                        cardBg,
-                        cs.onSurface.withValues(alpha: 0.62),
-                      ),
+                      color: muted,
                       fontWeight: DesignTokens.fontWeightRegular,
                     ),
                   ),
@@ -2421,49 +2412,21 @@ class _MineHeaderMetadata extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spacing = compact ? 8.0 : 10.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth = constraints.maxWidth;
-        final identityMaxWidth = maxWidth.clamp(0.0, compact ? 112.0 : 170.0);
-        final metadata = <Widget>[
-          if (identityChip != null)
-            ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: identityMaxWidth),
-              child: identityChip!,
-            ),
-          ...rewardChips,
-        ];
-        final rewards = Wrap(
-          spacing: spacing,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: rewardChips,
-        );
-
-        if (compact) {
-          return Column(
-            key: const ValueKey('mine_header_metadata_compact'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (identityChip != null) ...[
-                metadata.first,
-                const SizedBox(height: 2),
-              ],
-              rewards,
-            ],
-          );
-        }
-
-        return Wrap(
-          key: const ValueKey('mine_header_metadata_regular'),
-          spacing: spacing,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: metadata,
-        );
-      },
+    return Wrap(
+      key: compact
+          ? const ValueKey('mine_header_metadata_compact')
+          : const ValueKey('mine_header_metadata_regular'),
+      spacing: compact ? 8 : 10,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (identityChip != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: compact ? 112 : 170),
+            child: identityChip,
+          ),
+        ...rewardChips,
+      ],
     );
   }
 }
@@ -2709,58 +2672,36 @@ String _avatarExtensionFor(String name) {
 }
 
 class _MineStatsGrid extends StatelessWidget {
-  final List<Widget> cards;
+  final List<Widget> cells;
 
-  const _MineStatsGrid({required this.cards});
+  const _MineStatsGrid({required this.cells});
 
   @override
   Widget build(BuildContext context) {
-    final textScaler = MediaQuery.textScalerOf(context);
-    final scale = textScaler.scale(14) / 14;
+    final labelSize = MediaQuery.textScalerOf(context).scale(12);
+    final labelWidth = labelSize * (I18n.current == AppLocale.en ? 8.5 : 4.2);
+    final minCellWidth = 28 + labelWidth;
     return RepaintBoundary(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final compact = constraints.maxWidth < 520;
-          const gap = 10.0;
-          final capacity = ((constraints.maxWidth + gap) / (144 * scale + gap))
-              .floor();
-          final columns = !compact && capacity >= 4
-              ? 4
-              : capacity >= 2
-              ? 2
-              : 1;
-          final baseHeight = compact ? 70.0 : 68.0;
-
-          return DefaultTextStyle.merge(
-            style: const TextStyle(
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-            child: Column(
-              key: const ValueKey('mine_stats_stable_grid'),
+      child: AppSurfaceCard(
+        key: const ValueKey('mine_stats_stable_grid'),
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        border: appCardBorder(context),
+        boxShadow: const [],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 4 * minCellWidth ? 4 : 2;
+            return Table(
+              border: TableBorder.symmetric(
+                inside: appControlBorderSide(context),
+              ),
+              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
               children: [
-                for (var start = 0; start < cards.length; start += columns) ...[
-                  if (start > 0) const SizedBox(height: gap),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var i = 0; i < columns; i++) ...[
-                        if (i > 0) const SizedBox(width: gap),
-                        Expanded(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(minHeight: baseHeight),
-                            child: start + i < cards.length
-                                ? cards[start + i]
-                                : const SizedBox.shrink(),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
+                for (var i = 0; i < cells.length; i += columns)
+                  TableRow(children: cells.sublist(i, i + columns)),
               ],
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }
@@ -3461,7 +3402,11 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const Divider(height: 1, thickness: 0.55),
+                                  Divider(
+                                    height: 0.5,
+                                    thickness: 0.5,
+                                    color: appControlBorderSide(context).color,
+                                  ),
                                   const SizedBox(height: 10),
                                   WeeklyReviewBody(content: _result!),
                                 ],
@@ -3570,13 +3515,20 @@ class _TileGroup extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final hPad = MediaQuery.widthOf(context) < 350 ? 12.0 : 16.0;
+    final divider = Divider(
+      height: 0.5,
+      thickness: 0.5,
+      color: appControlBorderSide(context).color,
+      indent: 62,
+      endIndent: 16,
+    );
     return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 16),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 6, 4, 10),
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
             child: Row(
               children: [
                 Icon(icon, size: 15, color: cs.primary.withValues(alpha: 0.82)),
@@ -3613,7 +3565,7 @@ class _TileGroup extends StatelessWidget {
                       builder: (context, constraints) {
                         const gap = DesignTokens.spaceXs;
                         final cellWidth = (constraints.maxWidth - gap) / 2;
-                        if (cellWidth < 240) return _singleColumn();
+                        if (cellWidth < 240) return _singleColumn(divider);
                         return Wrap(
                           spacing: gap,
                           crossAxisAlignment: WrapCrossAlignment.start,
@@ -3623,7 +3575,7 @@ class _TileGroup extends StatelessWidget {
                                 width: cellWidth,
                                 child: Column(
                                   children: [
-                                    if (i >= 2) _divider,
+                                    if (i >= 2) divider,
                                     children[i],
                                   ],
                                 ),
@@ -3632,7 +3584,7 @@ class _TileGroup extends StatelessWidget {
                         );
                       },
                     )
-                  : _singleColumn(),
+                  : _singleColumn(divider),
             ),
           ),
         ],
@@ -3640,18 +3592,11 @@ class _TileGroup extends StatelessWidget {
     );
   }
 
-  static const _divider = Divider(
-    height: 0.5,
-    thickness: 0.55,
-    indent: 62,
-    endIndent: 16,
-  );
-
-  Widget _singleColumn() {
+  Widget _singleColumn(Divider divider) {
     return Column(
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) _divider,
+          if (i > 0) divider,
           children[i],
         ],
       ],
@@ -3957,7 +3902,11 @@ class _MineMenuSortSheetState extends State<_MineMenuSortSheet> {
               },
             ),
             if (i < order.length - 1)
-              const Divider(height: 1, thickness: 0.55),
+              Divider(
+                height: 0.5,
+                thickness: 0.5,
+                color: appControlBorderSide(context).color,
+              ),
           ],
           const SizedBox(height: 12),
           Row(

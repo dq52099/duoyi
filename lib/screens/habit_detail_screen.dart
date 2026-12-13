@@ -54,32 +54,18 @@ Color _habitDetailCardBackground(BuildContext context) {
   return Color.alphaBlend(tint, _habitDetailOpaqueBackdrop(context));
 }
 
-Border _habitDetailCardBorder(BuildContext context, {Color? accent}) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  final cs = Theme.of(context).colorScheme;
-  final color = accent != null
-      ? accent.withValues(alpha: isDark ? 0.28 : 0.22)
-      : (isDark
-            ? Colors.white.withValues(alpha: 0.14)
-            : cs.outlineVariant.withValues(alpha: 0.26));
-  return Border.all(color: color, width: 0.5);
-}
-
 Color _habitDetailEnsureContrast(Color background, Color preferred) {
   return appReadableForeground(background, preferred);
 }
 
 Widget _habitDetailHairlineDivider(BuildContext context, {double indent = 0}) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-  final cs = Theme.of(context).colorScheme;
+  final side = appControlBorderSide(context);
   return Divider(
     height: 1,
-    thickness: 0.5,
+    thickness: side.width,
     indent: indent,
     endIndent: 0,
-    color: isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : cs.outlineVariant.withValues(alpha: 0.24),
+    color: side.color,
   );
 }
 
@@ -115,11 +101,11 @@ Widget _habitDetailIconSquircle(
     decoration: BoxDecoration(
       color: bg,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
+      border: appControlBorder(
+        context,
         color: (active && tint != null)
             ? tint.withValues(alpha: isDark ? 0.28 : 0.22)
-            : cs.outlineVariant.withValues(alpha: isDark ? 0.18 : 0.16),
-        width: 0.5,
+            : null,
       ),
     ),
     child: Icon(icon, size: iconSize, color: fg),
@@ -171,10 +157,7 @@ ButtonStyle _habitDetailActionButtonStyle(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
   return OutlinedButton.styleFrom(
     foregroundColor: cs.onSurface,
-    side: BorderSide(
-      color: cs.outlineVariant.withValues(alpha: 0.32),
-      width: 0.5,
-    ),
+    side: appControlBorderSide(context),
     textStyle: appSecondaryControlTextStyle(context),
     visualDensity: VisualDensity.compact,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -186,7 +169,10 @@ ButtonStyle _habitDangerOutlinedButtonStyle(BuildContext context) {
   final cs = Theme.of(context).colorScheme;
   return OutlinedButton.styleFrom(
     foregroundColor: cs.error,
-    side: BorderSide(color: cs.error.withValues(alpha: 0.42), width: 0.45),
+    side: appControlBorderSide(
+      context,
+      color: cs.error.withValues(alpha: 0.42),
+    ),
     textStyle: appSecondaryControlTextStyle(context),
     visualDensity: VisualDensity.compact,
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1070,11 +1056,11 @@ Future<void> showHabitEditor(
                               color: Color(c),
                               shape: BoxShape.circle,
                               border: selectedColor == c
-                                  ? Border.all(
+                                  ? appControlBorder(
+                                      sheetCtx,
                                       color: Colors.white.withValues(
                                         alpha: 0.9,
                                       ),
-                                      width: 0.6,
                                     )
                                   : null,
                               boxShadow: selectedColor == c
@@ -1483,7 +1469,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
 
         final isDark = Theme.of(context).brightness == Brightness.dark;
         final cardBg = _habitDetailCardBackground(context);
-        final cardBorder = _habitDetailCardBorder(context);
+        final cardBorder = appCardBorder(context);
         final accentFg = _habitDetailEnsureContrast(cardBg, color);
         final successFg = _habitDetailEnsureContrast(
           cardBg,
@@ -1715,11 +1701,11 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                         cardBg,
                                       ),
                                       borderRadius: BorderRadius.circular(999),
-                                      border: Border.all(
+                                      border: appControlBorder(
+                                        context,
                                         color: color.withValues(
                                           alpha: isDark ? 0.28 : 0.20,
                                         ),
-                                        width: 0.5,
                                       ),
                                     ),
                                     child: Text(
@@ -1750,12 +1736,7 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
                                             alpha: 0.45,
                                           ),
                                     borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: cs.outlineVariant.withValues(
-                                        alpha: isDark ? 0.20 : 0.18,
-                                      ),
-                                      width: 0.5,
-                                    ),
+                                    border: appControlBorder(context),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
@@ -2081,11 +2062,11 @@ class _HabitDetailScreenState extends State<HabitDetailScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                 child: AppSurfaceCard(
-                      key: const ValueKey('habit_detail_heatmap_card'),
+                  key: const ValueKey('habit_detail_heatmap_card'),
                   elevation: 0,
                   boxShadow: const [],
                   padding: const EdgeInsets.all(14),
-                  border: _habitDetailCardBorder(context, accent: color),
+                  border: cardBorder,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -2980,11 +2961,12 @@ class _HabitTrendCardState extends State<_HabitTrendCard> {
     final unit = habitUnit(widget.habit, I18n.current, summary.averageCount);
     final trendColor = _directionColor(summary.direction, cs);
     final delta = (summary.completionRateDelta * 100).round();
+    final longestStreak = summary.longestCompletedStreak;
 
     return AppSurfaceCard(
       elevation: 0,
       boxShadow: const [],
-      border: _habitDetailCardBorder(context),
+      border: appCardBorder(context),
       padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3069,35 +3051,49 @@ class _HabitTrendCardState extends State<_HabitTrendCard> {
               );
             },
           ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _HabitTrendMetric(
-                label: I18n.tr('habit.trend.completed'),
-                value: '${summary.completedDays}/${summary.activeDays}',
+              Expanded(
+                child: _HabitTrendMetric(
+                  label: I18n.tr('habit.trend.completed'),
+                  value: '${summary.completedDays}/${summary.activeDays}',
+                ),
               ),
-              _HabitTrendMetric(
-                label: I18n.tr('habit.trend.daily_average'),
-                value: '${summary.averageCount.toStringAsFixed(1)} $unit',
-              ),
-              _HabitTrendMetric(
-                label: I18n.tr('habit.trend.longest_streak'),
-                value:
-                    '${summary.longestCompletedStreak} ${I18n.tr('unit.day')}',
-              ),
-              _HabitTrendMetric(
-                label: I18n.tr('habit.trend.vs_previous'),
-                value: delta == 0
-                    ? I18n.tr('today.productivity.flat')
-                    : '${delta > 0 ? '+' : ''}$delta%',
-                color: trendColor,
-                icon: _directionIcon(summary.direction),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HabitTrendMetric(
+                  label: I18n.tr('habit.trend.daily_average'),
+                  value: '${summary.averageCount.toStringAsFixed(1)} $unit',
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _HabitTrendMetric(
+                  label: I18n.tr('habit.trend.longest_streak'),
+                  value: '$longestStreak ${I18n.tr('unit.day')}',
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _HabitTrendMetric(
+                  label: I18n.tr('habit.trend.vs_previous'),
+                  value: delta == 0
+                      ? I18n.tr('today.productivity.flat')
+                      : '${delta > 0 ? '+' : ''}$delta%',
+                  color: trendColor,
+                  icon: _directionIcon(summary.direction),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           Text(
             I18n.tr('habit.trend.bucket_details'),
             style: TextStyle(
@@ -3135,56 +3131,41 @@ class _HabitTrendMetric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final tileBg = Color.alphaBlend(
-      isDark
-          ? Colors.white.withValues(alpha: 0.04)
-          : cs.surfaceContainerHighest.withValues(alpha: 0.36),
-      _habitDetailCardBackground(context),
-    );
     final effectiveColor = color != null
-        ? _habitDetailEnsureContrast(tileBg, color!)
+        ? _habitDetailEnsureContrast(
+            _habitDetailCardBackground(context),
+            color!,
+          )
         : cs.onSurface;
-    return Container(
-      constraints: const BoxConstraints(minWidth: 88),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: tileBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.16),
-          width: 0.5,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 3),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (icon != null) ...[
-                Icon(icon, size: 13, color: effectiveColor),
-                const SizedBox(width: 3),
-              ],
-              Text(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Flexible(
+              child: Text(
                 value,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 16,
                   color: effectiveColor,
-                  fontWeight: FontWeight.normal,
+                  fontWeight: DesignTokens.fontWeightRegular,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
+            ),
+            if (icon != null) ...[
+              const SizedBox(width: 4),
+              Icon(icon, size: 14, color: effectiveColor),
             ],
-          ),
-        ],
-      ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+        ),
+      ],
     );
   }
 }
@@ -3710,11 +3691,7 @@ class _HabitStatSummaryStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cs = Theme.of(context).colorScheme;
-    final hairlineColor = isDark
-        ? Colors.white.withValues(alpha: 0.10)
-        : cs.outlineVariant.withValues(alpha: 0.24);
+    final hairlineColor = appControlBorderSide(context).color;
     return AppSurfaceCard(
       elevation: 0,
       boxShadow: const [],

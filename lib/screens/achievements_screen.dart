@@ -108,32 +108,12 @@ Color _achieveSteppedColor(
 }
 
 Border _achieveCardBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  if (accent != null) {
-    return Border.all(
-      color: accent.withValues(alpha: isDark ? 0.34 : 0.24),
-      width: 0.5,
-    );
-  }
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final themeBorder = surfaceStyle?.cardBorder;
-  final hasEmptyThemeBorder =
-      themeBorder != null &&
-      themeBorder.top == BorderSide.none &&
-      themeBorder.right == BorderSide.none &&
-      themeBorder.bottom == BorderSide.none &&
-      themeBorder.left == BorderSide.none;
-  final hairlineColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.22)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.72);
-  if (themeBorder == null || hasEmptyThemeBorder) {
-    return Border.all(color: hairlineColor, width: 0.5);
-  }
-  return themeBorder;
+  if (accent == null) return appCardBorder(context);
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return appControlBorder(
+    context,
+    color: accent.withValues(alpha: isDark ? 0.34 : 0.24),
+  );
 }
 
 Color _achieveWarmGold(BuildContext context) {
@@ -245,7 +225,7 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
                   growthLevel: provider.growthLevel,
                   streakDays: streakDays,
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: DesignTokens.spaceMd),
                 _AchievementSegmentBar(
                   selected: _activeTab,
                   onChanged: (next) {
@@ -750,33 +730,19 @@ class _AchievementSegmentBar extends StatelessWidget {
     final cardBg = _achieveCardBackground(context);
     final worstGlassBg = _achieveWorstLightGlassCardBackground(context);
     final surfaceStyle = appSurfaceStyleOf(context);
-    final outerRadius = surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
-    final barBg = Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.44),
-      cardBg,
-    );
-    final worstBarBg = Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.44),
-      worstGlassBg,
-    );
-    final selectedBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
-      cardBg,
-    );
-    final worstSelectedBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.24 : 0.14),
-      worstGlassBg,
-    );
+    final outerRadius =
+        surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl;
+    final barBg = cs.surfaceContainer;
+    final selectedBg = isDark ? cs.surfaceContainerHighest : cardBg;
     final selectedFg = _achieveSteppedColor(
       selectedBg,
       cs.primary,
-      secondaryBackground: worstSelectedBg,
+      secondaryBackground: isDark ? null : worstGlassBg,
       minContrast: 5.2,
     );
     final unselectedFg = _achieveSteppedColor(
       barBg,
       cs.onSurfaceVariant,
-      secondaryBackground: worstBarBg,
       minContrast: 5.0,
     );
 
@@ -816,7 +782,7 @@ class _AchievementSegmentBar extends StatelessWidget {
       boxShadow: const [],
       color: barBg,
       borderRadius: BorderRadius.circular(outerRadius),
-      border: _achieveCardBorder(context),
+      border: const Border(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           var maxLabelWidth = 0.0;
@@ -856,12 +822,6 @@ class _AchievementSegmentBar extends StatelessWidget {
               color: isSelected ? selectedBg : Colors.transparent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(outerRadius - 2),
-                side: isSelected
-                    ? BorderSide(
-                        color: cs.primary.withValues(alpha: isDark ? 0.36 : 0.24),
-                        width: 0.5,
-                      )
-                    : const BorderSide(color: Colors.transparent, width: 0.5),
               ),
               child: InkWell(
                 key: ValueKey('achievement_tab_${tab.name}'),
@@ -1471,10 +1431,6 @@ class _LevelCoinPanel extends StatelessWidget {
           appSurfaceStyleOf(context)?.smallTileRadius ??
               DesignTokens.radiusControl,
         ),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.32),
-          width: 0.5,
-        ),
       ),
       child: Column(
         crossAxisAlignment: stacked
@@ -1563,9 +1519,7 @@ class _RewardLedgerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final cardBg = _achieveCardBackground(context);
     final worstBg = _achieveWorstLightGlassCardBackground(context);
     final warmAmber = _achieveWarmGold(context);
@@ -1587,9 +1541,7 @@ class _RewardLedgerCard extends StatelessWidget {
       secondaryBackground: worstBg,
       minContrast: 4.8,
     );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.22 : 0.30,
-    );
+    final divider = appControlBorderSide(context);
 
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
@@ -1621,7 +1573,11 @@ class _RewardLedgerCard extends StatelessWidget {
           const SizedBox(height: 10),
           for (var i = 0; i < entries.length; i++) ...[
             if (i > 0)
-              Divider(height: 14, thickness: 0.5, color: dividerColor),
+              Divider(
+                height: 14,
+                thickness: divider.width,
+                color: divider.color,
+              ),
             _RewardLedgerRow(
               entry: entries[i],
               cardBg: cardBg,
@@ -2105,11 +2061,11 @@ class _ShopSection extends StatelessWidget {
       onSelected: (_) => onTap(),
       backgroundColor: chipBg,
       selectedColor: chipBg,
-      side: BorderSide(
+      side: appControlBorderSide(
+        context,
         color: selected
             ? cs.primary.withValues(alpha: isDark ? 0.40 : 0.28)
-            : cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
-        width: 0.5,
+            : null,
       ),
       shape: const StadiumBorder(),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -2266,10 +2222,11 @@ class _ShopRewardCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: statusBg,
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: (isActive ? cs.primary : cs.outlineVariant)
-                                    .withValues(alpha: 0.22),
-                                width: 0.5,
+                              border: appControlBorder(
+                                context,
+                                color: isActive
+                                    ? cs.primary.withValues(alpha: 0.22)
+                                    : null,
                               ),
                             ),
                             child: Text(
@@ -2603,7 +2560,7 @@ class _AchievementShareDialogState extends State<_AchievementShareDialog> {
 
 const double _shareCardWidth = 360.0;
 const double _shareCardPadding = 22.0;
-const double _shareCardBorderWidth = 0.45;
+const double _shareCardBorderWidth = 0.5;
 const double _shareMetricSpacing = 8.0;
 const double _shareCardInnerWidth =
     _shareCardWidth - 2 * _shareCardPadding - 2 * _shareCardBorderWidth;
@@ -2634,9 +2591,11 @@ class _AchievementShareCard extends StatelessWidget {
       padding: const EdgeInsets.all(_shareCardPadding),
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
+        ),
         border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.16),
+          color: appCardBorder(context).top.color,
           width: _shareCardBorderWidth,
         ),
       ),
@@ -3018,10 +2977,11 @@ class _BadgeCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: pillBg,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: (unlocked ? accent : cs.outlineVariant)
-                              .withValues(alpha: 0.22),
-                          width: 0.5,
+                        border: appControlBorder(
+                          context,
+                          color: unlocked
+                              ? accent.withValues(alpha: 0.22)
+                              : null,
                         ),
                       ),
                       child: Text(

@@ -302,10 +302,14 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         timeAuditProv.totalSecondsInRange(previousStart, previousEnd) ~/ 60;
     final isPeriodEmpty =
         completedTodos.isEmpty &&
-        focusMinutes == 0 &&
+        focusSessions.isEmpty &&
+        !report.hasAnyActivity &&
         habitDoneInRange == 0 &&
         diaryInRange == 0 &&
         auditEntries.isEmpty;
+    final hasTrend = productivityTrend.any(
+      (point) => point.report.hasAnyActivity,
+    );
 
     final now = DateTime.now();
     final quadrantStats = _buildQuadrantStats(
@@ -478,27 +482,22 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                     ? 1
                     : 2;
                 final childAspectRatio = crossAxisCount == 1
-                    ? 4.2
+                    ? 4.5
                     : width >= 720
                     ? 2.8
-                    : 2.5;
+                    : 2.7;
                 final tileWidth =
                     (width - (crossAxisCount - 1) * 8) / crossAxisCount;
                 final textScaler = MediaQuery.textScalerOf(context);
                 final textDirection = Directionality.of(context);
 
-                final flatBorder = _flatCardBorder(context);
-                final borderDimensions =
-                    flatBorder?.dimensions ??
-                    surfaceStyle?.cardBorder?.dimensions ??
-                    (surfaceStyle == null
-                        ? const EdgeInsets.all(0.55)
-                        : EdgeInsets.zero);
-                final cardBorderInsets = borderDimensions.resolve(
-                  textDirection,
-                );
-                final cardHorizontalInsets = 24.0 + cardBorderInsets.horizontal;
-                final cardVerticalInsets = 22.0 + cardBorderInsets.vertical;
+                final cardBorderInsets = appCardBorder(context)
+                    .dimensions
+                    .resolve(textDirection);
+                final cardHorizontalInsets =
+                    _Kpi.padding.horizontal + cardBorderInsets.horizontal;
+                final cardVerticalInsets =
+                    _Kpi.padding.vertical + cardBorderInsets.vertical;
 
                 final bodyMedium =
                     Theme.of(context).textTheme.bodyMedium ?? const TextStyle();
@@ -570,6 +569,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   ),
                 ];
 
+                final fullWidthLast =
+                    crossAxisCount == 2 && kpiItems.length.isOdd;
+                final gridCount = kpiItems.length - (fullWidthLast ? 1 : 0);
                 final sideTextWidth = math.max(
                   0.0,
                   tileWidth - cardHorizontalInsets - 44.0,
@@ -581,7 +583,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 final reflowFlags = <bool>[];
                 var maxMeasuredExtent = 0.0;
 
-                for (final item in kpiItems) {
+                for (final item in kpiItems.take(gridCount)) {
                   final deltaLabel = item.deltaPercent == null
                       ? null
                       : _formatKpiDelta(item.deltaPercent!);
@@ -607,10 +609,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                             ) +
                             14.0;
                   final needsReflow =
-                      crossAxisCount == 2 &&
-                      (titleToken > sideTextWidth ||
-                          valueToken > sideTextWidth ||
-                          deltaToken > sideTextWidth);
+                      titleToken > sideTextWidth ||
+                      valueToken > sideTextWidth ||
+                      deltaToken > sideTextWidth;
                   reflowFlags.add(needsReflow);
 
                   final textWidth = needsReflow
@@ -633,7 +634,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                       text: TextSpan(text: deltaLabel, style: deltaStyle),
                       textScaler: textScaler,
                       textDirection: textDirection,
-                    )..layout(maxWidth: textWidth);
+                    )..layout(
+                      maxWidth: math.max(1.0, sideTextWidth - 14.0),
+                    );
                     final pillW = tpDelta.width + 14.0;
                     final pillH = tpDelta.height + 6.0;
                     if (needsReflow) {
@@ -669,83 +672,101 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   tileWidth / childAspectRatio,
                   maxMeasuredExtent,
                 );
-                return GridView.count(
+                Widget metric(int index) {
+                  final item = kpiItems[index];
+                  return _Kpi(
+                    icon: item.icon,
+                    color: item.color,
+                    title: item.title,
+                    value: item.value,
+                    deltaPercent: item.deltaPercent,
+                    reflow: index < gridCount && reflowFlags[index],
+                  );
+                }
+
+                final grid = GridView.count(
                   key: const ValueKey('statistics_kpi_grid'),
                   shrinkWrap: true,
+                  primary: false,
+                  padding: EdgeInsets.zero,
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisCount: crossAxisCount,
                   childAspectRatio: childAspectRatio,
-                  mainAxisExtent: tileExtent,
+                  mainAxisExtent: tileExtent.ceilToDouble(),
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
+                  children: List.generate(gridCount, metric),
+                );
+                if (!fullWidthLast) return grid;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (var i = 0; i < kpiItems.length; i++)
-                      _Kpi(
-                        icon: kpiItems[i].icon,
-                        color: kpiItems[i].color,
-                        title: kpiItems[i].title,
-                        value: kpiItems[i].value,
-                        deltaPercent: kpiItems[i].deltaPercent,
-                        reflow: reflowFlags[i],
-                      ),
+                    grid,
+                    const SizedBox(height: 8),
+                    metric(gridCount),
                   ],
                 );
               },
             ),
-            const SizedBox(height: 10),
-            _PeriodReportDigestCard(
-              digest: digest,
-              cs: cs,
-              onCopy: () {
-                if (!isBuildOriginValid()) return;
-                _copyDigest(
-                  context,
-                  digest,
-                  originAccountGeneration: buildAccountGeneration,
-                  originRoute: buildRoute,
-                );
-              },
-              aiEnabled: ai.enabled,
-              aiBusy: _aiReportBusy,
-              aiReview: _aiReportReview,
-              aiError: _aiReportError,
-              onAiReview: () {
-                if (!isBuildOriginValid() || _aiReportBusy) return;
-                _runDigestAiReview(
-                  context,
-                  digest,
-                  originAccountGeneration: buildAccountGeneration,
-                  originRoute: buildRoute,
-                );
-              },
-              onOpenAiHistory: () {
-                if (!isBuildOriginValid()) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const AiHistoryScreen()),
-                );
-              },
-              onShareImage: () {
-                if (!isBuildOriginValid()) return;
-                _showReportShareCard(
-                  context,
-                  start: start,
-                  end: end,
-                  completedTodos: completedTodos,
-                  focusMinutes: focusMinutes,
-                  habitDoneInRange: habitDoneInRange,
-                  diaryInRange: diaryInRange,
-                  auditTotalMinutes: auditTotalMinutes,
-                  auditCategorySeconds: auditCategorySeconds,
-                  auditEntries: auditEntries,
-                  originAccountGeneration: buildAccountGeneration,
-                  originRoute: buildRoute,
-                );
-              },
-              copy: copy,
-            ),
+            if (!isPeriodEmpty ||
+                _aiReportBusy ||
+                _aiReportReview != null ||
+                _aiReportError != null) ...[
+              const SizedBox(height: 10),
+              _PeriodReportDigestCard(
+                digest: digest,
+                cs: cs,
+                onCopy: () {
+                  if (!isBuildOriginValid()) return;
+                  _copyDigest(
+                    context,
+                    digest,
+                    originAccountGeneration: buildAccountGeneration,
+                    originRoute: buildRoute,
+                  );
+                },
+                aiEnabled: ai.enabled,
+                aiBusy: _aiReportBusy,
+                aiReview: _aiReportReview,
+                aiError: _aiReportError,
+                onAiReview: () {
+                  if (!isBuildOriginValid() || _aiReportBusy) return;
+                  _runDigestAiReview(
+                    context,
+                    digest,
+                    originAccountGeneration: buildAccountGeneration,
+                    originRoute: buildRoute,
+                  );
+                },
+                onOpenAiHistory: () {
+                  if (!isBuildOriginValid()) return;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const AiHistoryScreen()),
+                  );
+                },
+                onShareImage: () {
+                  if (!isBuildOriginValid()) return;
+                  _showReportShareCard(
+                    context,
+                    start: start,
+                    end: end,
+                    completedTodos: completedTodos,
+                    focusMinutes: focusMinutes,
+                    habitDoneInRange: habitDoneInRange,
+                    diaryInRange: diaryInRange,
+                    auditTotalMinutes: auditTotalMinutes,
+                    auditCategorySeconds: auditCategorySeconds,
+                    auditEntries: auditEntries,
+                    originAccountGeneration: buildAccountGeneration,
+                    originRoute: buildRoute,
+                  );
+                },
+                copy: copy,
+              ),
+            ],
             if (isPeriodEmpty) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               _buildEmptyPeriodBanner(
                 context,
                 cs: cs,
@@ -759,137 +780,172 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                 },
               ),
             ],
-            const SizedBox(height: 12),
-            _ProductivityComparisonCard(
-              comparison: comparison,
-              range: _range,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _ProductivityTrendCard(
-              points: productivityTrend,
-              range: _range,
-              copy: copy,
-              onOpenDetail: () {
-                if (!isBuildOriginValid()) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => _ProductivityTrendDetailScreen(
-                      points: productivityTrend,
-                      range: _range,
+            if (report.hasAnyActivity || previousReport.hasAnyActivity) ...[
+              const SizedBox(height: 12),
+              _ProductivityComparisonCard(
+                comparison: comparison,
+                range: _range,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (hasTrend) ...[
+              const SizedBox(height: 12),
+              _ProductivityTrendCard(
+                points: productivityTrend,
+                range: _range,
+                copy: copy,
+                onOpenDetail: () {
+                  if (!isBuildOriginValid()) return;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => _ProductivityTrendDetailScreen(
+                        points: productivityTrend,
+                        range: _range,
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 12),
-            _buildFocusTodoCorrelationCard(
-              correlation: crossAnalysis.focusTodo,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _buildHabitTodoCorrelationCard(
-              correlation: crossAnalysis.habitTodo,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _buildDiaryFocusCorrelationCard(
-              correlation: crossAnalysis.diaryFocus,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _buildTimeCategoryShareTrendCard(
-              trend: crossAnalysis.timeCategoryTrend,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _buildTimeOutputEfficiencyCard(
-              trend: crossAnalysis.timeOutputEfficiency,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _buildProjectEfficiencyCard(
-              breakdown: projectEfficiency,
-              cs: cs,
-              copy: copy,
-            ),
+                  );
+                },
+              ),
+            ],
+            if (crossAnalysis.focusTodo.points.any((p) => p.hasActivity)) ...[
+              const SizedBox(height: 12),
+              _buildFocusTodoCorrelationCard(
+                correlation: crossAnalysis.focusTodo,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (crossAnalysis.habitTodo.points.any((p) => p.hasActivity)) ...[
+              const SizedBox(height: 12),
+              _buildHabitTodoCorrelationCard(
+                correlation: crossAnalysis.habitTodo,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (crossAnalysis.diaryFocus.points.any((p) => p.hasActivity)) ...[
+              const SizedBox(height: 12),
+              _buildDiaryFocusCorrelationCard(
+                correlation: crossAnalysis.diaryFocus,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (crossAnalysis.timeCategoryTrend.hasData) ...[
+              const SizedBox(height: 12),
+              _buildTimeCategoryShareTrendCard(
+                trend: crossAnalysis.timeCategoryTrend,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (crossAnalysis.timeOutputEfficiency.hasData) ...[
+              const SizedBox(height: 12),
+              _buildTimeOutputEfficiencyCard(
+                trend: crossAnalysis.timeOutputEfficiency,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (projectEfficiency.hasData) ...[
+              const SizedBox(height: 12),
+              _buildProjectEfficiencyCard(
+                breakdown: projectEfficiency,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
             const SizedBox(height: 12),
             ActivityHeatmapCard(heatmapData: activityHeatmap),
-            const SizedBox(height: 12),
-            _WeeklyTimeOverview(
-              weekTotalSeconds: weekTotalSeconds,
-              sourceSeconds: weekSourceSeconds,
-              daySeconds: weekDaySeconds,
-              weekMonday: weekMonday,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _chartCard(
-              copy.timeDistribution,
-              SizedBox(
-                height: 180,
-                child: _buildAuditPie(
+            if (weekTotalSeconds > 0) ...[
+              const SizedBox(height: 12),
+              _WeeklyTimeOverview(
+                weekTotalSeconds: weekTotalSeconds,
+                sourceSeconds: weekSourceSeconds,
+                daySeconds: weekDaySeconds,
+                weekMonday: weekMonday,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (auditCategorySeconds.values.any((seconds) => seconds > 0)) ...[
+              const SizedBox(height: 12),
+              _chartCard(
+                copy.timeDistribution,
+                _buildAuditPie(
                   secondsByCategory: auditCategorySeconds,
                   cs: cs,
                   copy: copy,
                 ),
+                subtitle: copy.pick('按时间记录分类分布', 'Breakdown by tracked category'),
               ),
-              subtitle: copy.pick('按时间记录分类分布', 'Breakdown by tracked category'),
-            ),
-            const SizedBox(height: 12),
-            _chartCard(
-              copy.timeline,
-              _buildAuditTimeline(
-                auditEntries,
-                cs,
-                copy: copy,
-                onViewAll: () {
-                  if (!isBuildOriginValid()) return;
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const TimeAuditScreen()),
-                  );
-                },
-              ),
-              subtitle: copy.pick('近期时间足迹明细', 'Recent tracked entries'),
-            ),
-            const SizedBox(height: 12),
-            _chartCard(
-              _range == _Range.year
-                  ? copy.monthlyFocusMinutes
-                  : copy.dailyFocusMinutes,
-              SizedBox(
-                height: 180,
-                child: _buildFocusSeries(
-                  sessions: focusSessions,
-                  range: _range,
-                  start: start,
-                  end: end,
-                  cs: cs,
+            ],
+            if (auditEntries.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _chartCard(
+                copy.timeline,
+                _buildAuditTimeline(
+                  auditEntries,
+                  cs,
                   copy: copy,
+                  onViewAll: () {
+                    if (!isBuildOriginValid()) return;
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const TimeAuditScreen()),
+                    );
+                  },
                 ),
+                subtitle: copy.pick('近期时间足迹明细', 'Recent tracked entries'),
               ),
-              subtitle: _range == _Range.year ? copy.byMonth : copy.byDay,
-            ),
-            const SizedBox(height: 12),
-            _buildFocusTagRankingCard(stats: focusTagStats, cs: cs, copy: copy),
-            const SizedBox(height: 12),
-            _buildFocusTagTrendCard(
-              series: focusTagTrend,
-              range: _range,
-              cs: cs,
-              copy: copy,
-            ),
-            const SizedBox(height: 12),
-            _QuadrantDistributionCard(stats: quadrantStats, cs: cs, copy: copy),
+            ],
+            if (focusSessions.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _chartCard(
+                _range == _Range.year
+                    ? copy.monthlyFocusMinutes
+                    : copy.dailyFocusMinutes,
+                SizedBox(
+                  height: 180,
+                  child: _buildFocusSeries(
+                    sessions: focusSessions,
+                    range: _range,
+                    start: start,
+                    end: end,
+                    cs: cs,
+                    copy: copy,
+                  ),
+                ),
+                subtitle: _range == _Range.year ? copy.byMonth : copy.byDay,
+              ),
+            ],
+            if (focusTagStats.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _buildFocusTagRankingCard(
+                stats: focusTagStats,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (focusTagTrend.any((series) => series.maxMinutes > 0)) ...[
+              const SizedBox(height: 12),
+              _buildFocusTagTrendCard(
+                series: focusTagTrend,
+                range: _range,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
+            if (quadrantStats.any((stat) => stat.totalCount > 0)) ...[
+              const SizedBox(height: 12),
+              _QuadrantDistributionCard(
+                stats: quadrantStats,
+                cs: cs,
+                copy: copy,
+              ),
+            ],
           ],
         ),
       ),
@@ -1204,14 +1260,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
   Widget _buildRangeSelector(BuildContext context, StatisticsUiCopy copy) {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
-    final containerSurface = _opaqueCardSurface(context);
-    final selectedBackground = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.20 : 0.12),
-      containerSurface,
+    final selectedBackground = cs.surface;
+    final unselectedBackground = Color.alphaBlend(
+      cs.onSurface.withValues(alpha: 0.045),
+      theme.scaffoldBackgroundColor,
     );
-    final unselectedBackground = containerSurface;
     final selectedForeground = _resolveStatsForeground(
       selectedBackground,
       cs.primary,
@@ -1260,12 +1314,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             ),
           ),
         ),
-        side: WidgetStatePropertyAll(
-          BorderSide(
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.44),
-            width: 0.5,
-          ),
-        ),
+        side: WidgetStatePropertyAll(appControlBorderSide(context)),
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
               ? selectedBackground
@@ -1331,10 +1380,12 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth < 360;
+          final isNarrow =
+              constraints.maxWidth < 420 ||
+              MediaQuery.textScalerOf(context).scale(13) > 17;
           final header = Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1344,7 +1395,8 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                   decoration: BoxDecoration(
                     color: tileTint,
                     borderRadius: BorderRadius.circular(
-                      DesignTokens.radiusControl,
+                      appSurfaceStyleOf(context)?.smallTileRadius ??
+                          DesignTokens.radiusControl,
                     ),
                   ),
                   child: Icon(Icons.insights_outlined, color: iconFg, size: 18),
@@ -1387,10 +1439,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
             style: OutlinedButton.styleFrom(
               visualDensity: VisualDensity.compact,
               minimumSize: const Size(0, 38),
-              side: BorderSide(
-                color: cs.outlineVariant.withValues(alpha: 0.45),
-                width: 0.5,
-              ),
+              side: appControlBorderSide(context),
             ),
             icon: const Icon(Icons.schedule_outlined, size: 16),
             label: Text(copy.pick('记录时间足迹', 'Log time entry')),
@@ -1428,7 +1477,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1538,7 +1587,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1649,7 +1698,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1713,14 +1762,9 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       LineChartData(
         minY: 0,
         maxY: maxY,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
+        gridData: _statsChartGrid(
+          context,
           horizontalInterval: maxY <= 30 ? 10 : null,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.5),
-            strokeWidth: 1,
-          ),
         ),
         titlesData: FlTitlesData(
           leftTitles: AxisTitles(
@@ -1834,7 +1878,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -1889,18 +1933,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         maxX: maxX,
         minY: 0,
         maxY: maxY,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: true,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.45),
-            strokeWidth: 1,
-          ),
-          getDrawingVerticalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.3),
-            strokeWidth: 1,
-          ),
-        ),
+        gridData: _statsChartGrid(context, vertical: true),
         borderData: FlBorderData(show: false),
         scatterTouchData: ScatterTouchData(
           touchSpotThreshold: 16,
@@ -1991,7 +2024,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2046,18 +2079,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         maxX: maxX,
         minY: 0,
         maxY: maxY,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: true,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.45),
-            strokeWidth: 1,
-          ),
-          getDrawingVerticalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.3),
-            strokeWidth: 1,
-          ),
-        ),
+        gridData: _statsChartGrid(context, vertical: true),
         borderData: FlBorderData(show: false),
         scatterTouchData: ScatterTouchData(
           touchSpotThreshold: 16,
@@ -2148,7 +2170,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2203,18 +2225,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         maxX: maxX,
         minY: 0,
         maxY: maxY,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: true,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.45),
-            strokeWidth: 1,
-          ),
-          getDrawingVerticalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.3),
-            strokeWidth: 1,
-          ),
-        ),
+        gridData: _statsChartGrid(context, vertical: true),
         borderData: FlBorderData(show: false),
         scatterTouchData: ScatterTouchData(
           touchSpotThreshold: 16,
@@ -2299,7 +2310,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2348,15 +2359,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       BarChartData(
         minY: 0,
         maxY: 100,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: 25,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.45),
-            strokeWidth: 1,
-          ),
-        ),
+        gridData: _statsChartGrid(context, horizontalInterval: 25),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => cs.inverseSurface,
@@ -2460,7 +2463,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2514,15 +2517,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       BarChartData(
         minY: 0,
         maxY: maxY,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: interval,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.45),
-            strokeWidth: 1,
-          ),
-        ),
+        gridData: _statsChartGrid(context, horizontalInterval: interval),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => cs.inverseSurface,
@@ -2684,7 +2679,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         padding: const EdgeInsets.all(16),
         elevation: 0,
         boxShadow: const [],
-        border: _flatCardBorder(context),
+        border: appCardBorder(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -2752,15 +2747,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
       BarChartData(
         minY: 0,
         maxY: maxY,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: interval,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.45),
-            strokeWidth: 1,
-          ),
-        ),
+        gridData: _statsChartGrid(context, horizontalInterval: interval),
         barTouchData: BarTouchData(
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => cs.inverseSurface,
@@ -3053,10 +3040,11 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 320) {
+        if (constraints.maxWidth < 320 ||
+            MediaQuery.textScalerOf(context).scale(12.5) > 16) {
           return Column(
             children: [
-              SizedBox(height: 150, child: chart),
+              SizedBox(height: 168, child: chart),
               const SizedBox(height: 8),
               Wrap(
                 alignment: WrapAlignment.center,
@@ -3072,7 +3060,7 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
         }
         return Row(
           children: [
-            Expanded(child: chart),
+            Expanded(child: SizedBox(height: 180, child: chart)),
             SizedBox(width: 104, child: legend),
           ],
         );
@@ -3144,7 +3132,10 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: tileTint,
-                            borderRadius: BorderRadius.circular(9),
+                            borderRadius: BorderRadius.circular(
+                              appSurfaceStyleOf(context)?.smallTileRadius ??
+                                  DesignTokens.radiusControl,
+                            ),
                           ),
                           child: Icon(
                             _auditIcon(entry.category),
@@ -3179,12 +3170,15 @@ class _StatisticsScreenState extends State<StatisticsScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
-                        _formatDuration(entry.durationSeconds, effectiveCopy),
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: cs.onSurfaceVariant,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                      Flexible(
+                        child: Text(
+                          _formatDuration(entry.durationSeconds, effectiveCopy),
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: cs.onSurfaceVariant,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ),
                     ],
@@ -3865,6 +3859,9 @@ class _ReportShareDialogState extends State<_ReportShareDialog> {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: SegmentedButton<_ReportPdfTemplate>(
+                style: ButtonStyle(
+                  side: WidgetStatePropertyAll(appControlBorderSide(context)),
+                ),
                 segments: [
                   ButtonSegment(
                     value: _ReportPdfTemplate.visual,
@@ -3922,6 +3919,7 @@ class _ReportShareDialogState extends State<_ReportShareDialog> {
         ),
         OutlinedButton.icon(
           onPressed: _saving ? null : _savePdf,
+          style: OutlinedButton.styleFrom(side: appControlBorderSide(context)),
           icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
           label: Text(liveCopy.savePdfAction),
         ),
@@ -5048,11 +5046,10 @@ class _ReportShareCard extends StatelessWidget {
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: cs.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.16),
-          width: 0.45,
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
         ),
+        border: appCardBorder(context),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -5122,7 +5119,9 @@ class _ReportShareCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    Text(effectiveCopy.formatDuration(entry.value)),
+                    Flexible(
+                      child: Text(effectiveCopy.formatDuration(entry.value)),
+                    ),
                   ],
                 ),
               ),
@@ -5155,7 +5154,10 @@ class _ShareMetric extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5240,7 +5242,7 @@ class _QuadrantDistributionCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5256,29 +5258,23 @@ class _QuadrantDistributionCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
+          _MetricColumns(
             children: [
-              _QuadrantMetric(
+              _ReportMetric(
                 label: effectiveCopy.quadrantTotalTasks,
                 value: '$total',
-                cs: cs,
               ),
-              _QuadrantMetric(
+              _ReportMetric(
                 label: effectiveCopy.quadrantActive,
                 value: '$activeTotal',
-                cs: cs,
               ),
-              _QuadrantMetric(
+              _ReportMetric(
                 label: effectiveCopy.quadrantOverdue,
                 value: '$overdueTotal',
-                cs: cs,
               ),
-              _QuadrantMetric(
+              _ReportMetric(
                 label: effectiveCopy.quadrantDueToday,
                 value: '$dueTodayTotal',
-                cs: cs,
               ),
             ],
           ),
@@ -5308,58 +5304,71 @@ class _QuadrantDistributionCard extends StatelessWidget {
   }
 }
 
-class _QuadrantMetric extends StatelessWidget {
-  final String label;
-  final String value;
-  final ColorScheme cs;
+class _MetricColumns extends StatelessWidget {
+  final List<_ReportMetric> children;
 
-  const _QuadrantMetric({
-    required this.label,
-    required this.value,
-    required this.cs,
-  });
+  const _MetricColumns({required this.children});
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = _opaqueCardSurface(context);
-    final tileBg = Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.34),
-      cardBg,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 12.0;
+        final scaler = MediaQuery.textScalerOf(context);
+        final minWidth = math.max(96.0, scaler.scale(14) * 6);
+        final capacity =
+            ((constraints.maxWidth + gap) / (minWidth + gap)).floor();
+        final columns = capacity >= children.length
+            ? children.length
+            : (children.length.isEven && capacity >= 2 ? 2 : 1);
+        return Column(
+          spacing: gap,
+          children: [
+            for (var i = 0; i < children.length; i += columns)
+              Row(
+                spacing: gap,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final metric in children.skip(i).take(columns))
+                    Expanded(child: metric),
+                ],
+              ),
+          ],
+        );
+      },
     );
-    return Container(
-      constraints: const BoxConstraints(minWidth: 92),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: tileBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.32),
-          width: 0.5,
+  }
+}
+
+class _ReportMetric extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _ReportMetric({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.normal,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: appSecondaryDescriptionColor(context),
-              fontSize: 12.5,
-            ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            color: appSecondaryDescriptionColor(context),
           ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: const TextStyle(
-              fontWeight: FontWeight.normal,
-              fontSize: 16,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -5397,7 +5406,10 @@ class _QuadrantDistributionRow extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: squircleTint,
-              borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+              borderRadius: BorderRadius.circular(
+                appSurfaceStyleOf(context)?.smallTileRadius ??
+                    DesignTokens.radiusControl,
+              ),
             ),
             child: Icon(stat.icon, color: iconFg, size: 18),
           ),
@@ -5489,6 +5501,8 @@ class _QuadrantDistributionRow extends StatelessWidget {
 }
 
 class _Kpi extends StatelessWidget {
+  static const padding = EdgeInsets.symmetric(horizontal: 12, vertical: 10);
+
   final IconData icon;
   final Color color;
   final String title;
@@ -5559,7 +5573,9 @@ class _Kpi extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: tileTint,
-          borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+          borderRadius: BorderRadius.circular(
+            style?.smallTileRadius ?? DesignTokens.radiusControl,
+          ),
         ),
         child: Icon(icon, color: iconFg, size: 18),
       ),
@@ -5574,7 +5590,7 @@ class _Kpi extends StatelessWidget {
         decoration: BoxDecoration(
           color: palette.background,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: palette.border, width: 0.45),
+          border: appControlBorder(context),
         ),
         child: Text(
           label,
@@ -5589,12 +5605,12 @@ class _Kpi extends StatelessWidget {
     }
 
     return AppSurfaceCard(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      padding: padding,
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       borderRadius: BorderRadius.circular(
-        style?.smallTileRadius ?? DesignTokens.radiusCard,
+        style?.cardRadius ?? DesignTokens.radiusCard,
       ),
       child: reflow
           ? Column(
@@ -5605,8 +5621,14 @@ class _Kpi extends StatelessWidget {
                   children: [
                     iconBox,
                     if (deltaBadge != null) ...[
-                      const Spacer(),
-                      deltaBadge,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          heightFactor: 1,
+                          child: deltaBadge,
+                        ),
+                      ),
                     ],
                   ],
                 ),
@@ -5693,7 +5715,7 @@ class _PeriodReportDigestCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -5706,7 +5728,8 @@ class _PeriodReportDigestCard extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: tileTint,
                     borderRadius: BorderRadius.circular(
-                      DesignTokens.radiusControl,
+                      appSurfaceStyleOf(context)?.smallTileRadius ??
+                          DesignTokens.radiusControl,
                     ),
                   ),
                   child: Icon(
@@ -5837,11 +5860,11 @@ class _PeriodReportDigestCard extends StatelessWidget {
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
                     color: reviewTintBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: cs.primary.withValues(alpha: 0.18),
-                      width: 0.5,
+                    borderRadius: BorderRadius.circular(
+                      appSurfaceStyleOf(context)?.smallTileRadius ??
+                          DesignTokens.radiusControl,
                     ),
+                    border: appControlBorder(context),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -5854,10 +5877,12 @@ class _PeriodReportDigestCard extends StatelessWidget {
                             color: headingColor,
                           ),
                           const SizedBox(width: 6),
-                          Text(
-                            effectiveCopy.aiReviewHeading,
-                            style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: headingColor),
+                          Expanded(
+                            child: Text(
+                              effectiveCopy.aiReviewHeading,
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(color: headingColor),
+                            ),
                           ),
                         ],
                       ),
@@ -5992,7 +6017,7 @@ class _AiReportReviewBody extends StatelessWidget {
           Divider(
             height: 1,
             thickness: 0.5,
-            color: cs.outlineVariant.withValues(alpha: 0.5),
+            color: appControlBorderSide(context).color,
           ),
         );
         children.add(const SizedBox(height: 6));
@@ -6043,7 +6068,13 @@ class _AiReportReviewBody extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('$marker ', style: baseStyle.copyWith(color: headingColor)),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 80),
+                child: Text(
+                  '$marker ',
+                  style: baseStyle.copyWith(color: headingColor),
+                ),
+              ),
               Expanded(child: _buildInlineText(itemRaw, baseStyle)),
             ],
           ),
@@ -6060,20 +6091,18 @@ class _AiReportReviewBody extends StatelessWidget {
           children.add(const SizedBox(height: 4));
         }
         children.add(
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 2.5,
-                height: 18,
-                margin: const EdgeInsets.only(top: 2, right: 8),
-                decoration: BoxDecoration(
-                  color: headingColor.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(999),
-                ),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsetsDirectional.only(start: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: headingColor.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(
+                appSurfaceStyleOf(context)?.smallTileRadius ??
+                    DesignTokens.radiusControl,
               ),
-              Expanded(child: _buildInlineText(quoteRaw, baseStyle)),
-            ],
+            ),
+            child: _buildInlineText(quoteRaw, baseStyle),
           ),
         );
         previousWasSpacer = false;
@@ -6115,19 +6144,16 @@ class _ScoreBadge extends StatelessWidget {
       minContrast: 5.5,
     );
     return Container(
-      width: 48,
-      height: 48,
-      alignment: Alignment.center,
+      constraints: const BoxConstraints(minWidth: 44),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: cs.primary.withValues(alpha: 0.28),
-          width: 0.5,
-        ),
+        borderRadius: BorderRadius.circular(999),
+        border: appControlBorder(context),
         color: badgeBg,
       ),
       child: Text(
         '$score',
+        textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
           color: scoreFg,
           fontWeight: FontWeight.normal,
@@ -6168,10 +6194,7 @@ class _CrossMetricBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: badgeBg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: cs.primary.withValues(alpha: 0.20),
-          width: 0.5,
-        ),
+        border: appControlBorder(context),
       ),
       child: Text(
         '$label $value',
@@ -6345,7 +6368,7 @@ class _ProductivityTrendCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 420;
@@ -6547,20 +6570,18 @@ class _ProductivityTrendCard extends StatelessWidget {
                   },
                 ),
                 const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                _MetricColumns(
                   children: [
-                    _TrendHistoryMetric(
+                    _ReportMetric(
                       label: effectiveCopy.historicalBest,
                       value:
                           '${best.displayLabel(effectiveCopy)} · ${effectiveCopy.pointsCount(best.score)}',
                     ),
-                    _TrendHistoryMetric(
+                    _ReportMetric(
                       label: effectiveCopy.averageScore,
                       value: effectiveCopy.pointsCount(averageScore),
                     ),
-                    _TrendHistoryMetric(
+                    _ReportMetric(
                       label: effectiveCopy.currentRank,
                       value: _rankText(effectiveCopy),
                     ),
@@ -6625,15 +6646,7 @@ class _ProductivityTrendCard extends StatelessWidget {
       LineChartData(
         minY: 0,
         maxY: 100,
-        gridData: FlGridData(
-          show: true,
-          drawVerticalLine: false,
-          horizontalInterval: 25,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: cs.outlineVariant.withValues(alpha: 0.5),
-            strokeWidth: 1,
-          ),
-        ),
+        gridData: _statsChartGrid(context, horizontalInterval: 25),
         titlesData: FlTitlesData(
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
@@ -6841,7 +6854,7 @@ class _ProductivityTrendDetailScreenState
             padding: const EdgeInsets.all(16),
             elevation: 0,
             boxShadow: const [],
-            border: _flatCardBorder(context),
+            border: appCardBorder(context),
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isNarrow = constraints.maxWidth < 420;
@@ -6938,21 +6951,19 @@ class _ProductivityTrendDetailScreenState
                         );
                       },
                     ),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
+                    _MetricColumns(
                       children: [
-                        _TrendHistoryMetric(
+                        _ReportMetric(
                           label: copy.historicalBest,
                           value: best == null
                               ? copy.noData
                               : '${best.displayLabel(copy)} · ${copy.pointsCount(best.score)}',
                         ),
-                        _TrendHistoryMetric(
+                        _ReportMetric(
                           label: copy.averageScore,
                           value: copy.pointsCount(_averageScore),
                         ),
-                        _TrendHistoryMetric(
+                        _ReportMetric(
                           label: copy.currentRank,
                           value: _rankText(copy),
                         ),
@@ -7115,12 +7126,9 @@ class _TrendDetailTile extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: tileBg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isBest
-              ? DesignTokens.defaultWarning.withValues(alpha: 0.45)
-              : cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
-          width: 0.5,
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
         ),
       ),
       child: LayoutBuilder(
@@ -7182,27 +7190,25 @@ class _TrendDetailTile extends StatelessWidget {
                   children: [
                     Expanded(child: titleWidget),
                     const SizedBox(width: 8),
-                    trailingRow,
+                    Flexible(child: trailingRow),
                   ],
                 ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              _MetricColumns(
                 children: [
-                  _TrendDetailMetric(
+                  _ReportMetric(
                     label: effectiveCopy.todos,
                     value: effectiveCopy.itemsCount(point.completedTodos),
                   ),
-                  _TrendDetailMetric(
+                  _ReportMetric(
                     label: effectiveCopy.focus,
                     value: effectiveCopy.minutesCount(point.focusMinutes),
                   ),
-                  _TrendDetailMetric(
+                  _ReportMetric(
                     label: effectiveCopy.habits,
                     value: effectiveCopy.timesCount(point.habitCheckIns),
                   ),
-                  _TrendDetailMetric(
+                  _ReportMetric(
                     label: effectiveCopy.footprint,
                     value: effectiveCopy.minutesCount(point.timeEntryMinutes),
                   ),
@@ -7225,56 +7231,6 @@ class _TrendDetailTile extends StatelessWidget {
       cs.primary,
       cs.onSurface,
       minContrast: 5.2,
-    );
-  }
-}
-
-class _TrendDetailMetric extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _TrendDetailMetric({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final secondaryTextColor = appSecondaryDescriptionColor(context);
-    final pillBg = Color.alphaBlend(
-      cs.surface.withValues(alpha: isDark ? 0.65 : 0.85),
-      _opaqueCardSurface(context),
-    );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      decoration: BoxDecoration(
-        color: pillBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-          width: 0.45,
-        ),
-      ),
-      child: Wrap(
-        spacing: 4,
-        runSpacing: 2,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            label,
-            style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                .copyWith(fontSize: 12, color: secondaryTextColor),
-          ),
-          Text(
-            value,
-            style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                .copyWith(
-                  fontSize: 13,
-                  color: cs.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -7306,7 +7262,7 @@ class _TrendSummaryBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.background,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: palette.border, width: 0.45),
+        border: appControlBorder(context),
       ),
       child: Wrap(
         spacing: 6,
@@ -7338,57 +7294,6 @@ class _TrendSummaryBadge extends StatelessWidget {
   }
 }
 
-class _TrendHistoryMetric extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _TrendHistoryMetric({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final secondaryTextColor = appSecondaryDescriptionColor(context);
-    final tileBg = Color.alphaBlend(
-      cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.34),
-      _opaqueCardSurface(context),
-    );
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: tileBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.32),
-          width: 0.5,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            label,
-            style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                .copyWith(fontSize: 12, color: secondaryTextColor),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                .copyWith(
-                  fontSize: 13,
-                  fontWeight: FontWeight.normal,
-                  color: cs.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ProductivityComparisonCard extends StatelessWidget {
   final ReportComparison comparison;
   final _Range range;
@@ -7411,7 +7316,7 @@ class _ProductivityComparisonCard extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
@@ -7578,39 +7483,34 @@ class _ProductivityComparisonCard extends StatelessWidget {
             ),
           ];
 
-          var maxMetricToken = 0.0;
+          // Reserve two complete columns beside the score, including units.
+          // When space is tight the score moves above the same 2 × 2 grid.
+          final line = TextPainter(
+            textScaler: textScaler,
+            textDirection: textDirection,
+            maxLines: 1,
+          );
+          var widestLine = 0.0;
           for (final m in metricItems) {
-            final wVal = _Kpi.maxTokenWidth(
-              m.value,
-              valueStyle,
-              textScaler,
-              textDirection,
-            );
-            final wLab = _Kpi.maxTokenWidth(
-              m.label,
-              smallStyle,
-              textScaler,
-              textDirection,
-            );
-            final wDel = _Kpi.maxTokenWidth(
-              m.delta,
-              smallStyle,
-              textScaler,
-              textDirection,
-            );
-            final mMax = math.max(wVal, math.max(wLab, wDel));
-            if (mMax > maxMetricToken) maxMetricToken = mMax;
+            for (final (text, style) in [
+              (m.value, valueStyle),
+              (m.label, smallStyle),
+              (m.delta, smallStyle),
+            ]) {
+              line.text = TextSpan(text: text, style: style);
+              line.layout();
+              widestLine = math.max(widestLine, line.width);
+            }
           }
-
-          final minTileWidth = maxMetricToken + 22.0;
-          final sideBySideNeeded =
-              actualScoreSize + 12.0 + 2 * minTileWidth + 4.0;
-          final isSideBySide = width >= sideBySideNeeded;
-          final reflow = !isSideBySide;
+          line.dispose();
+          final tileWidth = widestLine + _ComparisonMetric.padding.horizontal;
+          final isSideBySide = width >= actualScoreSize + 12 + 2 * tileWidth;
 
           final scoreWidget = Container(
             width: isSideBySide ? actualScoreSize : actualScoreWidth,
-            height: isSideBySide ? actualScoreSize : actualScoreHeight,
+            constraints: BoxConstraints(
+              minHeight: isSideBySide ? actualScoreSize : actualScoreHeight,
+            ),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: isSideBySide ? BoxShape.circle : BoxShape.rectangle,
@@ -7618,10 +7518,7 @@ class _ProductivityComparisonCard extends StatelessWidget {
                   ? null
                   : BorderRadius.circular(DesignTokens.radiusControl + 4),
               color: scoreBg,
-              border: Border.all(
-                color: cs.primary.withValues(alpha: isDark ? 0.34 : 0.24),
-                width: 0.5,
-              ),
+              border: appControlBorder(context),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -7638,19 +7535,13 @@ class _ProductivityComparisonCard extends StatelessWidget {
             ),
           );
 
-          final tileAreaWidth = isSideBySide
-              ? width - actualScoreSize - 12.0
-              : width;
-          final tileColumns = isSideBySide
-              ? (tileAreaWidth >= 4 * minTileWidth + 4.0 ? 4 : 2)
-              : (tileAreaWidth >= 2 * minTileWidth + 4.0 ? 2 : 1);
-
           final metricsBg = Color.alphaBlend(
             cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.36),
             cardBg,
           );
-          final dividerColor = cs.outlineVariant.withValues(
-            alpha: isDark ? 0.28 : 0.42,
+          final metricRadius = BorderRadius.circular(
+            appSurfaceStyleOf(context)?.smallTileRadius ??
+                DesignTokens.radiusControl,
           );
 
           final metricsList = [
@@ -7664,35 +7555,23 @@ class _ProductivityComparisonCard extends StatelessWidget {
               ),
           ];
 
-          final metricRows = <TableRow>[];
-          for (var i = 0; i < metricsList.length; i += tileColumns) {
-            metricRows.add(
-              TableRow(
-                children: [
-                  for (var j = 0; j < tileColumns; j++)
-                    if (i + j < metricsList.length)
-                      metricsList[i + j]
-                    else
-                      const SizedBox.shrink(),
-                ],
-              ),
-            );
-          }
-
           final metricsGrid = DecoratedBox(
             decoration: BoxDecoration(
               color: metricsBg,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: dividerColor, width: 0.5),
+              borderRadius: metricRadius,
+              border: appControlBorder(context),
             ),
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: metricRadius,
               child: Table(
                 defaultVerticalAlignment: TableCellVerticalAlignment.top,
                 border: TableBorder.symmetric(
-                  inside: BorderSide(color: dividerColor, width: 0.5),
+                  inside: appControlBorderSide(context),
                 ),
-                children: metricRows,
+                children: [
+                  TableRow(children: metricsList.take(2).toList()),
+                  TableRow(children: metricsList.skip(2).toList()),
+                ],
               ),
             ),
           );
@@ -7702,20 +7581,22 @@ class _ProductivityComparisonCard extends StatelessWidget {
             decoration: BoxDecoration(
               color: badgePalette.background,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: badgePalette.border, width: 0.45),
+              border: appControlBorder(context),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(trendIcon, size: 15, color: badgePalette.foreground),
                 const SizedBox(width: 4),
-                Text(
-                  _signedNumber(
-                    score.difference,
-                    suffix: effectiveCopy.pointsSuffix,
-                    copy: effectiveCopy,
+                Flexible(
+                  child: Text(
+                    _signedNumber(
+                      score.difference,
+                      suffix: effectiveCopy.pointsSuffix,
+                      copy: effectiveCopy,
+                    ),
+                    style: badgeStyle,
                   ),
-                  style: badgeStyle,
                 ),
               ],
             ),
@@ -7733,7 +7614,7 @@ class _ProductivityComparisonCard extends StatelessWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (reflow) ...[
+              if (!isSideBySide) ...[
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -7754,7 +7635,6 @@ class _ProductivityComparisonCard extends StatelessWidget {
               const SizedBox(height: 14),
               if (isSideBySide)
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     scoreWidget,
                     const SizedBox(width: 12),
@@ -7822,6 +7702,8 @@ class _ProductivityComparisonCard extends StatelessWidget {
 }
 
 class _ComparisonMetric extends StatelessWidget {
+  static const padding = EdgeInsets.symmetric(horizontal: 8, vertical: 7);
+
   final String label;
   final String value;
   final String delta;
@@ -7870,17 +7752,23 @@ class _ComparisonMetric extends StatelessWidget {
       fontWeight: FontWeight.normal,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
+    Widget line(String text, TextStyle style) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(text, style: style, maxLines: 1, softWrap: false),
+    );
+
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(value, style: valueStyle),
+          line(value, valueStyle),
           const SizedBox(height: 2),
-          Text(label, style: smallStyle.copyWith(color: labelColor)),
-          const SizedBox(height: 4),
-          Text(delta, style: smallStyle.copyWith(color: deltaColor)),
+          line(label, smallStyle.copyWith(color: labelColor)),
+          const SizedBox(height: 2),
+          line(delta, smallStyle.copyWith(color: deltaColor)),
         ],
       ),
     );
@@ -7927,7 +7815,7 @@ class _WeeklyTimeOverview extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       elevation: 0,
       boxShadow: const [],
-      border: _flatCardBorder(context),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -7944,7 +7832,10 @@ class _WeeklyTimeOverview extends StatelessWidget {
                 height: 34,
                 decoration: BoxDecoration(
                   color: squircleBg,
-                  borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
+                  borderRadius: BorderRadius.circular(
+                    appSurfaceStyleOf(context)?.smallTileRadius ??
+                        DesignTokens.radiusControl,
+                  ),
                 ),
                 alignment: Alignment.center,
                 child: Icon(
@@ -8056,13 +7947,15 @@ class _WeeklyTimeOverview extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Text(
-            '${copy.sourceLabel(entry.key)} $pct%',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.normal,
-              color: cs.onSurface,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          Flexible(
+            child: Text(
+              '${copy.sourceLabel(entry.key)} $pct%',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.normal,
+                color: cs.onSurface,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
@@ -8332,27 +8225,27 @@ Color _opaqueCardSurface(BuildContext context) {
     );
     return Color.alphaBlend(glass, scaffoldBg);
   }
-  return Color.alphaBlend(cs.surface.withValues(alpha: 0.98), scaffoldBg);
+  final fill = style?.cardFillColor ?? cs.surface;
+  return Color.alphaBlend(fill, scaffoldBg);
 }
 
-Border? _flatCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final style = appSurfaceStyleOf(context);
-  if (style == AppSurfaceStyle.liquidGlass) {
-    return Border.all(
-      color: (isDark ? Colors.white : const Color(0xFFCBD5E1)).withValues(
-        alpha: isDark ? 0.16 : 0.55,
-      ),
-      width: 0.5,
-    );
-  }
-  return Border.all(
-    color: isDark
-        ? cs.outlineVariant.withValues(alpha: 0.28)
-        : DesignTokens.defaultBorder,
-    width: 0.5,
+FlGridData _statsChartGrid(
+  BuildContext context, {
+  double? horizontalInterval,
+  bool vertical = false,
+}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  final line = FlLine(
+    color: appControlBorderSide(context).color.withValues(
+      alpha: isDark ? 0.45 : 0.65,
+    ),
+    strokeWidth: 0.5,
+  );
+  return FlGridData(
+    drawVerticalLine: vertical,
+    horizontalInterval: horizontalInterval,
+    getDrawingHorizontalLine: (_) => line,
+    getDrawingVerticalLine: (_) => line,
   );
 }
 
@@ -8388,22 +8281,17 @@ Color _resolveStatsForeground(
 }
 
 Widget _statsHairlineDivider(BuildContext context, {double vertical = 10}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final color = theme.colorScheme.outlineVariant.withValues(
-    alpha: isDark ? 0.24 : 0.42,
-  );
   return Padding(
     padding: EdgeInsets.symmetric(vertical: vertical),
     child: SizedBox(
       width: double.infinity,
       height: 0.5,
-      child: ColoredBox(color: color),
+      child: ColoredBox(color: appControlBorderSide(context).color),
     ),
   );
 }
 
-({Color background, Color foreground, Color border}) _deltaBadgePalette(
+({Color background, Color foreground}) _deltaBadgePalette(
   BuildContext context,
   int delta, {
   required Color cardBg,
@@ -8422,11 +8310,7 @@ Widget _statsHairlineDivider(BuildContext context, {double vertical = 10}) {
       cs.onSurface,
       minContrast: 5.0,
     );
-    return (
-      background: bg,
-      foreground: fg,
-      border: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.38),
-    );
+    return (background: bg, foreground: fg);
   }
   final base =
       delta > 0 ? DesignTokens.defaultSuccess : DesignTokens.defaultError;
@@ -8440,11 +8324,7 @@ Widget _statsHairlineDivider(BuildContext context, {double vertical = 10}) {
     cs.onSurface,
     minContrast: 5.2,
   );
-  return (
-    background: bg,
-    foreground: fg,
-    border: base.withValues(alpha: isDark ? 0.34 : 0.28),
-  );
+  return (background: bg, foreground: fg);
 }
 
 Color _trendDeltaColor(BuildContext context, int delta) {

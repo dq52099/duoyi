@@ -38,8 +38,8 @@ import '../desktop_web_tokens.dart';
 /// Desktop Today Command Center for Duoyi Web.
 ///
 /// Organizes daily execution into a compact KPI strip, inline quick-add input,
-/// a 62% main column (Today checklist, habit check-in strip, active goals),
-/// and a 38% right inspector (focus launcher, mini-calendar, lunar/almanac,
+/// a flexible main column (Today checklist, habit check-in strip, active goals),
+/// and a capped right inspector (focus launcher, mini-calendar, lunar/almanac,
 /// weekly efficiency ring, and daily quote).
 class DesktopTodayView extends StatefulWidget {
   const DesktopTodayView({
@@ -661,9 +661,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                           const SizedBox(height: 14),
                         ],
                         _buildKpiStrip(
-                          tokens: tokens,
                           isEn: isEn,
-                          availableWidth: width - (horizontalPadding * 2),
                           todoDone: doneToday.length,
                           todoTotal: lists.todayTotal,
                           habitDone: completedHabitsCount,
@@ -679,7 +677,6 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
-                                flex: 60,
                                 child: _buildMainColumn(
                                   tokens: tokens,
                                   isEn: isEn,
@@ -696,8 +693,8 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                                 ),
                               ),
                               const SizedBox(width: 18),
-                              Expanded(
-                                flex: 40,
+                              SizedBox(
+                                width: (width * 0.36).clamp(340.0, 360.0),
                                 child: _buildInspectorColumn(
                                   tokens: tokens,
                                   isEn: isEn,
@@ -787,9 +784,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
   }
 
   Widget _buildKpiStrip({
-    required DesktopWebTokens tokens,
     required bool isEn,
-    required double availableWidth,
     required int todoDone,
     required int todoTotal,
     required int habitDone,
@@ -820,36 +815,32 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
         : (efficiencyDelta == 0 ? '较上周持平' : '较上周 $deltaSign$efficiencyDelta');
 
     final cards = [
-      _KpiCardData(
+      DesktopMetricTile(
         icon: Icons.check_circle_outline_rounded,
-        iconColor: tokens.accent,
         label: isEn ? "Today's Todos" : '今日待办',
         value: '$todoDone/$todoTotal',
         subtitle: todoSub,
         progress: todoTotal > 0 ? (todoDone / todoTotal).clamp(0.0, 1.0) : 0.0,
         onTap: () => _navigate(DesktopWebDestination.todo),
       ),
-      _KpiCardData(
+      DesktopMetricTile(
         icon: Icons.repeat_rounded,
-        iconColor: tokens.success,
         label: isEn ? 'Habits Checked' : '习惯打卡',
         value: '$habitDone/$habitTotal',
         subtitle: habitSub,
         progress: habitTotal > 0 ? (habitDone / habitTotal).clamp(0.0, 1.0) : 0.0,
         onTap: () => _navigate(DesktopWebDestination.habit),
       ),
-      _KpiCardData(
+      DesktopMetricTile(
         icon: Icons.timer_outlined,
-        iconColor: tokens.info,
         label: isEn ? 'Focus Time' : '今日专注',
         value: isEn ? '${focusMinutes}m' : '$focusMinutes分钟',
         subtitle: focusSub,
         progress: (focusMinutes / 90).clamp(0.0, 1.0),
         onTap: () => _navigate(DesktopWebDestination.focus),
       ),
-      _KpiCardData(
+      DesktopMetricTile(
         icon: Icons.insights_rounded,
-        iconColor: tokens.warning,
         label: isEn ? 'Efficiency' : '效率评分',
         value: '$efficiencyScore',
         valueSuffix: '/100',
@@ -859,47 +850,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
       ),
     ];
 
-    if (availableWidth >= 760) {
-      return Row(
-        children: [
-          for (var i = 0; i < cards.length; i++) ...[
-            Expanded(child: _TodayKpiCard(data: cards[i], tokens: tokens)),
-            if (i < cards.length - 1) const SizedBox(width: 12),
-          ],
-        ],
-      );
-    }
-
-    if (availableWidth >= 460) {
-      return Column(
-        children: [
-          Row(
-            children: [
-              Expanded(child: _TodayKpiCard(data: cards[0], tokens: tokens)),
-              const SizedBox(width: 12),
-              Expanded(child: _TodayKpiCard(data: cards[1], tokens: tokens)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _TodayKpiCard(data: cards[2], tokens: tokens)),
-              const SizedBox(width: 12),
-              Expanded(child: _TodayKpiCard(data: cards[3], tokens: tokens)),
-            ],
-          ),
-        ],
-      );
-    }
-
-    return Column(
-      children: [
-        for (var i = 0; i < cards.length; i++) ...[
-          _TodayKpiCard(data: cards[i], tokens: tokens),
-          if (i < cards.length - 1) const SizedBox(height: 10),
-        ],
-      ],
-    );
+    return DesktopMetricStrip(children: cards);
   }
 
   Widget _buildMainColumn({
@@ -1170,17 +1121,12 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                 ),
               ),
               const SizedBox(width: 8),
-              _CountPill(
-                label: '${pendingToday.length}',
-                color: tokens.accent,
-                tokens: tokens,
-              ),
+              Text('${pendingToday.length}', style: tokens.captionStyle),
               if (overdueCount > 0) ...[
                 const SizedBox(width: 6),
-                _CountPill(
-                  label: isEn ? '$overdueCount overdue' : '$overdueCount 逾期',
-                  color: tokens.danger,
-                  tokens: tokens,
+                Text(
+                  isEn ? '$overdueCount overdue' : '$overdueCount 逾期',
+                  style: tokens.captionStyle.copyWith(color: tokens.danger),
                 ),
               ],
               const Spacer(),
@@ -1284,7 +1230,6 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
   }) {
     return _TodayEmptySlot(
       icon: Icons.task_alt_rounded,
-      color: tokens.accent,
       message: isEn ? 'No tasks for today' : '今日暂无待办',
       tokens: tokens,
     );
@@ -1314,11 +1259,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                 ),
               ),
               const SizedBox(width: 8),
-              _CountPill(
-                label: '$doneCount/${activeHabits.length}',
-                color: tokens.success,
-                tokens: tokens,
-              ),
+              Text('$doneCount/${activeHabits.length}', style: tokens.captionStyle),
               const Spacer(),
               _InlineLinkButton(
                 label: isEn ? 'Habit Matrix' : '全部习惯',
@@ -1331,7 +1272,6 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
           if (activeHabits.isEmpty)
             _TodayEmptySlot(
               icon: Icons.repeat_rounded,
-              color: tokens.success,
               message: isEn ? 'No habits for today' : '暂无今日习惯',
               actionLabel: isEn ? 'Explore' : '去创建',
               onAction: () => _navigate(DesktopWebDestination.habit),
@@ -1383,11 +1323,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
                 ),
               ),
               const SizedBox(width: 8),
-              _CountPill(
-                label: '${activeGoals.length}',
-                color: tokens.warning,
-                tokens: tokens,
-              ),
+              Text('${activeGoals.length}', style: tokens.captionStyle),
               const Spacer(),
               _InlineLinkButton(
                 label: isEn ? 'Manage Goals' : '管理目标',
@@ -1400,7 +1336,6 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
           if (visibleGoals.isEmpty)
             _TodayEmptySlot(
               icon: Icons.flag_outlined,
-              color: tokens.warning,
               message: isEn ? 'No active goals' : '暂无进行中的目标',
               actionLabel: isEn ? 'Set Goal' : '去设定',
               onAction: () => _navigate(DesktopWebDestination.goals),
@@ -1814,10 +1749,13 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
               ),
               if (badge != null) ...[
                 const SizedBox(width: 6),
-                _CountPill(
-                  label: badge,
-                  color: tokens.warning,
-                  tokens: tokens,
+                Flexible(
+                  child: Text(
+                    badge,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tokens.captionStyle,
+                  ),
                 ),
               ],
             ],
@@ -1828,7 +1766,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
               children: [
                 if (statusPillLabel != null) ...[
                   Flexible(
-                    child: _CountPill(
+                    child: _AlmanacStatus(
                       label: statusPillLabel,
                       color: statusPillColor,
                       tokens: tokens,
@@ -1892,7 +1830,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
             children: [
               _AlmanacTag(
                 label: isEn ? 'Avoid' : '忌',
-                color: tokens.danger,
+                color: tokens.warning,
                 isEn: isEn,
                 tokens: tokens,
               ),
@@ -1930,9 +1868,7 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
             child: CustomPaint(
               painter: _EfficiencyRingPainter(
                 progress: score / 100.0,
-                trackColor: tokens.textPrimary.withValues(
-                  alpha: tokens.isDark ? 0.12 : 0.08,
-                ),
+                trackColor: tokens.mutedSurface,
                 fillColor: tokens.accent,
               ),
               child: Center(
@@ -2075,8 +2011,8 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
   }
 
   static Color _priorityColor(TodoPriority p, DesktopWebTokens tokens) => switch (p) {
-    TodoPriority.urgent => tokens.danger,
-    TodoPriority.high => tokens.warning,
+    TodoPriority.urgent => tokens.warning,
+    TodoPriority.high => tokens.accent,
     TodoPriority.medium => tokens.info,
     TodoPriority.low => tokens.success,
     TodoPriority.none => tokens.textMuted,
@@ -2100,7 +2036,6 @@ class _DesktopTodayViewState extends State<DesktopTodayView> {
 
 class _TodayEmptySlot extends StatelessWidget {
   final IconData icon;
-  final Color color;
   final String message;
   final String? actionLabel;
   final VoidCallback? onAction;
@@ -2108,7 +2043,6 @@ class _TodayEmptySlot extends StatelessWidget {
 
   const _TodayEmptySlot({
     required this.icon,
-    required this.color,
     required this.message,
     this.actionLabel,
     this.onAction,
@@ -2117,25 +2051,12 @@ class _TodayEmptySlot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-      decoration: BoxDecoration(
-        color: tokens.mutedSurface,
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusMd),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Container(
-            width: 32,
-            height: 32,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: tokens.isDark ? 0.16 : 0.10),
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-            ),
-            child: Icon(icon, size: 17, color: color),
-          ),
-          const SizedBox(width: 11),
+          Icon(icon, size: 16, color: tokens.textMuted),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
@@ -2150,116 +2071,6 @@ class _TodayEmptySlot extends StatelessWidget {
               onTap: onAction!,
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _KpiCardData {
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final String value;
-  final String? valueSuffix;
-  final String subtitle;
-  final double progress;
-  final VoidCallback onTap;
-
-  const _KpiCardData({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.value,
-    this.valueSuffix,
-    required this.subtitle,
-    required this.progress,
-    required this.onTap,
-  });
-}
-
-class _TodayKpiCard extends StatelessWidget {
-  final _KpiCardData data;
-  final DesktopWebTokens tokens;
-
-  const _TodayKpiCard({required this.data, required this.tokens});
-
-  @override
-  Widget build(BuildContext context) {
-    return DesktopPanelCard(
-      frosted: tokens.isLiquidGlass,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      onTap: data.onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: data.iconColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(data.icon, size: 14, color: data.iconColor),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  data.label,
-                  style: tokens.bodyMutedStyle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              Icon(Icons.arrow_outward_rounded, size: 13, color: tokens.textMuted),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text(
-                  data.value,
-                  style: tokens.metricValueStyle.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (data.valueSuffix != null) ...[
-                const SizedBox(width: 2),
-                Text(
-                  data.valueSuffix!,
-                  style: tokens.captionStyle.copyWith(
-                    color: tokens.textMuted,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            data.subtitle,
-            style: tokens.captionStyle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(99),
-            child: LinearProgressIndicator(
-              value: data.progress,
-              minHeight: 2.5,
-              backgroundColor: tokens.hairlineBorder.withValues(alpha: 0.45),
-              valueColor: AlwaysStoppedAnimation<Color>(data.iconColor),
-            ),
-          ),
         ],
       ),
     );
@@ -2693,12 +2504,12 @@ class _InlineLinkButton extends StatelessWidget {
   }
 }
 
-class _CountPill extends StatelessWidget {
+class _AlmanacStatus extends StatelessWidget {
   final String label;
   final Color color;
   final DesktopWebTokens tokens;
 
-  const _CountPill({
+  const _AlmanacStatus({
     required this.label,
     required this.color,
     required this.tokens,

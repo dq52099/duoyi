@@ -13,7 +13,7 @@ import '../models/course_schedule.dart';
 import '../providers/course_provider.dart';
 import '../widgets/app_date_picker.dart';
 import '../widgets/app_time_picker.dart';
-import '../core/design_tokens.dart' show AppSurfaceStyle;
+import '../core/design_tokens.dart' show AppSurfaceStyle, DesignTokens;
 import '../widgets/brand_background.dart'
     show BrandBackground, BrandRouteSurface, LocaleStatePreservingRoute;
 import '../widgets/empty_state.dart';
@@ -143,13 +143,12 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
+    final routeBackground = theme.scaffoldBackgroundColor;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final scaffoldBg = theme.scaffoldBackgroundColor;
     final headerSurface = isLiquidGlass && !isDark
         ? const Color(0xFFD7E4F8)
-        : scaffoldBg;
+        : routeBackground;
     final headerTextColor = _courseReadableColor(
       headerSurface,
       cs.onSurface,
@@ -159,9 +158,6 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
       headerSurface,
       cs.onSurface.withValues(alpha: 0.72),
       minRatio: 4.8,
-    );
-    final headerHairline = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.24 : 0.36,
     );
 
     final toolbarActions = [
@@ -204,7 +200,7 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
     final weekHeaderBar = Container(
       decoration: BoxDecoration(
         color: Colors.transparent,
-        border: Border(bottom: BorderSide(color: headerHairline, width: 0.5)),
+        border: Border(bottom: appControlBorderSide(context)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: LayoutBuilder(
@@ -284,13 +280,13 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
           final weekPickerButton = Material(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(
-              surfaceStyle?.smallTileRadius ?? 10,
+              surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => _pickWeek(context, provider),
               borderRadius: BorderRadius.circular(
-                surfaceStyle?.smallTileRadius ?? 10,
+                surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 44),
@@ -532,12 +528,7 @@ class _CourseScheduleScreenState extends State<CourseScheduleScreen> {
                                 ? cs.primary.withValues(alpha: 0.1)
                                 : null),
                       foregroundColor: selected ? cs.onSurface : null,
-                      side: BorderSide(
-                        color: selected
-                            ? cs.primary.withValues(alpha: 0.32)
-                            : cs.outlineVariant.withValues(alpha: 0.24),
-                        width: 0.45,
-                      ),
+                      side: appControlBorderSide(context, selected: selected),
                     ),
                     child: Text(
                       _courseWeekLabel(w),
@@ -694,11 +685,11 @@ class _TodayCourseQuickStrip extends StatelessWidget {
       cs.primary,
       minRatio: 4.8,
     );
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36);
+    final hairline = appControlBorderSide(context).color;
 
     final surfaceStyle = appSurfaceStyleOf(context);
     final stripRadius = BorderRadius.circular(
-      surfaceStyle?.smallTileRadius ?? 10,
+      surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
     );
 
     return Padding(
@@ -778,30 +769,20 @@ class _TodayCourseQuickStrip extends StatelessWidget {
                       onTap: () => onTapCourse(c),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              width: 3,
-                              height: 16,
-                              decoration: BoxDecoration(
-                                color: Color(c.colorValue),
-                                borderRadius: BorderRadius.circular(2),
+                            Text(
+                              c.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: titleColor,
+                                fontWeight: FontWeight.normal,
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                c.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  color: titleColor,
-                                  fontWeight: FontWeight.normal,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
+                            const SizedBox(height: 2),
                             Text(
                               c.location.isEmpty
                                   ? timeRange
@@ -830,6 +811,47 @@ class _TodayCourseQuickStrip extends StatelessWidget {
       ),
     );
   }
+}
+
+// Courses are already filtered to the displayed week. Reuse a lane after its
+// last inclusive section, and reset widths at each gap between overlap groups.
+typedef _CourseSlot = ({CourseItem course, int lane, int laneCount});
+
+List<_CourseSlot> _courseSlots(Iterable<CourseItem> courses) {
+  final sorted = courses.toList()
+    ..sort((a, b) {
+      final order = a.startSection.compareTo(b.startSection);
+      return order != 0 ? order : a.id.compareTo(b.id);
+    });
+  final slots = <_CourseSlot>[];
+  var start = 0;
+  while (start < sorted.length) {
+    final ends = <int>[];
+    final lanes = <int>[];
+    var lastSection = sorted[start].endSection;
+    var next = start;
+    while (next < sorted.length && sorted[next].startSection <= lastSection) {
+      final course = sorted[next++];
+      final free = ends.indexWhere((end) => end < course.startSection);
+      if (free < 0) {
+        lanes.add(ends.length);
+        ends.add(course.endSection);
+      } else {
+        lanes.add(free);
+        ends[free] = course.endSection;
+      }
+      if (course.endSection > lastSection) lastSection = course.endSection;
+    }
+    for (var i = start; i < next; i++) {
+      slots.add((
+        course: sorted[i],
+        lane: lanes[i - start],
+        laneCount: ends.length,
+      ));
+    }
+    start = next;
+  }
+  return slots;
 }
 
 class _ScheduleGrid extends StatelessWidget {
@@ -997,20 +1019,45 @@ class _ScheduleGrid extends StatelessWidget {
             ? maxContentDayW
             : baseMinDayW;
 
-        final minGridW = timeW + minDayW * 7;
-        final gridW = availableW > minGridW ? availableW : minGridW;
-        final bodyW = gridW - timeW;
-        final cellW = bodyW / 7;
-
+        final days = List.generate(
+          7,
+          (i) => _courseSlots(
+            courses.where(
+              (c) =>
+                  c.weekday == i + 1 &&
+                  c.startSection >= 1 &&
+                  c.startSection <= settings.sessionsPerDay &&
+                  c.sectionCount > 0,
+            ),
+          ),
+        );
         final naturalCellW = (availableW - timeW) / 7;
-        final isCompact = (naturalCellW - 4.0) < 76.0;
+        final dayWidths = <double>[];
+        final dayLefts = <double>[];
+        var gridW = timeW;
+        for (final slots in days) {
+          var width = naturalCellW > minDayW ? naturalCellW : minDayW;
+          // Give each conflict its own tap target. Cap extra width for long
+          // names so two lanes fit on a phone before horizontal scrolling.
+          for (final slot in slots) {
+            if (slot.laneCount == 1) continue;
+            final laneMin = (cardRequiredDayW + 14)
+                .clamp(80.0, 140.0)
+                .toDouble();
+            final requiredWidth = laneMin * slot.laneCount;
+            if (requiredWidth > width) {
+              width = requiredWidth;
+            }
+          }
+          dayLefts.add(gridW);
+          dayWidths.add(width);
+          gridW += width;
+        }
 
         final isDark = theme.brightness == Brightness.dark;
         final surfaceStyle = appSurfaceStyleOf(context);
         final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-        final gridLineColor = cs.outlineVariant.withValues(
-          alpha: isDark ? 0.22 : 0.36,
-        );
+        final gridLineColor = appCardBorder(context).bottom.color;
         final worstGridBase = isLiquidGlass && !isDark
             ? const Color(0xFFDFEAF7)
             : scaffoldBg;
@@ -1069,7 +1116,8 @@ class _ScheduleGrid extends StatelessWidget {
                             d.year == today.year &&
                             d.month == today.month &&
                             d.day == today.day;
-                        return Expanded(
+                        return SizedBox(
+                          width: dayWidths[i],
                           child: Container(
                             height: headerH,
                             alignment: Alignment.center,
@@ -1175,7 +1223,8 @@ class _ScheduleGrid extends StatelessWidget {
                                   colDate.year == today.year &&
                                   colDate.month == today.month &&
                                   colDate.day == today.day;
-                              return Expanded(
+                              return SizedBox(
+                                width: dayWidths[col],
                                 child: Column(
                                   children: List.generate(
                                     settings.sessionsPerDay,
@@ -1212,29 +1261,26 @@ class _ScheduleGrid extends StatelessWidget {
                           ],
                         ),
                         // 课程块
-                        ...courses.map((c) {
-                          final col = c.weekday - 1;
-                          final row = c.startSection - 1;
-                          if (row < 0 || row >= settings.sessionsPerDay) {
-                            return const SizedBox.shrink();
-                          }
-                          final hasConflict = courses.any(
-                            (other) =>
-                                other.id != c.id && c.overlapsWith(other),
-                          );
-                          return Positioned(
-                            left: timeW + col * cellW + 2,
-                            top: row * sectionH + 2,
-                            width: cellW - 4,
-                            height: sectionH * c.sectionCount - 4,
-                            child: _CourseBlock(
-                              course: c,
-                              isCompact: isCompact,
-                              highlighted: c.id == highlightedCourseId,
-                              hasConflict: hasConflict,
-                            ),
-                          );
-                        }),
+                        for (var col = 0; col < days.length; col++)
+                          ...days[col].map((slot) {
+                            final c = slot.course;
+                            final laneWidth = dayWidths[col] / slot.laneCount;
+                            return Positioned(
+                              left: dayLefts[col] + slot.lane * laneWidth,
+                              top: (c.startSection - 1) * sectionH,
+                              width: laneWidth,
+                              height: sectionH * c.sectionCount,
+                              child: Padding(
+                                padding: const EdgeInsets.all(2),
+                                child: _CourseBlock(
+                                  course: c,
+                                  isCompact: (naturalCellW - 4.0) < 76.0,
+                                  highlighted: c.id == highlightedCourseId,
+                                  hasConflict: slot.laneCount > 1,
+                                ),
+                              ),
+                            );
+                          }),
                       ],
                     ),
                   ),
@@ -1283,9 +1329,9 @@ class _CourseBlock extends StatelessWidget {
       color.withValues(alpha: isDark ? 0.22 : 0.12),
       baseSurface,
     );
-    final accentStripColor = isDark
-        ? (Color.lerp(color, Colors.white, 0.18) ?? color)
-        : color;
+    final radius = BorderRadius.circular(
+      surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
+    );
     final textScaler = MediaQuery.textScalerOf(context);
     final textDirection = Directionality.of(context);
     final defaultStyle = DefaultTextStyle.of(context).style;
@@ -1313,10 +1359,11 @@ class _CourseBlock extends StatelessWidget {
               ? const EdgeInsets.symmetric(horizontal: 4, vertical: 4)
               : const EdgeInsets.all(6);
 
+          final contentPadding = padding.add(
+            EdgeInsets.only(right: hasConflict ? 14 : 0),
+          );
           final availableContentW =
-              (constraints.maxWidth - 4.0 - padding.horizontal) > 0.0
-              ? constraints.maxWidth - 4.0 - padding.horizontal
-              : 0.0;
+              constraints.maxWidth - contentPadding.horizontal;
 
           final showTime = constraints.maxHeight >= 42;
           final timeStyle = defaultStyle.merge(
@@ -1485,62 +1532,38 @@ class _CourseBlock extends StatelessWidget {
             ],
           );
 
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: hasConflict
-                      ? cs.error.withValues(alpha: 0.72)
-                      : (highlighted
-                            ? cs.primary.withValues(alpha: 0.72)
-                            : color.withValues(alpha: isDark ? 0.36 : 0.30)),
-                  width: 0.5,
-                ),
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: radius,
+              border: appControlBorder(
+                context,
+                color: hasConflict
+                    ? cs.error.withValues(alpha: 0.72)
+                    : highlighted
+                    ? cs.primary.withValues(alpha: 0.72)
+                    : null,
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 3,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(color: accentStripColor),
+            ),
+            child: Stack(
+              children: [
+                Padding(padding: contentPadding, child: blockBody),
+                if (hasConflict)
+                  Positioned(
+                    right: 5,
+                    top: 5,
+                    child: Icon(
+                      Icons.warning_amber_rounded,
+                      key: ValueKey('course_conflict_badge_${course.id}'),
+                      size: 12,
+                      color: _courseReadableColor(
+                        cardBg,
+                        cs.error,
+                        minRatio: 4.8,
+                      ),
                     ),
                   ),
-                  Expanded(
-                    child: Container(
-                      color: cardBg,
-                      padding: padding,
-                      alignment: Alignment.topLeft,
-                      child: hasConflict
-                          ? Stack(
-                              children: [
-                                blockBody,
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  child: Icon(
-                                    Icons.warning_amber_rounded,
-                                    key: ValueKey(
-                                      'course_conflict_badge_${course.id}',
-                                    ),
-                                    size: 12,
-                                    color: _courseReadableColor(
-                                      cardBg,
-                                      cs.error,
-                                      minRatio: 4.8,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          : blockBody,
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           );
         },
@@ -1719,9 +1742,7 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
             Divider(
               height: 1,
               thickness: 0.5,
-              color: Theme.of(
-                context,
-              ).colorScheme.outlineVariant.withValues(alpha: 0.32),
+              color: appControlBorderSide(context).color,
             ),
             _sliderRow(
               I18n.tr('course.field.total_weeks'),
@@ -1756,9 +1777,7 @@ class _ScheduleSettingsSheetState extends State<_ScheduleSettingsSheet> {
             Divider(
               height: 1,
               thickness: 0.5,
-              color: Theme.of(
-                context,
-              ).colorScheme.outlineVariant.withValues(alpha: 0.32),
+              color: appControlBorderSide(context).color,
             ),
             ListTile(
               contentPadding: EdgeInsets.zero,
@@ -2098,7 +2117,10 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: cs.errorContainer.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(
+                        appSurfaceStyleOf(context)?.smallTileRadius ??
+                            DesignTokens.radiusControl,
+                      ),
                       border: Border.all(
                         color: cs.error.withValues(alpha: 0.50),
                         width: 0.5,
@@ -2357,12 +2379,7 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
                       color: dotColor,
                       shape: BoxShape.circle,
                       border: selected
-                          ? Border.all(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primary.withValues(alpha: 0.42),
-                              width: 0.6,
-                            )
+                          ? appControlBorder(context, selected: true)
                           : null,
                     ),
                     child: selected
@@ -2531,11 +2548,11 @@ class _CourseEditSheetState extends State<_CourseEditSheet> {
         color: cs.surfaceContainerHighest.withValues(
           alpha: isDark ? 0.30 : 0.42,
         ),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.36),
-          width: 0.5,
+        borderRadius: BorderRadius.circular(
+          appSurfaceStyleOf(context)?.smallTileRadius ??
+              DesignTokens.radiusControl,
         ),
+        border: appControlBorder(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2739,11 +2756,11 @@ class _CourseImportSheetState extends State<_CourseImportSheet> {
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
                 color: cs.surfaceContainerHighest.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: cs.outlineVariant.withValues(alpha: 0.5),
-                  width: 0.5,
+                borderRadius: BorderRadius.circular(
+                  appSurfaceStyleOf(context)?.smallTileRadius ??
+                      DesignTokens.radiusControl,
                 ),
+                border: appControlBorder(context),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

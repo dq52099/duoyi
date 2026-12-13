@@ -476,11 +476,6 @@ class _ExportScreenState extends State<ExportScreen> {
     final cardBackground = Color.alphaBlend(cardFill, routeBackground);
     final hairline = appControlBorderSide(context).color;
 
-    final primarySquircleBg = Color.alphaBlend(
-      cs.primary.withValues(alpha: isDark ? 0.18 : 0.11),
-      cardBackground,
-    );
-    final primarySquircleFg = _exportReadableOn(primarySquircleBg, cs.primary);
     final neutralSquircleBg = Color.alphaBlend(
       cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.36 : 0.55),
       cardBackground,
@@ -574,77 +569,43 @@ class _ExportScreenState extends State<ExportScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppSurfaceCard(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              border: appCardBorder(context),
               color: cardFill,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: primarySquircleBg,
-                          borderRadius: BorderRadius.circular(9),
-                          border: appControlBorder(
-                            context,
-                            color: cs.primary.withValues(
-                              alpha: isDark ? 0.30 : 0.22,
-                            ),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.event_note_outlined,
-                          color: primarySquircleFg,
-                          size: 17,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              I18n.tr('export.hero.title'),
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontSize: 15,
-                                fontWeight: FontWeight.normal,
-                                color: titleFg,
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              I18n.tr('export.hero.subtitle'),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 12.5,
-                                height: 1.38,
-                                fontWeight: FontWeight.normal,
-                                color: mutedFg,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
+                  Text(
+                    I18n.tr('export.hero.title'),
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.normal,
+                      color: titleFg,
+                    ),
                   ),
-                  const SizedBox(height: 11),
-                  Container(height: 0.5, color: hairline),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 3),
+                  Text(
+                    I18n.tr('export.hero.subtitle'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontSize: 12.5,
+                      height: 1.38,
+                      fontWeight: FontWeight.normal,
+                      color: mutedFg,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
-                    runSpacing: 6,
+                    runSpacing: 4,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3.5,
+                          horizontal: 7,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: unselectedChipBg,
                           borderRadius: BorderRadius.circular(999),
-                          border: appControlBorder(context),
                         ),
                         child: Text(
                           'iCalendar (.ics)',
@@ -657,20 +618,12 @@ class _ExportScreenState extends State<ExportScreen> {
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 3.5,
+                          horizontal: 7,
+                          vertical: 2,
                         ),
                         decoration: BoxDecoration(
                           color: calDavStatusBg,
                           borderRadius: BorderRadius.circular(999),
-                          border: appControlBorder(
-                            context,
-                            color: calDavConfigured
-                                ? DesignTokens.defaultSuccess.withValues(
-                                    alpha: isDark ? 0.34 : 0.24,
-                                  )
-                                : null,
-                          ),
                         ),
                         child: Text(
                           calDavConfigured
@@ -692,6 +645,7 @@ class _ExportScreenState extends State<ExportScreen> {
             AppSurfaceCard(
               padding: const EdgeInsets.all(14),
               color: cardFill,
+              border: appCardBorder(context),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -850,25 +804,11 @@ class _ExportScreenState extends State<ExportScreen> {
                   if (!ready ||
                       (!_includeAnniversaries && !_includeCalendar)) ...[
                     const SizedBox(height: 6),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: unselectedChipBg,
-                        borderRadius: BorderRadius.circular(10),
-                        border: appControlBorder(context),
-                      ),
-                      child: Text(
-                        ready ? copy.chooseRange : copy.accountChanging,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.35,
-                          fontWeight: FontWeight.normal,
-                          color: unselectedChipFg,
-                        ),
+                    Text(
+                      ready ? copy.chooseRange : copy.accountChanging,
+                      style: appSecondaryControlLabelStyle(context).copyWith(
+                        color: mutedFg,
+                        height: 1.35,
                       ),
                     ),
                   ],
@@ -984,6 +924,7 @@ class _ExportScreenState extends State<ExportScreen> {
               AppSurfaceCard(
                 padding: const EdgeInsets.all(14),
                 color: cardFill,
+                border: appCardBorder(context),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1127,7 +1068,10 @@ class _ExportScreenState extends State<ExportScreen> {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color: codeBoxBg,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(
+                          surfaceStyle?.smallTileRadius ??
+                              DesignTokens.radiusControl,
+                        ),
                         border: appControlBorder(context),
                       ),
                       child: SingleChildScrollView(
@@ -1135,7 +1079,7 @@ class _ExportScreenState extends State<ExportScreen> {
                           _ics!,
                           style: TextStyle(
                             fontFamily: 'monospace',
-                            fontSize: 11,
+                            fontSize: 12,
                             height: 1.42,
                             fontWeight: FontWeight.normal,
                             color: codeBoxFg,

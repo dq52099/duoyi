@@ -268,6 +268,7 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       color: cardFill,
+      border: appCardBorder(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -326,6 +327,7 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       color: cardFill,
+      border: appCardBorder(context),
       child: Row(
         children: [
           Icon(
@@ -394,6 +396,7 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       color: cardFill,
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -504,10 +507,6 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     final accent = remote ? cs.primary : DesignTokens.defaultWarning;
     final cardFill = _conflictCardFill(context);
     final cardBg = _conflictCompositedCardBg(context, routeBackground);
-    final surfaceStyle = appSurfaceStyleOf(context);
-    final cardRadius = BorderRadius.circular(
-      surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
-    );
 
     final squircleBg = Color.alphaBlend(
       accent.withValues(alpha: isDark ? 0.18 : 0.11),
@@ -524,210 +523,193 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
 
     return AppSurfaceCard(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
       color: cardFill,
-      borderRadius: cardRadius,
-      child: ClipRRect(
-        borderRadius: cardRadius,
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(15, 13, 14, 13),
-              child: Column(
+      border: appCardBorder(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final textScaler = MediaQuery.textScalerOf(context);
+              final direction = Directionality.of(context);
+              final defaultStyle = DefaultTextStyle.of(context).style;
+
+              final titleStyle = defaultStyle.merge(
+                TextStyle(
+                  fontWeight: FontWeight.normal,
+                  color: titleFg,
+                ),
+              );
+              final titlePainter = TextPainter(
+                text: TextSpan(text: titleText, style: titleStyle),
+                textDirection: direction,
+                textScaler: textScaler,
+              )..layout();
+
+              final timeStyle = defaultStyle.merge(
+                TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.normal,
+                  color: mutedFg,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              );
+              final timePainter = TextPainter(
+                text: TextSpan(text: timeText, style: timeStyle),
+                textDirection: direction,
+                textScaler: textScaler,
+              )..layout();
+
+              const iconBoxSize = 28.0;
+              const iconGap = 8.0;
+              const minGap = 10.0;
+              const boldSlack = 12.0;
+              final singleLineRowWidth =
+                  iconBoxSize +
+                  iconGap +
+                  titlePainter.width +
+                  minGap +
+                  timePainter.width +
+                  boldSlack;
+              final fitsOnOneRow =
+                  constraints.maxWidth >= singleLineRowWidth;
+
+              titlePainter.dispose();
+              timePainter.dispose();
+
+              final iconWidget = Container(
+                width: iconBoxSize,
+                height: iconBoxSize,
+                decoration: BoxDecoration(
+                  color: squircleBg,
+                  borderRadius: BorderRadius.circular(8),
+                  border: appControlBorder(
+                    context,
+                    color: accent.withValues(
+                      alpha: isDark ? 0.30 : 0.22,
+                    ),
+                  ),
+                ),
+                child: Icon(
+                  remote
+                      ? Icons.cloud_done_outlined
+                      : Icons.phone_android_outlined,
+                  color: iconFg,
+                  size: 16,
+                ),
+              );
+              final titleWidget = Text(
+                titleText,
+                style: TextStyle(
+                  fontWeight: FontWeight.normal,
+                  color: titleFg,
+                ),
+              );
+              final timeWidget = Text(
+                timeText,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.normal,
+                  color: mutedFg,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              );
+
+              if (fitsOnOneRow) {
+                return Row(
+                  children: [
+                    iconWidget,
+                    const SizedBox(width: iconGap),
+                    Expanded(child: titleWidget),
+                    const SizedBox(width: minGap),
+                    timeWidget,
+                  ],
+                );
+              }
+
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final textScaler = MediaQuery.textScalerOf(context);
-                      final direction = Directionality.of(context);
-                      final defaultStyle = DefaultTextStyle.of(context).style;
-
-                      final titleStyle = defaultStyle.merge(
-                        TextStyle(
-                          fontWeight: FontWeight.normal,
-                          color: titleFg,
-                        ),
-                      );
-                      final titlePainter = TextPainter(
-                        text: TextSpan(text: titleText, style: titleStyle),
-                        textDirection: direction,
-                        textScaler: textScaler,
-                      )..layout();
-
-                      final timeStyle = defaultStyle.merge(
-                        TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.normal,
-                          color: mutedFg,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      );
-                      final timePainter = TextPainter(
-                        text: TextSpan(text: timeText, style: timeStyle),
-                        textDirection: direction,
-                        textScaler: textScaler,
-                      )..layout();
-
-                      const iconBoxSize = 28.0;
-                      const iconGap = 8.0;
-                      const minGap = 10.0;
-                      const boldSlack = 12.0;
-                      final singleLineRowWidth =
-                          iconBoxSize +
-                          iconGap +
-                          titlePainter.width +
-                          minGap +
-                          timePainter.width +
-                          boldSlack;
-                      final fitsOnOneRow =
-                          constraints.maxWidth >= singleLineRowWidth;
-
-                      titlePainter.dispose();
-                      timePainter.dispose();
-
-                      final iconWidget = Container(
-                        width: iconBoxSize,
-                        height: iconBoxSize,
-                        decoration: BoxDecoration(
-                          color: squircleBg,
-                          borderRadius: BorderRadius.circular(8),
-                          border: appControlBorder(
-                            context,
-                            color: accent.withValues(
-                              alpha: isDark ? 0.30 : 0.22,
-                            ),
-                          ),
-                        ),
-                        child: Icon(
-                          remote
-                              ? Icons.cloud_done_outlined
-                              : Icons.phone_android_outlined,
-                          color: iconFg,
-                          size: 16,
-                        ),
-                      );
-                      final titleWidget = Text(
-                        titleText,
-                        style: TextStyle(
-                          fontWeight: FontWeight.normal,
-                          color: titleFg,
-                        ),
-                      );
-                      final timeWidget = Text(
-                        timeText,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.normal,
-                          color: mutedFg,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      );
-
-                      if (fitsOnOneRow) {
-                        return Row(
-                          children: [
-                            iconWidget,
-                            const SizedBox(width: iconGap),
-                            Expanded(child: titleWidget),
-                            const SizedBox(width: minGap),
-                            timeWidget,
-                          ],
-                        );
-                      }
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              iconWidget,
-                              const SizedBox(width: iconGap),
-                              Expanded(child: titleWidget),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              left: iconBoxSize + iconGap,
-                            ),
-                            child: timeWidget,
-                          ),
-                        ],
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    item.reason,
-                    style: TextStyle(
-                      color: mutedFg,
-                      height: 1.38,
-                      fontWeight: FontWeight.normal,
-                    ),
-                  ),
-                  if (item.changedFields.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        for (final field in item.changedFields)
-                          _FieldChip(field: field, cardBackground: cardBg),
-                      ],
-                    ),
-                  ],
-                  const SizedBox(height: 9),
-                  Container(
-                    height: 0.5,
-                    color: appControlBorderSide(context).color,
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
+                  Row(
                     children: [
-                      _InfoChip(
-                        label: I18n.tr('sync_conflict.type'),
-                        value: item.itemType,
-                        cardBackground: cardBg,
-                      ),
-                      _InfoChip(
-                        label: I18n.tr('sync_conflict.item'),
-                        value: item.itemId,
-                        cardBackground: cardBg,
-                      ),
-                      if (item.workspaceId.isNotEmpty)
-                        _InfoChip(
-                          label: I18n.tr('sync_conflict.workspace'),
-                          value: item.workspaceId,
-                          cardBackground: cardBg,
-                        ),
-                      if (item.localUpdatedAt.isNotEmpty)
-                        _InfoChip(
-                          label: I18n.tr('sync_conflict.local'),
-                          value: item.localUpdatedAt,
-                          cardBackground: cardBg,
-                        ),
-                      if (item.remoteUpdatedAt.isNotEmpty)
-                        _InfoChip(
-                          label: I18n.tr('sync_conflict.remote'),
-                          value: item.remoteUpdatedAt,
-                          cardBackground: cardBg,
-                        ),
+                      iconWidget,
+                      const SizedBox(width: iconGap),
+                      Expanded(child: titleWidget),
                     ],
                   ),
+                  const SizedBox(height: 4),
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: iconBoxSize + iconGap,
+                    ),
+                    child: timeWidget,
+                  ),
                 ],
-              ),
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            item.reason,
+            style: TextStyle(
+              color: mutedFg,
+              height: 1.38,
+              fontWeight: FontWeight.normal,
             ),
-            Positioned(
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 3,
-              child: ColoredBox(color: accent),
+          ),
+          if (item.changedFields.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final field in item.changedFields)
+                  _FieldChip(field: field, cardBackground: cardBg),
+              ],
             ),
           ],
-        ),
+          const SizedBox(height: 9),
+          Container(
+            height: 0.5,
+            color: appControlBorderSide(context).color,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _InfoChip(
+                label: I18n.tr('sync_conflict.type'),
+                value: item.itemType,
+                cardBackground: cardBg,
+              ),
+              _InfoChip(
+                label: I18n.tr('sync_conflict.item'),
+                value: item.itemId,
+                cardBackground: cardBg,
+              ),
+              if (item.workspaceId.isNotEmpty)
+                _InfoChip(
+                  label: I18n.tr('sync_conflict.workspace'),
+                  value: item.workspaceId,
+                  cardBackground: cardBg,
+                ),
+              if (item.localUpdatedAt.isNotEmpty)
+                _InfoChip(
+                  label: I18n.tr('sync_conflict.local'),
+                  value: item.localUpdatedAt,
+                  cardBackground: cardBg,
+                ),
+              if (item.remoteUpdatedAt.isNotEmpty)
+                _InfoChip(
+                  label: I18n.tr('sync_conflict.remote'),
+                  value: item.remoteUpdatedAt,
+                  cardBackground: cardBg,
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -765,6 +747,7 @@ class _SyncStatusCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       color: cardFill,
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

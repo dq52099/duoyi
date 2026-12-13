@@ -594,42 +594,6 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Phase indicator badge
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-            decoration: BoxDecoration(
-              color: phaseColor.withValues(alpha: tokens.isDark ? 0.18 : 0.10),
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-              border: Border.all(
-                color: phaseColor.withValues(alpha: 0.30),
-                width: DesktopWebTokens.hairlineWidth,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: state.isRunning ? phaseColor : tokens.textMuted,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  _phaseLabel(state, locale),
-                  style: tokens.captionStyle.copyWith(
-                    fontSize: 12.5,
-                    color: phaseColor,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
           // Serene breathing circular progress timer
           ValueListenableBuilder<int>(
             valueListenable: provider.timerTicks,
@@ -653,6 +617,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                 size: 276,
                 progress: progress,
                 timeText: timeText,
+                phaseLabel: _phaseLabel(st, locale),
                 subtitleText: subtitleText,
                 accentColor: phaseColor,
                 isRunning: st.isRunning,
@@ -663,19 +628,9 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
             },
           ),
 
-          const SizedBox(height: 18),
-
-          // Active task & sound status bar (independent task-focus & sound targets)
-          Container(
+          // Keep both actions independently reachable when their names wrap.
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: tokens.panelSurface,
-              borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
-              border: Border.all(
-                color: tokens.hairlineBorder,
-                width: DesktopWebTokens.hairlineWidth,
-              ),
-            ),
             child: Wrap(
               spacing: 6,
               runSpacing: 4,
@@ -703,8 +658,8 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                               : tokens.textMuted,
                         ),
                         const SizedBox(width: 6),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 240),
+                        Flexible(
+                          flex: 2,
                           child: Text(
                             state.taskName?.trim().isNotEmpty == true
                                 ? state.taskName!
@@ -720,37 +675,18 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                         ),
                         if (state.tag?.trim().isNotEmpty == true) ...[
                           const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: tokens.accentSoft,
-                              borderRadius: BorderRadius.circular(
-                                DesktopWebTokens.radiusPill,
-                              ),
-                              border: Border.all(
-                                color: tokens.accentBorder,
-                                width: DesktopWebTokens.hairlineWidth,
-                              ),
-                            ),
+                          Flexible(
                             child: Text(
                               '#${state.tag}',
-                              style: tokens.captionStyle.copyWith(
-                                color: tokens.accent,
-                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tokens.captionStyle,
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
-                ),
-                Container(
-                  width: DesktopWebTokens.hairlineWidth,
-                  height: 14,
-                  color: tokens.hairlineBorder,
                 ),
                 Builder(
                   builder: (context) {
@@ -766,12 +702,13 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                     final hasSound =
                         state.whiteNoiseSound != FocusSoundCatalog.none ||
                         provider.hasMultiTrackMix;
+                    final action = hasSound
+                        ? (_isAuditioningSound
+                              ? (isEn ? 'Stop sound preview' : '停止试听白噪音')
+                              : (isEn ? 'Preview ambient sound' : '试听白噪音'))
+                        : (isEn ? 'Choose ambient sound' : '选择白噪音');
                     return Tooltip(
-                      message: hasSound
-                          ? (_isAuditioningSound
-                                ? (isEn ? 'Stop sound preview' : '停止试听白噪音')
-                                : (isEn ? 'Preview ambient sound' : '试听白噪音'))
-                          : (isEn ? 'Choose ambient sound' : '选择白噪音'),
+                      message: '$soundLabel · $action',
                       child: InkWell(
                         onTap: () {
                           if (hasSound) {
@@ -806,12 +743,16 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                                 color: !hasSound ? tokens.textMuted : phaseColor,
                               ),
                               const SizedBox(width: 5),
-                              Text(
-                                soundLabel,
-                                style: tokens.captionStyle.copyWith(
-                                  color: !hasSound
-                                      ? tokens.textMuted
-                                      : tokens.textSecondary,
+                              Flexible(
+                                child: Text(
+                                  soundLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: tokens.captionStyle.copyWith(
+                                    color: hasSound
+                                        ? tokens.textSecondary
+                                        : tokens.textMuted,
+                                  ),
                                 ),
                               ),
                             ],
@@ -2104,51 +2045,44 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
       padding: const EdgeInsets.all(20),
       children: [
         // Summary strip + Report controls
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
+        DesktopMetricStrip(
           children: [
-            _HistoryMetricTile(
-              title: isEn ? 'Today Sessions' : '今日专注次数',
+            DesktopMetricTile(
+              label: isEn ? 'Today Sessions' : '今日专注次数',
               value: '${provider.sessionCountToday}',
-              sub: _formatMinutesSummary(todaySeconds ~/ 60, locale),
+              subtitle: _formatMinutesSummary(todaySeconds ~/ 60, locale),
               icon: Icons.today_outlined,
-              tokens: tokens,
             ),
-            _HistoryMetricTile(
-              title: _reportPeriod == FocusReportPeriod.week
+            DesktopMetricTile(
+              label: _reportPeriod == FocusReportPeriod.week
                   ? (isEn ? 'This Week' : '本周专注')
                   : (isEn ? 'This Month' : '本月专注'),
               value: _formatMinutesSummary(report.totalMinutes, locale),
-              sub: isEn
+              subtitle: isEn
                   ? '${report.sessionCount} sessions · ${report.activeDays} active days'
                   : '${report.sessionCount} 次 · 活跃 ${report.activeDays} 天',
               icon: Icons.date_range_outlined,
-              tokens: tokens,
             ),
-            _HistoryMetricTile(
-              title: isEn ? 'Avg / Longest' : '单次均值 / 最长',
+            DesktopMetricTile(
+              label: isEn ? 'Avg / Longest' : '单次均值 / 最长',
               value: '${report.averageMinutes}m / ${report.longestMinutes}m',
-              sub: isEn ? 'Focus rounds' : '有效专注统计',
+              subtitle: isEn ? 'Focus rounds' : '有效专注统计',
               icon: Icons.timelapse_rounded,
-              tokens: tokens,
             ),
-            _HistoryMetricTile(
-              title: isEn ? 'Daily Goal' : '今日目标进度',
+            DesktopMetricTile(
+              label: isEn ? 'Daily Goal' : '今日目标进度',
               value: '${(provider.dailyFocusGoalProgress * 100).round()}%',
-              sub:
+              subtitle:
                   '${provider.todayFocusMinutes} / ${provider.dailyFocusGoalMinutes} min',
               icon: Icons.track_changes_outlined,
-              tokens: tokens,
             ),
-            _HistoryMetricTile(
-              title: isEn ? 'Lifetime Total' : '历史总专注',
+            DesktopMetricTile(
+              label: isEn ? 'Lifetime Total' : '历史总专注',
               value: _formatMinutesSummary(provider.totalFocusMinutes, locale),
-              sub: isEn
+              subtitle: isEn
                   ? '${provider.sessions.length} total logs'
                   : '累计 ${provider.sessions.length} 条记录',
               icon: Icons.emoji_events_outlined,
-              tokens: tokens,
             ),
           ],
         ),
@@ -3036,6 +2970,7 @@ class _DesktopTimerRing extends StatelessWidget {
   final double size;
   final double progress;
   final String timeText;
+  final String phaseLabel;
   final String subtitleText;
   final Color accentColor;
   final bool isRunning;
@@ -3047,6 +2982,7 @@ class _DesktopTimerRing extends StatelessWidget {
     required this.size,
     required this.progress,
     required this.timeText,
+    required this.phaseLabel,
     required this.subtitleText,
     required this.accentColor,
     required this.isRunning,
@@ -3057,6 +2993,7 @@ class _DesktopTimerRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final paper = !tokens.isDark && !tokens.isLiquidGlass;
     final dialDisc = RepaintBoundary(
       child: Container(
         width: size,
@@ -3064,25 +3001,26 @@ class _DesktopTimerRing extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: tokens.panelSurface,
-          border: Border.all(
-            color: tokens.hairlineBorder,
-            width: DesktopWebTokens.hairlineWidth,
-          ),
+          border: paper ? null : Border.fromBorderSide(tokens.hairline),
           boxShadow: tokens.cardShadow,
         ),
         child: CustomPaint(
           painter: _TimerRingPainter(
             progress: progress,
             color: accentColor,
-            trackColor: tokens.textPrimary.withValues(
-              alpha: tokens.isDark ? 0.11 : 0.085,
-            ),
+            trackColor: paper
+                ? tokens.hairlineBorder
+                : tokens.textPrimary.withValues(
+                    alpha: tokens.isDark ? 0.11 : 0.085,
+                  ),
             isCountUp: isCountUp,
           ),
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Text(phaseLabel, style: tokens.bodyMutedStyle),
+                const SizedBox(height: 6),
                 Text(
                   timeText,
                   style: TextStyle(
@@ -3293,16 +3231,8 @@ class _MiniStatCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: tokens.mutedSurface,
-        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-        border: Border.all(
-          color: tokens.hairlineBorder,
-          width: DesktopWebTokens.hairlineWidth,
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3412,73 +3342,6 @@ class _CompactSessionRow extends StatelessWidget {
             onPressed: onDelete,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _HistoryMetricTile extends StatelessWidget {
-  final String title;
-  final String value;
-  final String sub;
-  final IconData icon;
-  final DesktopWebTokens tokens;
-
-  const _HistoryMetricTile({
-    required this.title,
-    required this.value,
-    required this.sub,
-    required this.icon,
-    required this.tokens,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 240,
-      child: DesktopPanelCard(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: tokens.accentSoft,
-                borderRadius: BorderRadius.circular(DesktopWebTokens.radiusSm),
-              ),
-              child: Icon(icon, size: 18, color: tokens.accent),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: tokens.captionStyle),
-                  const SizedBox(height: 2),
-                  Text(
-                    value,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tokens.metricValueStyle.copyWith(
-                      fontSize: 18,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  Text(
-                    sub,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tokens.captionStyle.copyWith(
-                      fontSize: 11,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

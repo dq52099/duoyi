@@ -1217,7 +1217,7 @@ class _HabitScreenState extends State<HabitScreen>
     final todayScrollView = CustomScrollView(
       key: const ValueKey('habit_today_scroll_view'),
       slivers: [
-        const SliverToBoxAdapter(child: SizedBox(height: 8)),
+        const SliverToBoxAdapter(child: SizedBox(height: 4)),
         const SliverToBoxAdapter(
           child: RepaintBoundary(child: HabitWeeklyCard()),
         ),
@@ -1331,7 +1331,10 @@ class _HabitScreenState extends State<HabitScreen>
                     decoration: BoxDecoration(
                       color: isDark
                           ? cs.surfaceContainerHighest
-                          : const Color(0xFFECEFF4),
+                          : Color.alphaBlend(
+                              cs.onSurface.withValues(alpha: 0.048),
+                              theme.scaffoldBackgroundColor,
+                            ),
                       borderRadius: BorderRadius.circular(modeRadius),
                       border: appControlBorder(context),
                     ),
@@ -1872,18 +1875,19 @@ class _HabitTodaySummaryCard extends StatelessWidget {
         theme.textTheme.bodyMedium ?? DefaultTextStyle.of(context).style;
     final percentStyle = baseStyle.copyWith(
       fontSize: 10,
+      height: 1.0,
       fontWeight: DesignTokens.fontWeightRegular,
       color: percentColor,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(hInset, 4, hInset, 12),
+      padding: EdgeInsets.fromLTRB(hInset, 4, hInset, 8),
       child: AppSurfaceCard(
         padding: EdgeInsets.fromLTRB(
-          isNarrow ? 12 : 16,
-          isNarrow ? 8 : 14,
-          isNarrow ? 12 : 16,
-          isNarrow ? 8 : 14,
+          isNarrow ? 12 : 14,
+          isNarrow ? 8 : 10,
+          isNarrow ? 12 : 14,
+          isNarrow ? 8 : 10,
         ),
         border: _habitConsistentCardBorder(context),
         child: LayoutBuilder(
@@ -1916,9 +1920,10 @@ class _HabitTodaySummaryCard extends StatelessWidget {
               (measuredW / 2) * (measuredW / 2) +
                   (measuredH / 2) * (measuredH / 2),
             );
-            const ringStrokeWidth = 4.0;
-            const ringAaMargin = 2.0;
-            const innerClearancePadding = 4.0;
+            const ringStrokeWidth = 3.2;
+            const ringAaMargin = 1.0;
+            const innerClearancePadding = 3.0;
+            const minRingSize = 38.0;
             final requiredInsideRingSize =
                 (2.0 *
                         (halfDiag +
@@ -1931,13 +1936,13 @@ class _HabitTodaySummaryCard extends StatelessWidget {
                 : 274.8;
             final maxInlineRingSize = math.min(
               112.0,
-              math.max(40.0, availableCardW * 0.42),
+              math.max(minRingSize, availableCardW * 0.42),
             );
             final placePercentInside =
                 requiredInsideRingSize <= maxInlineRingSize;
             final ringSize = placePercentInside
-                ? math.max(40.0, requiredInsideRingSize)
-                : 44.0;
+                ? math.max(minRingSize, requiredInsideRingSize)
+                : minRingSize;
 
             final ringIndicator = SizedBox(
               width: ringSize,

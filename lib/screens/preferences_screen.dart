@@ -41,56 +41,12 @@ class PreferencesScreen extends StatelessWidget
             child: ListView(
               padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
               children: [
-                AppSurfaceCard(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  gradient: LinearGradient(
-                    colors: [cs.primary.withValues(alpha: 0.12), cs.surface],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(Icons.tune, color: cs.primary, size: 26),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              I18n.tr('preferences.local.title'),
-                              style: appSecondaryMenuItemTextStyle(context)
-                                  .copyWith(
-                                    color: cs.onSurface,
-                                    fontWeight: FontWeight.normal,
-                                  ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              SettingsUiCopy.preferencesHeroExplanation,
-                              softWrap: true,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: appSecondaryDescriptionColor(
-                                      context,
-                                      isHero: true,
-                                    ),
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                AppSectionHeader(
+                  title: I18n.tr('preferences.local.title'),
+                  subtitle: SettingsUiCopy.preferencesHeroExplanation,
+                  wrapText: true,
+                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
                 ),
-                const SizedBox(height: 12),
                 AppSettingsSection(
                   title: SettingsUiCopy.preferencesCategoriesSectionTitle,
                   subtitle: SettingsUiCopy.preferencesCategoriesSectionSubtitle,
@@ -109,7 +65,7 @@ class PreferencesScreen extends StatelessWidget
                     ),
                     _PreferencesEntryTile(
                       icon: Icons.space_dashboard_outlined,
-                      color: Colors.blueGrey,
+                      color: cs.onSurfaceVariant,
                       title: SettingsUiCopy.navigationSectionTitle,
                       subtitle: SettingsUiCopy.navigationSectionSubtitle,
                       onTap: () => Navigator.push(
@@ -189,7 +145,7 @@ class _PreferencesEntryTile extends StatelessWidget {
                   height: 34,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.12),
+                    color: color.withValues(alpha: 0.08),
                     borderRadius: controlBorderRadius,
                   ),
                   child: Icon(icon, color: color, size: 18),
@@ -340,54 +296,12 @@ class _PersonalizationSettingsScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppSurfaceCard(
-                  padding: const EdgeInsets.all(16),
-                  gradient: LinearGradient(
-                    colors: [cs.primary.withValues(alpha: 0.12), cs.surface],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 48,
-                        height: 48,
-                        decoration: BoxDecoration(
-                          color: cs.primary.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Icon(Icons.tune, color: cs.primary, size: 26),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              I18n.tr('preferences.local.title'),
-                              style: appSecondaryMenuItemTextStyle(
-                                context,
-                              ).copyWith(color: cs.onSurface),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              SettingsUiCopy.displayAndBehaviorHeroSubtitle,
-                              softWrap: true,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: appSecondaryDescriptionColor(
-                                      context,
-                                      isHero: true,
-                                    ),
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                AppSectionHeader(
+                  title: I18n.tr('preferences.local.title'),
+                  subtitle: SettingsUiCopy.displayAndBehaviorHeroSubtitle,
+                  wrapText: true,
+                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
                 ),
-                const SizedBox(height: 12),
                 _PreferenceSectionMenu(
                   groups: [
                     _PreferenceMenuGroup(
@@ -421,7 +335,7 @@ class _PersonalizationSettingsScreenState
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 KeyedSubtree(
                   key: _dateSectionKey,
                   child: AppSettingsSection(
@@ -844,33 +758,34 @@ class _PreferenceSectionMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return AppSurfaceCard(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final group in groups) ...[
             Text(
               group.title,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                fontSize: 11,
-                height: 1.15,
-                color: cs.onSurface.withValues(alpha: 0.58),
+              style: appSecondaryControlLabelStyle(context).copyWith(
+                color: cs.onSurfaceVariant,
+                fontWeight: DesignTokens.fontWeightMedium,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 2),
             Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: 2,
               children: [
                 for (final item in group.items)
                   ActionChip(
+                    materialTapTargetSize: MaterialTapTargetSize.padded,
+                    visualDensity: VisualDensity.standard,
+                    side: appControlBorderSide(context),
                     avatar: Icon(item.icon, size: 16, color: cs.primary),
                     label: Text(
                       item.label,
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontSize: 11,
-                        height: 1.12,
+                      style: appSecondaryControlTextStyle(context).copyWith(
+                        fontWeight: DesignTokens.fontWeightMedium,
                         color: cs.onSurface,
                       ),
                     ),
