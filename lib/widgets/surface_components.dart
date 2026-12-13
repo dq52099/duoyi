@@ -18,6 +18,60 @@ import '../providers/theme_provider.dart';
 AppSurfaceStyle? appSurfaceStyleOf(BuildContext context) =>
     Theme.of(context).extension<AppSurfaceStyle>();
 
+/// Canonical card border aligned with the active [AppSurfaceStyle].
+///
+/// Uses [AppSurfaceStyle.cardBorder] directly across screens. The default
+/// themes use a 0.6px warm hairline on iOS and a dark hairline on Obsidian.
+/// Other brands retain their own borders.
+Border appCardBorder(BuildContext context) {
+  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
+  if (styleBorder != null) return styleBorder;
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  return Border.all(
+    color: isDark
+        ? cs.outlineVariant.withValues(alpha: 0.20)
+        : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
+                  DesignTokens.defaultBorder)
+              .withValues(alpha: 0.72),
+    width: 0.6,
+  );
+}
+
+/// Canonical 0.6px hairline for inner controls, pills, chips, and tiles.
+Border appControlBorder(
+  BuildContext context, {
+  Color? color,
+  bool selected = false,
+}) => Border.fromBorderSide(
+  appControlBorderSide(context, color: color, selected: selected),
+);
+
+/// Canonical 0.6px [BorderSide] for shapes, chips, and buttons.
+BorderSide appControlBorderSide(
+  BuildContext context, {
+  Color? color,
+  bool selected = false,
+}) {
+  if (color != null) return BorderSide(color: color, width: 0.6);
+  final theme = Theme.of(context);
+  final cs = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final surfaceStyle = theme.extension<AppSurfaceStyle>();
+  final Color resolvedColor;
+  if (selected) {
+    resolvedColor = cs.primary.withValues(alpha: isDark ? 0.48 : 0.40);
+  } else if (surfaceStyle == AppSurfaceStyle.ios && !isDark) {
+    resolvedColor = DesignTokens.paperHairline;
+  } else if (surfaceStyle == AppSurfaceStyle.obsidian && isDark) {
+    resolvedColor = const Color(0xFF3A3A40);
+  } else {
+    resolvedColor = cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.32);
+  }
+  return BorderSide(color: resolvedColor, width: 0.6);
+}
+
 // 既有通用档（未注册 AppSurfaceStyle 的主题沿用），与改造前逐值一致。
 const BorderRadius _standardCardRadius = BorderRadius.all(
   Radius.circular(DesignTokens.radiusCard),
@@ -125,7 +179,7 @@ class AppSurfaceCard extends StatelessWidget {
         : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
                   DesignTokens.defaultBorder)
               .withValues(alpha: 0.72);
-    final border = Border.all(color: color, width: 0.55);
+    final border = Border.all(color: color, width: 0.6);
     return _store(_defaultBorderCache, key, border);
   }
 
@@ -214,7 +268,7 @@ class AppSurfaceCard extends StatelessWidget {
           : null,
       gradient: effectiveGradient,
       borderRadius: effectiveRadius,
-      // 暖纸白卡无边框，黑曜卡片和液态玻璃保留各自的细边。
+      // 暖纸与黑曜卡片使用 0.6px 细边，其他主题沿用各自的卡片描边。
       border:
           effectiveBorder ??
           surfaceStyle?.cardBorder ??

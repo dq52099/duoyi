@@ -40,7 +40,8 @@ class DesignTokens {
 
   // 暖纸界面的不透明说明文字和控件细边，独立于原生小组件的混色基准。
   static const Color paperTextMuted = Color(0xFF706C66);
-  static const Color paperHairline = Color(0xFFECE9E3);
+  static const Color paperCardBorder = Color(0xFFE2DDD5);
+  static const Color paperHairline = Color(0xFFDAD5CC);
 
   // ----- Radius -----
   static const double radiusXs = 4;
@@ -242,12 +243,14 @@ class AppSurfaceStyle extends ThemeExtension<AppSurfaceStyle> {
     this.navBarBlurSigma = 0,
   });
 
-  /// 暖纸主题的三类白卡共用无边框样式，由浅阴影区分层次。
+  /// 暖纸主题的三类白卡共用 0.6px 暖灰细边和浅阴影。
   static const AppSurfaceStyle ios = AppSurfaceStyle(
     cardRadius: DesignTokens.radiusCardIos,
     smallTileRadius: DesignTokens.radiusControlIos,
     cardFillColor: DesignTokens.defaultSurface,
-    cardBorder: Border(),
+    cardBorder: Border.fromBorderSide(
+      BorderSide(color: DesignTokens.paperCardBorder, width: 0.6),
+    ),
     cardShadow: DesignTokens.shadowXs,
     sheetTopRadius: DesignTokens.sheetIosTopRadius,
     navBarBlurSigma: DesignTokens.navBarIosBlurSigma,

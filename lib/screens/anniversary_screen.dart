@@ -102,16 +102,6 @@ Color _anniversaryMutedInk(BuildContext context, Color background) {
   return _anniversaryReadableOn(background, preferred);
 }
 
-Color _anniversaryHairlineColor(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.26)
-      : const Color(0xFFD6DDE8);
-  return accent == null ? base : Color.lerp(base, accent, 0.22)!;
-}
-
 String _formatAnniversaryAdvance(int days) {
   if (ReminderEditorUiCopy.isEn && days > 0) {
     return ReminderEditorUiCopy.advanceDurationSummary(
@@ -291,7 +281,7 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                   routeBackground,
                 ),
                 indicatorColor: cs.primary,
-                dividerColor: _anniversaryHairlineColor(context),
+                dividerColor: appControlBorderSide(context).color,
                 dividerHeight: 0.5,
                 tabs: [
                   Tab(text: I18n.tr('anniversary.tab.all')),
@@ -390,10 +380,7 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                   clipBehavior: Clip.antiAlias,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: _anniversaryHairlineColor(sheetContext),
-                      width: 0.5,
-                    ),
+                    side: appControlBorderSide(sheetContext),
                   ),
                   child: ListView.separated(
                     shrinkWrap: true,
@@ -403,7 +390,7 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                     separatorBuilder: (_, _) => Divider(
                       height: 0.5,
                       thickness: 0.5,
-                      color: _anniversaryHairlineColor(sheetContext),
+                      color: appControlBorderSide(sheetContext).color,
                     ),
                     itemBuilder: (itemContext, index) {
                       final a = up[index];
@@ -424,9 +411,9 @@ class _AnniversaryScreenState extends State<AnniversaryScreen>
                           decoration: BoxDecoration(
                             color: badgeBg,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
+                            border: appControlBorder(
+                              itemContext,
                               color: accent.withValues(alpha: 0.22),
-                              width: 0.5,
                             ),
                           ),
                           child: Text(
@@ -543,6 +530,7 @@ class _AnniversaryListState extends State<_AnniversaryList> {
     final compactHeight = MediaQuery.sizeOf(context).height < 500;
     final titleStyle = appSecondaryRouteTitleTextStyle(context);
     final cardSurface = _anniversaryCardSurface(context);
+    final dividerColor = appControlBorderSide(context).color;
     final upcoming = items.where((item) => item.daysRemaining >= 0).toList()
       ..sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
     final nearest = upcoming.isEmpty ? null : upcoming.first;
@@ -666,10 +654,7 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                         children: [
                           AppSurfaceCard(
                             color: cardSurface,
-                            elevation: 0,
-                            boxShadow: const [],
                             padding: EdgeInsets.all(compactHeight ? 12 : 14),
-                            border: _anniversaryCardBorder(context),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -682,11 +667,11 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                                       decoration: BoxDecoration(
                                         color: spotlightBg,
                                         borderRadius: BorderRadius.circular(11),
-                                        border: Border.all(
+                                        border: appControlBorder(
+                                          context,
                                           color: spotlightAccent.withValues(
                                             alpha: 0.20,
                                           ),
-                                          width: 0.5,
                                         ),
                                       ),
                                       child: Icon(
@@ -733,13 +718,11 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                                   ),
                                   child: Container(
                                     height: 0.5,
-                                    color: _anniversaryHairlineColor(context),
+                                    color: dividerColor,
                                   ),
                                 ),
                                 _AnniversarySummaryStats(
-                                  dividerColor: _anniversaryHairlineColor(
-                                    context,
-                                  ),
+                                  dividerColor: dividerColor,
                                   total: _AnniversarySummaryStat(
                                     key: const ValueKey(
                                       'anniversary_summary_total',
@@ -811,13 +794,9 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                                     ),
                                     backgroundColor: unselectedChipBg,
                                     selectedColor: selectedChipBg,
-                                    side: BorderSide(
-                                      color: _filter == filter
-                                          ? cs.primary.withValues(
-                                              alpha: isDark ? 0.44 : 0.32,
-                                            )
-                                          : _anniversaryHairlineColor(context),
-                                      width: 0.5,
+                                    side: appControlBorderSide(
+                                      context,
+                                      selected: _filter == filter,
                                     ),
                                     shape: const StadiumBorder(),
                                     padding: EdgeInsets.symmetric(
@@ -868,9 +847,6 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                           if (index == 1) return const SizedBox(height: 20);
                           return AppSurfaceCard(
                             color: cardSurface,
-                            elevation: 0,
-                            boxShadow: const [],
-                            border: _anniversaryCardBorder(context),
                             padding: const EdgeInsets.symmetric(
                               horizontal: 16,
                               vertical: 20,
@@ -896,10 +872,7 @@ class _AnniversaryListState extends State<_AnniversaryList> {
                                   ),
                                   style: OutlinedButton.styleFrom(
                                     minimumSize: const Size(44, 44),
-                                    side: BorderSide(
-                                      color: _anniversaryHairlineColor(context),
-                                      width: 0.5,
-                                    ),
+                                    side: appControlBorderSide(context),
                                   ),
                                   child: Text(I18n.tr('anniversary.tab.all')),
                                 ),
@@ -1013,9 +986,9 @@ class _AnniversarySummaryStat extends StatelessWidget {
               decoration: BoxDecoration(
                 color: squircleBg,
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
+                border: appControlBorder(
+                  context,
                   color: color.withValues(alpha: 0.16),
-                  width: 0.5,
                 ),
               ),
               child: Icon(icon, size: 14, color: color),
@@ -1046,24 +1019,6 @@ class _AnniversarySummaryStat extends StatelessWidget {
       ],
     );
   }
-}
-
-Border _anniversaryCardBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.28)
-      : const Color(0xFFD6DDE8);
-  final fallback = Border.all(
-    color: accent == null ? base : Color.lerp(base, accent, 0.24)!,
-    width: 0.5,
-  );
-  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    return surfaceStyle?.cardBorder ?? fallback;
-  }
-  return fallback;
 }
 
 class _AnniversaryCard extends StatefulWidget {
@@ -1154,17 +1109,10 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
 
     final isDark = theme.brightness == Brightness.dark;
     final surfaceStyle = appSurfaceStyleOf(context);
-    final hairlineBase = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.26)
-        : const Color(0xFFD6DDE8);
-    final hairlineBorder = Border.all(
-      color: Color.lerp(hairlineBase, color, isPast ? 0.10 : 0.22)!,
-      width: 0.45,
-    );
     final cardBorder = surfaceStyle == AppSurfaceStyle.liquidGlass
         ? (surfaceStyle?.cardBorder ??
               Border.all(color: color.withValues(alpha: 0.12), width: 0.45))
-        : hairlineBorder;
+        : appCardBorder(context);
     final badgeBg = Color.alphaBlend(
       color.withValues(alpha: isDark ? 0.14 : 0.08),
       cardSurface,
@@ -1186,8 +1134,6 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.zero,
         color: cardSurface,
-        elevation: 0,
-        boxShadow: const [],
         borderRadius: BorderRadius.circular(14),
         border: cardBorder,
         child: Stack(
@@ -1304,9 +1250,9 @@ class _AnniversaryCardState extends State<_AnniversaryCard>
                       decoration: BoxDecoration(
                         color: badgeBg,
                         borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
+                        border: appControlBorder(
+                          context,
                           color: color.withValues(alpha: 0.16),
-                          width: 0.45,
                         ),
                       ),
                       child: Column(
@@ -1558,7 +1504,10 @@ class _AnniversaryPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: pillBg,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: color.withValues(alpha: 0.22), width: 0.45),
+          border: appControlBorder(
+            context,
+            color: color.withValues(alpha: 0.22),
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -1914,7 +1863,7 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final groupBg = _anniversaryGroupSurface(context);
-    final hairline = _anniversaryHairlineColor(context);
+    final hairline = appControlBorderSide(context);
     final fieldLabelStyle = appSecondaryControlLabelStyle(
       context,
     ).copyWith(color: _anniversaryMutedInk(context, groupBg));
@@ -1946,7 +1895,7 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: hairline, width: 0.5),
+        side: hairline,
       ),
       child: Padding(padding: const EdgeInsets.all(12), child: child),
     );
@@ -2059,13 +2008,9 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
                                 shape: const StadiumBorder(),
                                 backgroundColor: unselectedChipBg,
                                 selectedColor: selectedChipBg,
-                                side: BorderSide(
-                                  color: selected
-                                      ? cs.primary.withValues(
-                                          alpha: isDark ? 0.44 : 0.32,
-                                        )
-                                      : hairline,
-                                  width: 0.5,
+                                side: appControlBorderSide(
+                                  context,
+                                  selected: selected,
                                 ),
                                 label: Text(
                                   label,
@@ -2110,7 +2055,7 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Divider(height: 0.5, thickness: 0.5, color: hairline),
+                    Divider(height: 0.5, thickness: 0.5, color: hairline.color),
                     ListTile(
                       key: const ValueKey('anniversary_editor_date_tile'),
                       contentPadding: EdgeInsets.zero,
@@ -2156,7 +2101,7 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
                         }
                       },
                     ),
-                    Divider(height: 0.5, thickness: 0.5, color: hairline),
+                    Divider(height: 0.5, thickness: 0.5, color: hairline.color),
                     const SizedBox(height: 8),
                     Text(
                       I18n.tr('anniversary.field.color'),
@@ -2182,11 +2127,11 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
                             decoration: BoxDecoration(
                               color: dotColor,
                               shape: BoxShape.circle,
-                              border: Border.all(
+                              border: appControlBorder(
+                                context,
                                 color: selected
                                     ? cs.onSurface.withValues(alpha: 0.65)
-                                    : cs.outlineVariant.withValues(alpha: 0.25),
-                                width: 0.5,
+                                    : null,
                               ),
                             ),
                             child: selected
@@ -2289,7 +2234,11 @@ class _AnniversaryEditSheetState extends State<_AnniversaryEditSheet>
                           ),
                         ],
                       ),
-                      Divider(height: 0.5, thickness: 0.5, color: hairline),
+                      Divider(
+                        height: 0.5,
+                        thickness: 0.5,
+                        color: hairline.color,
+                      ),
                       ListTile(
                         contentPadding: EdgeInsets.zero,
                         leading: const Icon(Icons.schedule),

@@ -12,7 +12,7 @@ import '../core/focus_sound_catalog.dart';
 /// 真实白噪音播放服务（基于 `audioplayers`），供专注模式 / 番茄钟驱动。
 ///
 /// 关键行为：
-/// - 使用 [ReleaseMode.loop] + [PlayerMode.lowLatency] 实现无缝循环。
+/// - 使用 [ReleaseMode.loop] + [PlayerMode.mediaPlayer] 循环播放。
 /// - [play] 传入 `'none'` 等价于 [stop]。
 /// - [fadeIn] / [fadeOut] 按线性 ramp 调整音量；[fadeOut] 完成后调用 [stop]。
 /// - [bindLifecycle] 监听 Flutter 生命周期；播放中进入后台/锁屏时会再次确认
@@ -31,12 +31,14 @@ class FocusSoundService with WidgetsBindingObserver {
   );
 
   final List<AudioPlayer> _players = <AudioPlayer>[];
+  final Set<AudioPlayer> _preparing = <AudioPlayer>{};
   final Map<String, String> _customTrackPaths = <String, String>{};
   WidgetsBinding? _lifecycleBinding;
   Future<void> Function()? onForegroundStopRequested;
 
   String _currentSound = 'none';
   bool _isPlaying = false;
+  bool _foregroundRequested = false;
   int _playbackGeneration = 0;
   static const double defaultVolume = 1.0;
   static const double minimumAudibleVolume = 0.4;
@@ -50,6 +52,15 @@ class FocusSoundService with WidgetsBindingObserver {
   ).build();
 
   static AudioContext get mediaAudioContext => _focusAudioContext;
+
+  // Only the primary player owns Android audio focus.
+  static final AudioContext _mixerLayerAudioContext = _focusAudioContext.copy(
+    android: _focusAudioContext.android.copy(
+      audioFocus: AndroidAudioFocus.none,
+    ),
+  );
+
+  static AudioContext get mixerLayerAudioContext => _mixerLayerAudioContext;
 
   @visibleForTesting
   static AudioContext get focusAudioContext => _focusAudioContext;
@@ -70,6 +81,15 @@ class FocusSoundService with WidgetsBindingObserver {
     _customTrackPaths
       ..clear()
       ..addAll(tracks);
+  }
+
+  Source? mixerLayerSource(String id) {
+    final customPath = _customTrackPaths[id];
+    if (customPath != null && customPath.isNotEmpty) {
+      return DeviceFileSource(customPath);
+    }
+    final asset = assetMap[id];
+    return asset == null ? null : AssetSource(asset);
   }
 
   /// 切换音轨；传入 `'none'` 等价于 [stop]。
@@ -161,26 +181,49 @@ class FocusSoundService with WidgetsBindingObserver {
     int generation, {
     bool startForegroundService = true,
   }) async {
+    cancelPreparingPlayers(_preparing);
     if (_isPlaying && _currentSound == normalizedSound) {
-      await _applyVolumeToPlayers(_volume);
-      return true;
+      if (_players.any((player) => player.volume != _volume)) {
+        await _applyVolumeToPlayers(_volume);
+      }
+      if (generation == _playbackGeneration &&
+          startForegroundService &&
+          !_foregroundRequested) {
+        await _startForegroundService();
+      }
+      return generation == _playbackGeneration;
     }
-    await _stopPlayers();
+    if (_players.isNotEmpty) await _stopPlayers();
+    if (generation != _playbackGeneration) return false;
     final nextPlayers = <AudioPlayer>[];
-    try {
-      for (final source in sources) {
-        final player = AudioPlayer();
-        nextPlayers.add(player);
-        await player.setAudioContext(_focusAudioContext);
-        await player.setReleaseMode(ReleaseMode.loop);
-        await player.setPlayerMode(PlayerMode.mediaPlayer);
+
+    Future<void> start(Source source) async {
+      // Looping ambience has no progress UI to update on every frame.
+      final player = AudioPlayer()..positionUpdater = null;
+      nextPlayers.add(player);
+      await player.setReleaseMode(ReleaseMode.loop);
+      if (generation != _playbackGeneration) return;
+      _preparing.add(player);
+      if (player == nextPlayers.first) {
         await player.play(
           source,
           volume: _volume,
           ctx: _focusAudioContext,
           mode: PlayerMode.mediaPlayer,
         );
+      } else {
+        await player.play(
+          source,
+          volume: _volume,
+          ctx: _mixerLayerAudioContext,
+          mode: PlayerMode.mediaPlayer,
+        );
       }
+    }
+
+    try {
+      await Future.wait([for (final source in sources) start(source)]);
+      _preparing.removeAll(nextPlayers);
       if (generation != _playbackGeneration) {
         await _disposePlayers(nextPlayers);
         return false;
@@ -188,17 +231,21 @@ class FocusSoundService with WidgetsBindingObserver {
       _players.addAll(nextPlayers);
       _currentSound = normalizedSound;
       _isPlaying = true;
-      await _applyVolumeToPlayers(_volume);
+      if (_players.any((player) => player.volume != _volume)) {
+        await _applyVolumeToPlayers(_volume);
+        if (generation != _playbackGeneration) return false;
+      }
       if (startForegroundService) {
         await _startForegroundService();
       }
-      return true;
+      return generation == _playbackGeneration;
     } catch (e, st) {
+      _preparing.removeAll(nextPlayers);
       debugPrint(
         '[FocusSoundService] failed to play $normalizedSound: $e\n$st',
       );
       await _disposePlayers(nextPlayers);
-      await stop();
+      if (generation == _playbackGeneration) await stop();
       return false;
     }
   }
@@ -206,13 +253,11 @@ class FocusSoundService with WidgetsBindingObserver {
   /// 停止播放并把状态复位到 `'none'`。
   Future<void> stop() async {
     _playbackGeneration++;
-    if (!_isPlaying && _currentSound == 'none') {
-      return;
-    }
-    await _stopPlayers();
-    await _stopForegroundService();
-    _currentSound = 'none';
-    _isPlaying = false;
+    cancelPreparingPlayers(_preparing);
+    await Future.wait([
+      if (_players.isNotEmpty) _stopPlayers(),
+      if (_foregroundRequested) _stopForegroundService(),
+    ]);
   }
 
   /// 设置目标音量，自动 clamp 到 `[minimumAudibleVolume, 1]`。
@@ -222,18 +267,51 @@ class FocusSoundService with WidgetsBindingObserver {
   }
 
   Future<void> _applyVolumeToPlayers(double volume) async {
-    await Future.wait(_players.map((player) => player.setVolume(volume)));
+    await Future.wait(
+      _players.map((player) async {
+        try {
+          await player.setVolume(volume);
+        } catch (_) {
+          // A player may already be closing during a fade.
+        }
+      }),
+    );
   }
 
   Future<void> _stopPlayers() async {
     final players = List<AudioPlayer>.of(_players);
     _players.clear();
+    _currentSound = FocusSoundCatalog.none;
+    _isPlaying = false;
     await _disposePlayers(players);
   }
 
   Future<void> _disposePlayers(List<AudioPlayer> players) async {
-    await Future.wait(players.map((player) => player.stop()));
-    await Future.wait(players.map((player) => player.dispose()));
+    await Future.wait(players.map(disposePlayer));
+  }
+
+  // stop() cancels AudioPlayer.play's pending resume. The startup owner
+  // disposes the player once preparation finishes or fails.
+  static void cancelPreparingPlayers(Set<AudioPlayer> players) {
+    for (final player in players) {
+      unawaited(_stopPlayer(player));
+    }
+    players.clear();
+  }
+
+  static Future<void> _stopPlayer(AudioPlayer player) async {
+    try {
+      await player.stop();
+    } catch (_) {
+      // Still try to release native resources if stopping failed.
+    }
+  }
+
+  static Future<void> disposePlayer(AudioPlayer player) async {
+    await _stopPlayer(player);
+    try {
+      await player.dispose();
+    } catch (_) {}
   }
 
   /// 淡入：从 0 线性升至当前 [volume]。仅在正在播放时生效。
@@ -243,18 +321,14 @@ class FocusSoundService with WidgetsBindingObserver {
     }
     final generation = _playbackGeneration;
     const int steps = 10;
-    final double target = _volume;
     final int stepMs = d.inMilliseconds <= 0 ? 0 : d.inMilliseconds ~/ steps;
     for (int i = 0; i <= steps; i++) {
       if (generation != _playbackGeneration) return;
-      await _applyVolumeToPlayers(target * (i / steps));
-      if (stepMs > 0) {
+      await _applyVolumeToPlayers(_volume * (i / steps));
+      if (i < steps && stepMs > 0) {
         await Future<void>.delayed(Duration(milliseconds: stepMs));
       }
     }
-    if (generation != _playbackGeneration) return;
-    // ramp 结束后恢复目标音量，避免浮点误差
-    await _applyVolumeToPlayers(target);
   }
 
   /// 淡出：从当前 [volume] 线性降至 0，结束后调用 [stop]。
@@ -263,28 +337,23 @@ class FocusSoundService with WidgetsBindingObserver {
   /// 只是 `_player` 端的音量被重置。
   Future<void> fadeOut(Duration d) async {
     if (!_isPlaying) {
+      // Cancel a play request that is still preparing its sources.
+      await stop();
       return;
     }
-    final generation = _playbackGeneration;
+    final generation = ++_playbackGeneration;
     const int steps = 10;
     final double start = _volume;
     final int stepMs = d.inMilliseconds <= 0 ? 0 : d.inMilliseconds ~/ steps;
     for (int i = steps; i >= 0; i--) {
-      if (generation != _playbackGeneration) {
-        await _applyVolumeToPlayers(_volume);
-        return;
-      }
+      if (generation != _playbackGeneration) return;
       await _applyVolumeToPlayers(start * (i / steps));
-      if (stepMs > 0) {
+      if (i > 0 && stepMs > 0) {
         await Future<void>.delayed(Duration(milliseconds: stepMs));
       }
     }
-    if (generation != _playbackGeneration) {
-      await _applyVolumeToPlayers(_volume);
-      return;
-    }
+    if (generation != _playbackGeneration) return;
     await stop();
-    _volume = start;
   }
 
   /// 绑定生命周期监听。幂等；重复绑定同一个 binding 不会重复注册 observer。
@@ -330,10 +399,7 @@ class FocusSoundService with WidgetsBindingObserver {
   Future<void> dispose() async {
     unbindLifecycle();
     onForegroundStopRequested = null;
-    await _stopPlayers();
-    await _stopForegroundService();
-    _isPlaying = false;
-    _currentSound = 'none';
+    await stop();
   }
 
   Future<void> _handleForegroundMethodCall(MethodCall call) async {
@@ -353,6 +419,7 @@ class FocusSoundService with WidgetsBindingObserver {
 
   Future<void> _startForegroundService() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    _foregroundRequested = true;
     try {
       await _foregroundChannel.invokeMethod<void>('start');
     } catch (e, st) {
@@ -361,6 +428,7 @@ class FocusSoundService with WidgetsBindingObserver {
   }
 
   Future<void> _stopForegroundService() async {
+    _foregroundRequested = false;
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
     try {
       await _foregroundChannel.invokeMethod<void>('stop');

@@ -29,12 +29,6 @@ class ThemePickerScreen extends StatefulWidget
 class _ThemePickerScreenState extends State<ThemePickerScreen> {
   bool _shopBusy = false;
 
-  Color _hairlineBorderColor(ColorScheme cs, {required bool isDark}) {
-    return isDark
-        ? cs.outlineVariant.withValues(alpha: 0.26)
-        : const Color(0xFFD6DDE8);
-  }
-
   Color _resolveReadableForeground({
     required Iterable<Color> backgrounds,
     required Color preferred,
@@ -1160,12 +1154,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           labelStyle: labelStyle,
           selectedColor: selectedBg,
           backgroundColor: unselectedBg,
-          side: BorderSide(
-            color: selected
-                ? cs.primary.withValues(alpha: isDark ? 0.44 : 0.36)
-                : _hairlineBorderColor(cs, isDark: isDark),
-            width: _kThemeHairlineWidth,
-          ),
+          side: appControlBorderSide(context, selected: selected),
           showCheckmark: false,
           visualDensity: VisualDensity.comfortable,
           materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -1224,12 +1213,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
     return AppSurfaceCard(
       margin: EdgeInsets.zero,
       padding: const EdgeInsets.all(14),
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(
-        color: _hairlineBorderColor(cs, isDark: isDark),
-        width: _kThemeHairlineWidth,
-      ),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1243,10 +1227,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                   borderRadius: BorderRadius.circular(
                     DesignTokens.radiusControl,
                   ),
-                  border: Border.all(
-                    color: _hairlineBorderColor(cs, isDark: isDark),
-                    width: _kThemeHairlineWidth,
-                  ),
+                  border: appControlBorder(context),
                 ),
                 child: Icon(
                   Icons.widgets_outlined,
@@ -1289,7 +1270,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           Divider(
             height: 1,
             thickness: _kThemeHairlineWidth,
-            color: _hairlineBorderColor(cs, isDark: isDark),
+            color: appControlBorderSide(context).color,
           ),
           const SizedBox(height: 12),
           Text(
@@ -1450,7 +1431,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
           Color.lerp(topStart, topEnd, 0.5)!,
           topEnd,
         ];
-        final hairlineColor = _hairlineBorderColor(cs, isDark: isDark);
         final heroSquircleBg = Color.alphaBlend(
           cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
           topStart,
@@ -1465,12 +1445,7 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
             surfaceTintColor: Colors.transparent,
             scrolledUnderElevation: 0,
             elevation: 0,
-            shape: Border(
-              bottom: BorderSide(
-                color: hairlineColor,
-                width: _kThemeHairlineWidth,
-              ),
-            ),
+            shape: Border(bottom: appControlBorderSide(context)),
             bottom: _shopBusy
                 ? const PreferredSize(
                     preferredSize: Size.fromHeight(3),
@@ -1489,12 +1464,6 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                     // to preserve summaryCardFinder() contract).
                     AppSurfaceCard(
                       padding: const EdgeInsets.all(14),
-                      elevation: 0,
-                      boxShadow: const [],
-                      border: Border.all(
-                        color: hairlineColor,
-                        width: _kThemeHairlineWidth,
-                      ),
                       gradient: LinearGradient(
                         colors: [topStart, topEnd],
                         begin: Alignment.topLeft,
@@ -1651,15 +1620,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                         return AppSurfaceCard(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),
-                          elevation: 0,
-                          boxShadow: const [],
                           color: isActive ? activeSurface : null,
-                          border: Border.all(
-                            color: isActive
-                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
-                                : hairlineColor,
-                            width: _kThemeHairlineWidth,
-                          ),
+                          border: appCardBorder(context),
                           onTap: _shopBusy
                               ? null
                               : () => _handleFocusBackdropTap(
@@ -1730,15 +1692,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                         return AppSurfaceCard(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),
-                          elevation: 0,
-                          boxShadow: const [],
                           color: isActive ? activeSurface : null,
-                          border: Border.all(
-                            color: isActive
-                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
-                                : hairlineColor,
-                            width: _kThemeHairlineWidth,
-                          ),
+                          border: appCardBorder(context),
                           onTap: _shopBusy
                               ? null
                               : () => _handleAvatarFrameTap(
@@ -1805,15 +1760,8 @@ class _ThemePickerScreenState extends State<ThemePickerScreen> {
                         return AppSurfaceCard(
                           margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(14),
-                          elevation: 0,
-                          boxShadow: const [],
                           color: isActive ? activeSurface : null,
-                          border: Border.all(
-                            color: isActive
-                                ? accent.withValues(alpha: isDark ? 0.48 : 0.38)
-                                : hairlineColor,
-                            width: _kThemeHairlineWidth,
-                          ),
+                          border: appCardBorder(context),
                           onTap: _shopBusy
                               ? null
                               : () => _handleCardSkinTap(

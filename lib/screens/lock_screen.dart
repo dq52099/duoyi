@@ -15,14 +15,7 @@ import '../services/app_update_service.dart';
 import '../widgets/brand_background.dart';
 import '../widgets/surface_components.dart';
 
-const double _kLockHairlineWidth = 0.5;
 const double _kLockKeypadButtonSize = 56.0;
-
-Color _lockHairlineColor(ColorScheme cs, {required bool isDark}) {
-  return isDark
-      ? cs.outlineVariant.withValues(alpha: 0.28)
-      : const Color(0xFFD6DDE8);
-}
 
 Color _lockReadableOn(
   Color opaqueBackground,
@@ -297,7 +290,6 @@ class _LockScreenState extends State<LockScreen> {
             : null;
 
         final scaffoldBg = isDark ? cs.surface : theme.scaffoldBackgroundColor;
-        final hairlineColor = _lockHairlineColor(cs, isDark: isDark);
 
         return Scaffold(
           backgroundColor: scaffoldBg,
@@ -401,11 +393,11 @@ class _LockScreenState extends State<LockScreen> {
                           borderRadius: BorderRadius.circular(
                             isLandscape ? 10 : 13,
                           ),
-                          border: Border.all(
+                          border: appControlBorder(
+                            context,
                             color: cs.primary.withValues(
                               alpha: isDark ? 0.32 : 0.22,
                             ),
-                            width: _kLockHairlineWidth,
                           ),
                         ),
                         child: Icon(
@@ -447,13 +439,13 @@ class _LockScreenState extends State<LockScreen> {
                           decoration: BoxDecoration(
                             color: pinTrayBg,
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
+                            border: appControlBorder(
+                              context,
                               color: _error != null
                                   ? cs.error.withValues(
                                       alpha: isDark ? 0.44 : 0.34,
                                     )
-                                  : hairlineColor,
-                              width: _kLockHairlineWidth,
+                                  : null,
                             ),
                           ),
                           child: Row(
@@ -487,11 +479,11 @@ class _LockScreenState extends State<LockScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        border: Border.all(
+                                        border: appControlBorder(
+                                          context,
                                           color: cs.onSurface.withValues(
                                             alpha: isDark ? 0.28 : 0.24,
                                           ),
-                                          width: _kLockHairlineWidth,
                                         ),
                                       ),
                                     ),
@@ -512,11 +504,11 @@ class _LockScreenState extends State<LockScreen> {
                               decoration: BoxDecoration(
                                 color: errorPillBg,
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
+                                border: appControlBorder(
+                                  context,
                                   color: cs.error.withValues(
                                     alpha: isDark ? 0.36 : 0.24,
                                   ),
-                                  width: _kLockHairlineWidth,
                                 ),
                               ),
                               child: Text(
@@ -571,11 +563,11 @@ class _LockScreenState extends State<LockScreen> {
                             horizontal: 20,
                             vertical: 10,
                           ),
-                          side: BorderSide(
+                          side: appControlBorderSide(
+                            context,
                             color: _canSubmit
                                 ? ctaBg.withValues(alpha: 0.24)
-                                : hairlineColor,
-                            width: _kLockHairlineWidth,
+                                : null,
                           ),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -667,7 +659,6 @@ class _LockScreenState extends State<LockScreen> {
                                   compact: true,
                                   keyFill: keyFill,
                                   panelBg: panelBg,
-                                  hairlineColor: hairlineColor,
                                 ),
                                 const SizedBox(height: 8),
                                 submitButton,
@@ -691,7 +682,6 @@ class _LockScreenState extends State<LockScreen> {
                           compact: isShort,
                           keyFill: keyFill,
                           panelBg: panelBg,
-                          hairlineColor: hairlineColor,
                         ),
                         SizedBox(height: isShort ? 14 : 20),
                         submitButton,
@@ -701,13 +691,7 @@ class _LockScreenState extends State<LockScreen> {
                         ? ConstrainedBox(
                             constraints: const BoxConstraints(maxWidth: 400),
                             child: AppSurfaceCard(
-                              elevation: 0,
-                              boxShadow: const [],
                               color: wideCardBg,
-                              border: Border.all(
-                                color: hairlineColor,
-                                width: _kLockHairlineWidth,
-                              ),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 24,
                                 vertical: 24,
@@ -748,14 +732,12 @@ class _Keypad extends StatelessWidget {
   final bool compact;
   final Color keyFill;
   final Color panelBg;
-  final Color hairlineColor;
 
   const _Keypad({
     required this.onTap,
     required this.busy,
     required this.keyFill,
     required this.panelBg,
-    required this.hairlineColor,
     this.compact = false,
   });
 
@@ -763,6 +745,7 @@ class _Keypad extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     const btnSize = _kLockKeypadButtonSize;
+    final keyBorder = appControlBorder(context);
     final digitColor = _lockReadableOn(keyFill, cs.onSurface);
     final delIconColor = _lockReadableOn(panelBg, cs.onSurfaceVariant);
 
@@ -795,22 +778,11 @@ class _Keypad extends StatelessWidget {
                       width: btnSize,
                       height: btnSize,
                       alignment: Alignment.center,
-                      decoration: isDel
-                          ? BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: hairlineColor.withValues(alpha: 0.6),
-                                width: _kLockHairlineWidth,
-                              ),
-                            )
-                          : BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: keyFill,
-                              border: Border.all(
-                                color: hairlineColor,
-                                width: _kLockHairlineWidth,
-                              ),
-                            ),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isDel ? null : keyFill,
+                        border: keyBorder,
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(4),
                         child:

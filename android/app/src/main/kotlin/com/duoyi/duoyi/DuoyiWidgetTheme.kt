@@ -101,11 +101,12 @@ object DuoyiWidgetTheme {
     private data class FrameThemeContext(
         val systemNight: Boolean,
         val appWidgetId: Int?,
-        val themeModeOverride: String?,
+        val themeModeOverride: String,
+        val palette: DuoyiWidgetThemePalette,
     )
-    private val frameContextCache = WeakHashMap<SharedPreferences, FrameThemeContext>()
+    private val frameContextCache = WeakHashMap<DuoyiFrozenWidgetPreferences, FrameThemeContext>()
 
-    private const val maxBackgroundBitmapCacheEntries = 8
+    private const val maxBackgroundBitmapCacheEntries = 12
     private val backgroundBitmapCache =
         object : LinkedHashMap<BackgroundBitmapCacheKey, Bitmap>(
             maxBackgroundBitmapCacheEntries,
@@ -195,18 +196,41 @@ object DuoyiWidgetTheme {
         prefs: SharedPreferences,
         systemNight: Boolean,
         appWidgetId: Int? = null,
-    ): DuoyiWidgetThemePalette {
-        val raw = readRawPalette(prefs)
-        return resolveThemePalette(raw, prefs, context = null, appWidgetId = appWidgetId, systemNightOverride = systemNight)
-    }
+    ): DuoyiWidgetThemePalette = resolveThemePalette(
+        base = readRawPalette(prefs),
+        systemNight = systemNight,
+        modeOverride = readThemeMode(null, prefs, appWidgetId),
+    )
 
     fun read(
         prefs: SharedPreferences,
         context: Context?,
         appWidgetId: Int? = null,
     ): DuoyiWidgetThemePalette {
-        val raw = readRawPalette(prefs)
-        return resolveThemePalette(raw, prefs, context = context, appWidgetId = appWidgetId)
+        val cached = if (prefs is DuoyiFrozenWidgetPreferences) {
+            synchronized(frameContextCache) { frameContextCache[prefs] }
+        } else null
+        val resolvedWidgetId = appWidgetId ?: cached?.appWidgetId
+        val sameWidget = cached?.takeIf { it.appWidgetId == resolvedWidgetId }
+        // Snapshot helpers without a Context inherit the container's device settings.
+        if (context == null && sameWidget != null) return sameWidget.palette
+
+        val systemNight = context != null && isSystemDark(context)
+        val modeOverride = readThemeMode(context, prefs, resolvedWidgetId)
+        if (sameWidget != null && sameWidget.systemNight == systemNight &&
+            sameWidget.themeModeOverride == modeOverride
+        ) {
+            return sameWidget.palette
+        }
+        val palette = resolveThemePalette(readRawPalette(prefs), systemNight, modeOverride)
+        if (context != null && prefs is DuoyiFrozenWidgetPreferences) {
+            synchronized(frameContextCache) {
+                frameContextCache[prefs] = FrameThemeContext(
+                    systemNight, resolvedWidgetId, modeOverride, palette,
+                )
+            }
+        }
+        return palette
     }
 
     private fun readRawPalette(prefs: SharedPreferences): DuoyiWidgetThemePalette =
@@ -232,19 +256,9 @@ object DuoyiWidgetTheme {
 
     private fun resolveThemePalette(
         base: DuoyiWidgetThemePalette,
-        prefs: SharedPreferences,
-        context: Context?,
-        appWidgetId: Int?,
-        systemNightOverride: Boolean? = null,
+        systemNight: Boolean,
+        modeOverride: String,
     ): DuoyiWidgetThemePalette {
-        val cached = synchronized(frameContextCache) { frameContextCache[prefs] }
-        val resolvedWidgetId = appWidgetId ?: cached?.appWidgetId
-        val modeOverride = readThemeMode(context, prefs, resolvedWidgetId)
-            .takeIf { it != THEME_MODE_SYSTEM }
-            ?: cached?.themeModeOverride
-            ?: THEME_MODE_SYSTEM
-        val systemNight = systemNightOverride
-            ?: if (context != null) isSystemDark(context) else (cached?.systemNight ?: false)
         val isAutoDarkBrand = base.brandId in autoDarkBrands
 
         if (modeOverride == THEME_MODE_LIGHT) {
@@ -331,14 +345,6 @@ object DuoyiWidgetTheme {
         navId: Int = 0,
         appWidgetId: Int? = null,
     ) {
-        val themeOverride = readThemeMode(context, prefs, appWidgetId)
-        synchronized(frameContextCache) {
-            frameContextCache[prefs] = FrameThemeContext(
-                systemNight = isSystemDark(context),
-                appWidgetId = appWidgetId,
-                themeModeOverride = themeOverride,
-            )
-        }
         val theme = read(prefs, context, appWidgetId)
         val surfaces = if (theme.dark) null else DuoyiWidgetSurfaceResources.forTheme(theme)
         views.setTextColor(R.id.widget_refresh, theme.readableMutedText)
@@ -477,10 +483,13 @@ object DuoyiWidgetTheme {
         appWidgetId: Int? = null,
     ) {
         val theme = read(prefs, context, appWidgetId)
-        primaryIds.forEach { views.setTextColor(it, theme.readablePrimary) }
-        bodyIds.forEach { views.setTextColor(it, theme.text) }
-        mutedIds.forEach { views.setTextColor(it, theme.readableMutedText) }
-        onPrimaryIds.forEach { views.setTextColor(it, theme.readableOnPrimary) }
+        fun setColors(ids: IntArray, color: Int) {
+            ids.forEach { views.setTextColor(it, color) }
+        }
+        if (primaryIds.isNotEmpty()) setColors(primaryIds, theme.readablePrimary)
+        setColors(bodyIds, theme.text)
+        if (mutedIds.isNotEmpty()) setColors(mutedIds, theme.readableMutedText)
+        if (onPrimaryIds.isNotEmpty()) setColors(onPrimaryIds, theme.readableOnPrimary)
     }
 
     fun applyProgressBar(
@@ -654,10 +663,20 @@ object DuoyiWidgetTheme {
         strokeWidthDp: Int,
         renderSpec: BackgroundRenderSpec,
     ): Bitmap {
-        val source = BitmapFactory.decodeResource(context.resources, imageResource)
+        val width = renderSpec.bitmapWidth
+        val height = renderSpec.bitmapHeight
+        val options = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+            inScaled = false
+        }
+        BitmapFactory.decodeResource(context.resources, imageResource, options)
+        // Keep both axes large enough for center crop. Unknown bounds fall back to 1x.
+        val maxSample = minOf(options.outWidth / width, options.outHeight / height)
+        options.inSampleSize = Integer.highestOneBit(maxSample.coerceAtLeast(1))
+        options.inJustDecodeBounds = false
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888
+        val source = BitmapFactory.decodeResource(context.resources, imageResource, options)
         return try {
-            val width = renderSpec.bitmapWidth
-            val height = renderSpec.bitmapHeight
             val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(output)
             val bounds = RectF(0f, 0f, width.toFloat(), height.toFloat())
@@ -780,11 +799,12 @@ object DuoyiWidgetTheme {
     }
 
     private fun imageOverlayColor(theme: DuoyiWidgetThemePalette): Int {
-        return if (theme.dark) {
-            Color.argb(92, 0, 0, 0)
-        } else {
-            Color.argb(78, 255, 255, 255)
-        }
+        return Color.argb(
+            if (theme.dark) 156 else 168,
+            Color.red(theme.background),
+            Color.green(theme.background),
+            Color.blue(theme.background),
+        )
     }
 
     private fun blend(foreground: Int, background: Int, alpha: Float): Int {

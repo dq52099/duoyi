@@ -14,14 +14,7 @@ import '../widgets/controller_dialog.dart';
 import '../widgets/settings_picker_tile.dart';
 import '../widgets/surface_components.dart';
 
-const double _kLockSettingsHairlineWidth = 0.5;
 const double _kLockSettingsSquircleSize = 28.0;
-
-Color _lockSettingsHairlineColor(ColorScheme cs, {required bool isDark}) {
-  return isDark
-      ? cs.outlineVariant.withValues(alpha: 0.26)
-      : const Color(0xFFD6DDE8);
-}
 
 Color _lockSettingsReadableForeground(
   Iterable<Color> backgrounds,
@@ -241,22 +234,24 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
 
   Widget _buildGroupedMaterialCard({
     required Color fillColor,
-    required Color borderColor,
     required double radius,
     required Widget child,
   }) {
-    return Material(
-      color: fillColor,
-      elevation: 0,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radius),
-        side: BorderSide(
-          color: borderColor,
-          width: _kLockSettingsHairlineWidth,
-        ),
+    final borderRadius = BorderRadius.circular(radius);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: borderRadius,
+        boxShadow: appSurfaceStyleOf(context)?.cardShadow,
       ),
-      child: child,
+      child: Material(
+        color: fillColor,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: appCardBorder(context).top,
+        ),
+        child: child,
+      ),
     );
   }
 
@@ -270,7 +265,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final cardRadius = surfaceStyle?.cardRadius ?? DesignTokens.radiusCard;
-    final hairlineColor = _lockSettingsHairlineColor(cs, isDark: isDark);
+    final hairline = appControlBorderSide(context);
 
     final cardFill = isDark
         ? Color.alphaBlend(Colors.white.withValues(alpha: 0.045), cs.surface)
@@ -321,12 +316,7 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
-        shape: Border(
-          bottom: BorderSide(
-            color: hairlineColor,
-            width: _kLockSettingsHairlineWidth,
-          ),
-        ),
+        shape: Border(bottom: hairline),
       ),
       body: AppSecondaryControlTheme(
         child: ListView(
@@ -335,7 +325,6 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
             wrapMaxWidth(
               _buildGroupedMaterialCard(
                 fillColor: cardFill,
-                borderColor: hairlineColor,
                 radius: cardRadius,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -411,7 +400,6 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
             wrapMaxWidth(
               _buildGroupedMaterialCard(
                 fillColor: cardFill,
-                borderColor: hairlineColor,
                 radius: cardRadius,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -449,10 +437,10 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                     if (lock.enabled) ...[
                       Divider(
                         height: 1,
-                        thickness: _kLockSettingsHairlineWidth,
+                        thickness: hairline.width,
                         indent: 52,
                         endIndent: 12,
-                        color: hairlineColor,
+                        color: hairline.color,
                       ),
                       _LockActionRow(
                         icon: Icons.password_rounded,
@@ -477,10 +465,10 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                       ),
                       Divider(
                         height: 1,
-                        thickness: _kLockSettingsHairlineWidth,
+                        thickness: hairline.width,
                         indent: 52,
                         endIndent: 12,
-                        color: hairlineColor,
+                        color: hairline.color,
                       ),
                       IgnorePointer(
                         ignoring: _isBusy,
@@ -528,10 +516,10 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
                       ),
                       Divider(
                         height: 1,
-                        thickness: _kLockSettingsHairlineWidth,
+                        thickness: hairline.width,
                         indent: 52,
                         endIndent: 12,
-                        color: hairlineColor,
+                        color: hairline.color,
                       ),
                       _LockActionRow(
                         icon: Icons.lock_clock_outlined,
@@ -563,7 +551,6 @@ class _LockSettingsScreenState extends State<LockSettingsScreen> {
             wrapMaxWidth(
               _buildGroupedMaterialCard(
                 fillColor: cardFill,
-                borderColor: hairlineColor,
                 radius: cardRadius,
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -645,10 +632,7 @@ class _LockIconSquircle extends StatelessWidget {
         decoration: BoxDecoration(
           color: tint,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: _lockSettingsHairlineColor(cs, isDark: isDark),
-            width: _kLockSettingsHairlineWidth,
-          ),
+          border: appControlBorder(context),
         ),
         child: Icon(icon, color: iconColor, size: 16),
       ),

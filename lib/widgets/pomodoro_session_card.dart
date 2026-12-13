@@ -315,7 +315,7 @@ class PomodoroSessionCard extends StatelessWidget {
       case 'thunderstorm':
         return Icons.thunderstorm_outlined;
       case 'storm_rain':
-        return Icons.storm_outlined;
+        return Icons.umbrella_outlined;
       case 'night_rain':
         return Icons.nights_stay_outlined;
       case 'fan':

@@ -3,7 +3,7 @@ import '../core/i18n_date_format.dart';
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -67,41 +67,14 @@ Border? _pomodoroFlatHairlineBorder(
   BuildContext context, {
   Color? accentColor,
 }) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
   if (accentColor != null) {
-    return Border.all(
-      color: accentColor.withValues(alpha: isDark ? 0.34 : 0.24),
-      width: 0.5,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return appControlBorder(
+      context,
+      color: accentColor.withValues(alpha: isDark ? 0.36 : 0.30),
     );
   }
-  CardSkinReward? cardSkin;
-  try {
-    cardSkin = context.select<ThemeProvider?, CardSkinReward?>(
-      (provider) => provider?.activeCardSkin,
-    );
-  } catch (_) {
-    cardSkin = null;
-  }
-  if (cardSkin != null && cardSkin.id != ThemeProvider.defaultCardSkinId) {
-    return null;
-  }
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final themeBorder = surfaceStyle?.cardBorder;
-  final hasEmptyThemeBorder =
-      themeBorder != null &&
-      themeBorder.top == BorderSide.none &&
-      themeBorder.right == BorderSide.none &&
-      themeBorder.bottom == BorderSide.none &&
-      themeBorder.left == BorderSide.none;
-  if (!hasEmptyThemeBorder) return null;
-  final flatBorderColor = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.20)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.72);
-  return Border.all(color: flatBorderColor, width: 0.5);
+  return null;
 }
 
 Color _pomodoroReadableForeground(
@@ -622,6 +595,41 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
   String? _baselineFocusSessionId;
   String? _dismissedPromptSessionId;
   bool _completingTodo = false;
+  final _actionLabelWidths =
+      <(String, double?, double, bool, TextDirection), double>{};
+  TextStyle? _cachedActionLabelStyle;
+
+  double _measureActionLabelWidth(
+    String label,
+    TextStyle style,
+    TextScaler scaler,
+    bool boldText,
+    TextDirection direction,
+  ) {
+    if (_cachedActionLabelStyle != style) {
+      _actionLabelWidths.clear();
+      _cachedActionLabelStyle = style;
+    }
+    // Measure at the label's size so nonlinear accessibility scaling is honored.
+    final fontSize = style.fontSize ?? 14.5;
+    final textScale = scaler.scale(fontSize) / fontSize;
+    final key = (label, style.fontSize, textScale, boldText, direction);
+    final cached = _actionLabelWidths[key];
+    if (cached != null) return cached;
+
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: direction,
+      textScaler: scaler,
+    )..layout();
+    final width = painter.width * (boldText ? 1.15 : 1.0);
+    painter.dispose();
+    if (_actionLabelWidths.length >= 16) {
+      _actionLabelWidths.remove(_actionLabelWidths.keys.first);
+    }
+    _actionLabelWidths[key] = width;
+    return width;
+  }
 
   Future<void> _selectDuration(
     BuildContext actionContext,
@@ -1002,16 +1010,22 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                         : (compact || constraints.maxWidth < 360)
                         ? const EdgeInsets.all(12)
                         : const EdgeInsets.all(14);
-                    final contentWidth = (constraints.maxWidth - 24)
-                        .clamp(0.0, 720.0)
-                        .toDouble();
+                    final pagePadding = constraints.maxWidth >= 360
+                        ? 16.0
+                        : 12.0;
+                    final cardGap = tight ? 8.0 : 12.0;
+                    final contentWidth =
+                        (constraints.maxWidth - pagePadding * 2)
+                            .clamp(0.0, 720.0)
+                            .toDouble();
                     final textScale = MediaQuery.textScalerOf(
                       context,
                     ).scale(1.0);
                     final availableCardWidth =
                         contentWidth - cardPadding.horizontal;
+                    // Allow for the leading icon, insets and quick play button.
                     final tileNonTextWidth =
-                        (tight ? 28 : 32) + (tight ? 16 : 20) + 8;
+                        (tight ? 28 : 32) + (tight ? 16 : 20) + 8 + 4 + 44;
                     final colTextWidth =
                         ((availableCardWidth - 8) / 2) - tileNonTextWidth;
                     final useTwoColumns = (colTextWidth / textScale) >= 90;
@@ -1137,19 +1151,13 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                 color: actionFg,
                               ),
                             );
-                    final actionLabelPainter = TextPainter(
-                      text: TextSpan(
-                        text: mainButtonShortLabel,
-                        style: actionLabelStyle,
-                      ),
-                      textDirection: textDirection,
-                      textScaler: textScaler,
-                    )..layout();
-                    final double measuredActionLabelWidth =
-                        (MediaQuery.maybeBoldTextOf(context) ?? false)
-                        ? actionLabelPainter.width * 1.15
-                        : actionLabelPainter.width;
-                    actionLabelPainter.dispose();
+                    final measuredActionLabelWidth = _measureActionLabelWidth(
+                      mainButtonShortLabel,
+                      actionLabelStyle,
+                      textScaler,
+                      MediaQuery.maybeBoldTextOf(context) ?? false,
+                      textDirection,
+                    );
                     final EdgeInsetsGeometry resolvedFabPadding =
                         fabTheme.extendedPadding ??
                         const EdgeInsetsDirectional.only(
@@ -1232,13 +1240,11 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                         selectedColor: chipSelectedBg,
                         disabledColor: chipUnselectedBg.withValues(alpha: 0.72),
                         shape: const StadiumBorder(),
-                        side: BorderSide(
+                        side: appControlBorderSide(
+                          context,
                           color: selected
                               ? color.withValues(alpha: isDark ? 0.48 : 0.38)
-                              : cs.outlineVariant.withValues(
-                                  alpha: isDark ? 0.24 : 0.36,
-                                ),
-                          width: 0.5,
+                              : null,
                         ),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -1256,9 +1262,9 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                           surfaceStyle?.smallTileRadius ??
                               DesignTokens.radiusControl,
                         ),
-                        border: Border.all(
+                        border: appControlBorder(
+                          context,
                           color: color.withValues(alpha: isDark ? 0.28 : 0.20),
-                          width: 0.5,
                         ),
                       ),
                       child: Icon(
@@ -1277,11 +1283,11 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                             decoration: BoxDecoration(
                               color: backdropBadgeBg,
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
+                              border: appControlBorder(
+                                context,
                                 color: focusBackdrop.colors.first.withValues(
                                   alpha: 0.24,
                                 ),
-                                width: 0.5,
                               ),
                             ),
                             child: Row(
@@ -1349,9 +1355,9 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                       decoration: BoxDecoration(
                         color: statusBg,
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
+                        border: appControlBorder(
+                          context,
                           color: color.withValues(alpha: isDark ? 0.34 : 0.24),
-                          width: 0.5,
                         ),
                       ),
                       child: Text(
@@ -1373,7 +1379,6 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                       gradient: cardGradient,
                       border: flatBorder,
                       elevation: 0,
-                      boxShadow: const [],
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1508,11 +1513,11 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                           borderRadius: BorderRadius.circular(
                                             999,
                                           ),
-                                          border: Border.all(
+                                          border: appControlBorder(
+                                            context,
                                             color: cs.primary.withValues(
                                               alpha: isDark ? 0.34 : 0.24,
                                             ),
-                                            width: 0.5,
                                           ),
                                         ),
                                         child: Row(
@@ -1626,11 +1631,11 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   surfaceStyle?.smallTileRadius ??
                                       DesignTokens.radiusControl,
                                 ),
-                                border: Border.all(
+                                border: appControlBorder(
+                                  context,
                                   color: DesignTokens.defaultSuccess.withValues(
                                     alpha: 0.28,
                                   ),
-                                  width: 0.5,
                                 ),
                               ),
                               child: Column(
@@ -1789,12 +1794,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   ),
                                   backgroundColor: chipUnselectedBg,
                                   foregroundColor: cs.onSurface,
-                                  side: BorderSide(
-                                    color: cs.outlineVariant.withValues(
-                                      alpha: isDark ? 0.24 : 0.34,
-                                    ),
-                                    width: 0.5,
-                                  ),
+                                  side: appControlBorderSide(context),
                                   shape: const CircleBorder(),
                                 ),
                               );
@@ -1874,12 +1874,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   ),
                                   backgroundColor: chipUnselectedBg,
                                   foregroundColor: cs.onSurface,
-                                  side: BorderSide(
-                                    color: cs.outlineVariant.withValues(
-                                      alpha: isDark ? 0.24 : 0.34,
-                                    ),
-                                    width: 0.5,
-                                  ),
+                                  side: appControlBorderSide(context),
                                   shape: const CircleBorder(),
                                 ),
                               );
@@ -1913,11 +1908,15 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                       ),
                     );
 
+                    final soundTile = _WhiteNoiseControlTile(
+                      sound: slice.whiteNoiseSound,
+                      compact: tight,
+                      onTap: () => _showSoundPicker(context, provider),
+                    );
                     final setupCard = AppSurfaceCard(
                       padding: cardPadding,
                       border: flatBorder,
                       elevation: 0,
-                      boxShadow: const [],
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1959,20 +1958,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   ),
                                 ),
                                 const SizedBox(width: 8),
-                                Expanded(
-                                  child: _WhiteNoiseControlTile(
-                                    sound: slice.whiteNoiseSound,
-                                    color: slice.whiteNoiseSound != 'none'
-                                        ? cs.primary
-                                        : cs.onSurfaceVariant,
-                                    compact: tight,
-                                    onTap: () => _showSoundPicker(
-                                      context,
-                                      provider,
-                                      slice.whiteNoiseSound,
-                                    ),
-                                  ),
-                                ),
+                                Expanded(child: soundTile),
                               ],
                             )
                           else ...[
@@ -1995,18 +1981,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   _showTaskPresetPicker(context, provider),
                             ),
                             SizedBox(height: tight ? 6 : 8),
-                            _WhiteNoiseControlTile(
-                              sound: slice.whiteNoiseSound,
-                              color: slice.whiteNoiseSound != 'none'
-                                  ? cs.primary
-                                  : cs.onSurfaceVariant,
-                              compact: tight,
-                              onTap: () => _showSoundPicker(
-                                context,
-                                provider,
-                                slice.whiteNoiseSound,
-                              ),
-                            ),
+                            soundTile,
                           ],
                           SizedBox(height: tight ? 6 : 8),
                           _ActiveFocusRoomTile(
@@ -2057,10 +2032,8 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                           SizedBox(height: tight ? 8 : 10),
                           Divider(
                             height: 1,
-                            thickness: 0.5,
-                            color: cs.outlineVariant.withValues(
-                              alpha: isDark ? 0.20 : 0.28,
-                            ),
+                            thickness: 0.6,
+                            color: appControlBorderSide(context).color,
                           ),
                           SizedBox(height: tight ? 6 : 8),
                           Selector<PomodoroProvider, _FocusSettingsSlice>(
@@ -2130,16 +2103,15 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                       ),
                     );
 
-                    final topPadding = compact ? 8.0 : 10.0;
                     final bottomPadding = math.max(
                       32.0 + MediaQuery.paddingOf(context).bottom,
                       compact ? 32.0 : 40.0,
                     );
                     return SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(
-                        12,
-                        topPadding,
-                        12,
+                        pagePadding,
+                        cardGap,
+                        pagePadding,
                         bottomPadding,
                       ),
                       child: Align(
@@ -2160,22 +2132,21 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                   dailyFocusGoalProgress:
                                       p.dailyFocusGoalProgress,
                                 ),
-                                builder: (context, stats, _) =>
-                                    _TodayFocusStatsStrip(
-                                      stats: stats,
-                                      color: color,
-                                      compact: tight,
-                                      onEditGoal: () => _showDailyGoalEditor(
-                                        context,
-                                        provider,
-                                      ),
-                                    ),
+                                builder: (context, stats, _) => RepaintBoundary(
+                                  child: _TodayFocusStatsStrip(
+                                    stats: stats,
+                                    color: color,
+                                    compact: tight,
+                                    onEditGoal: () =>
+                                        _showDailyGoalEditor(context, provider),
+                                  ),
+                                ),
                               ),
-                              SizedBox(height: tight ? 8 : 10),
-                              heroCard,
-                              SizedBox(height: tight ? 8 : 10),
-                              setupCard,
-                              SizedBox(height: tight ? 8 : 10),
+                              SizedBox(height: cardGap),
+                              RepaintBoundary(child: heroCard),
+                              SizedBox(height: cardGap),
+                              RepaintBoundary(child: setupCard),
+                              SizedBox(height: cardGap),
                               Selector<PomodoroProvider, _TodayFocusLogSlice>(
                                 selector: (_, p) {
                                   final today = p.todayFocusSessions;
@@ -2186,15 +2157,17 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                                     count: today.length,
                                   );
                                 },
-                                builder: (context, _, _) => _TodayFocusLogCard(
-                                  sessions: provider.todayFocusSessions,
-                                  compact: tight,
-                                  onViewAll: () => _tabCtrl.animateTo(1),
-                                  onEditSession: (session) =>
-                                      showPomodoroSessionEditor(
-                                        context,
-                                        session,
-                                      ),
+                                builder: (context, _, _) => RepaintBoundary(
+                                  child: _TodayFocusLogCard(
+                                    sessions: provider.todayFocusSessions,
+                                    compact: tight,
+                                    onViewAll: () => _tabCtrl.animateTo(1),
+                                    onEditSession: (session) =>
+                                        showPomodoroSessionEditor(
+                                          context,
+                                          session,
+                                        ),
+                                  ),
                                 ),
                               ),
                             ],
@@ -2680,7 +2653,7 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
       case 'thunderstorm':
         return Icons.thunderstorm_outlined;
       case 'storm_rain':
-        return Icons.storm_outlined;
+        return Icons.umbrella_outlined;
       case 'campfire':
         return Icons.local_fire_department_outlined;
       case 'dawn_birds':
@@ -2724,13 +2697,433 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
     }
   }
 
-  void _showSoundPicker(
-    BuildContext context,
-    PomodoroProvider provider,
-    String currentSound,
-  ) {
+  void _showSoundPicker(BuildContext context, PomodoroProvider provider) {
     final customProvider = context.read<CustomFocusSoundProvider>();
+    final messenger = ScaffoldMessenger.of(context);
     const volumeOptions = <double>[0.4, 0.6, 0.8, 1.0];
+    // Keep these overrides for this sheet only, across StatefulBuilder rebuilds.
+    double? draggingVolume;
+    final draggingTrackVolumes = <String, double>{};
+    FocusSoundCategory? selectedCategory;
+
+    String volumePercent(double value) => '${(value * 100).round()}%';
+
+    void showFailure(String message) {
+      if (!messenger.mounted) return;
+      messenger.showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
+    }
+
+    Widget buildScenes(BuildContext ctx, AppLocale locale) {
+      Future<void> selectScene(FocusSoundScenePreset preset) async {
+        final started = await provider.applyAmbientScenePreset(preset);
+        if (ctx.mounted && !started) {
+          showFailure(FocusRoomUiCopy.soundPreviewFailed(I18n.current));
+        }
+      }
+
+      return SingleChildScrollView(
+        key: const ValueKey('pomodoro_sound_scene_presets'),
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          spacing: 8,
+          children: [
+            for (final preset in FocusSoundCatalog.scenePresets)
+              Selector<PomodoroProvider, bool>(
+                selector: (_, provider) => provider.isScenePresetActive(preset),
+                builder: (_, selected, _) => Tooltip(
+                  message: preset.tracksSummary(locale: locale),
+                  child: ChoiceChip(
+                    label: Text(preset.displayLabel(locale: locale)),
+                    selected: selected,
+                    onSelected: (_) => selectScene(preset),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    Widget buildVolume(BuildContext ctx, AppLocale locale) {
+      Future<void> selectVolume(double value) async {
+        final started = await provider.setFocusSoundVolume(value);
+        if (ctx.mounted && !started) {
+          showFailure(FocusRoomUiCopy.soundVolumePreviewFailed(I18n.current));
+        }
+      }
+
+      return StatefulBuilder(
+        builder: (context, setSheetState) {
+          final configuredVolume = context.select<PomodoroProvider, double>(
+            (p) => p.config.focusSoundVolume,
+          );
+          final volume = (draggingVolume ?? configuredVolume).clamp(
+            FocusSoundService.minimumAudibleVolume,
+            1.0,
+          );
+          final title = locale == AppLocale.en ? 'Master volume' : '主音量';
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '$title · ${volumePercent(volume)}',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              Semantics(
+                label: title,
+                child: Slider(
+                  value: volume,
+                  min: FocusSoundService.minimumAudibleVolume,
+                  max: 1.0,
+                  semanticFormatterCallback: volumePercent,
+                  onChanged: (v) {
+                    setSheetState(() => draggingVolume = v);
+                    unawaited(
+                      provider.setFocusSoundVolume(
+                        v,
+                        preview: false,
+                        persist: false,
+                      ),
+                    );
+                  },
+                  onChangeEnd: (v) async {
+                    setSheetState(() => draggingVolume = null);
+                    final started = await provider.setFocusSoundVolume(
+                      v,
+                      preview: true,
+                      persist: true,
+                    );
+                    if (ctx.mounted && !started) {
+                      showFailure(
+                        FocusRoomUiCopy.soundVolumePreviewFailed(I18n.current),
+                      );
+                    }
+                  },
+                ),
+              ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final value in volumeOptions)
+                    ChoiceChip(
+                      label: Text(volumePercent(value)),
+                      selected: volume == value,
+                      showCheckmark: false,
+                      onSelected: (_) => selectVolume(value),
+                    ),
+                ],
+              ),
+            ],
+          );
+        },
+      );
+    }
+
+    Widget buildMixer(BuildContext context, AppLocale locale) {
+      final cs = Theme.of(context).colorScheme;
+      final isEn = locale == AppLocale.en;
+      final trackIds = context.select<PomodoroProvider, List<String>>(
+        (p) => p.activeMixerTrackIds,
+      );
+      final count =
+          '${trackIds.length}/${PomodoroProvider.maxAmbientMixerTracks}';
+      final playing = context.select<PomodoroProvider, bool>(
+        (p) => p.isMixerAuditioning,
+      );
+      draggingTrackVolumes.removeWhere((id, _) => !trackIds.contains(id));
+
+      Widget trackRow(MapEntry<String, double> entry) {
+        final label = customProvider.isCustomSound(entry.key)
+            ? customProvider.labelFor(entry.key, locale: locale)
+            : FocusSoundCatalog.labelFor(entry.key, locale: locale);
+        return StatefulBuilder(
+          key: ValueKey(entry.key),
+          builder: (context, setSheetState) {
+            final trackVolume = context.select<PomodoroProvider, double?>(
+              (p) => p.ambientMixerTracks[entry.key],
+            );
+            final volume =
+                (draggingTrackVolumes[entry.key] ?? trackVolume ?? entry.value)
+                    .clamp(0.1, 1.0);
+            return Row(
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5),
+                      ),
+                      Text(
+                        volumePercent(volume),
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Semantics(
+                    label: label,
+                    child: Slider(
+                      value: volume,
+                      min: 0.1,
+                      max: 1.0,
+                      semanticFormatterCallback: volumePercent,
+                      onChanged: (v) {
+                        draggingTrackVolumes[entry.key] = v;
+                        setSheetState(() {});
+                        unawaited(
+                          provider.setMixerTrackVolume(
+                            entry.key,
+                            v,
+                            persist: false,
+                          ),
+                        );
+                      },
+                      onChangeEnd: (v) async {
+                        setSheetState(
+                          () => draggingTrackVolumes.remove(entry.key),
+                        );
+                        await provider.setMixerTrackVolume(
+                          entry.key,
+                          v,
+                          persist: true,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: isEn ? 'Remove $label from mix' : '从混音移除$label',
+                  iconSize: 18,
+                  icon: const Icon(Icons.close),
+                  onPressed: () => provider.toggleMixerTrack(entry.key),
+                ),
+              ],
+            );
+          },
+        );
+      }
+
+      return Container(
+        key: const ValueKey('pomodoro_mobile_mixer_panel'),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: cs.surfaceContainerHighest.withValues(alpha: 0.28),
+          borderRadius: BorderRadius.circular(
+            appSurfaceStyleOf(context)?.smallTileRadius ??
+                DesignTokens.radiusControl,
+          ),
+          border: appControlBorder(context),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.layers_outlined, size: 18, color: cs.primary),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        isEn ? 'Ambient mixer ($count)' : '多音轨混音 ($count)',
+                        style: const TextStyle(fontSize: 14.5),
+                      ),
+                    ),
+                  ],
+                ),
+                if (trackIds.isNotEmpty)
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: provider.toggleMixerAudition,
+                        child: Text(
+                          playing
+                              ? (isEn ? 'Stop' : '停止')
+                              : (isEn ? 'Play mix' : '试听混音'),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: provider.clearMixerTracks,
+                        child: Text(isEn ? 'Clear' : '清空'),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            for (final entry in provider.ambientMixerTracks.entries)
+              trackRow(entry),
+          ],
+        ),
+      );
+    }
+
+    Widget buildBrowser(
+      BuildContext ctx,
+      AppLocale locale,
+      StateSetter refresh,
+    ) {
+      final isEn = locale == AppLocale.en;
+      final previewTooltip = FocusRoomUiCopy.previewAudioTooltip(locale);
+
+      Future<void> selectSound(String id, {required bool close}) async {
+        final sameSound = provider.state.whiteNoiseSound == id;
+        final previewStarted = await provider.selectSingleAmbientTrack(id);
+        if (!ctx.mounted) return;
+        if (close) {
+          Navigator.pop(ctx);
+        } else if (sameSound) {
+          // Choosing the primary track again can clear the other mix layers
+          // without changing the selected sound in the provider's config.
+          refresh(() {});
+        }
+        if (!previewStarted) {
+          showFailure(
+            customProvider.isCustomSound(id)
+                ? FocusRoomUiCopy.customSoundPreviewFailed(I18n.current)
+                : FocusRoomUiCopy.soundPreviewFailed(I18n.current),
+          );
+        }
+      }
+
+      return StatefulBuilder(
+        builder: (context, setSheetState) {
+          final groups = FocusSoundCatalog.groupedOptions;
+          Widget categoryChip(FocusSoundCategory? category, String label) {
+            return ChoiceChip(
+              shape: const StadiumBorder(),
+              showCheckmark: false,
+              label: Text(label),
+              selected: selectedCategory == category,
+              onSelected: (_) =>
+                  setSheetState(() => selectedCategory = category),
+            );
+          }
+
+          // Slider updates leave the catalog unchanged. Reuse its subtree until
+          // the selection or mix membership changes.
+          Widget? catalog;
+          String? lastSound;
+          List<String>? lastTrackIds;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SingleChildScrollView(
+                key: const ValueKey('pomodoro_sound_category_filter'),
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    categoryChip(null, isEn ? 'All' : '全部'),
+                    for (final group in groups)
+                      categoryChip(
+                        group.category,
+                        group.category.displayLabel(locale: locale),
+                      ),
+                  ],
+                ),
+              ),
+              AnimatedBuilder(
+                animation: provider,
+                builder: (context, _) {
+                  final activeSound = provider.state.whiteNoiseSound;
+                  final trackIds = provider.activeMixerTrackIds;
+                  if (catalog != null &&
+                      lastSound == activeSound &&
+                      listEquals(lastTrackIds, trackIds)) {
+                    return catalog!;
+                  }
+                  lastSound = activeSound;
+                  lastTrackIds = trackIds;
+                  final customSounds = customProvider.sounds;
+                  Widget buildOptionTile(FocusSoundOption option) {
+                    return _SoundOptionTile(
+                      title: option.displayLabel(locale: locale),
+                      icon: _soundIcon(option.id),
+                      selected: activeSound == option.id,
+                      previewTooltip: previewTooltip,
+                      inMix: trackIds.contains(option.id),
+                      onMixToggle: option.isNone
+                          ? null
+                          : () => provider.toggleMixerTrack(option.id),
+                      onPreview: () async {
+                        await selectSound(option.id, close: false);
+                      },
+                      onTap: () => selectSound(option.id, close: true),
+                    );
+                  }
+
+                  final options = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (selectedCategory == null)
+                        buildOptionTile(FocusSoundCatalog.noneOption),
+                      for (final group in groups)
+                        if (selectedCategory == null ||
+                            selectedCategory == group.category) ...[
+                          const Divider(height: 16),
+                          AppSectionHeader(
+                            title:
+                                '${group.category.displayLabel(locale: locale)}'
+                                ' · ${group.options.length}',
+                            padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+                          ),
+                          for (final option in group.options)
+                            buildOptionTile(option),
+                        ],
+                      if (customSounds.isNotEmpty) ...[
+                        const Divider(height: 18),
+                        AppSectionHeader(
+                          title: FocusRoomUiCopy.customAudioLabel(locale),
+                          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+                        ),
+                        for (final sound in customSounds)
+                          _SoundOptionTile(
+                            title: sound.labelForLocale(locale),
+                            subtitle: FocusRoomUiCopy.customAudioLabel(locale),
+                            icon: _soundIcon(sound.id),
+                            selected: activeSound == sound.id,
+                            previewTooltip: previewTooltip,
+                            deleteTooltip:
+                                FocusRoomUiCopy.deleteCustomAudioTooltip(
+                                  locale,
+                                ),
+                            onPreview: () =>
+                                selectSound(sound.id, close: false),
+                            onTap: () => selectSound(sound.id, close: true),
+                            onDelete: () async {
+                              await customProvider.remove(sound.id);
+                              if (provider.state.whiteNoiseSound == sound.id) {
+                                await provider.clearMixerTracks();
+                              }
+                              if (ctx.mounted) Navigator.pop(ctx);
+                            },
+                          ),
+                      ],
+                    ],
+                  );
+                  catalog = options;
+                  return options;
+                },
+              ),
+            ],
+          );
+        },
+      );
+    }
+
     showAppModalSheet(
       context: context,
       builder: (ctx) => ValueListenableBuilder<AppLocale>(
@@ -2741,10 +3134,8 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
             if (!kIsWeb)
               TextButton.icon(
                 onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
                   final imported = await customProvider.importAudio();
-                  if (!ctx.mounted) return;
-                  if (imported == null) return;
+                  if (!ctx.mounted || imported == null) return;
                   await provider.prepareSingleAmbientTrack(imported.id);
                   final previewStarted = await provider.setWhiteNoiseSound(
                     imported.id,
@@ -2772,317 +3163,29 @@ class _PomodoroScreenState extends State<_PomodoroScreenBody>
                 label: Text(FocusRoomUiCopy.importAudioButton(locale)),
               ),
           ],
-          child: StatefulBuilder(
-            builder: (sheetContext, setSheetState) {
-              Widget buildOptionTile(FocusSoundOption option) {
-                final inMix = provider.ambientMixerTracks.containsKey(
-                  option.id,
-                );
-                return _SoundOptionTile(
-                  title: option.displayLabel(locale: locale),
-                  icon: _soundIcon(option.id),
-                  selected: currentSound == option.id,
-                  previewTooltip: FocusRoomUiCopy.previewAudioTooltip(locale),
-                  inMix: inMix,
-                  onMixToggle: option.id == FocusSoundCatalog.none
-                      ? null
-                      : () async {
-                          await provider.toggleMixerTrack(option.id);
-                          if (ctx.mounted) setSheetState(() {});
-                        },
-                  onPreview: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    await provider.prepareSingleAmbientTrack(option.id);
-                    final previewStarted = await provider.setWhiteNoiseSound(
-                      option.id,
-                    );
-                    if (!ctx.mounted) return;
-                    setSheetState(() {});
-                    if (!previewStarted) {
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            FocusRoomUiCopy.soundPreviewFailed(I18n.current),
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  },
-                  onTap: () async {
-                    final messenger = ScaffoldMessenger.of(context);
-                    await provider.prepareSingleAmbientTrack(option.id);
-                    final previewStarted = await provider.setWhiteNoiseSound(
-                      option.id,
-                    );
-                    if (!ctx.mounted) return;
-                    Navigator.pop(ctx);
-                    if (!previewStarted) {
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            FocusRoomUiCopy.soundPreviewFailed(I18n.current),
-                          ),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    }
-                  },
-                );
-              }
-
-              return AnimatedBuilder(
-                animation: provider,
-                builder: (context, _) {
-                  final mixerEntries = provider.ambientMixerTracks.entries
-                      .toList(growable: false);
-                  final isEn = locale == AppLocale.en;
-                  return Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            for (final value in volumeOptions)
-                              ChoiceChip(
-                                label: Text('${(value * 100).round()}%'),
-                                selected:
-                                    provider.config.focusSoundVolume == value,
-                                onSelected: (_) async {
-                                  final messenger = ScaffoldMessenger.of(
-                                    context,
-                                  );
-                                  final previewStarted = await provider
-                                      .setFocusSoundVolume(value);
-                                  if (!ctx.mounted) return;
-                                  setSheetState(() {});
-                                  if (!previewStarted) {
-                                    messenger.showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          FocusRoomUiCopy.soundVolumePreviewFailed(
-                                            I18n.current,
-                                          ),
-                                        ),
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 18),
-                      Container(
-                        key: const ValueKey('pomodoro_mobile_mixer_panel'),
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .surfaceContainerHighest
-                              .withValues(alpha: 0.28),
-                          borderRadius: BorderRadius.circular(
-                            appSurfaceStyleOf(context)?.smallTileRadius ??
-                                DesignTokens.radiusControl,
-                          ),
-                          border: Border.all(
-                            color: Theme.of(context).colorScheme.outlineVariant
-                                .withValues(alpha: 0.24),
-                            width: 0.5,
-                          ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.layers_outlined,
-                                  size: 16,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                                const SizedBox(width: 6),
-                                Expanded(
-                                  child: Text(
-                                    isEn
-                                        ? 'Multi-track Ambient Mixer (${mixerEntries.length}/${PomodoroProvider.maxAmbientMixerTracks})'
-                                        : '多音轨混音 (${mixerEntries.length}/${PomodoroProvider.maxAmbientMixerTracks})',
-                                    style: const TextStyle(fontSize: 14.5),
-                                  ),
-                                ),
-                                if (mixerEntries.isNotEmpty)
-                                  TextButton(
-                                    onPressed: () async {
-                                      await provider.toggleMixerAudition();
-                                      if (ctx.mounted) setSheetState(() {});
-                                    },
-                                    child: Text(
-                                      provider.isMixerAuditioning
-                                          ? (isEn ? 'Stop' : '停止')
-                                          : (isEn ? 'Play mix' : '试听混音'),
-                                    ),
-                                  ),
-                                if (mixerEntries.isNotEmpty)
-                                  TextButton(
-                                    onPressed: () async {
-                                      await provider.clearMixerTracks();
-                                      if (ctx.mounted) setSheetState(() {});
-                                    },
-                                    child: Text(isEn ? 'Clear' : '清空'),
-                                  ),
-                              ],
-                            ),
-                            for (final entry in mixerEntries)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Row(
-                                  children: [
-                                    SizedBox(
-                                      width: 82,
-                                      child: Text(
-                                        FocusSoundCatalog.labelFor(
-                                          entry.key,
-                                          locale: locale,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 13.5),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Slider(
-                                        value: entry.value.clamp(0.1, 1.0),
-                                        min: 0.1,
-                                        max: 1.0,
-                                        onChanged: (v) async {
-                                          await provider.setMixerTrackVolume(
-                                            entry.key,
-                                            v,
-                                          );
-                                          if (ctx.mounted) {
-                                            setSheetState(() {});
-                                          }
-                                        },
-                                      ),
-                                    ),
-                                    Text(
-                                      '${(entry.value * 100).round()}%',
-                                      style: const TextStyle(fontSize: 12.5),
-                                    ),
-                                    IconButton(
-                                      visualDensity: VisualDensity.compact,
-                                      iconSize: 16,
-                                      icon: const Icon(Icons.close),
-                                      onPressed: () async {
-                                        await provider.toggleMixerTrack(
-                                          entry.key,
-                                        );
-                                        if (ctx.mounted) setSheetState(() {});
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 18),
-                      buildOptionTile(FocusSoundCatalog.noneOption),
-                      for (final group in FocusSoundCatalog.groupedOptions) ...[
-                        const Divider(height: 16),
-                        AppSectionHeader(
-                          title: group.category.displayLabel(locale: locale),
-                          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
-                        ),
-                        for (final option in group.options)
-                          buildOptionTile(option),
-                      ],
-                      if (customProvider.sounds.isNotEmpty) ...[
-                        const Divider(height: 18),
-                        AppSectionHeader(
-                          title: FocusRoomUiCopy.customAudioLabel(locale),
-                          padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
-                        ),
-                        for (final sound in customProvider.sounds)
-                          _SoundOptionTile(
-                            title: sound.label,
-                            subtitle: FocusRoomUiCopy.customAudioLabel(locale),
-                            icon: _soundIcon(sound.id),
-                            selected: currentSound == sound.id,
-                            previewTooltip: FocusRoomUiCopy.previewAudioTooltip(
-                              locale,
-                            ),
-                            deleteTooltip:
-                                FocusRoomUiCopy.deleteCustomAudioTooltip(
-                                  locale,
-                                ),
-                            onPreview: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              await provider.prepareSingleAmbientTrack(
-                                sound.id,
-                              );
-                              final previewStarted = await provider
-                                  .setWhiteNoiseSound(sound.id);
-                              if (!ctx.mounted) return;
-                              if (!previewStarted) {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      FocusRoomUiCopy.customSoundPreviewFailed(
-                                        I18n.current,
-                                      ),
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              }
-                            },
-                            onTap: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              await provider.prepareSingleAmbientTrack(
-                                sound.id,
-                              );
-                              final previewStarted = await provider
-                                  .setWhiteNoiseSound(sound.id);
-                              if (!ctx.mounted) return;
-                              Navigator.pop(ctx);
-                              if (!previewStarted) {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      FocusRoomUiCopy.customSoundPreviewFailed(
-                                        I18n.current,
-                                      ),
-                                    ),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              }
-                            },
-                            onDelete: () async {
-                              await customProvider.remove(sound.id);
-                              if (provider.state.whiteNoiseSound == sound.id) {
-                                await provider.prepareSingleAmbientTrack(
-                                  FocusSoundCatalog.none,
-                                );
-                                await provider.setWhiteNoiseSound(
-                                  FocusSoundCatalog.none,
-                                );
-                              }
-                              if (ctx.mounted) Navigator.pop(ctx);
-                            },
-                          ),
-                      ],
-                    ],
-                  );
-                },
-              );
-            },
+          child: ChangeNotifierProvider<PomodoroProvider>.value(
+            value: provider,
+            child: ListenableBuilder(
+              listenable: customProvider,
+              builder: (context, _) => StatefulBuilder(
+                builder: (sheetContext, refresh) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppSectionHeader(
+                      title: locale == AppLocale.en ? 'Scenes' : '推荐场景',
+                      padding: const EdgeInsets.only(bottom: 4),
+                    ),
+                    buildScenes(ctx, locale),
+                    const SizedBox(height: 12),
+                    buildVolume(ctx, locale),
+                    const SizedBox(height: 12),
+                    Builder(builder: (context) => buildMixer(context, locale)),
+                    const SizedBox(height: 12),
+                    buildBrowser(sheetContext, locale, refresh),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -3350,12 +3453,7 @@ class _FocusRoomTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: tileFill,
               borderRadius: BorderRadius.circular(tileRadius),
-              border: Border.all(
-                color: cs.outlineVariant.withValues(
-                  alpha: isDark ? 0.20 : 0.30,
-                ),
-                width: 0.5,
-              ),
+              border: appControlBorder(context),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
@@ -3515,13 +3613,11 @@ class _ActiveFocusRoomTile extends StatelessWidget {
 
 class _WhiteNoiseControlTile extends StatelessWidget {
   final String sound;
-  final Color color;
   final bool compact;
   final VoidCallback onTap;
 
   const _WhiteNoiseControlTile({
     required this.sound,
-    required this.color,
     required this.compact,
     required this.onTap,
   });
@@ -3531,6 +3627,15 @@ class _WhiteNoiseControlTile extends StatelessWidget {
     return ValueListenableBuilder<AppLocale>(
       valueListenable: I18n.localeListenable,
       builder: (context, locale, _) {
+        final cs = Theme.of(context).colorScheme;
+        final isEn = locale == AppLocale.en;
+        final provider = context.read<PomodoroProvider>();
+        final playing = context.select<PomodoroProvider, bool>(
+          (p) => p.isAmbientAudiblyPlaying,
+        );
+        final activeScene = context.select<PomodoroProvider, FocusSoundScenePreset?>(
+          (p) => p.activeAmbientScenePreset,
+        );
         final mixerIds = context.select<PomodoroProvider, List<String>>(
           (p) => p.activeMixerTrackIds,
         );
@@ -3544,7 +3649,10 @@ class _WhiteNoiseControlTile extends StatelessWidget {
               ? custom.labelFor(sound)
               : FocusSoundCatalog.labelFor(sound, locale: locale);
         });
-        final label = mixerIds.length >= 2
+        final label = activeScene != null
+            ? '${activeScene.displayLabel(locale: locale)} · '
+                  '${activeScene.tracksSummary(locale: locale)}'
+            : mixerIds.length >= 2
             ? mixerIds
                       .take(2)
                       .map(
@@ -3554,15 +3662,39 @@ class _WhiteNoiseControlTile extends StatelessWidget {
                   (mixerIds.length > 2 ? ' +${mixerIds.length - 2}' : '')
             : singleLabel;
         return _FocusControlTile(
-          icon: mixerIds.length >= 2
+          icon: playing
+              ? Icons.graphic_eq_rounded
+              : mixerIds.length >= 2
               ? Icons.layers_outlined
               : _PomodoroScreenState._soundIconForTile(sound),
           label: FocusRoomUiCopy.whiteNoiseLabel(locale),
           subtitle: label,
           isUserContent: isCustom,
-          color: mixerIds.length >= 2 ? color : color,
+          color: playing || sound != FocusSoundCatalog.none
+              ? cs.primary
+              : cs.onSurfaceVariant,
           compact: compact,
           onTap: onTap,
+          trailing: IconButton(
+            key: const ValueKey('pomodoro_quick_sound_toggle'),
+            tooltip: playing
+                ? (isEn ? 'Stop ambient sound' : '停止白噪音')
+                : (isEn ? 'Play ambient sound' : '播放白噪音'),
+            icon: Icon(
+              playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+            ),
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              minimumSize: const Size.square(44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: const CircleBorder(),
+              foregroundColor: playing ? cs.primary : cs.onSurfaceVariant,
+              backgroundColor: playing
+                  ? cs.primary.withValues(alpha: 0.12)
+                  : cs.surfaceContainerHighest,
+            ),
+            onPressed: () => provider.toggleAmbientQuickPlay(),
+          ),
         );
       },
     );
@@ -3618,12 +3750,7 @@ class _StrictFocusTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: tileFill,
                   borderRadius: BorderRadius.circular(tileRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.20 : 0.30,
-                    ),
-                    width: 0.5,
-                  ),
+                  border: appControlBorder(context),
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
@@ -5472,10 +5599,7 @@ class _FocusFriendRequestTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       color: cs.surfaceContainerHighest.withValues(alpha: 0.26),
       borderRadius: BorderRadius.circular(tileRadius),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: 0.16),
-        width: 0.45,
-      ),
+      border: appControlBorder(context),
       child: Row(
         children: [
           Container(
@@ -5594,10 +5718,7 @@ class _FocusFriendTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       color: cs.surfaceContainerHighest.withValues(alpha: 0.26),
       borderRadius: BorderRadius.circular(tileRadius),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: 0.16),
-        width: 0.45,
-      ),
+      border: appControlBorder(context),
       child: Row(
         children: [
           Container(
@@ -5688,10 +5809,7 @@ class _FocusRoomInviteTile extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       color: cs.surfaceContainerHighest.withValues(alpha: 0.26),
       borderRadius: BorderRadius.circular(tileRadius),
-      border: Border.all(
-        color: cs.outlineVariant.withValues(alpha: 0.16),
-        width: 0.45,
-      ),
+      border: appControlBorder(context),
       child: Row(
         children: [
           Container(
@@ -5796,7 +5914,6 @@ class _FocusSocialRankingCard extends StatelessWidget {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       elevation: 0,
-      boxShadow: const [],
       border: _pomodoroFlatHairlineBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5931,7 +6048,7 @@ class _FocusRoomRankingCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(
         surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
       ),
-      border: Border.all(color: color.withValues(alpha: 0.20), width: 0.5),
+      border: _pomodoroFlatHairlineBorder(context, accentColor: color),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -6201,12 +6318,7 @@ class _FocusDndTile extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: tileFill,
                   borderRadius: BorderRadius.circular(tileRadius),
-                  border: Border.all(
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.20 : 0.30,
-                    ),
-                    width: 0.5,
-                  ),
+                  border: appControlBorder(context),
                 ),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 44),
@@ -6294,6 +6406,7 @@ class _FocusControlTile extends StatelessWidget {
   final bool compact;
   final VoidCallback onTap;
   final bool isUserContent;
+  final Widget? trailing;
 
   const _FocusControlTile({
     required this.icon,
@@ -6303,6 +6416,7 @@ class _FocusControlTile extends StatelessWidget {
     required this.compact,
     required this.onTap,
     this.isUserContent = false,
+    this.trailing,
   });
 
   @override
@@ -6328,12 +6442,7 @@ class _FocusControlTile extends StatelessWidget {
             decoration: BoxDecoration(
               color: tileFill,
               borderRadius: BorderRadius.circular(tileRadius),
-              border: Border.all(
-                color: cs.outlineVariant.withValues(
-                  alpha: isDark ? 0.20 : 0.30,
-                ),
-                width: 0.5,
-              ),
+              border: appControlBorder(context),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
@@ -6393,6 +6502,10 @@ class _FocusControlTile extends StatelessWidget {
                         ],
                       ),
                     ),
+                    if (trailing != null) ...[
+                      const SizedBox(width: 4),
+                      trailing!,
+                    ],
                   ],
                 ),
               ),
@@ -6456,7 +6569,9 @@ class _SoundOptionTile extends StatelessWidget {
         children: [
           if (onMixToggle != null)
             IconButton(
-              tooltip: I18n.current == AppLocale.en ? 'Add to mix' : '加入混音',
+              tooltip: inMix
+                  ? (I18n.current == AppLocale.en ? 'Remove from mix' : '移出混音')
+                  : (I18n.current == AppLocale.en ? 'Add to mix' : '加入混音'),
               onPressed: onMixToggle,
               icon: Icon(
                 inMix ? Icons.layers : Icons.layers_outlined,
@@ -6681,7 +6796,6 @@ class _HistoryTabState extends State<_HistoryTab> {
                         AppSurfaceCard(
                           padding: const EdgeInsets.all(14),
                           elevation: 0,
-                          boxShadow: const [],
                           border: _pomodoroFlatHairlineBorder(context),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -6869,12 +6983,7 @@ class _HistoryTabState extends State<_HistoryTab> {
                                   horizontal: 12,
                                   vertical: 8,
                                 ),
-                                side: BorderSide(
-                                  color: cs.outlineVariant.withValues(
-                                    alpha: 0.48,
-                                  ),
-                                  width: 0.5,
-                                ),
+                                side: appControlBorderSide(context),
                               );
                               final weekButton = OutlinedButton.icon(
                                 style: buttonStyle,
@@ -7118,7 +7227,10 @@ class _MiniStat extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
-        border: Border.all(color: color.withValues(alpha: 0.24), width: 0.5),
+        border: appControlBorder(
+          context,
+          color: color.withValues(alpha: 0.24),
+        ),
       ),
       child: Icon(icon, size: 15, color: color),
     );
@@ -7700,7 +7812,6 @@ class _TodayFocusStatsStrip extends StatelessWidget {
             vertical: compact ? 6 : 8,
           ),
           elevation: 0,
-          boxShadow: const [],
           border: _pomodoroFlatHairlineBorder(context),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -7708,15 +7819,21 @@ class _TodayFocusStatsStrip extends StatelessWidget {
                   MediaQuery.textScalerOf(context).scale(14.0) / 14.0;
               if (constraints.maxWidth >= 308 &&
                   (constraints.maxWidth / textScale) >= 310) {
-                final dividerColor = cs.outlineVariant.withValues(
-                  alpha: isDark ? 0.28 : 0.36,
-                );
+                final divider = appControlBorderSide(context);
                 return Row(
                   children: [
                     Expanded(flex: 7, child: Center(child: sessionCell)),
-                    Container(width: 0.5, height: 26, color: dividerColor),
+                    Container(
+                      width: divider.width,
+                      height: 26,
+                      color: divider.color,
+                    ),
                     Expanded(flex: 8, child: Center(child: minutesCell)),
-                    Container(width: 0.5, height: 26, color: dividerColor),
+                    Container(
+                      width: divider.width,
+                      height: 26,
+                      color: divider.color,
+                    ),
                     Expanded(flex: 10, child: Center(child: goalCell)),
                   ],
                 );
@@ -7836,19 +7953,9 @@ class _FocusModePills extends StatelessWidget {
           ? selectedBg
           : (inWrap ? trackBg : Colors.transparent);
       final fg = isSelected ? selectedFg : unselectedFg;
-      final border = isSelected
-          ? Border.all(
-              color: cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.28),
-              width: 0.5,
-            )
-          : (inWrap
-                ? Border.all(
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.28 : 0.38,
-                    ),
-                    width: 0.5,
-                  )
-                : null);
+      final border = isSelected || inWrap
+          ? appControlBorder(context, selected: isSelected)
+          : null;
       return Material(
         color: Colors.transparent,
         child: InkWell(
@@ -7896,12 +8003,7 @@ class _FocusModePills extends StatelessWidget {
             decoration: BoxDecoration(
               color: trackBg,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: cs.outlineVariant.withValues(
-                  alpha: isDark ? 0.28 : 0.40,
-                ),
-                width: 0.5,
-              ),
+              border: appControlBorder(context),
             ),
             child: Row(
               children: [
@@ -7963,7 +8065,7 @@ class _PomodoroPillButton extends StatelessWidget {
     );
     final borderColor = filledTint
         ? accentColor.withValues(alpha: isDark ? 0.36 : 0.28)
-        : cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.50);
+        : null;
 
     return Opacity(
       opacity: onTap == null ? 0.55 : 1.0,
@@ -7976,7 +8078,7 @@ class _PomodoroPillButton extends StatelessWidget {
             decoration: BoxDecoration(
               color: bg,
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: borderColor, width: 0.5),
+              border: appControlBorder(context, color: borderColor),
             ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 38),
@@ -8029,23 +8131,19 @@ class _FocusPreferenceSwitchRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final cardSurface = _pomodoroCardSurface(context);
     final iconColor = _pomodoroReadableForeground(
       cardSurface,
       cs.onSurface.withValues(alpha: 0.72),
       cs.onSurface,
     );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.20 : 0.28,
-    );
+    final divider = appControlBorderSide(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(height: 0.5, color: dividerColor),
+        Container(height: divider.width, color: divider.color),
         InkWell(
           borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
           onTap: () => onChanged(!value),
@@ -8100,9 +8198,7 @@ class _FocusPreferenceLinkRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
-    final isDark = theme.brightness == Brightness.dark;
+    final cs = Theme.of(context).colorScheme;
     final cardSurface = _pomodoroCardSurface(context);
     final iconColor = _pomodoroReadableForeground(
       cardSurface,
@@ -8114,14 +8210,12 @@ class _FocusPreferenceLinkRow extends StatelessWidget {
       cs.onSurface.withValues(alpha: 0.68),
       cs.onSurface,
     );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.20 : 0.28,
-    );
+    final divider = appControlBorderSide(context);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(height: 0.5, color: dividerColor),
+        Container(height: divider.width, color: divider.color),
         InkWell(
           borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
           onTap: onTap,
@@ -8202,9 +8296,7 @@ class _TodayFocusLogCard extends StatelessWidget {
       cs.primary,
       cs.onSurface,
     );
-    final dividerColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.20 : 0.28,
-    );
+    final divider = appControlBorderSide(context);
 
     final sorted = List<PomodoroSession>.of(sessions)
       ..sort((a, b) => b.startTime.compareTo(a.startTime));
@@ -8217,7 +8309,6 @@ class _TodayFocusLogCard extends StatelessWidget {
         return AppSurfaceCard(
           padding: EdgeInsets.all(compact ? 12 : 14),
           elevation: 0,
-          boxShadow: const [],
           border: _pomodoroFlatHairlineBorder(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -8273,7 +8364,7 @@ class _TodayFocusLogCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(
                       DesignTokens.radiusControl,
                     ),
-                    border: Border.all(color: dividerColor, width: 0.5),
+                    border: appControlBorder(context),
                   ),
                   child: Row(
                     children: [
@@ -8302,7 +8393,7 @@ class _TodayFocusLogCard extends StatelessWidget {
               ] else ...[
                 const SizedBox(height: 4),
                 for (final session in visible) ...[
-                  Container(height: 0.5, color: dividerColor),
+                  Container(height: divider.width, color: divider.color),
                   InkWell(
                     borderRadius: BorderRadius.circular(DesignTokens.radiusSm),
                     onTap: () => onEditSession(session),
@@ -8478,9 +8569,6 @@ class _TaskPickerSheetBodyState extends State<_TaskPickerSheetBody> {
       return 0;
     });
 
-    final borderColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.34 : 0.45,
-    );
     final hasCurrentTask = (widget.currentTaskName ?? '').trim().isNotEmpty;
     final presets = FocusRoomUiCopy.taskPresets(widget.locale);
 
@@ -8505,12 +8593,7 @@ class _TaskPickerSheetBodyState extends State<_TaskPickerSheetBody> {
                   ? cs.primary.withValues(alpha: isDark ? 0.16 : 0.08)
                   : Colors.transparent,
               borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-              border: Border.all(
-                color: isSelected
-                    ? cs.primary.withValues(alpha: 0.36)
-                    : borderColor,
-                width: 0.5,
-              ),
+              border: appControlBorder(context, selected: isSelected),
             ),
             child: Row(
               children: [
@@ -8637,11 +8720,11 @@ class _TaskPickerSheetBodyState extends State<_TaskPickerSheetBody> {
               isDense: true,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-                borderSide: BorderSide(color: borderColor, width: 0.5),
+                borderSide: appControlBorderSide(context),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-                borderSide: BorderSide(color: borderColor, width: 0.5),
+                borderSide: appControlBorderSide(context),
               ),
             ),
           ),
@@ -8723,7 +8806,10 @@ class _TaskPickerSheetBodyState extends State<_TaskPickerSheetBody> {
                   selected: (widget.currentTaskName ?? '').trim() == preset,
                   showCheckmark: false,
                   shape: const StadiumBorder(),
-                  side: BorderSide(color: borderColor, width: 0.5),
+                  side: appControlBorderSide(
+                    context,
+                    selected: (widget.currentTaskName ?? '').trim() == preset,
+                  ),
                   onSelected: (_) => widget.onSelectText(preset),
                 ),
             ],
@@ -8791,7 +8877,6 @@ class _FocusBreakSettingsSheetState extends State<_FocusBreakSettingsSheet> {
     required String Function(int) presetLabel,
   }) {
     final cs = Theme.of(context).colorScheme;
-    final borderColor = cs.outlineVariant.withValues(alpha: 0.42);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -8849,7 +8934,10 @@ class _FocusBreakSettingsSheetState extends State<_FocusBreakSettingsSheet> {
                 selected: currentValue == value,
                 showCheckmark: false,
                 shape: const StadiumBorder(),
-                side: BorderSide(color: borderColor, width: 0.5),
+                side: appControlBorderSide(
+                  context,
+                  selected: currentValue == value,
+                ),
                 onSelected: (_) => onChanged(value),
               ),
           ],

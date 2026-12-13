@@ -40,6 +40,8 @@ class DesktopWebWorkspace extends StatefulWidget {
 class _DesktopWebWorkspaceState extends State<DesktopWebWorkspace> {
   DesktopWebNavController? _ownedController;
   late DesktopWebNavController _controller;
+  (String, bool?, bool?)? _workspaceThemeKey;
+  late ThemeData _cachedWorkspaceTheme;
   final GlobalKey<NavigatorState> _contentNavigatorKey =
       GlobalKey<NavigatorState>();
   final Set<DesktopWebDestination> _builtPrimaryViews =
@@ -186,17 +188,25 @@ class _DesktopWebWorkspaceState extends State<DesktopWebWorkspace> {
       builder: (context, _, _) => ListenableBuilder(
         listenable: _controller,
         builder: (context, _) {
-          final workspaceTheme = DesktopWebTokens.buildWorkspaceTheme(
-            brand: activeBrand,
-            darkOverride: _controller.darkModeOverride,
-            frostedOverride: _controller.frostedOverride,
+          final themeKey = (
+            activeBrand.id,
+            _controller.darkModeOverride,
+            _controller.frostedOverride,
           );
+          if (_workspaceThemeKey != themeKey) {
+            _cachedWorkspaceTheme = DesktopWebTokens.buildWorkspaceTheme(
+              brand: activeBrand,
+              darkOverride: _controller.darkModeOverride,
+              frostedOverride: _controller.frostedOverride,
+            );
+            _workspaceThemeKey = themeKey;
+          }
           if (_isNativeView(_controller.destination)) {
             _builtPrimaryViews.add(_controller.destination);
           }
 
           return Theme(
-            data: workspaceTheme,
+            data: _cachedWorkspaceTheme,
             child: DesktopWebScope(
               controller: _controller,
               child: Builder(
@@ -456,7 +466,7 @@ class _WorkspaceStageTransitionState extends State<_WorkspaceStageTransition>
       opacity: _opacity,
       child: SlideTransition(
         position: _offset,
-        child: widget.child,
+        child: RepaintBoundary(child: widget.child),
       ),
     );
   }

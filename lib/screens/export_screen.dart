@@ -50,16 +50,6 @@ Color _exportCardFill(BuildContext context) {
   return cs.surface;
 }
 
-Color _exportHairlineColor(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.26)
-      : const Color(0xFFD6DDE8);
-  return accent == null ? base : Color.lerp(base, accent, 0.24)!;
-}
-
 Color _exportReadableOn(
   Color background,
   Color preferred, {
@@ -484,7 +474,7 @@ class _ExportScreenState extends State<ExportScreen> {
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final cardFill = _exportCardFill(context);
     final cardBackground = Color.alphaBlend(cardFill, routeBackground);
-    final hairline = _exportHairlineColor(context);
+    final hairline = appControlBorderSide(context).color;
 
     final primarySquircleBg = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.18 : 0.11),
@@ -586,9 +576,6 @@ class _ExportScreenState extends State<ExportScreen> {
             AppSurfaceCard(
               padding: const EdgeInsets.all(14),
               color: cardFill,
-              elevation: 0,
-              boxShadow: const [],
-              border: Border.all(color: hairline, width: 0.5),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -601,11 +588,11 @@ class _ExportScreenState extends State<ExportScreen> {
                         decoration: BoxDecoration(
                           color: primarySquircleBg,
                           borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
+                          border: appControlBorder(
+                            context,
                             color: cs.primary.withValues(
                               alpha: isDark ? 0.30 : 0.22,
                             ),
-                            width: 0.5,
                           ),
                         ),
                         child: Icon(
@@ -657,7 +644,7 @@ class _ExportScreenState extends State<ExportScreen> {
                         decoration: BoxDecoration(
                           color: unselectedChipBg,
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(color: hairline, width: 0.5),
+                          border: appControlBorder(context),
                         ),
                         child: Text(
                           'iCalendar (.ics)',
@@ -676,13 +663,13 @@ class _ExportScreenState extends State<ExportScreen> {
                         decoration: BoxDecoration(
                           color: calDavStatusBg,
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
+                          border: appControlBorder(
+                            context,
                             color: calDavConfigured
                                 ? DesignTokens.defaultSuccess.withValues(
                                     alpha: isDark ? 0.34 : 0.24,
                                   )
-                                : hairline,
-                            width: 0.5,
+                                : null,
                           ),
                         ),
                         child: Text(
@@ -705,9 +692,6 @@ class _ExportScreenState extends State<ExportScreen> {
             AppSurfaceCard(
               padding: const EdgeInsets.all(14),
               color: cardFill,
-              elevation: 0,
-              boxShadow: const [],
-              border: Border.all(color: hairline, width: 0.5),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -720,7 +704,7 @@ class _ExportScreenState extends State<ExportScreen> {
                         decoration: BoxDecoration(
                           color: neutralSquircleBg,
                           borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: hairline, width: 0.5),
+                          border: appControlBorder(context),
                         ),
                         child: Icon(
                           Icons.tune_rounded,
@@ -788,15 +772,11 @@ class _ExportScreenState extends State<ExportScreen> {
                             alpha: 0.6,
                           ),
                           shape: const StadiumBorder(),
-                          side: BorderSide(
-                            color:
+                          side: appControlBorderSide(
+                            context,
+                            selected:
                                 _includeAnniversaries == preset.$2 &&
-                                    _includeCalendar == preset.$3
-                                ? cs.primary.withValues(
-                                    alpha: isDark ? 0.44 : 0.32,
-                                  )
-                                : hairline,
-                            width: 0.5,
+                                _includeCalendar == preset.$3,
                           ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 9,
@@ -879,7 +859,7 @@ class _ExportScreenState extends State<ExportScreen> {
                       decoration: BoxDecoration(
                         color: unselectedChipBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: hairline, width: 0.5),
+                        border: appControlBorder(context),
                       ),
                       child: Text(
                         ready ? copy.chooseRange : copy.accountChanging,
@@ -907,7 +887,7 @@ class _ExportScreenState extends State<ExportScreen> {
                             horizontal: 12,
                             vertical: 10,
                           ),
-                          side: BorderSide(color: hairline, width: 0.5),
+                          side: appControlBorderSide(context),
                           foregroundColor: _exportReadableOn(
                             cardBackground,
                             cs.onSurface,
@@ -1004,9 +984,6 @@ class _ExportScreenState extends State<ExportScreen> {
               AppSurfaceCard(
                 padding: const EdgeInsets.all(14),
                 color: cardFill,
-                elevation: 0,
-                boxShadow: const [],
-                border: Border.all(color: hairline, width: 0.5),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1023,7 +1000,7 @@ class _ExportScreenState extends State<ExportScreen> {
                           decoration: BoxDecoration(
                             color: unselectedChipBg,
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: hairline, width: 0.5),
+                            border: appControlBorder(context),
                           ),
                           child: Text(
                             '${_ics!.trim().split('\n').length} ${isEn ? 'lines' : '行'}',
@@ -1054,7 +1031,7 @@ class _ExportScreenState extends State<ExportScreen> {
                               decoration: BoxDecoration(
                                 color: neutralSquircleBg,
                                 borderRadius: BorderRadius.circular(9),
-                                border: Border.all(color: hairline, width: 0.5),
+                                border: appControlBorder(context),
                               ),
                               child: Icon(
                                 Icons.description_outlined,
@@ -1151,7 +1128,7 @@ class _ExportScreenState extends State<ExportScreen> {
                       decoration: BoxDecoration(
                         color: codeBoxBg,
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: hairline, width: 0.5),
+                        border: appControlBorder(context),
                       ),
                       child: SingleChildScrollView(
                         child: SelectableText(

@@ -58,6 +58,7 @@ open class DuoyiFocusHabitWidgetProvider : DuoyiStyledWidgetProvider() {
                         R.id.widget_focus_count,
                         R.id.widget_focus_habit_progress,
                         R.id.widget_focus_streak_count,
+                        R.id.widget_focus_live_timer,
                         R.id.widget_focus_stop_btn,
                         R.id.widget_focus_nav_focus,
                     ),
@@ -228,7 +229,6 @@ open class DuoyiFocusHabitWidgetProvider : DuoyiStyledWidgetProvider() {
                 val live = sessionTrusted && timerRunning && liveSupported && !showEndTime
                 views.setViewVisibility(R.id.widget_focus_live_timer, if (live) View.VISIBLE else View.GONE)
                 views.setViewVisibility(R.id.widget_focus_streak_count, if (live) View.GONE else View.VISIBLE)
-                views.setTextColor(R.id.widget_focus_live_timer, DuoyiWidgetTheme.read(prefs, context, id).readablePrimary)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     views.setChronometerCountDown(R.id.widget_focus_live_timer, !countUp)
                 }

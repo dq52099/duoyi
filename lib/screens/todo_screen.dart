@@ -1842,7 +1842,7 @@ class _TodoScreenState extends State<TodoScreen> {
                   ],
                 ),
               ),
-              const VerticalDivider(width: 1, thickness: 1),
+              const VerticalDivider(width: 1, thickness: 0.55),
               SizedBox(
                 width: DesktopTokens.rightSidebarWidth,
                 child: Column(
@@ -2222,7 +2222,10 @@ class _SmartDatePreview extends StatelessWidget {
       decoration: BoxDecoration(
         color: cs.primary.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: cs.primary.withValues(alpha: 0.18)),
+        border: appControlBorder(
+          context,
+          color: cs.primary.withValues(alpha: 0.18),
+        ),
       ),
       child: Row(
         children: [
@@ -2279,12 +2282,7 @@ class _QuickOptionPill extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
             borderRadius: borderRadius,
-            border: Border.all(
-              color: selected
-                  ? cs.primary.withValues(alpha: 0.42)
-                  : cs.outlineVariant.withValues(alpha: 0.45),
-              width: 0.5,
-            ),
+            border: appControlBorder(context, selected: selected),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -2446,14 +2444,7 @@ class _TodoViewSwitcher extends StatelessWidget {
                 surfaceTintColor: const WidgetStatePropertyAll<Color?>(
                   Colors.transparent,
                 ),
-                side: WidgetStatePropertyAll(
-                  BorderSide(
-                    color: cs.outlineVariant.withValues(
-                      alpha: isDark ? 0.36 : 0.45,
-                    ),
-                    width: 0.5,
-                  ),
-                ),
+                side: WidgetStatePropertyAll(appControlBorderSide(context)),
                 backgroundColor: WidgetStateProperty.resolveWith(
                   (states) => states.contains(WidgetState.selected)
                       ? selectedBackground
@@ -2703,7 +2694,7 @@ class _TodoCloudSyncNoticeBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor),
+          border: appControlBorder(context, color: borderColor),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -2762,9 +2753,7 @@ class _TodoSummaryChip extends StatelessWidget {
     final chipBg = isDark
         ? cs.surfaceContainerHighest.withValues(alpha: 0.45)
         : cs.surfaceContainerLowest;
-    final chipBorderColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.30 : 0.44,
-    );
+    final chipBorder = appControlBorder(context);
     final chipIconColor = appReadableForeground(chipBg, data.color);
 
     final chipContent = ConstrainedBox(
@@ -2813,7 +2802,7 @@ class _TodoSummaryChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: chipBg,
           borderRadius: borderRadius,
-          border: Border.all(color: chipBorderColor, width: 0.5),
+          border: chipBorder,
         ),
         child: chipContent,
       );
@@ -2825,7 +2814,7 @@ class _TodoSummaryChip extends StatelessWidget {
         decoration: BoxDecoration(
           color: chipBg,
           borderRadius: borderRadius,
-          border: Border.all(color: chipBorderColor, width: 0.5),
+          border: chipBorder,
         ),
         child: InkWell(
           onTap: data.onTap,
@@ -3214,12 +3203,7 @@ class _TodoQuickFilterChip extends StatelessWidget {
       labelPadding: const EdgeInsets.symmetric(horizontal: 3),
       backgroundColor: cs.surface.withValues(alpha: 0.78),
       selectedColor: cs.primary.withValues(alpha: 0.11),
-      side: BorderSide(
-        color: selected
-            ? cs.primary.withValues(alpha: 0.42)
-            : cs.outlineVariant.withValues(alpha: 0.44),
-        width: 0.5,
-      ),
+      side: appControlBorderSide(context, selected: selected),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
       avatar: Icon(icon, size: 14, color: fg),
       label: Row(
@@ -3247,21 +3231,8 @@ class _TodoQuickFilterChip extends StatelessWidget {
   }
 }
 
-Border _todoConsistentCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
-  if (styleBorder != null && styleBorder != const Border()) {
-    return styleBorder;
-  }
-  return Border.all(
-    color: isDark
-        ? cs.outlineVariant.withValues(alpha: 0.28)
-        : const Color(0xFFD6DDE8),
-    width: 0.5,
-  );
-}
+Border _todoConsistentCardBorder(BuildContext context) =>
+    appCardBorder(context);
 
 class _TodoFilterMenu<T> extends StatelessWidget {
   final IconData icon;
@@ -3326,12 +3297,7 @@ class _TodoFilterMenu<T> extends StatelessWidget {
                   ? cs.primary.withValues(alpha: 0.1)
                   : cs.surface.withValues(alpha: 0.78),
               borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: selected
-                    ? cs.primary.withValues(alpha: 0.35)
-                    : cs.outlineVariant.withValues(alpha: 0.45),
-                width: 0.5,
-              ),
+              border: appControlBorder(context, selected: selected),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -3535,9 +3501,9 @@ class _TodoNoMatches extends StatelessWidget {
                           borderRadius: BorderRadius.circular(
                             compact ? 14 : 20,
                           ),
-                          border: Border.all(
+                          border: appControlBorder(
+                            context,
                             color: cs.primary.withValues(alpha: 0.14),
-                            width: 0.5,
                           ),
                         ),
                         child: Icon(
@@ -3578,10 +3544,7 @@ class _TodoNoMatches extends StatelessWidget {
                                 surfaceStyle?.smallTileRadius ?? 14,
                               ),
                             ),
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(alpha: 0.45),
-                              width: 0.5,
-                            ),
+                            side: appControlBorderSide(context),
                           ),
                           icon: const Icon(Icons.close, size: 16),
                           label: Text(TodoBoardUiCopy.clearFilters),
@@ -3633,9 +3596,7 @@ class _TodoBatchActionBar extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: cs.surface,
-          border: Border(
-            top: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)),
-          ),
+          border: Border(top: appControlBorderSide(context)),
           boxShadow: DesignTokens.shadowXs,
         ),
         child: Padding(
@@ -3778,9 +3739,9 @@ class _TodoBatchActionBar extends StatelessWidget {
                   label: Text(TodoBoardUiCopy.delete),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: cs.error,
-                    side: BorderSide(
+                    side: appControlBorderSide(
+                      context,
                       color: cs.error.withValues(alpha: 0.5),
-                      width: 0.5,
                     ),
                   ),
                 ),
@@ -3808,9 +3769,6 @@ class _BatchMenuButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final color = enabled ? cs.onSurface : cs.onSurface.withValues(alpha: 0.38);
-    final border = enabled
-        ? cs.outline.withValues(alpha: 0.5)
-        : cs.outline.withValues(alpha: 0.24);
     return ConstrainedBox(
       constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
       child: Center(
@@ -3821,7 +3779,7 @@ class _BatchMenuButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: border, width: 0.5),
+            border: appControlBorder(context),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -3921,23 +3879,17 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
               ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.45),
-                  width: 0.5,
-                ),
+                borderSide: appControlBorderSide(context),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(
-                  color: cs.outlineVariant.withValues(alpha: 0.45),
-                  width: 0.5,
-                ),
+                borderSide: appControlBorderSide(context),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(
+                borderSide: appControlBorderSide(
+                  context,
                   color: cs.primary.withValues(alpha: 0.65),
-                  width: 0.6,
                 ),
               ),
               prefixIcon: const Icon(Icons.search, size: 17),
@@ -4002,11 +3954,9 @@ class _TodoSearchAndSortStripState extends State<_TodoSearchAndSortStrip> {
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: widget.sortOrder != TodoSortOrder.manual
-                        ? cs.primary.withValues(alpha: 0.48)
-                        : cs.outlineVariant.withValues(alpha: 0.5),
-                    width: 0.5,
+                  border: appControlBorder(
+                    context,
+                    selected: widget.sortOrder != TodoSortOrder.manual,
                   ),
                   color: widget.sortOrder != TodoSortOrder.manual
                       ? cs.primary.withValues(alpha: 0.08)
@@ -4578,10 +4528,12 @@ class _KanbanColumn extends StatelessWidget {
             borderRadius: BorderRadius.circular(
               surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
             ),
-            border: Border.all(
-              color: color.withValues(alpha: hovering ? 0.62 : 0.24),
-              width: hovering ? 0.6 : 0.5,
-            ),
+            border: hovering
+                ? appControlBorder(
+                    context,
+                    color: color.withValues(alpha: 0.62),
+                  )
+                : _todoConsistentCardBorder(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -4632,13 +4584,11 @@ class _KanbanColumn extends StatelessWidget {
                                   surfaceStyle?.smallTileRadius ??
                                       DesignTokens.radiusControl,
                                 ),
-                                border: Border.all(
+                                border: appControlBorder(
+                                  context,
                                   color: hovering
                                       ? color.withValues(alpha: 0.35)
-                                      : cs.outlineVariant.withValues(
-                                          alpha: isDark ? 0.24 : 0.35,
-                                        ),
-                                  width: 0.5,
+                                      : null,
                                 ),
                               ),
                               child: Column(
@@ -4949,10 +4899,9 @@ class _KanbanTodoCardState extends State<_KanbanTodoCard> {
           : cs.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: (widget.selected ? widget.color : cs.outlineVariant)
-              .withValues(alpha: widget.selected ? 0.45 : 0.42),
-          width: 0.5,
+        side: appControlBorderSide(
+          context,
+          color: widget.selected ? widget.color.withValues(alpha: 0.45) : null,
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -5574,12 +5523,12 @@ class _KanbanSettingsSheetState extends State<_KanbanSettingsSheet> {
                                 decoration: BoxDecoration(
                                   color: Color(value),
                                   shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: column.colorValue == value
-                                        ? cs.onSurface
-                                        : cs.outlineVariant,
-                                    width: column.colorValue == value ? 2 : 1,
-                                  ),
+                                  border: column.colorValue == value
+                                      ? Border.all(
+                                          color: cs.onSurface,
+                                          width: 1.0,
+                                        )
+                                      : appControlBorder(context),
                                 ),
                               ),
                             ),
@@ -6490,18 +6439,6 @@ class _TodoTileState extends State<_TodoTile> {
       ),
       _ => cs.surface,
     };
-    final statusBorder = switch (visual) {
-      TodoVisualState.completed ||
-      TodoVisualState.overdue ||
-      TodoVisualState.dueSoon => Border.all(
-        color: stateColor.withValues(alpha: 0.24),
-        width: 0.5,
-      ),
-      _ => Border.all(
-        color: cs.outlineVariant.withValues(alpha: 0.36),
-        width: 0.5,
-      ),
-    };
     final isNarrow = MediaQuery.widthOf(context) < 350;
     final margin = EdgeInsets.symmetric(
       horizontal: isNarrow ? 10 : 16,
@@ -6514,11 +6451,17 @@ class _TodoTileState extends State<_TodoTile> {
             ? cs.primary.withValues(alpha: 0.08)
             : statusBackground,
         borderRadius: DesignTokens.borderRadiusMd,
-        border: widget.selected
-            ? Border.all(color: cs.primary.withValues(alpha: 0.28), width: 0.5)
-            : statusBorder,
-        boxShadow: DesignTokens.shadowXs,
+        border: _todoConsistentCardBorder(context),
+        boxShadow:
+            appSurfaceStyleOf(context)?.cardShadow ?? DesignTokens.shadowXs,
       ),
+      // Paint the selection ring without changing the card's content insets.
+      foregroundDecoration: widget.selected
+          ? BoxDecoration(
+              borderRadius: DesignTokens.borderRadiusMd,
+              border: appControlBorder(context, selected: true),
+            )
+          : null,
       child: ClipRRect(
         borderRadius: DesignTokens.borderRadiusMd,
         child: Stack(

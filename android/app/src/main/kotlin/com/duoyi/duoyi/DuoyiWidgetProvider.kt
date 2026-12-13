@@ -81,12 +81,16 @@ class DuoyiWidgetProvider : AppWidgetProvider() {
                         R.id.widget_nav_focus,
                     ),
                     onPrimaryIds = intArrayOf(R.id.widget_quick_pomodoro),
+                    context = context,
+                    appWidgetId = id,
                 )
                 DuoyiWidgetTheme.applyButtonSurfaces(
                     views,
                     prefs,
                     primaryIds = intArrayOf(R.id.widget_quick_pomodoro),
                     secondaryIds = intArrayOf(R.id.widget_quick_open),
+                    context = context,
+                    appWidgetId = id,
                 )
                 val isZh = DuoyiWidgetCopy.isZh(prefs)
                 val appLocale = DuoyiWidgetCopy.resolveLocale(prefs)

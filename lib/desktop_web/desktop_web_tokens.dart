@@ -25,7 +25,7 @@ class DesktopWebTokens {
   static const double contentMaxWidth = 1520.0;
   static const double embeddedMaxWidth = 1120.0;
   static const double hairlineWidth = 0.6;
-  static const double webChromeBlurSigma = 8.0;
+  static const double webChromeBlurSigma = 6.0;
 
   static const double radiusXs = 6.0;
   static const double radiusSm = 8.0;
@@ -44,6 +44,10 @@ class DesktopWebTokens {
 
   static const String defaultFontFamily = 'sans-serif';
   static const List<String> defaultFontFallback = <String>[
+    'HarmonyOS Sans SC',
+    'MiSans',
+    'SF Pro Text',
+    'Roboto',
     'system-ui',
     '-apple-system',
     'PingFang SC',
@@ -243,7 +247,7 @@ class DesktopWebTokens {
       mutedSurface = Colors.white.withValues(alpha: 0.05);
       hoverSurface = Colors.white.withValues(alpha: 0.07);
       selectedSurface = accent.withValues(alpha: 0.17);
-      hairlineBorder = Colors.white.withValues(alpha: 0.09);
+      hairlineBorder = Colors.white.withValues(alpha: 0.13);
       strongBorder = Colors.white.withValues(alpha: 0.18);
       textPrimary = const Color(0xFFF2F4F8);
       textSecondary = const Color(0xFFB5BECE);
@@ -271,7 +275,7 @@ class DesktopWebTokens {
       mutedSurface = const Color(0xFF181C24).withValues(alpha: 0.055);
       hoverSurface = const Color(0xFF181C24).withValues(alpha: 0.07);
       selectedSurface = accent.withValues(alpha: 0.10);
-      hairlineBorder = const Color(0xFF181C24).withValues(alpha: 0.085);
+      hairlineBorder = const Color(0xFF181C24).withValues(alpha: 0.115);
       strongBorder = const Color(0xFF181C24).withValues(alpha: 0.16);
       textPrimary = const Color(0xFF181C24);
       textSecondary = const Color(0xFF4F5969);
@@ -678,14 +682,14 @@ class DesktopWebTokens {
         Colors.white.withValues(alpha: 0.045),
         baseSurface,
       );
-      hairlineBorder = Colors.white.withValues(alpha: 0.09);
+      hairlineBorder = Colors.white.withValues(alpha: 0.13);
       hoverSurface = Colors.white.withValues(alpha: 0.07);
       textColor = const Color(0xFFF2F4F8);
       secondaryTextColor = const Color(0xFFB5BECE);
       mutedTextColor = const Color(0xFF8690A2);
     } else {
       elevatedSurface = baseSurface;
-      hairlineBorder = const Color(0xFF181C24).withValues(alpha: 0.085);
+      hairlineBorder = const Color(0xFF181C24).withValues(alpha: 0.115);
       hoverSurface = const Color(0xFF181C24).withValues(alpha: 0.07);
       textColor = const Color(0xFF181C24);
       secondaryTextColor = const Color(0xFF4F5969);

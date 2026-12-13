@@ -24,6 +24,8 @@ import 'desktop_controls.dart';
 import 'desktop_web_nav.dart';
 import 'desktop_web_tokens.dart';
 
+const _badgePadding = EdgeInsets.symmetric(horizontal: 7, vertical: 2);
+
 /// Persistent 248px Desktop Web workspace sidebar.
 class DesktopSidebar extends StatelessWidget {
   final DesktopWebNavController controller;
@@ -59,25 +61,22 @@ class DesktopSidebar extends StatelessWidget {
     final activeDest = controller.destination;
 
     final now = DateTime.now();
-    final todayDay = DateTime(now.year, now.month, now.day);
-
-    final (todayTodoCount, activeTodoCount) = _selectOptional<TodoProvider, (int, int)>(
-      context,
-      (p) {
-        if (p == null) return (0, 0);
-        final todayPending = p
-            .visibleTodayTodos(now)
-            .where((t) => !t.isCompleted)
-            .length;
-        return (todayPending, p.activeTodos.length);
-      },
-      (0, 0),
-    );
+    final (todayTodoCount, activeTodoCount) =
+        _selectOptional<TodoProvider, (int, int)>(
+          context,
+          (p) => p == null
+              ? (0, 0)
+              : (
+                  p.visibleTodayTodos(now).length,
+                  p.todos.length - p.completedTodoCount,
+                ),
+          (0, 0),
+        );
     final pendingHabitCount = _selectOptional<HabitProvider, int>(
       context,
       (p) =>
           p?.habits
-              .where((h) => h.isActiveToday() && !h.isCompletedToday())
+              .where((h) => h.activeForDate(now) && !h.isCompletedForDate(now))
               .length ??
           0,
       0,
@@ -85,15 +84,7 @@ class DesktopSidebar extends StatelessWidget {
     final todayEventCount = _selectOptional<CalendarProvider, int>(
       context,
       (p) =>
-          p?.events
-              .where(
-                (e) =>
-                    e.date.year == todayDay.year &&
-                    e.date.month == todayDay.month &&
-                    e.date.day == todayDay.day,
-              )
-              .length ??
-          0,
+          p?.events.where((e) => DateUtils.isSameDay(e.date, now)).length ?? 0,
       0,
     );
     final countdownCount = _selectOptional<CountdownProvider, int>(
@@ -111,20 +102,20 @@ class DesktopSidebar extends StatelessWidget {
       (p) => p?.activeNotes.length ?? 0,
       0,
     );
-    final activeBrand = _selectOptional<ThemeProvider, AppBrand?>(
+    final brandName = _selectOptional<ThemeProvider, String?>(
       context,
-      (p) => p?.brand,
+      (p) => p?.brand.localizedName,
       null,
     );
 
-    final workspaceItems = <DesktopWebDestination>[
+    const workspaceItems = <DesktopWebDestination>[
       DesktopWebDestination.today,
       DesktopWebDestination.todo,
       DesktopWebDestination.habit,
       DesktopWebDestination.calendar,
       DesktopWebDestination.focus,
     ];
-    final toolItems = <DesktopWebDestination>[
+    const toolItems = <DesktopWebDestination>[
       DesktopWebDestination.almanac,
       DesktopWebDestination.goals,
       DesktopWebDestination.notes,
@@ -135,6 +126,30 @@ class DesktopSidebar extends StatelessWidget {
       DesktopWebDestination.anniversary,
       DesktopWebDestination.countdown,
     ];
+
+    Widget buildNavItem(DesktopWebDestination dest) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 2),
+        child: _SidebarNavItem(
+          destination: dest,
+          label: dest.localizedLabel(locale),
+          selected: activeDest == dest,
+          trailing: _trailingForDestination(
+            dest,
+            tokens: tokens,
+            today: now,
+            todayTodoCount: todayTodoCount,
+            activeTodoCount: activeTodoCount,
+            pendingHabitCount: pendingHabitCount,
+            todayEventCount: todayEventCount,
+            activeGoalCount: activeGoalCount,
+            activeNoteCount: activeNoteCount,
+            countdownCount: countdownCount,
+          ),
+          onTap: () => controller.navigateTo(dest, clearSelectedEntity: true),
+        ),
+      );
+    }
 
     final sidebarInner = Container(
       key: const ValueKey('desktop_workspace_sidebar'),
@@ -151,9 +166,8 @@ class DesktopSidebar extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _SidebarBrandHeader(
-            isEn: isEn,
-            brandName: activeBrand?.localizedName,
+          RepaintBoundary(
+            child: _SidebarBrandHeader(isEn: isEn, brandName: brandName),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -176,72 +190,27 @@ class DesktopSidebar extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
-              children: [
-                _SectionTitle(
-                  label: DesktopWebDestination.today.sectionLabel(locale),
-                ),
-                const SizedBox(height: 4),
-                for (final dest in workspaceItems)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: _SidebarNavItem(
-                      destination: dest,
-                      label: dest.localizedLabel(locale),
-                      selected: activeDest == dest,
-                      trailing: _trailingForDestination(
-                        dest,
-                        tokens: tokens,
-                        todayTodoCount: todayTodoCount,
-                        activeTodoCount: activeTodoCount,
-                        pendingHabitCount: pendingHabitCount,
-                        todayEventCount: todayEventCount,
-                        activeGoalCount: activeGoalCount,
-                        activeNoteCount: activeNoteCount,
-                        countdownCount: countdownCount,
-                      ),
-                      onTap: () => controller.navigateTo(
-                        dest,
-                        clearSelectedEntity: true,
-                      ),
-                    ),
+            child: RepaintBoundary(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+                children: [
+                  _SectionTitle(
+                    label: DesktopWebDestination.today.sectionLabel(locale),
                   ),
-                const SizedBox(height: 14),
-                _SectionTitle(
-                  label: DesktopWebDestination.goals.sectionLabel(locale),
-                ),
-                const SizedBox(height: 4),
-                for (final dest in toolItems)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: _SidebarNavItem(
-                      destination: dest,
-                      label: dest.localizedLabel(locale),
-                      selected: activeDest == dest,
-                      trailing: _trailingForDestination(
-                        dest,
-                        tokens: tokens,
-                        todayTodoCount: todayTodoCount,
-                        activeTodoCount: activeTodoCount,
-                        pendingHabitCount: pendingHabitCount,
-                        todayEventCount: todayEventCount,
-                        activeGoalCount: activeGoalCount,
-                        activeNoteCount: activeNoteCount,
-                        countdownCount: countdownCount,
-                      ),
-                      onTap: () => controller.navigateTo(
-                        dest,
-                        clearSelectedEntity: true,
-                      ),
-                    ),
+                  const SizedBox(height: 4),
+                  for (final dest in workspaceItems) buildNavItem(dest),
+                  const SizedBox(height: 14),
+                  _SectionTitle(
+                    label: DesktopWebDestination.goals.sectionLabel(locale),
                   ),
-              ],
+                  const SizedBox(height: 4),
+                  for (final dest in toolItems) buildNavItem(dest),
+                ],
+              ),
             ),
           ),
-          _SidebarBottomDock(
-            controller: controller,
-            locale: locale,
+          RepaintBoundary(
+            child: _SidebarBottomDock(controller: controller, locale: locale),
           ),
         ],
       ),
@@ -269,6 +238,7 @@ class DesktopSidebar extends StatelessWidget {
   Widget? _trailingForDestination(
     DesktopWebDestination dest, {
     required DesktopWebTokens tokens,
+    required DateTime today,
     required int todayTodoCount,
     required int activeTodoCount,
     required int pendingHabitCount,
@@ -282,7 +252,6 @@ class DesktopSidebar extends StatelessWidget {
     }
 
     if (dest == DesktopWebDestination.almanac) {
-      final today = DateTime.now();
       final isHoliday = HolidayCalendar.isHoliday(today);
       final isMakeup = !isHoliday && HolidayCalendar.isWorkMakeupDay(today);
       if (!isHoliday && !isMakeup) return null;
@@ -291,7 +260,7 @@ class DesktopSidebar extends StatelessWidget {
           ? AlmanacUiCopy.holidayTag
           : AlmanacUiCopy.makeupWorkdayTag;
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+        padding: _badgePadding,
         decoration: BoxDecoration(
           color: tagColor.withValues(alpha: tokens.isDark ? 0.22 : 0.14),
           borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
@@ -320,7 +289,7 @@ class DesktopSidebar extends StatelessWidget {
     if (count <= 0) return null;
     final selected = controller.destination == dest;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+      padding: _badgePadding,
       decoration: BoxDecoration(
         color: selected ? tokens.accentSoft : tokens.mutedSurface,
         borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
@@ -363,7 +332,7 @@ class _SidebarFocusBadge extends StatelessWidget {
         final mins = (state.remainingSeconds ~/ 60).toString().padLeft(2, '0');
         final secs = (state.remainingSeconds % 60).toString().padLeft(2, '0');
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          padding: _badgePadding,
           decoration: BoxDecoration(
             color: tokens.accentSoft,
             borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
@@ -429,7 +398,7 @@ class _SidebarBrandHeader extends StatelessWidget {
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            padding: _badgePadding,
             decoration: BoxDecoration(
               color: tokens.mutedSurface,
               borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),

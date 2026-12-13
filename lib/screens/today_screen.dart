@@ -513,7 +513,6 @@ class _TodayScreenState extends State<TodayScreen> {
           final theme = Theme.of(context);
           final cs = theme.colorScheme;
           final visibleTodos = todayTodos.take(maxItems).toList();
-          final dividerColor = cs.outlineVariant.withValues(alpha: 0.24);
           return _section(
             I18n.tr('today.todos'),
             subtitle:
@@ -612,18 +611,16 @@ class _TodayScreenState extends State<TodayScreen> {
                     if (i < visibleTodos.length - 1)
                       Divider(
                         height: 1,
-                        thickness: 0.5,
+                        thickness: 0.55,
                         indent: MediaQuery.widthOf(context) < 300 ? 56 : 64,
                         endIndent: 16,
-                        color: dividerColor,
                       ),
                   ],
-                Divider(
+                const Divider(
                   height: 1,
-                  thickness: 0.5,
+                  thickness: 0.55,
                   indent: 16,
                   endIndent: 16,
-                  color: dividerColor,
                 ),
                 _TodayQuickAddRow(todayKey: todayKey),
               ],
@@ -1301,7 +1298,10 @@ class _QuickAction extends StatelessWidget {
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withValues(alpha: 0.25), width: 0.5),
+          border: appControlBorder(
+            context,
+            color: color.withValues(alpha: 0.25),
+          ),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1509,9 +1509,9 @@ class _TodayDesktopHeader extends StatelessWidget {
             decoration: BoxDecoration(
               color: cs.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
-              border: Border.all(
+              border: appControlBorder(
+                context,
                 color: cs.primary.withValues(alpha: 0.14),
-                width: 0.6,
               ),
             ),
             child: Icon(Icons.wb_sunny_outlined, size: 21, color: cs.primary),
@@ -2372,13 +2372,10 @@ class _TodayHabitsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
     final isEn = I18n.current == AppLocale.en;
     final title = isEn ? "Today's Habits" : '今日习惯';
     final subtitle = '$doneCount/${habits.length} ${I18n.tr('today.completed')}';
     final visibleHabits = habits.take(8).toList(growable: false);
-    final dividerColor = cs.outlineVariant.withValues(alpha: 0.24);
 
     return AppSurfaceCard(
       key: const ValueKey('today_habits_section'),
@@ -2401,12 +2398,11 @@ class _TodayHabitsSection extends StatelessWidget {
               onCheckIn: () => _toggleCheckIn(context, visibleHabits[i]),
             ),
             if (i < visibleHabits.length - 1)
-              Divider(
+              const Divider(
                 height: 1,
-                thickness: 0.5,
+                thickness: 0.55,
                 indent: 62,
                 endIndent: 16,
-                color: dividerColor,
               ),
           ],
           const SizedBox(height: 8),
@@ -2461,9 +2457,6 @@ class _TodayHabitCheckInRow extends StatelessWidget {
     final actionFill = isDone && !isNegative
         ? cs.primary.withValues(alpha: 0.12)
         : cs.surfaceContainerHighest.withValues(alpha: 0.45);
-    final actionBorder = isDone && !isNegative
-        ? cs.primary.withValues(alpha: 0.28)
-        : cs.outlineVariant.withValues(alpha: 0.28);
     final actionForeground = isDone && !isNegative ? cs.primary : cs.onSurface;
 
     final stackAction = MediaQuery.widthOf(context) <
@@ -2493,7 +2486,10 @@ class _TodayHabitCheckInRow extends StatelessWidget {
               decoration: BoxDecoration(
                 color: actionFill,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: actionBorder, width: 0.55),
+                border: appControlBorder(
+                  context,
+                  selected: isDone && !isNegative,
+                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -3209,7 +3205,7 @@ class _TodayTodoStatusPill extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.24), width: 0.55),
+        border: appControlBorder(context, color: color.withValues(alpha: 0.24)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -3549,11 +3545,11 @@ class _TodayTodoStatusToggle extends StatelessWidget {
                 decoration: ShapeDecoration(
                   color: background,
                   shape: CircleBorder(
-                    side: BorderSide(
+                    side: appControlBorderSide(
+                      context,
                       color: accent.withValues(
                         alpha: isCompleted ? 0.24 : (enabled ? 0.62 : 0.30),
                       ),
-                      width: 0.6,
                     ),
                   ),
                 ),
@@ -4018,9 +4014,9 @@ class _TodayTodoSwipeTileState extends State<_TodayTodoSwipeTile> {
         decoration: BoxDecoration(
           color: effectiveTileBackground ?? Colors.transparent,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
+          border: appControlBorder(
+            context,
             color: effectiveTileBorderColor ?? Colors.transparent,
-            width: 0.55,
           ),
         ),
         child: tile,
@@ -4702,7 +4698,7 @@ class _ReminderGroupBlock extends StatelessWidget {
           borderRadius: BorderRadius.circular(
             appSurfaceStyleOf(context)?.smallTileRadius ?? 14,
           ),
-          border: Border.all(color: borderColor, width: overdue ? 0.6 : 0.55),
+          border: appControlBorder(context, color: borderColor),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -4883,7 +4879,7 @@ class _OverdueReminderBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.28), width: 0.55),
+        border: appControlBorder(context, color: color.withValues(alpha: 0.28)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -5082,7 +5078,7 @@ class _TodayReminderTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: overdueBackground,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: overdueBorder, width: 0.55),
+          border: appControlBorder(context, color: overdueBorder),
         ),
         child: tile,
       );

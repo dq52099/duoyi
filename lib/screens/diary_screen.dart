@@ -391,16 +391,11 @@ class _DiaryScreenState extends State<DiaryScreen> {
     );
     final selectedFg = _diaryReadableTint(selectedBg, cs.primary, cs.onSurface);
     final unselectedFg = appReadableForeground(surfaceBase, cs.onSurface);
-    final chipBorder = BorderSide(
-      color: cs.outlineVariant.withValues(alpha: isDark ? 0.34 : 0.45),
-      width: 0.5,
-    );
-    final selectedBorder = BorderSide(
-      color: cs.primary.withValues(alpha: isDark ? 0.45 : 0.38),
-      width: 0.5,
-    );
-    final searchBorderColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.34 : 0.45,
+    final chipBorder = appControlBorderSide(context);
+    final selectedBorder = appControlBorderSide(context, selected: true);
+    final searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(12),
+      borderSide: chipBorder,
     );
 
     return Padding(
@@ -429,25 +424,12 @@ class _DiaryScreenState extends State<DiaryScreen> {
                       horizontal: 10,
                       vertical: 8,
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: searchBorderColor,
-                        width: 0.5,
-                      ),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
-                        color: searchBorderColor,
-                        width: 0.5,
-                      ),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(
+                    border: searchBorder,
+                    enabledBorder: searchBorder,
+                    focusedBorder: searchBorder.copyWith(
+                      borderSide: appControlBorderSide(
+                        context,
                         color: cs.primary.withValues(alpha: 0.65),
-                        width: 0.6,
                       ),
                     ),
                     prefixIcon: const Icon(Icons.search, size: 17),
@@ -672,11 +654,8 @@ class _DiaryScreenState extends State<DiaryScreen> {
     final cs = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return AppSurfaceCard(
-      elevation: 0,
-      boxShadow: const [],
       color: _diaryOpaqueSurface(context),
       padding: const EdgeInsets.all(16),
-      border: _diaryCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -969,9 +948,9 @@ class _DiaryScreenState extends State<DiaryScreen> {
         borderRadius: BorderRadius.circular(
           surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
         ),
-        border: Border.all(
+        border: appControlBorder(
+          context,
           color: color.withValues(alpha: isDark ? 0.22 : 0.14),
-          width: 0.5,
         ),
       ),
       child: Icon(icon, color: iconFg, size: 17),
@@ -1244,30 +1223,6 @@ Color _diaryReadableTint(Color background, Color preferred, Color fallbackInk) {
   return safeInk;
 }
 
-Border _diaryCardBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.28)
-      : const Color(0xFFD6DDE8);
-  final fallback = Border.all(
-    color: accent == null ? base : Color.lerp(base, accent, 0.24)!,
-    width: 0.5,
-  );
-  final styleBorder = surfaceStyle?.cardBorder;
-  final hasVisibleBorder =
-      styleBorder != null && styleBorder.top.style != BorderStyle.none;
-  if (surfaceStyle == AppSurfaceStyle.liquidGlass && hasVisibleBorder) {
-    return styleBorder;
-  }
-  if (!isDark && hasVisibleBorder && accent == null) {
-    return styleBorder;
-  }
-  return fallback;
-}
-
 class _DiaryInsightCard extends StatelessWidget {
   final List<DiaryInsight> insights;
 
@@ -1280,11 +1235,8 @@ class _DiaryInsightCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final cardBg = _diaryOpaqueSurface(context);
     return AppSurfaceCard(
-      elevation: 0,
-      boxShadow: const [],
       color: cardBg,
       padding: const EdgeInsets.all(14),
-      border: _diaryCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1424,9 +1376,9 @@ class _DiaryCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(
           surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
         ),
-        border: Border.all(
+        border: appControlBorder(
+          context,
           color: accent.withValues(alpha: isDark ? 0.24 : 0.16),
-          width: 0.5,
         ),
       ),
       child: Column(
@@ -1478,14 +1430,12 @@ class _DiaryCard extends StatelessWidget {
 
     return AppSurfaceCard(
       key: ValueKey('diary_card_${entry.id}'),
-      elevation: 0,
-      boxShadow: const [],
       color: cardBg,
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(16),
       border: highlighted
-          ? Border.all(color: cs.primary, width: 0.6)
-          : _diaryCardBorder(context),
+          ? appControlBorder(context, color: cs.primary)
+          : null,
       onTap: () => showDiaryEditor(context, entry: entry),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1565,9 +1515,7 @@ class _DiaryCard extends StatelessWidget {
                             children: [
                               dateBadge,
                               const SizedBox(width: 10),
-                              Expanded(
-                                child: _buildCardMetadata(context, cs, accent),
-                              ),
+                              Expanded(child: _buildCardMetadata(cs, accent)),
                             ],
                           ),
                           const SizedBox(height: 8),
@@ -1585,7 +1533,7 @@ class _DiaryCard extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildCardMetadata(context, cs, accent),
+                              _buildCardMetadata(cs, accent),
                               const SizedBox(height: 8),
                               titleWidget,
                             ],
@@ -1645,12 +1593,7 @@ class _DiaryCard extends StatelessWidget {
                             decoration: BoxDecoration(
                               color: tagBg,
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
-                                color: cs.outlineVariant.withValues(
-                                  alpha: isDark ? 0.28 : 0.36,
-                                ),
-                                width: 0.5,
-                              ),
+                              border: appControlBorder(context),
                             ),
                             child: Text(
                               '#$t',
@@ -1724,148 +1667,36 @@ class _DiaryCard extends StatelessWidget {
     );
   }
 
-  Widget _buildCardMetadata(
-    BuildContext context,
-    ColorScheme cs,
-    Color accent,
-  ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final availableWidth = constraints.maxWidth;
-        final timeStr = I18nDateFormat.time(entry.updatedAt);
-        final defaultTextStyle = DefaultTextStyle.of(context);
-        final isBold = MediaQuery.boldTextOf(context);
-
-        TextStyle resolveEffectiveTextStyle(TextStyle style) {
-          var effective = style.inherit
-              ? defaultTextStyle.style.merge(style)
-              : style;
-          if (isBold) {
-            effective = effective.merge(
-              const TextStyle(fontWeight: FontWeight.bold),
-            );
-          }
-          return effective;
-        }
-
-        final timeStyle = TextStyle(
-          fontSize: 13,
-          color: cs.onSurface.withValues(alpha: 0.5),
-        );
-        final effectiveTimeStyle = resolveEffectiveTextStyle(timeStyle);
-
-        final badgeStyle = TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.normal,
-          color: cs.onSurface.withValues(alpha: 0.68),
-        );
-        final effectiveBadgeStyle = resolveEffectiveTextStyle(badgeStyle);
-
-        final textScaler = MediaQuery.textScalerOf(context);
-        final textDirection = Directionality.of(context);
-        final locale = Localizations.maybeLocaleOf(context);
-
-        double measureText(String text, TextStyle style) {
-          final painter = TextPainter(
-            text: TextSpan(text: text, style: style),
-            textScaler: textScaler,
-            textDirection: textDirection,
-            locale: locale,
-          )..layout();
-          final width = painter.width;
-          painter.dispose();
-          return width;
-        }
-
-        final timeWidth = measureText(timeStr, effectiveTimeStyle);
-        double badgesWidth = 0.0;
-        int badgeCount = 0;
-        if (entry.mood != null) {
-          badgesWidth +=
-              measureText(entry.mood!.emoji, effectiveBadgeStyle) +
-              4.0 +
-              measureText(_moodLabel(entry.mood!), effectiveBadgeStyle) +
-              16.0;
-          badgeCount++;
-        }
-        if (entry.weather != null) {
-          badgesWidth +=
-              measureText(entry.weather!.emoji, effectiveBadgeStyle) + 16.0;
-          badgeCount++;
-        }
-        if (badgeCount > 1) {
-          badgesWidth += (badgeCount - 1) * 6.0;
-        }
-
-        final requiredWidth = badgesWidth + timeWidth;
-        final fitsSingleRow =
-            availableWidth.isFinite && requiredWidth <= availableWidth;
-
-        if (!availableWidth.isFinite) {
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (entry.mood != null)
-                _DiaryBadge(
-                  label: entry.mood!.emoji,
-                  textLabel: _moodLabel(entry.mood!),
-                  color: accent,
-                ),
-              if (entry.weather != null) ...[
-                if (entry.mood != null) const SizedBox(width: 6),
-                _DiaryBadge(label: entry.weather!.emoji, color: cs.primary),
-              ],
-              if (badgeCount > 0) const SizedBox(width: 8),
-              Text(timeStr, maxLines: 1, style: timeStyle),
-            ],
-          );
-        }
-
-        if (fitsSingleRow) {
-          return Row(
-            children: [
-              if (entry.mood != null)
-                _DiaryBadge(
-                  label: entry.mood!.emoji,
-                  textLabel: _moodLabel(entry.mood!),
-                  color: accent,
-                ),
-              if (entry.weather != null) ...[
-                if (entry.mood != null) const SizedBox(width: 6),
-                _DiaryBadge(label: entry.weather!.emoji, color: cs.primary),
-              ],
-              const Spacer(),
-              Text(timeStr, maxLines: 1, style: timeStyle),
-            ],
-          );
-        }
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+  Widget _buildCardMetadata(ColorScheme cs, Color accent) {
+    // Use the laid-out badges so borders and system text settings count.
+    return OverflowBar(
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowSpacing: 4,
+      children: [
+        Wrap(
+          spacing: 6,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (badgeCount > 0) ...[
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (entry.mood != null)
-                    _DiaryBadge(
-                      label: entry.mood!.emoji,
-                      textLabel: _moodLabel(entry.mood!),
-                      color: accent,
-                    ),
-                  if (entry.weather != null)
-                    _DiaryBadge(label: entry.weather!.emoji, color: cs.primary),
-                ],
+            if (entry.mood != null)
+              _DiaryBadge(
+                label: entry.mood!.emoji,
+                textLabel: _moodLabel(entry.mood!),
+                color: accent,
               ),
-              const SizedBox(height: 4),
-            ],
-            Text(timeStr, maxLines: 1, style: timeStyle),
+            if (entry.weather != null)
+              _DiaryBadge(label: entry.weather!.emoji, color: cs.primary),
           ],
-        );
-      },
+        ),
+        Text(
+          I18nDateFormat.time(entry.updatedAt),
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 13,
+            color: cs.onSurface.withValues(alpha: 0.5),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1893,9 +1724,9 @@ class _DiaryBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: badgeBg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
+        border: appControlBorder(
+          context,
           color: color.withValues(alpha: isDark ? 0.24 : 0.16),
-          width: 0.5,
         ),
       ),
       child: textLabel == null
@@ -2206,14 +2037,8 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
       cs.onSurface,
     );
     final unselectedChipFg = appReadableForeground(editorSurface, cs.onSurface);
-    final subtleBorder = BorderSide(
-      color: cs.outlineVariant.withValues(alpha: isDark ? 0.32 : 0.42),
-      width: 0.5,
-    );
-    final selectedBorder = BorderSide(
-      color: cs.primary.withValues(alpha: isDark ? 0.45 : 0.38),
-      width: 0.5,
-    );
+    final subtleBorder = appControlBorderSide(context);
+    final selectedBorder = appControlBorderSide(context, selected: true);
     final writingPrompts = isEn
         ? const [
             'One small win today: ',
@@ -2308,9 +2133,9 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                       appSurfaceStyleOf(context)?.smallTileRadius ??
                           DesignTokens.radiusControl,
                     ),
-                    border: Border.all(
+                    border: appControlBorder(
+                      context,
                       color: cs.primary.withValues(alpha: 0.24),
-                      width: 0.5,
                     ),
                   ),
                   child: Wrap(
@@ -2365,13 +2190,9 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                           appSurfaceStyleOf(context)?.smallTileRadius ??
                               DesignTokens.radiusControl,
                         ),
-                        border: Border.all(
-                          color: selected
-                              ? cs.primary
-                              : cs.outlineVariant.withValues(
-                                  alpha: isDark ? 0.34 : 0.45,
-                                ),
-                          width: 0.45,
+                        border: appControlBorder(
+                          context,
+                          selected: selected,
                         ),
                       ),
                       child: Column(
@@ -2740,9 +2561,9 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                                   decoration: BoxDecoration(
                                     color: cs.errorContainer,
                                     shape: BoxShape.circle,
-                                    border: Border.all(
+                                    border: appControlBorder(
+                                      context,
                                       color: cs.surface,
-                                      width: 0.45,
                                     ),
                                   ),
                                   child: Icon(
@@ -2768,12 +2589,7 @@ class _DiaryEditScreenState extends State<DiaryEditScreen> {
                     appSurfaceStyleOf(context)?.smallTileRadius ??
                         DesignTokens.radiusControl,
                   ),
-                  border: Border.all(
-                    color: Theme.of(context).brightness == Brightness.dark
-                        ? cs.outlineVariant.withValues(alpha: 0.28)
-                        : cs.outlineVariant.withValues(alpha: 0.14),
-                    width: 0.45,
-                  ),
+                  border: appControlBorder(context),
                 ),
                 child: _markdownPreview
                     ? ConstrainedBox(
@@ -2888,7 +2704,7 @@ class _DiaryImageThumb extends StatelessWidget {
           appSurfaceStyleOf(context)?.smallTileRadius ??
               DesignTokens.radiusControl,
         ),
-        border: Border.all(color: cs.outlineVariant, width: 0.45),
+        border: appControlBorder(context),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,

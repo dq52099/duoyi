@@ -62,16 +62,6 @@ Color _backupCardFill(BuildContext context) {
   return cs.surface;
 }
 
-Color _backupHairlineColor(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.26)
-      : const Color(0xFFD6DDE8);
-  return accent == null ? base : Color.lerp(base, accent, 0.24)!;
-}
-
 Color _backupReadableOn(
   Color background,
   Color preferred, {
@@ -2432,11 +2422,9 @@ class _BackupScreenState extends State<BackupScreen> {
       backgroundColor: count > 0
           ? cs.primaryContainer.withValues(alpha: 0.72)
           : cs.surfaceContainerHighest.withValues(alpha: 0.52),
-      side: BorderSide(
-        color: count > 0
-            ? cs.primary.withValues(alpha: 0.28)
-            : cs.outlineVariant,
-        width: 0.5,
+      side: appControlBorderSide(
+        context,
+        color: count > 0 ? cs.primary.withValues(alpha: 0.28) : null,
       ),
     );
   }
@@ -2994,7 +2982,6 @@ class _BackupScreenState extends State<BackupScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final hairline = _backupHairlineColor(context);
     final effectiveAccent = accent ?? cs.primary;
     final bg = primaryTinted || accent != null
         ? Color.alphaBlend(
@@ -3007,7 +2994,7 @@ class _BackupScreenState extends State<BackupScreen> {
           );
     final borderColor = primaryTinted || accent != null
         ? effectiveAccent.withValues(alpha: isDark ? 0.30 : 0.22)
-        : hairline;
+        : null;
     final fg = _backupReadableOn(bg, effectiveAccent);
     return Container(
       width: 32,
@@ -3015,7 +3002,7 @@ class _BackupScreenState extends State<BackupScreen> {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: borderColor, width: 0.5),
+        border: appControlBorder(context, color: borderColor),
       ),
       child: Icon(icon, color: fg, size: 17),
     );
@@ -3030,7 +3017,6 @@ class _BackupScreenState extends State<BackupScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final hairline = _backupHairlineColor(context);
     final bg = accent != null
         ? Color.alphaBlend(
             accent.withValues(alpha: isDark ? 0.18 : 0.11),
@@ -3040,16 +3026,14 @@ class _BackupScreenState extends State<BackupScreen> {
             cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.30 : 0.46),
             cardBackground,
           );
-    final borderColor = accent != null
-        ? accent.withValues(alpha: isDark ? 0.32 : 0.24)
-        : hairline;
+    final borderColor = accent?.withValues(alpha: isDark ? 0.32 : 0.24);
     final fg = _backupReadableOn(bg, accent ?? cs.onSurfaceVariant);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: borderColor, width: 0.5),
+        border: appControlBorder(context, color: borderColor),
       ),
       child: Text(
         label,
@@ -3150,7 +3134,7 @@ class _BackupScreenState extends State<BackupScreen> {
     final cs = Theme.of(context).colorScheme;
     final cardFill = _backupCardFill(context);
     final cardBg = Color.alphaBlend(cardFill, routeBackground);
-    final hairline = _backupHairlineColor(context);
+    final hairline = appControlBorderSide(context).color;
     final titleFg = _backupReadableOn(cardBg, cs.onSurface);
     final mutedFg = _backupMutedInk(context, cardBg);
 
@@ -3257,9 +3241,6 @@ class _BackupScreenState extends State<BackupScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3345,7 +3326,7 @@ class _BackupScreenState extends State<BackupScreen> {
 
         final cardFill = _backupCardFill(context);
         final cardBg = Color.alphaBlend(cardFill, routeBackground);
-        final hairline = _backupHairlineColor(context);
+        final hairline = appControlBorderSide(context).color;
         final actionFg = _backupReadableOn(
           cardBg,
           isLiquidGlass ? cs.onSurface : cs.primary,
@@ -3388,9 +3369,6 @@ class _BackupScreenState extends State<BackupScreen> {
                 AppSurfaceCard(
                   padding: const EdgeInsets.all(14),
                   color: cardFill,
-                  elevation: 0,
-                  boxShadow: const [],
-                  border: Border.all(color: hairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -3556,9 +3534,6 @@ class _BackupScreenState extends State<BackupScreen> {
                   AppSurfaceCard(
                     padding: const EdgeInsets.all(14),
                     color: cardFill,
-                    elevation: 0,
-                    boxShadow: const [],
-                    border: Border.all(color: hairline, width: 0.5),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -3613,7 +3588,7 @@ class _BackupScreenState extends State<BackupScreen> {
                           decoration: BoxDecoration(
                             color: codeBoxBg,
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: hairline, width: 0.5),
+                            border: appControlBorder(context),
                           ),
                           height: 200,
                           width: double.infinity,
@@ -3638,9 +3613,6 @@ class _BackupScreenState extends State<BackupScreen> {
                 AppSurfaceCard(
                   padding: const EdgeInsets.all(14),
                   color: cardFill,
-                  elevation: 0,
-                  boxShadow: const [],
-                  border: Border.all(color: dangerHairline, width: 0.5),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -3677,7 +3649,10 @@ class _BackupScreenState extends State<BackupScreen> {
                               horizontal: 14,
                               vertical: 10,
                             ),
-                            side: BorderSide(color: dangerHairline, width: 0.5),
+                            side: appControlBorderSide(
+                              context,
+                              color: dangerHairline,
+                            ),
                           ),
                         ),
                       ),
@@ -3728,7 +3703,6 @@ class _BackupScreenState extends State<BackupScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final hairline = _backupHairlineColor(context);
     final bg = Color.alphaBlend(
       cs.surfaceContainerHighest.withValues(alpha: isDark ? 0.28 : 0.44),
       cardBackground,
@@ -3747,7 +3721,7 @@ class _BackupScreenState extends State<BackupScreen> {
       ),
       backgroundColor: bg,
       shape: const StadiumBorder(),
-      side: BorderSide(color: hairline, width: 0.5),
+      side: appControlBorderSide(context),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       onPressed: _busy ? null : onTap,
     );
@@ -3757,14 +3731,11 @@ class _BackupScreenState extends State<BackupScreen> {
     final cs = Theme.of(context).colorScheme;
     final cardFill = _backupCardFill(context);
     final cardBg = Color.alphaBlend(cardFill, routeBackground);
-    final hairline = _backupHairlineColor(context);
+    final hairline = appControlBorderSide(context).color;
     final outlineFg = _backupReadableOn(cardBg, cs.onSurface);
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3811,7 +3782,7 @@ class _BackupScreenState extends State<BackupScreen> {
                     horizontal: 12,
                     vertical: 10,
                   ),
-                  side: BorderSide(color: hairline, width: 0.5),
+                  side: appControlBorderSide(context),
                   foregroundColor: outlineFg,
                 ),
                 key: const ValueKey('backup_download_json'),
@@ -3855,7 +3826,7 @@ class _BackupScreenState extends State<BackupScreen> {
     final cs = Theme.of(context).colorScheme;
     final cardFill = _backupCardFill(context);
     final cardBg = Color.alphaBlend(cardFill, routeBackground);
-    final hairline = _backupHairlineColor(context);
+    final hairline = appControlBorderSide(context).color;
     final outlineFg = _backupReadableOn(cardBg, cs.onSurface);
     final configured = _webDavConfig.isConfigured;
     final sanitizedBase = _sanitizeUrlString(_webDavConfig.baseUrl);
@@ -3865,7 +3836,7 @@ class _BackupScreenState extends State<BackupScreen> {
     final outlineStyle = OutlinedButton.styleFrom(
       minimumSize: const Size(0, 45),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      side: BorderSide(color: hairline, width: 0.5),
+      side: appControlBorderSide(context),
       foregroundColor: outlineFg,
     );
     final filledStyle = FilledButton.styleFrom(
@@ -3875,9 +3846,6 @@ class _BackupScreenState extends State<BackupScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4003,7 +3971,7 @@ class _BackupScreenState extends State<BackupScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final cardFill = _backupCardFill(context);
     final cardBg = Color.alphaBlend(cardFill, routeBackground);
-    final hairline = _backupHairlineColor(context);
+    final hairline = appControlBorderSide(context).color;
     final outlineFg = _backupReadableOn(cardBg, cs.onSurface);
     final mutedFg = _backupMutedInk(context, cardBg);
     final groupBg = Color.alphaBlend(
@@ -4016,7 +3984,7 @@ class _BackupScreenState extends State<BackupScreen> {
     final gridButtonStyle = OutlinedButton.styleFrom(
       minimumSize: const Size(0, 45),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-      side: BorderSide(color: hairline, width: 0.5),
+      side: appControlBorderSide(context),
       foregroundColor: outlineFg,
     );
     final migrationButtonStyle = OutlinedButton.styleFrom(
@@ -4068,9 +4036,6 @@ class _BackupScreenState extends State<BackupScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.all(14),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -4180,7 +4145,7 @@ class _BackupScreenState extends State<BackupScreen> {
                     clipBehavior: Clip.antiAlias,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(11),
-                      side: BorderSide(color: hairline, width: 0.5),
+                      side: appControlBorderSide(context),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -24,26 +24,18 @@ const double _kMoreAppIconBoxSize = 32.0;
 const double _kMoreAppIconTrailingSpacing = 10.0;
 const double _kMoreAppArrowLeadingSpacing = DesignTokens.spaceXs;
 const double _kMoreAppArrowIconSize = 16.0;
-const double _kMoreAppBorderWidth = 0.5;
 
-const double _kMoreAppCardFixedHorizontalWidth =
+const double _kMoreAppFixedWidth =
     _kMoreAppCardPaddingHorizontal * 2 +
     _kMoreAppIconBoxSize +
     _kMoreAppIconTrailingSpacing +
     _kMoreAppArrowLeadingSpacing +
-    _kMoreAppArrowIconSize +
-    _kMoreAppBorderWidth * 2;
+    _kMoreAppArrowIconSize;
 
 const double _kMoreAppMeasurementRoundingMargin = 1.0;
 const double _kMoreAppGridCrossAxisSpacing = DesignTokens.spaceSm;
 const double _kMoreAppGridMainAxisSpacing = DesignTokens.spaceMd;
 const double _kMoreAppMinTouchTarget = 44.0;
-
-Color _moreAppsHairlineColor(ColorScheme cs, {required bool isDark}) {
-  return isDark
-      ? cs.outlineVariant.withValues(alpha: 0.26)
-      : const Color(0xFFD6DDE8);
-}
 
 Color _moreAppsReadableOn(
   Color opaqueBackground,
@@ -84,19 +76,17 @@ TextStyle _moreAppButtonTextStyle(BuildContext context) {
 bool _canFitColumns({
   required int columns,
   required double availableWidth,
-  required double maxLabelWidth,
+  required double minCardWidth,
 }) {
   if (columns <= 0) return false;
   final totalSpacing = (columns - 1) * _kMoreAppGridCrossAxisSpacing;
   final cardWidth = (availableWidth - totalSpacing) / columns;
-  final availableLabelWidth = cardWidth - _kMoreAppCardFixedHorizontalWidth;
-  return availableLabelWidth >=
-      (maxLabelWidth + _kMoreAppMeasurementRoundingMargin);
+  return cardWidth >= minCardWidth;
 }
 
 int _determineColumnCount({
   required double availableWidth,
-  required double maxLabelWidth,
+  required double minCardWidth,
 }) {
   if (availableWidth < 280) {
     return 1;
@@ -105,14 +95,14 @@ int _determineColumnCount({
       _canFitColumns(
         columns: 3,
         availableWidth: availableWidth,
-        maxLabelWidth: maxLabelWidth,
+        minCardWidth: minCardWidth,
       )) {
     return 3;
   }
   if (_canFitColumns(
     columns: 2,
     availableWidth: availableWidth,
-    maxLabelWidth: maxLabelWidth,
+    minCardWidth: minCardWidth,
   )) {
     return 2;
   }
@@ -125,6 +115,7 @@ double _calculateCardHeight({
   required TextScaler textScaler,
   required TextDirection textDirection,
   required double availableLabelWidth,
+  required double borderHeight,
   required bool canFitSingleLine,
 }) {
   final labelScale = (textScaler.scale(14.5) / 14.5).clamp(0.0, 4.0);
@@ -148,9 +139,7 @@ double _calculateCardHeight({
 
     final contentHeight = math.max(_kMoreAppIconBoxSize, painter.height);
     final itemHeight =
-        contentHeight +
-        _kMoreAppCardPaddingVertical * 2 +
-        _kMoreAppBorderWidth * 2;
+        contentHeight + _kMoreAppCardPaddingVertical * 2 + borderHeight;
     if (itemHeight > maxItemHeight) {
       maxItemHeight = itemHeight;
     }
@@ -290,7 +279,6 @@ class _MoreApplicationsBody extends StatelessWidget {
     final routeBackground = isDark ? cs.surface : cs.surfaceContainerLowest;
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
-    final hairlineColor = _moreAppsHairlineColor(cs, isDark: isDark);
 
     // Opaque flat hairline pill surface so rasterized pixel contrast is >= 4.85:1
     // across all light, dark, and liquidGlass backdrop regions.
@@ -325,9 +313,7 @@ class _MoreApplicationsBody extends StatelessWidget {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
-        shape: Border(
-          bottom: BorderSide(color: hairlineColor, width: _kMoreAppBorderWidth),
-        ),
+        shape: Border(bottom: appControlBorderSide(context)),
       ),
       body: ColoredBox(
         color: isLiquidGlass
@@ -457,11 +443,11 @@ class _MoreApplicationsBody extends StatelessWidget {
                                   borderRadius: const BorderRadius.all(
                                     Radius.circular(DesignTokens.radiusPill),
                                   ),
-                                  border: Border.all(
+                                  border: appControlBorder(
+                                    context,
                                     color: cs.primary.withValues(
                                       alpha: isDark ? 0.30 : 0.20,
                                     ),
-                                    width: _kMoreAppBorderWidth,
                                   ),
                                 ),
                                 child: Text(
@@ -511,14 +497,12 @@ class _MoreApplicationsBody extends StatelessWidget {
                     const SizedBox(height: DesignTokens.spaceMd),
                     if (apps.isEmpty)
                       AppSurfaceCard(
-                        elevation: 0,
-                        boxShadow: const [],
                         padding: const EdgeInsets.symmetric(
                           horizontal: DesignTokens.spaceLg,
                           vertical: DesignTokens.spaceLg,
                         ),
                         borderRadius: DesignTokens.borderRadiusLg,
-                        border: _moreAppsCardBorder(context),
+                        border: appCardBorder(context),
                         child: Row(
                           children: [
                             SizedBox.square(
@@ -529,10 +513,7 @@ class _MoreApplicationsBody extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(
                                     DesignTokens.radiusControl,
                                   ),
-                                  border: Border.all(
-                                    color: hairlineColor,
-                                    width: _kMoreAppBorderWidth,
-                                  ),
+                                  border: appControlBorder(context),
                                 ),
                                 child: Icon(
                                   Icons.check_circle_outline,
@@ -599,9 +580,16 @@ class _MoreApplicationsBody extends StatelessWidget {
                             painter.dispose();
                           }
 
+                          final border = appCardBorder(context).dimensions;
+                          final fixedWidth =
+                              _kMoreAppFixedWidth + border.horizontal;
+                          final minCardWidth =
+                              fixedWidth +
+                              maxLabelWidth +
+                              _kMoreAppMeasurementRoundingMargin;
                           final crossAxisCount = _determineColumnCount(
                             availableWidth: availableWidth,
-                            maxLabelWidth: maxLabelWidth,
+                            minCardWidth: minCardWidth,
                           );
 
                           final cardWidth =
@@ -611,12 +599,9 @@ class _MoreApplicationsBody extends StatelessWidget {
                               crossAxisCount;
                           final availableLabelWidth = math.max(
                             0.0,
-                            cardWidth - _kMoreAppCardFixedHorizontalWidth,
+                            cardWidth - fixedWidth,
                           );
-                          final canFitSingleLine =
-                              availableLabelWidth >=
-                              (maxLabelWidth +
-                                  _kMoreAppMeasurementRoundingMargin);
+                          final canFitSingleLine = cardWidth >= minCardWidth;
                           final allowWrap =
                               !canFitSingleLine && crossAxisCount == 1;
 
@@ -626,6 +611,7 @@ class _MoreApplicationsBody extends StatelessWidget {
                             textScaler: textScaler,
                             textDirection: textDirection,
                             availableLabelWidth: availableLabelWidth,
+                            borderHeight: border.vertical,
                             canFitSingleLine: canFitSingleLine,
                           );
 
@@ -673,16 +659,6 @@ class _MoreApplicationsBody extends StatelessWidget {
   }
 }
 
-Border _moreAppsCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final cs = theme.colorScheme;
-  return Border.all(
-    color: _moreAppsHairlineColor(cs, isDark: isDark),
-    width: _kMoreAppBorderWidth,
-  );
-}
-
 class MoreAppItem {
   final int tab;
   final IconData icon;
@@ -720,7 +696,6 @@ class MoreApplicationButton extends StatelessWidget {
       surfaceStyle?.smallTileRadius ?? DesignTokens.radiusCard,
     );
     final squircleRadius = BorderRadius.circular(DesignTokens.radiusControl);
-    final hairlineColor = _moreAppsHairlineColor(cs, isDark: isDark);
 
     final cardFill = isDark
         ? Color.alphaBlend(Colors.white.withValues(alpha: 0.045), cs.surface)
@@ -728,10 +703,6 @@ class MoreApplicationButton extends StatelessWidget {
               ? (surfaceStyle?.cardFillColor ??
                     Colors.white.withValues(alpha: 0.78))
               : cs.surface);
-    final cardBorder = Border.all(
-      color: hairlineColor,
-      width: _kMoreAppBorderWidth,
-    );
 
     // Unified calm neutral/primary 32x32 icon squircle matching MineScreen._Tile.
     final squircleTint = cs.surfaceContainerHighest.withValues(
@@ -761,8 +732,8 @@ class MoreApplicationButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardFill,
             borderRadius: cardRadius,
-            border: cardBorder,
-            boxShadow: const [],
+            border: appCardBorder(context),
+            boxShadow: surfaceStyle?.cardShadow,
           ),
           child: InkWell(
             key: const ValueKey('more_application_button_tap_region'),
@@ -801,10 +772,7 @@ class MoreApplicationButton extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: squircleTint,
                         borderRadius: squircleRadius,
-                        border: Border.all(
-                          color: hairlineColor,
-                          width: _kMoreAppBorderWidth,
-                        ),
+                        border: appControlBorder(context),
                       ),
                       child: Icon(app.icon, color: iconColor, size: 17),
                     ),

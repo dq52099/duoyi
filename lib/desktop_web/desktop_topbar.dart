@@ -11,9 +11,22 @@ import '../providers/pomodoro_provider.dart';
 import 'desktop_web_nav.dart';
 import 'desktop_web_tokens.dart';
 
+typedef _TextWidthKey = (
+  String,
+  String?,
+  double?,
+  double?,
+  FontWeight?,
+  TextDirection,
+  double,
+);
+
 /// Unified 56px flush Desktop Web header bar with breadcrumb/title on the left
 /// and page-specific actions on the right.
 class DesktopTopBar extends StatelessWidget {
+  static const _maxCachedWidths = 256;
+  static final _textWidths = <_TextWidthKey, double>{};
+
   final DesktopWebNavController controller;
 
   const DesktopTopBar({
@@ -300,9 +313,8 @@ class DesktopTopBar extends StatelessWidget {
     DesktopWebDestination dest,
     AppLocale locale,
   ) {
-    final now = DateTime.now();
     final subtitle = dest == DesktopWebDestination.today
-        ? I18nDateFormat.monthDayWithWeekday(now)
+        ? I18nDateFormat.monthDayWithWeekday(DateTime.now())
         : null;
     return DesktopTopBarSpec(
       title: dest.localizedLabel(locale),
@@ -332,14 +344,36 @@ class DesktopTopBar extends StatelessWidget {
     TextStyle style,
   ) {
     final resolvedStyle = DefaultTextStyle.of(context).style.merge(style);
+    final textDirection = Directionality.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    // Resolve scaling at this font size to support nonlinear text scaling.
+    final textScale = textScaler.scale(resolvedStyle.fontSize ?? 14.0);
+    final key = (
+      text,
+      resolvedStyle.fontFamily,
+      resolvedStyle.fontSize,
+      resolvedStyle.letterSpacing,
+      resolvedStyle.fontWeight,
+      textDirection,
+      textScale,
+    );
+    final cached = _textWidths.remove(key);
+    if (cached != null) {
+      _textWidths[key] = cached;
+      return cached;
+    }
     final painter = TextPainter(
       text: TextSpan(text: text, style: resolvedStyle),
       maxLines: 1,
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: textDirection,
+      textScaler: textScaler,
     )..layout();
     final width = painter.width;
     painter.dispose();
+    if (_textWidths.length >= _maxCachedWidths) {
+      _textWidths.remove(_textWidths.keys.first);
+    }
+    _textWidths[key] = width;
     return width;
   }
 

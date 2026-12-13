@@ -288,7 +288,7 @@ ThemeData _withSharedControls(ThemeData theme, _SharedFeel feel) {
       : cs.outlineVariant;
   final outline = isDefault
       ? outlineVariant
-      : outlineVariant.withValues(alpha: isDark ? 0.12 : 0.14);
+      : outlineVariant.withValues(alpha: isDark ? 0.28 : 0.24);
   final hairline = BorderSide(color: outline, width: 0.6);
   final fill = cs.surfaceContainerLow;
   final fillForeground = _highContrastForeground(fill, cs.onSurfaceVariant);

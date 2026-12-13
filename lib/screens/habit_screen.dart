@@ -238,11 +238,11 @@ class _HabitScreenState extends State<HabitScreen>
                 backgroundColor: Color(
                   t.colorValue,
                 ).withValues(alpha: isDark ? 0.12 : 0.05),
-                side: BorderSide(
+                side: appControlBorderSide(
+                  ctx,
                   color: Color(
                     t.colorValue,
                   ).withValues(alpha: isDark ? 0.24 : 0.16),
-                  width: 0.45,
                 ),
                 shape: const StadiumBorder(),
                 onPressed: () => changeDraft(() {
@@ -448,10 +448,10 @@ class _HabitScreenState extends State<HabitScreen>
                                           color: Color(c),
                                           shape: BoxShape.circle,
                                           border: selectedColor == c
-                                              ? Border.all(
+                                              ? appControlBorder(
+                                                  ctx,
                                                   color: cs.onSurface
                                                       .withValues(alpha: 0.32),
-                                                  width: 0.6,
                                                 )
                                               : null,
                                         ),
@@ -704,12 +704,7 @@ class _HabitScreenState extends State<HabitScreen>
                         borderRadius: BorderRadius.circular(
                           DesignTokens.radiusCard,
                         ),
-                        border: Border.all(
-                          color: cs.outlineVariant.withValues(
-                            alpha: isDark ? 0.22 : 0.28,
-                          ),
-                          width: 0.5,
-                        ),
+                        border: appControlBorder(ctx),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -848,11 +843,7 @@ class _HabitScreenState extends State<HabitScreen>
                           setSt(() => selectedActiveWeekdays = value),
                     ),
 
-                    Divider(
-                      height: 24,
-                      thickness: 0.5,
-                      color: cs.outlineVariant.withValues(alpha: 0.28),
-                    ),
+                    const Divider(height: 24, thickness: 0.55),
 
                     // --- Recommended Section ---
                     Text(
@@ -1342,10 +1333,7 @@ class _HabitScreenState extends State<HabitScreen>
                           ? cs.surfaceContainerHighest
                           : const Color(0xFFECEFF4),
                       borderRadius: BorderRadius.circular(modeRadius),
-                      border: Border.all(
-                        color: cs.outlineVariant.withValues(alpha: 0.4),
-                        width: 0.5,
-                      ),
+                      border: appControlBorder(context),
                     ),
                     child: TabBar(
                       controller: _tabCtrl,
@@ -1369,10 +1357,7 @@ class _HabitScreenState extends State<HabitScreen>
                       indicator: BoxDecoration(
                         color: isDark ? cs.surfaceContainerHigh : Colors.white,
                         borderRadius: BorderRadius.circular(modeRadius - 2),
-                        border: Border.all(
-                          color: cs.outlineVariant.withValues(alpha: 0.4),
-                          width: 0.5,
-                        ),
+                        border: appControlBorder(context),
                       ),
                       tabs: [
                         Tab(text: s.habitTabToday),
@@ -1390,7 +1375,7 @@ class _HabitScreenState extends State<HabitScreen>
                 Expanded(child: todayScrollView),
                 const VerticalDivider(
                   width: 1,
-                  thickness: 1,
+                  thickness: 0.55,
                   // 不传 color：走主题 dividerTheme 档位（outlineVariant@feel alpha）。
                 ),
                 Expanded(child: heatmapTab),
@@ -1449,12 +1434,7 @@ class _HabitArchiveFilterChip extends StatelessWidget {
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
       backgroundColor: cs.surface.withValues(alpha: isDark ? 0.45 : 0.88),
       selectedColor: cs.primary.withValues(alpha: isDark ? 0.20 : 0.10),
-      side: BorderSide(
-        color: selected
-            ? cs.primary.withValues(alpha: 0.28)
-            : cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-        width: 0.5,
-      ),
+      side: appControlBorderSide(context, selected: selected),
       shape: const StadiumBorder(),
       onSelected: onSelected,
     );
@@ -1495,33 +1475,15 @@ class _HabitTagFilterChip extends StatelessWidget {
       labelPadding: const EdgeInsets.symmetric(horizontal: 4),
       backgroundColor: cs.surface.withValues(alpha: isDark ? 0.45 : 0.88),
       selectedColor: cs.primary.withValues(alpha: isDark ? 0.20 : 0.10),
-      side: BorderSide(
-        color: selected
-            ? cs.primary.withValues(alpha: 0.28)
-            : cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.28),
-        width: 0.5,
-      ),
+      side: appControlBorderSide(context, selected: selected),
       shape: const StadiumBorder(),
       onSelected: onSelected,
     );
   }
 }
 
-Border _habitConsistentCardBorder(BuildContext context) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final styleBorder = appSurfaceStyleOf(context)?.cardBorder;
-  if (styleBorder != null && styleBorder != const Border()) {
-    return styleBorder;
-  }
-  return Border.all(
-    color: isDark
-        ? cs.outlineVariant.withValues(alpha: 0.28)
-        : const Color(0xFFD6DDE8),
-    width: 0.5,
-  );
-}
+Border _habitConsistentCardBorder(BuildContext context) =>
+    appCardBorder(context);
 
 class _HabitHeatmapTab extends StatefulWidget {
   final HabitProvider provider;
@@ -1784,9 +1746,9 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                         borderRadius: BorderRadius.circular(
                           surfaceStyle?.smallTileRadius ?? 14,
                         ),
-                        border: Border.all(
+                        border: appControlBorder(
+                          context,
                           color: cs.primary.withValues(alpha: 0.14),
-                          width: 0.5,
                         ),
                       ),
                       child: Icon(
@@ -1813,10 +1775,7 @@ class _HabitHeatmapTabState extends State<_HabitHeatmapTab> {
                           widget.onSelectTag(null);
                         },
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(
-                            color: cs.outlineVariant.withValues(alpha: 0.45),
-                            width: 0.5,
-                          ),
+                          side: appControlBorderSide(context),
                         ),
                         icon: const Icon(Icons.close, size: 16),
                         label: Text(isEn ? 'Clear filters' : '清空筛选'),
@@ -2206,11 +2165,7 @@ class _HabitInsightCardState extends State<_HabitInsightCard> {
               ),
             ),
           if (_expanded) ...[
-            Divider(
-              height: 12,
-              thickness: 0.5,
-              color: cs.outlineVariant.withValues(alpha: 0.25),
-            ),
+            const Divider(height: 12, thickness: 0.55),
             for (final insight in insights)
               Padding(
                 padding: const EdgeInsets.only(bottom: 5),
@@ -2398,12 +2353,11 @@ const double _habitSwipeActionWidth =
     _habitSwipeButtonSize * 3 +
     _habitSwipeButtonGap * 2;
 const double _habitSwipeOpenThreshold = 36;
-const double _habitCardBorderWidth = 0.5;
 const double _habitCardIconAndGap = 24.0 + 9.0;
 const double _habitCardActionGap = 6.0;
 const double _habitPaddedTargetDim = 48.0;
-const double _habitFeedbackBadgeChromeW = 12.0 + 0.9 + 10.0 + 3.0;
-const double _habitStreakBadgeChromeW = 12.0 + 0.9 + 11.0 + 3.0;
+const double _habitFeedbackBadgeChromeW = 12.0 + 2 * 0.6 + 10.0 + 3.0;
+const double _habitStreakBadgeChromeW = 12.0 + 2 * 0.6 + 11.0 + 3.0;
 
 EdgeInsets _habitCardPadding(bool compact) => compact
     ? const EdgeInsets.fromLTRB(10, 8, 10, 8)
@@ -2411,8 +2365,8 @@ EdgeInsets _habitCardPadding(bool compact) => compact
 
 // Only subtract this when estimating from the outside of the card. Ink and
 // Padding already account for both edges before the inner LayoutBuilder runs.
-double _habitCardHorizontalChrome(EdgeInsets padding) =>
-    padding.horizontal + 2 * _habitCardBorderWidth;
+double _habitCardHorizontalChrome(EdgeInsets padding, Border border) =>
+    padding.horizontal + border.dimensions.horizontal;
 
 const _habitTextCacheLimit = 192;
 final _habitTextSizes =
@@ -2726,8 +2680,9 @@ Widget _buildTodayCheckinSliver(
       final paneSpacing = compactScale ? 8.0 : spacing;
       final twoColTileWidth = (paneWidth - paneInset * 2 - paneSpacing) / 2.0;
       final cardPadding = _habitCardPadding(compactScale);
+      final cardBorder = _habitConsistentCardBorder(context);
       final twoColCardInnerWidth =
-          twoColTileWidth - _habitCardHorizontalChrome(cardPadding);
+          twoColTileWidth - _habitCardHorizontalChrome(cardPadding, cardBorder);
       final twoColStackedInfoWidth =
           twoColCardInnerWidth - _habitCardIconAndGap;
 
@@ -2840,6 +2795,7 @@ class _HabitCheckinCard extends StatelessWidget {
     final compactScale =
         isNarrow || MediaQuery.textScalerOf(context).scale(14) >= 24.0;
     final padding = _habitCardPadding(compactScale);
+    final cardBorder = _habitConsistentCardBorder(context);
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
@@ -2942,16 +2898,7 @@ class _HabitCheckinCard extends StatelessWidget {
             builder: (_) => HabitDetailScreen(habitId: habit.id),
           ),
         ),
-        border: Border.all(
-          color: hasNegativeOccurrence
-              ? cs.error.withValues(alpha: isDark ? 0.30 : 0.24)
-              : isDone
-              ? DesignTokens.defaultSuccess.withValues(
-                  alpha: isDark ? 0.30 : 0.24,
-                )
-              : cs.outlineVariant.withValues(alpha: isDark ? 0.16 : 0.22),
-          width: _habitCardBorderWidth,
-        ),
+        border: cardBorder,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final textDirection =
@@ -2959,7 +2906,7 @@ class _HabitCheckinCard extends StatelessWidget {
             final textScaler = MediaQuery.textScalerOf(context);
             final cardInnerWidth = constraints.hasBoundedWidth
                 ? constraints.maxWidth
-                : 360.0 - _habitCardHorizontalChrome(padding);
+                : 360.0 - _habitCardHorizontalChrome(padding, cardBorder);
             final layout = _resolveHabitCheckinCardLayout(
               habit: habit,
               presentation: presentation,
@@ -3695,9 +3642,9 @@ class _HabitStreakBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: badgeBg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
+        border: appControlBorder(
+          context,
           color: warmAmber.withValues(alpha: isDark ? 0.26 : 0.18),
-          width: 0.45,
         ),
       ),
       child: Row(
@@ -3807,9 +3754,9 @@ class _HabitFeedbackBadge extends StatelessWidget {
       decoration: BoxDecoration(
         color: badgeBg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
+        border: appControlBorder(
+          context,
           color: color.withValues(alpha: isDark ? 0.22 : 0.16),
-          width: 0.45,
         ),
       ),
       child: Padding(

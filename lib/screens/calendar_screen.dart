@@ -590,12 +590,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(DesignTokens.radiusControl),
         ),
-        side: BorderSide(
-          color: selected
-              ? cs.primary.withValues(alpha: 0.22)
-              : cs.outlineVariant.withValues(alpha: 0.0),
-          width: 0.45,
-        ),
+        side: appControlBorderSide(context, selected: selected),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
         labelPadding: const EdgeInsets.symmetric(horizontal: 3),
       ),
@@ -607,7 +602,6 @@ class _CalendarScreenState extends State<CalendarScreen>
     required Widget label,
     required VoidCallback onPressed,
   }) {
-    final cs = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: ActionChip(
@@ -616,10 +610,7 @@ class _CalendarScreenState extends State<CalendarScreen>
         labelStyle: appSecondaryControlLabelStyle(context),
         visualDensity: VisualDensity.compact,
         materialTapTargetSize: MaterialTapTargetSize.padded,
-        side: BorderSide(
-          color: cs.outlineVariant.withValues(alpha: 0.16),
-          width: 0.45,
-        ),
+        side: appControlBorderSide(context),
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
         labelPadding: const EdgeInsets.symmetric(horizontal: 3),
         onPressed: onPressed,
@@ -941,12 +932,12 @@ class _CalendarScreenState extends State<CalendarScreen>
                         item == 'year') &&
                     (visibleItems[i - 1] == 'today' ||
                         visibleItems[i - 1] == 'pick')) {
-                  entries.add(const PopupMenuDivider());
+                  entries.add(const PopupMenuDivider(thickness: 0.55));
                 }
                 entries.add(_buildCalendarMenuEntry(item));
               }
               if (entries.isNotEmpty) {
-                entries.add(const PopupMenuDivider());
+                entries.add(const PopupMenuDivider(thickness: 0.55));
               }
               entries.add(_buildCalendarMenuEntry('configure'));
               return entries;
@@ -965,12 +956,7 @@ class _CalendarScreenState extends State<CalendarScreen>
                 : cs.surface,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: cs.outlineVariant.withValues(alpha: 0.14),
-                    width: 0.5,
-                  ),
-                ),
+                border: Border(bottom: appControlBorderSide(context)),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -2430,7 +2416,6 @@ class _CalendarMenuConfigSheetState extends State<_CalendarMenuConfigSheet> {
         PreferencesProvider.defaultCalendarMenuOrder;
     final hidden = prefs?.calendarMenuHidden ?? const <String>{};
     final visibleCount = order.where((item) => !hidden.contains(item)).length;
-    final cs = Theme.of(context).colorScheme;
 
     return AppModalSheet(
       title: isEn ? 'Configure menu' : '配置菜单',
@@ -2497,10 +2482,7 @@ class _CalendarMenuConfigSheetState extends State<_CalendarMenuConfigSheet> {
               },
             ),
             if (i < order.length - 1)
-              Divider(
-                height: 1,
-                color: cs.outlineVariant.withValues(alpha: 0.14),
-              ),
+              const Divider(height: 1, thickness: 0.55),
           ],
           const SizedBox(height: 12),
           Row(
@@ -2676,7 +2658,7 @@ class _ProjectDetailSheetState extends State<_ProjectDetailSheet> {
                             padding: EdgeInsets.zero,
                             itemCount: widget.todos.length,
                             separatorBuilder: (_, _) =>
-                                const Divider(height: 1),
+                                const Divider(height: 1, thickness: 0.55),
                             itemBuilder: (context, index) {
                               final todo = widget.todos[index];
                               final visual =
@@ -2959,7 +2941,7 @@ class _EmptyDayAgendaState extends State<_EmptyDayAgenda> {
           ],
         ),
       ),
-      Divider(height: 1, thickness: 0.5, color: cs.outlineVariant.withValues(alpha: 0.4)),
+      const Divider(height: 1, thickness: 0.55),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
         child: Column(
@@ -3374,13 +3356,7 @@ class _CalendarThreeDayView extends StatelessWidget {
                   ),
                 ),
                 if (i != days.length - 1)
-                  VerticalDivider(
-                    width: 1,
-                    thickness: 0.5,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: 0.16),
-                  ),
+                  const VerticalDivider(width: 1, thickness: 0.55),
               ],
             ],
           );
@@ -3822,14 +3798,8 @@ class _CalendarYearOverview extends StatelessWidget {
         final cardRadius = BorderRadius.circular(
           surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
         );
-        final selectedCardBorder = Border.all(
-          color: cs.primary.withValues(alpha: 0.34),
-          width: 0.45,
-        );
-        final defaultCardBorder = Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.14),
-          width: 0.45,
-        );
+        final selectedCardBorder = appControlBorder(context, selected: true);
+        final defaultCardBorder = appCardBorder(context);
         final defaultCardFill = Color.alphaBlend(
           surfaceStyle?.cardFillColor ?? cs.surface,
           cs.surface,
@@ -3843,9 +3813,9 @@ class _CalendarYearOverview extends StatelessWidget {
         final selectedDayDeco = BoxDecoration(
           color: cs.primary.withValues(alpha: 0.16),
           shape: BoxShape.circle,
-          border: Border.all(
+          border: appControlBorder(
+            context,
             color: cs.primary.withValues(alpha: 0.50),
-            width: 0.45,
           ),
         );
         final holidayFill = holidayTone.withValues(alpha: 0.13);

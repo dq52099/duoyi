@@ -101,16 +101,6 @@ Color _countdownMutedInk(BuildContext context, Color background) {
   return _countdownReadableOn(background, preferred);
 }
 
-Color _countdownHairlineColor(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.26)
-      : const Color(0xFFD6DDE8);
-  return accent == null ? base : Color.lerp(base, accent, 0.22)!;
-}
-
 Future<void> showCountdownEditor(
   BuildContext context, {
   required CountdownItem item,
@@ -236,6 +226,7 @@ class _CountdownScreenState extends State<CountdownScreen> {
     final surfaceStyle = appSurfaceStyleOf(context);
     final isLiquidGlass = surfaceStyle == AppSurfaceStyle.liquidGlass;
     final cardSurface = _countdownCardSurface(context);
+    final dividerColor = appControlBorderSide(context).color;
     final upcoming = items.where((item) => item.daysRemaining >= 0).toList()
       ..sort((a, b) => a.daysRemaining.compareTo(b.daysRemaining));
     final nearest = upcoming.isNotEmpty ? upcoming.first : null;
@@ -343,15 +334,12 @@ class _CountdownScreenState extends State<CountdownScreen> {
                         children: [
                           AppSurfaceCard(
                             color: cardSurface,
-                            elevation: 0,
-                            boxShadow: const [],
                             padding: EdgeInsets.symmetric(
                               horizontal: compactHeight || isLargeText
                                   ? 12
                                   : 14,
                               vertical: compactHeight || isLargeText ? 10 : 12,
                             ),
-                            border: _countdownCardBorder(context),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
@@ -462,13 +450,11 @@ class _CountdownScreenState extends State<CountdownScreen> {
                                   ),
                                   child: Container(
                                     height: 0.5,
-                                    color: _countdownHairlineColor(context),
+                                    color: dividerColor,
                                   ),
                                 ),
                                 _CountdownSummaryStats(
-                                  dividerColor: _countdownHairlineColor(
-                                    context,
-                                  ),
+                                  dividerColor: dividerColor,
                                   total: _SummaryStat(
                                     key: const ValueKey(
                                       'countdown_summary_total',
@@ -555,15 +541,11 @@ class _CountdownScreenState extends State<CountdownScreen> {
                                       }),
                                       backgroundColor: unselectedChipBg,
                                       selectedColor: selectedChipBg,
-                                      side: BorderSide(
-                                        color:
+                                      side: appControlBorderSide(
+                                        context,
+                                        selected:
                                             effectiveCategory ==
-                                                filterEntries[i].$1
-                                            ? cs.primary.withValues(
-                                                alpha: isDark ? 0.44 : 0.32,
-                                              )
-                                            : _countdownHairlineColor(context),
-                                        width: 0.5,
+                                            filterEntries[i].$1,
                                       ),
                                       shape: const StadiumBorder(),
                                       padding: EdgeInsets.symmetric(
@@ -946,7 +928,7 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
     );
     final compactHeight = MediaQuery.sizeOf(context).height < 500;
     final groupBg = _countdownGroupSurface(context);
-    final hairline = _countdownHairlineColor(context);
+    final hairline = appControlBorderSide(context);
     Widget groupedBox(Widget child) => compactHeight
         ? child
         : Material(
@@ -954,7 +936,7 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: hairline, width: 0.5),
+              side: hairline,
             ),
             child: Padding(padding: const EdgeInsets.all(12), child: child),
           );
@@ -1072,7 +1054,7 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
                       }
                     },
                   ),
-                  Divider(height: 0.5, thickness: 0.5, color: hairline),
+                  Divider(height: 0.5, thickness: 0.5, color: hairline.color),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: _remind,
@@ -1213,7 +1195,7 @@ class _CountdownEditSheetState extends State<_CountdownEditSheet>
                         ),
                       ],
                     ),
-                    Divider(height: 0.5, thickness: 0.5, color: hairline),
+                    Divider(height: 0.5, thickness: 0.5, color: hairline.color),
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.schedule),
@@ -1474,17 +1456,10 @@ class _CountdownCardState extends State<_CountdownCard>
     ).copyWith(color: _countdownMutedInk(context, cardSurface));
 
     final surfaceStyle = appSurfaceStyleOf(context);
-    final hairlineBase = isDark
-        ? cs.outlineVariant.withValues(alpha: 0.26)
-        : const Color(0xFFD6DDE8);
-    final hairlineBorder = Border.all(
-      color: Color.lerp(hairlineBase, color, isPast ? 0.10 : 0.22)!,
-      width: 0.45,
-    );
     final cardBorder = surfaceStyle == AppSurfaceStyle.liquidGlass
         ? (surfaceStyle?.cardBorder ??
               Border.all(color: color.withValues(alpha: 0.12), width: 0.45))
-        : hairlineBorder;
+        : appCardBorder(context);
     final badgeBg = Color.alphaBlend(
       color.withValues(alpha: isDark ? 0.14 : 0.08),
       cardSurface,
@@ -1505,8 +1480,6 @@ class _CountdownCardState extends State<_CountdownCard>
         margin: const EdgeInsets.only(bottom: 12),
         padding: EdgeInsets.zero,
         color: cardSurface,
-        elevation: 0,
-        boxShadow: const [],
         borderRadius: BorderRadius.circular(14),
         border: cardBorder,
         child: Stack(
@@ -1938,27 +1911,6 @@ class _CountdownInlineSwipeButton extends StatelessWidget {
       ),
     );
   }
-}
-
-Border _countdownCardBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.28)
-      : const Color(0xFFD6DDE8);
-  final fallback = Border.all(
-    color: accent == null ? base : Color.lerp(base, accent, 0.24)!,
-    width: 0.45,
-  );
-  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    return surfaceStyle?.cardBorder ?? fallback;
-  }
-  if (!isDark && surfaceStyle != null && accent == null) {
-    return surfaceStyle.cardBorder ?? fallback;
-  }
-  return fallback;
 }
 
 class _StatusPill extends StatelessWidget {

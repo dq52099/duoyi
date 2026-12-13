@@ -38,16 +38,6 @@ Color _conflictCompositedCardBg(BuildContext context, Color routeBackground) {
   return Color.alphaBlend(_conflictCardFill(context), routeBackground);
 }
 
-Color _conflictHairlineColor(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.26)
-      : const Color(0xFFD6DDE8);
-  return accent == null ? base : Color.lerp(base, accent, 0.24)!;
-}
-
 Color _conflictReadableOn(
   Color background,
   Color preferred, {
@@ -267,7 +257,6 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardFill = _conflictCardFill(context);
     final cardBg = _conflictCompositedCardBg(context, routeBackground);
-    final hairline = _conflictHairlineColor(context);
     final squircleBg = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
       cardBg,
@@ -279,9 +268,6 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     return AppSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -291,9 +277,9 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
             decoration: BoxDecoration(
               color: squircleBg,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
+              border: appControlBorder(
+                context,
                 color: cs.primary.withValues(alpha: isDark ? 0.28 : 0.20),
-                width: 0.5,
               ),
             ),
             child: Icon(
@@ -336,14 +322,10 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     final cs = Theme.of(context).colorScheme;
     final cardFill = _conflictCardFill(context);
     final cardBg = _conflictCompositedCardBg(context, routeBackground);
-    final hairline = _conflictHairlineColor(context);
     final mutedFg = _conflictMutedInk(context, cardBg);
     return AppSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Row(
         children: [
           Icon(
@@ -377,7 +359,7 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     final isDark = theme.brightness == Brightness.dark;
     final cardFill = _conflictCardFill(context);
     final cardBg = _conflictCompositedCardBg(context, routeBackground);
-    final hairline = _conflictHairlineColor(context);
+    final hairline = appControlBorderSide(context).color;
     final remoteCount = _items.where((e) => e.winner == 'remote').length;
     final localCount = _items.length - remoteCount;
 
@@ -412,9 +394,6 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -426,7 +405,7 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
                 decoration: BoxDecoration(
                   color: squircleBg,
                   borderRadius: BorderRadius.circular(9),
-                  border: Border.all(color: hairline, width: 0.5),
+                  border: appControlBorder(context),
                 ),
                 child: Icon(
                   Icons.history_rounded,
@@ -452,7 +431,7 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
                 decoration: BoxDecoration(
                   color: unselectedChipBg,
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: hairline, width: 0.5),
+                  border: appControlBorder(context),
                 ),
                 child: Text(
                   '${_items.length}',
@@ -485,11 +464,9 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
                   backgroundColor: unselectedChipBg,
                   selectedColor: selectedChipBg,
                   shape: const StadiumBorder(),
-                  side: BorderSide(
-                    color: _filter == entry.$1
-                        ? cs.primary.withValues(alpha: isDark ? 0.44 : 0.32)
-                        : hairline,
-                    width: 0.5,
+                  side: appControlBorderSide(
+                    context,
+                    selected: _filter == entry.$1,
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
@@ -527,7 +504,6 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
     final accent = remote ? cs.primary : DesignTokens.defaultWarning;
     final cardFill = _conflictCardFill(context);
     final cardBg = _conflictCompositedCardBg(context, routeBackground);
-    final hairline = _conflictHairlineColor(context, accent: accent);
     final surfaceStyle = appSurfaceStyleOf(context);
     final cardRadius = BorderRadius.circular(
       surfaceStyle?.cardRadius ?? DesignTokens.radiusCard,
@@ -550,10 +526,7 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: EdgeInsets.zero,
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
       borderRadius: cardRadius,
-      border: Border.all(color: hairline, width: 0.5),
       child: ClipRRect(
         borderRadius: cardRadius,
         child: Stack(
@@ -618,11 +591,11 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
                         decoration: BoxDecoration(
                           color: squircleBg,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
+                          border: appControlBorder(
+                            context,
                             color: accent.withValues(
                               alpha: isDark ? 0.30 : 0.22,
                             ),
-                            width: 0.5,
                           ),
                         ),
                         child: Icon(
@@ -704,7 +677,10 @@ class _SyncConflictLogScreenState extends State<SyncConflictLogScreen> {
                     ),
                   ],
                   const SizedBox(height: 9),
-                  Container(height: 0.5, color: _conflictHairlineColor(context)),
+                  Container(
+                    height: 0.5,
+                    color: appControlBorderSide(context).color,
+                  ),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 6,
@@ -776,7 +752,6 @@ class _SyncStatusCard extends StatelessWidget {
     final accent = status.color(cs);
     final cardFill = _conflictCardFill(context);
     final cardBg = _conflictCompositedCardBg(context, routeBackground);
-    final hairline = _conflictHairlineColor(context, accent: accent);
 
     final squircleBg = Color.alphaBlend(
       accent.withValues(alpha: isDark ? 0.18 : 0.11),
@@ -790,9 +765,6 @@ class _SyncStatusCard extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       color: cardFill,
-      elevation: 0,
-      boxShadow: const [],
-      border: Border.all(color: hairline, width: 0.5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -804,9 +776,9 @@ class _SyncStatusCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: squircleBg,
                   borderRadius: BorderRadius.circular(9),
-                  border: Border.all(
+                  border: appControlBorder(
+                    context,
                     color: accent.withValues(alpha: isDark ? 0.30 : 0.22),
-                    width: 0.5,
                   ),
                 ),
                 child: Icon(status.icon, size: 17, color: iconFg),
@@ -842,7 +814,7 @@ class _SyncStatusCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          Container(height: 0.5, color: _conflictHairlineColor(context)),
+          Container(height: 0.5, color: appControlBorderSide(context).color),
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,
@@ -1116,9 +1088,9 @@ class _FieldChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
+        border: appControlBorder(
+          context,
           color: cs.primary.withValues(alpha: isDark ? 0.30 : 0.22),
-          width: 0.5,
         ),
       ),
       child: Row(
@@ -1175,10 +1147,7 @@ class _InfoChip extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: _conflictHairlineColor(context),
-          width: 0.5,
-        ),
+        border: appControlBorder(context),
       ),
       child: Text(
         '$label: $value',

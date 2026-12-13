@@ -46,7 +46,13 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   int _dailyFocusGoalMinutes = defaultDailyFocusGoalMinutes;
   Map<String, double> _ambientMixerTracks = <String, double>{};
   final Map<String, AudioPlayer> _extraMixerPlayers = <String, AudioPlayer>{};
+  final Set<AudioPlayer> _preparingMixerLayers = <AudioPlayer>{};
   bool _mixerAuditionActive = false;
+  int _mixerPlaybackGeneration = 0;
+  Timer? _mixerPersistTimer;
+  Completer<void>? _mixerPersistPending;
+  bool _hasLiveVolume = false;
+  int _volumeDragRevision = 0;
   bool _focusDraftPrepared = true;
   Timer? _timer;
   final ValueNotifier<int> _timerTicks = ValueNotifier<int>(0);
@@ -286,6 +292,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     _config = configData == null
         ? PomodoroConfig()
         : PomodoroConfig.fromJson(json.decode(configData));
+    _hasLiveVolume = false;
 
     final sessionsData = prefs.getString('pomodoro_sessions');
     if (sessionsData != null) {
@@ -418,11 +425,12 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     _runningAccountGeneration = null;
     _timerTicks.value = 0;
     _config = PomodoroConfig();
+    _hasLiveVolume = false;
     _defaultFocusMinutes = 25;
     _dailyFocusGoalMinutes = defaultDailyFocusGoalMinutes;
+    _cancelMixerPersist();
     _ambientMixerTracks = <String, double>{};
-    _mixerAuditionActive = false;
-    unawaited(_stopExtraMixerPlayers());
+    unawaited(_stopAmbientPlayback());
     _sessions = [];
     _penalties = [];
     _sessionCountToday = 0;
@@ -430,8 +438,6 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     _lastDate = null;
     _persistedRevision++;
     _initState();
-    // ignore: discarded_futures
-    _sound.stop();
     // ignore: discarded_futures
     _restoreFocusDndIfNeeded(notify: false);
     _dndStatus = const FocusDndStatus.unavailable();
@@ -536,8 +542,10 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     void Function(PomodoroConfig) change, {
     bool resetIdleFocus = false,
     bool prepareIdleFocus = false,
+    bool commitLiveVolume = false,
     bool Function()? guard,
   }) {
+    final dragRevision = _volumeDragRevision;
     final generation = _storageGeneration;
     final accountGeneration = AccountLocalDataCleaner.accountDataGeneration;
     final runtimeRevision = _runtimeRevision;
@@ -559,7 +567,9 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (!isCurrent()) return null;
         final next = _config.copyWith();
         change(next);
+        // The last drag frame can already match the value being committed.
         final changed =
+            (commitLiveVolume && _hasLiveVolume) ||
             json.encode(next.toJson()) != json.encode(_config.toJson());
         if (changed) {
           next.touch();
@@ -578,6 +588,11 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
             rethrow;
           }
           if (!isCurrent()) return null;
+          if (_volumeDragRevision != dragRevision) {
+            next.focusSoundVolume = _config.focusSoundVolume;
+          } else {
+            _hasLiveVolume = false;
+          }
           _config = next;
           _persistedRevision++;
         }
@@ -1188,6 +1203,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _startTimer() {
     _taskTimerPaused = false;
+    _mixerAuditionActive = false;
     _focusDraftPrepared = false;
     final generation = _storageGeneration;
     final accountGeneration = AccountLocalDataCleaner.accountDataGeneration;
@@ -1278,13 +1294,40 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     _cancelBackgroundEndReminder();
     _state = _state.copyWith(isRunning: false);
     _taskTimerPaused = true;
+    unawaited(_stopAmbientPlayback(fade: true));
     notifyListeners();
     _syncDndToState();
     _syncDistractionMonitorToState();
-    // 300ms 淡出；FocusSoundService.fadeOut 结束后会把 isPlaying 置为 false，
-    // 满足 Requirement 5.6（500ms 内静音）。
-    // ignore: discarded_futures
-    _sound.fadeOut(const Duration(milliseconds: 300));
+  }
+
+  bool get _timerAllowsSound =>
+      _state.isRunning &&
+      (_state.type == PomodoroType.focus || _config.playSoundInBreak);
+
+  bool _mixStartsWith(String sound) =>
+      hasMultiTrackMix && _ambientMixerTracks.keys.first == sound;
+
+  double _primaryVolumeFor(String sound) {
+    final volume = _config.focusSoundVolume;
+    if (!_mixStartsWith(sound)) return volume;
+    return (_ambientMixerTracks[sound]! * volume)
+        .clamp(FocusSoundService.minimumAudibleVolume, 1.0)
+        .toDouble();
+  }
+
+  Future<void> _stopAmbientPlayback({bool fade = false}) async {
+    final wasPlaying = isAmbientAudiblyPlaying;
+    _mixerAuditionActive = false;
+    await Future.wait([
+      _stopExtraMixerPlayers(),
+      if (fade)
+        _sound.fadeOut(const Duration(milliseconds: 300))
+      else
+        _sound.stop(),
+    ]);
+    if (!_disposed && wasPlaying && !isAmbientAudiblyPlaying) {
+      notifyListeners();
+    }
   }
 
   /// 依据当前 [_state]（`isRunning`、`type`、`whiteNoiseSound`）与
@@ -1295,28 +1338,14 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final ownsEffect = _captureEffectOwner(runtime: true, config: true);
     if (!ownsEffect()) return false;
     final sound = _state.whiteNoiseSound;
-    final volume = _config.focusSoundVolume;
-    final shouldPlay =
-        _state.isRunning &&
-        sound != 'none' &&
-        (_state.type == PomodoroType.focus || _config.playSoundInBreak);
-    if (shouldPlay) {
-      unawaited(_syncExtraMixerPlayers(play: _ambientMixerTracks.length >= 2));
-      if (!_sound.isPlaying || _sound.currentSound != sound) {
-        return _playFocusSound(sound, volume: volume, isCurrent: ownsEffect);
-      } else {
-        await _sound.setVolume(volume);
-        return ownsEffect();
-      }
-    } else {
-      if (!_mixerAuditionActive) {
-        unawaited(_syncExtraMixerPlayers(play: false));
-      }
-      if (_sound.isPlaying && !_mixerAuditionActive) {
-        await _sound.stop();
-      }
-      return ownsEffect();
+    if (_timerAllowsSound && sound != FocusSoundCatalog.none) {
+      final volume = _primaryVolumeFor(sound);
+      return _playFocusSound(sound, volume: volume, isCurrent: ownsEffect);
     }
+    if (sound == FocusSoundCatalog.none || !_mixerAuditionActive) {
+      await _stopAmbientPlayback();
+    }
+    return ownsEffect();
   }
 
   Future<bool> _playFocusSound(
@@ -1325,9 +1354,21 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     required bool Function() isCurrent,
   }) async {
     if (!isCurrent()) return false;
+    final generation = _nextMixerGeneration();
+    final wasPlaying = isAmbientAudiblyPlaying;
     await _sound.setVolume(volume);
-    if (!isCurrent()) return false;
+    if (!isCurrent() || generation != _mixerPlaybackGeneration) return false;
+    final layers = _syncExtraMixerPlayers(
+      play: _mixStartsWith(sound),
+      generation: generation,
+    );
     final started = await _sound.play(sound);
+    if (!started && generation == _mixerPlaybackGeneration) {
+      await _stopAmbientPlayback();
+    }
+    await layers;
+    if (generation != _mixerPlaybackGeneration) return false;
+    if (isCurrent() && !wasPlaying && started) notifyListeners();
     return isCurrent() && started;
   }
 
@@ -1335,7 +1376,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final ownsEffect = _captureEffectOwner(runtime: true, config: true);
     if (!ownsEffect()) return false;
     if (sound == FocusSoundCatalog.none || _state.isRunning) return true;
-    final volume = _config.focusSoundVolume;
+    final volume = _primaryVolumeFor(sound);
     await _sound.setVolume(volume);
     if (!ownsEffect()) return false;
     final started = await _sound.preview(sound);
@@ -1439,8 +1480,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
       _focusDraftPrepared =
           !_state.isCountUp && _state.type == PomodoroType.focus;
       // 本相位不自动续跑：立刻把声音停掉（focus→break 过渡，或已到末尾）。
-      // ignore: discarded_futures
-      _sound.stop();
+      unawaited(_stopAmbientPlayback());
       _syncDndToState();
       _syncDistractionMonitorToState();
     }
@@ -1547,8 +1587,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
     _focusDraftPrepared =
         !_state.isCountUp && _state.type == PomodoroType.focus;
-    // ignore: discarded_futures
-    _sound.stop();
+    unawaited(_stopAmbientPlayback());
     _syncDndToState();
     _syncDistractionMonitorToState();
     notifyListeners();
@@ -1570,8 +1609,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
       completedSessions: 0,
     );
     _focusDraftPrepared = !_state.isCountUp;
-    // ignore: discarded_futures
-    _sound.stop();
+    unawaited(_stopAmbientPlayback());
     _syncDndToState();
     _syncDistractionMonitorToState();
     notifyListeners();
@@ -1599,8 +1637,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
       type: PomodoroType.focus,
     );
     _focusDraftPrepared = !enabled;
-    // ignore: discarded_futures
-    _sound.stop();
+    unawaited(_stopAmbientPlayback());
     _syncDndToState();
     _syncDistractionMonitorToState();
     notifyListeners();
@@ -1610,6 +1647,10 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> setConfig(PomodoroConfig cfg) async {
     final snapshot = cfg.copyWith();
+    final soundChanged =
+        snapshot.whiteNoiseSound != _config.whiteNoiseSound ||
+        snapshot.playSoundInBreak != _config.playSoundInBreak ||
+        snapshot.focusSoundVolume != _config.focusSoundVolume;
     final receipt = await _changeConfig((next) {
       next.focusDuration = snapshot.focusDuration;
       next.focusDurationUsesDefault = snapshot.focusDurationUsesDefault;
@@ -1628,6 +1669,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
       next.playSoundInBreak = snapshot.playSoundInBreak;
     }, resetIdleFocus: true);
     if (!_isCurrentConfigReceipt(receipt)) return;
+    if (soundChanged) unawaited(_syncSoundToState());
     _syncDndToState();
     _syncDistractionMonitorToState();
   }
@@ -1917,6 +1959,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     );
     if (!_isCurrentConfigReceipt(receipt)) return false;
     final ownsEffect = _captureEffectOwner(runtime: true, config: true);
+    _mixerAuditionActive = false;
     final playbackOk = await _syncSoundToState();
     if (!_isCurrentConfigReceipt(receipt) || !ownsEffect()) return false;
     if (!playbackOk &&
@@ -1934,21 +1977,58 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     return true;
   }
 
-  Future<bool> setFocusSoundVolume(double volume, {bool preview = true}) async {
+  Future<bool> setFocusSoundVolume(
+    double volume, {
+    bool preview = true,
+    bool persist = true,
+  }) async {
     final normalized = volume
         .clamp(FocusSoundService.minimumAudibleVolume, 1.0)
         .toDouble();
+    if (!persist) {
+      if (!_captureEffectOwner()()) return false;
+      _volumeDragRevision++;
+      _hasLiveVolume = true;
+      _config.focusSoundVolume = normalized;
+      final update = hasMultiTrackMix || _extraMixerPlayers.isNotEmpty
+          ? _applyMixerVolumes()
+          : _sound.setVolume(normalized);
+      notifyListeners();
+      await update;
+      return true;
+    }
+    final dragRevision = _volumeDragRevision;
     final receipt = await _changeConfig(
       (next) => next.focusSoundVolume = normalized,
+      commitLiveVolume: true,
     );
-    if (!_isCurrentConfigReceipt(receipt)) return false;
+    if (!_isCurrentConfigReceipt(receipt) ||
+        dragRevision != _volumeDragRevision) {
+      return false;
+    }
     final ownsEffect = _captureEffectOwner(runtime: true, config: true);
+    bool isCurrent() =>
+        _isCurrentConfigReceipt(receipt) &&
+        ownsEffect() &&
+        dragRevision == _volumeDragRevision;
     await _sound.setVolume(normalized);
-    if (!_isCurrentConfigReceipt(receipt) || !ownsEffect()) return false;
-    if (preview && !_state.isRunning) {
+    if (!isCurrent()) return false;
+    if (hasMultiTrackMix) {
+      await _applyMixerVolumes();
+      if (!isCurrent()) return false;
+    }
+    if (preview && !_state.isRunning && !_mixerAuditionActive) {
       return _previewWhiteNoiseSound(_focusSoundPreviewFallback);
     }
     return true;
+  }
+
+  Future<void> _applyMixerVolumes() async {
+    await Future.wait([
+      _sound.setVolume(_primaryVolumeFor(_state.whiteNoiseSound)),
+      for (final entry in _extraMixerPlayers.entries)
+        _setLayerVolume(entry.value, _layerVolume(entry.key)),
+    ]);
   }
 
   int get dailyFocusGoalMinutes => _dailyFocusGoalMinutes;
@@ -1967,6 +2047,71 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get hasMultiTrackMix => _ambientMixerTracks.length >= 2;
 
   bool get isMixerAuditioning => _mixerAuditionActive;
+
+  bool get isAmbientAudiblyPlaying => _sound.isPlaying || _mixerAuditionActive;
+
+  bool isScenePresetActive(FocusSoundScenePreset preset) =>
+      _ambientMixerTracks.length == preset.trackVolumes.length &&
+      preset.trackVolumes.keys.every(_ambientMixerTracks.containsKey);
+
+  FocusSoundScenePreset? get activeAmbientScenePreset {
+    for (final preset in FocusSoundCatalog.scenePresets) {
+      if (isScenePresetActive(preset)) return preset;
+    }
+    return null;
+  }
+
+  Future<bool> applyAmbientScenePreset(
+    FocusSoundScenePreset preset, {
+    bool preview = true,
+  }) async {
+    final next = <String, double>{};
+    for (final entry in preset.trackVolumes.entries) {
+      final id = entry.key.trim();
+      if (!FocusSoundCatalog.assetMap.containsKey(id)) continue;
+      next[id] = entry.value.clamp(0.1, 1.0).toDouble();
+      if (next.length == maxAmbientMixerTracks) break;
+    }
+    if (next.isEmpty) return false;
+    return _selectMixerTracks(next, preview: preview);
+  }
+
+  Future<bool> toggleAmbientQuickPlay() async {
+    if (isAmbientAudiblyPlaying) {
+      await _stopAmbientPlayback();
+      return false;
+    }
+    final ownsEffect = _captureEffectOwner(runtime: true);
+    if (!ownsEffect()) return false;
+    final useDefault =
+        _ambientMixerTracks.isEmpty &&
+        _state.whiteNoiseSound == FocusSoundCatalog.none;
+    if (useDefault) {
+      if (!await selectSingleAmbientTrack('rain', preview: false)) return false;
+    } else if (_state.whiteNoiseSound == FocusSoundCatalog.none) {
+      // A notification stop silences playback but keeps the saved mix.
+      final primary = _ambientMixerTracks.keys.first;
+      final receipt = await _changeConfig(
+        (next) => next.whiteNoiseSound = primary,
+        guard: ownsEffect,
+      );
+      if (!_isCurrentConfigReceipt(receipt)) return false;
+    }
+    if (!ownsEffect()) return false;
+    _mixerAuditionActive = !_state.isRunning;
+    if (useDefault || hasMultiTrackMix) {
+      await _syncMixerPlayback(forceAudition: true);
+    } else {
+      await _playFocusSound(
+        _state.whiteNoiseSound,
+        volume: _config.focusSoundVolume,
+        isCurrent: _captureEffectOwner(runtime: true, config: true),
+      );
+    }
+    if (!ownsEffect()) return false;
+    notifyListeners();
+    return true;
+  }
 
   List<String> get activeMixerTrackIds =>
       _ambientMixerTracks.keys.toList(growable: false);
@@ -1992,7 +2137,6 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final normalized = id.startsWith('custom:')
         ? id
         : FocusSoundCatalog.normalizeForPlayback(id);
-    await _stopExtraMixerPlayers();
     _mixerAuditionActive = false;
     if (normalized == FocusSoundCatalog.none) {
       _ambientMixerTracks = <String, double>{};
@@ -2001,7 +2145,7 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
         normalized: _config.focusSoundVolume,
       };
     }
-    await _persistAmbientMixer();
+    await Future.wait([_stopExtraMixerPlayers(), _persistAmbientMixer()]);
   }
 
   Future<bool> selectSingleAmbientTrack(
@@ -2011,7 +2155,9 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     final normalized = sound.startsWith('custom:')
         ? sound
         : FocusSoundCatalog.normalizeForPlayback(sound);
+    final ownsEffect = _captureEffectOwner(runtime: true);
     await prepareSingleAmbientTrack(normalized);
+    if (!ownsEffect()) return false;
     return setWhiteNoiseSound(normalized, preview: preview);
   }
 
@@ -2028,174 +2174,208 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (next.containsKey(clean)) {
       next.remove(clean);
     } else {
+      if (_sound.mixerLayerSource(clean) == null) return;
       if (next.length >= maxAmbientMixerTracks) {
         next.remove(next.keys.first);
       }
       next[clean] = defaultVolume.clamp(0.1, 1.0).toDouble();
     }
-    _ambientMixerTracks = next;
-    await _persistAmbientMixer();
-    final primary = next.isEmpty ? FocusSoundCatalog.none : next.keys.first;
-    await _changeConfig((c) => c.whiteNoiseSound = primary);
-    await _syncMixerPlayback();
-    notifyListeners();
+    await _selectMixerTracks(next);
   }
 
-  Future<void> setMixerTrackVolume(String trackId, double volume) async {
+  Future<bool> _selectMixerTracks(
+    Map<String, double> next, {
+    bool? preview,
+  }) async {
+    final ownsEffect = _captureEffectOwner(runtime: true);
+    if (!ownsEffect()) return false;
+    final generation = _nextMixerGeneration();
+    bool isCurrent() => ownsEffect() && generation == _mixerPlaybackGeneration;
+    _ambientMixerTracks = next;
+    await _persistAmbientMixer();
+    if (!isCurrent()) return false;
+    final primary = next.isEmpty ? FocusSoundCatalog.none : next.keys.first;
+    final receipt = await _changeConfig(
+      (config) => config.whiteNoiseSound = primary,
+      guard: isCurrent,
+    );
+    if (!_isCurrentConfigReceipt(receipt) || !isCurrent()) return false;
+    if (preview != null) {
+      _mixerAuditionActive = preview && !_timerAllowsSound;
+    }
+    await _syncMixerPlayback(forceAudition: _mixerAuditionActive);
+    if (!_isCurrentConfigReceipt(receipt) || !ownsEffect()) return false;
+    notifyListeners();
+    return true;
+  }
+
+  Future<void> setMixerTrackVolume(
+    String trackId,
+    double volume, {
+    bool persist = true,
+  }) async {
     final clean = trackId.trim();
-    if (!_ambientMixerTracks.containsKey(clean)) return;
+    if (!_ambientMixerTracks.containsKey(clean) || _disposed) return;
     final clamped = volume.clamp(0.1, 1.0).toDouble();
     _ambientMixerTracks = <String, double>{
       ..._ambientMixerTracks,
       clean: clamped,
     };
-    await _persistAmbientMixer();
-    final primary = _ambientMixerTracks.isEmpty
-        ? null
-        : _ambientMixerTracks.keys.first;
-    if (clean == primary) {
-      final scaledPrimary = (clamped * _config.focusSoundVolume)
-          .clamp(FocusSoundService.minimumAudibleVolume, 1.0)
-          .toDouble();
-      try {
-        await _sound.setVolume(scaledPrimary);
-      } catch (_) {}
-    } else {
-      final player = _extraMixerPlayers[clean];
-      if (player != null) {
-        try {
-          await player.setVolume(
-            (clamped * _config.focusSoundVolume).clamp(0.05, 1.0),
-          );
-        } catch (_) {}
-      }
-    }
+    final player = _extraMixerPlayers[clean];
+    final updates = <Future<void>>[
+      if (clean == _ambientMixerTracks.keys.first)
+        _sound.setVolume(clamped * _config.focusSoundVolume)
+      else if (player != null)
+        _setLayerVolume(player, _layerVolume(clean)),
+      if (persist) _scheduleMixerPersist(),
+    ];
     notifyListeners();
+    await Future.wait(updates);
   }
 
   Future<void> clearMixerTracks() async {
-    _ambientMixerTracks = <String, double>{};
-    _mixerAuditionActive = false;
-    await _persistAmbientMixer();
-    await _stopExtraMixerPlayers();
-    await setWhiteNoiseSound(FocusSoundCatalog.none, preview: false);
-    notifyListeners();
+    await _selectMixerTracks(<String, double>{}, preview: false);
   }
 
   Future<bool> toggleMixerAudition() async {
     if (_ambientMixerTracks.isEmpty) return false;
     if (_mixerAuditionActive) {
-      _mixerAuditionActive = false;
-      await _stopExtraMixerPlayers();
-      try {
-        if (!_state.isRunning) await _sound.stop();
-      } catch (_) {}
-      notifyListeners();
+      await _stopAmbientPlayback();
       return false;
     }
     _mixerAuditionActive = true;
     await _syncMixerPlayback(forceAudition: true);
-    notifyListeners();
-    return true;
+    if (!_disposed) notifyListeners();
+    return _mixerAuditionActive;
   }
 
-  Future<void> _persistAmbientMixer() async {
-    final generation = _storageGeneration;
-    final accountGeneration = AccountLocalDataCleaner.accountDataGeneration;
+  // Coalesce drag events. Awaiters share the write of the last saved frame.
+  Future<void> _scheduleMixerPersist() {
+    _mixerPersistTimer?.cancel();
+    final pending = _mixerPersistPending ??= Completer<void>();
+    final ownsEffect = _captureEffectOwner();
+    final tracks = _ambientMixerTracks;
+    _mixerPersistTimer = Timer(const Duration(milliseconds: 160), () async {
+      _mixerPersistTimer = null;
+      _mixerPersistPending = null;
+      if (ownsEffect()) await _persistAmbientMixer(tracks);
+      pending.complete();
+    });
+    return pending.future;
+  }
+
+  void _cancelMixerPersist() {
+    _mixerPersistTimer?.cancel();
+    _mixerPersistTimer = null;
+    _mixerPersistPending?.complete();
+    _mixerPersistPending = null;
+  }
+
+  Future<void> _persistAmbientMixer([Map<String, double>? snapshot]) async {
+    if (snapshot == null) _cancelMixerPersist();
+    final tracks = snapshot ?? _ambientMixerTracks;
+    final ownsEffect = _captureEffectOwner();
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (!_isCurrentStorageGeneration(generation, accountGeneration)) return;
-      if (_ambientMixerTracks.isEmpty) {
+      if (!ownsEffect()) return;
+      if (tracks.isEmpty) {
         await prefs.remove(ambientMixerPrefsKey);
       } else {
-        await prefs.setString(
-          ambientMixerPrefsKey,
-          json.encode(_ambientMixerTracks),
-        );
+        await prefs.setString(ambientMixerPrefsKey, json.encode(tracks));
       }
     } catch (_) {}
   }
 
   Future<void> _syncMixerPlayback({bool forceAudition = false}) async {
-    final shouldPlay =
-        forceAudition ||
-        _mixerAuditionActive ||
-        (_state.isRunning &&
-            (_state.type == PomodoroType.focus || _config.playSoundInBreak));
-    if (!shouldPlay || _ambientMixerTracks.isEmpty) {
-      await _stopExtraMixerPlayers();
-      if (!_state.isRunning) {
-        try {
-          await _sound.stop();
-        } catch (_) {}
-      }
+    if (_ambientMixerTracks.isEmpty ||
+        !(forceAudition || _mixerAuditionActive || _timerAllowsSound)) {
+      await _stopAmbientPlayback();
       return;
     }
-    final entries = _ambientMixerTracks.entries.toList(growable: false);
-    final primary = entries.first;
-    final primaryVol = (primary.value * _config.focusSoundVolume)
-        .clamp(FocusSoundService.minimumAudibleVolume, 1.0)
-        .toDouble();
-    try {
-      await _sound.setVolume(primaryVol);
-      await _sound.play(primary.key);
-    } catch (_) {}
-    await _syncExtraMixerPlayers(play: entries.length >= 2);
+    final primary = _ambientMixerTracks.keys.first;
+    await _playFocusSound(
+      primary,
+      volume: _primaryVolumeFor(primary),
+      isCurrent: _captureEffectOwner(runtime: true, config: true),
+    );
   }
 
-  Future<void> _syncExtraMixerPlayers({required bool play}) async {
-    if (!play || _ambientMixerTracks.length < 2) {
-      await _stopExtraMixerPlayers();
-      return;
-    }
-    final entries = _ambientMixerTracks.entries.skip(1).toList(growable: false);
-    final wantedIds = entries.map((e) => e.key).toSet();
-    final staleIds = _extraMixerPlayers.keys
-        .where((id) => !wantedIds.contains(id))
-        .toList(growable: false);
-    for (final staleId in staleIds) {
-      final stalePlayer = _extraMixerPlayers.remove(staleId);
-      if (stalePlayer != null) {
-        try {
-          await stalePlayer.stop();
-          await stalePlayer.dispose();
-        } catch (_) {}
-      }
-    }
-    for (final entry in entries) {
-      final vol = (entry.value * _config.focusSoundVolume)
+  double _layerVolume(String id) =>
+      ((_ambientMixerTracks[id] ?? 0) * _config.focusSoundVolume)
           .clamp(0.05, 1.0)
           .toDouble();
-      final existing = _extraMixerPlayers[entry.key];
-      if (existing != null) {
-        try {
-          await existing.setVolume(vol);
-        } catch (_) {}
-        continue;
-      }
-      final assetPath = FocusSoundCatalog.assetMap[entry.key];
-      if (assetPath == null || assetPath.isEmpty) continue;
-      try {
-        final player = AudioPlayer();
-        _extraMixerPlayers[entry.key] = player;
-        await player.setReleaseMode(ReleaseMode.loop);
-        await player.play(AssetSource(assetPath), volume: vol);
-      } catch (_) {
-        // Ignore platform channel failures in host widget/unit tests.
+
+  Future<void> _setLayerVolume(AudioPlayer player, double volume) async {
+    try {
+      await player.setVolume(volume);
+    } catch (_) {
+      // The layer may have been removed while a slider was moving.
+    }
+  }
+
+  Future<void> _syncExtraMixerPlayers({
+    required bool play,
+    required int generation,
+  }) async {
+    final wanted = play ? _ambientMixerTracks.keys.skip(1).toSet() : <String>{};
+    final stale = _extraMixerPlayers.keys
+        .where((id) => !wanted.contains(id))
+        .toList(growable: false);
+    await Future.wait([
+      for (final id in stale)
+        FocusSoundService.disposePlayer(_extraMixerPlayers.remove(id)!),
+      for (final id in wanted) _syncMixerLayer(id, generation),
+    ]);
+  }
+
+  Future<void> _syncMixerLayer(String id, int generation) async {
+    final existing = _extraMixerPlayers[id];
+    if (existing != null) {
+      await _setLayerVolume(existing, _layerVolume(id));
+      return;
+    }
+    final source = _sound.mixerLayerSource(id);
+    if (source == null) return;
+    AudioPlayer? pending;
+    try {
+      final player = AudioPlayer()..positionUpdater = null;
+      pending = player;
+      await player.setReleaseMode(ReleaseMode.loop);
+      if (generation != _mixerPlaybackGeneration) return;
+      _preparingMixerLayers.add(player);
+      await player.play(
+        source,
+        volume: _layerVolume(id),
+        ctx: FocusSoundService.mixerLayerAudioContext,
+        mode: PlayerMode.mediaPlayer,
+      );
+      if (generation != _mixerPlaybackGeneration) return;
+      _preparingMixerLayers.remove(player);
+      _extraMixerPlayers[id] = player;
+      pending = null;
+      // A drag may have changed either slider while the asset was loading.
+      final latest = _layerVolume(id);
+      if (player.volume != latest) await _setLayerVolume(player, latest);
+    } catch (_) {
+      // Keep the remaining tracks playing when one source fails.
+    } finally {
+      if (pending != null) {
+        _preparingMixerLayers.remove(pending);
+        await FocusSoundService.disposePlayer(pending);
       }
     }
+  }
+
+  int _nextMixerGeneration() {
+    FocusSoundService.cancelPreparingPlayers(_preparingMixerLayers);
+    return ++_mixerPlaybackGeneration;
   }
 
   Future<void> _stopExtraMixerPlayers() async {
-    if (_extraMixerPlayers.isEmpty) return;
+    _nextMixerGeneration();
     final players = _extraMixerPlayers.values.toList(growable: false);
     _extraMixerPlayers.clear();
-    for (final player in players) {
-      try {
-        await player.stop();
-        await player.dispose();
-      } catch (_) {}
-    }
+    await Future.wait(players.map(FocusSoundService.disposePlayer));
   }
 
   void recordFocusLeaveAppPenalty() {
@@ -2344,16 +2524,18 @@ class PomodoroProvider extends ChangeNotifier with WidgetsBindingObserver {
       _syncPreferenceDefault,
     );
     _snapshotClearRetryTimer?.cancel();
+    _cancelMixerPersist();
     _cancelTimer();
     if (_lifecycleAttached) {
       WidgetsBinding.instance.removeObserver(this);
+      if (_sound.onForegroundStopRequested ==
+          handleFocusForegroundStopRequested) {
+        _sound.onForegroundStopRequested = null;
+      }
       _lifecycleAttached = false;
     }
     // 不 dispose FocusSoundService（它是进程级单例），只停播。
-    // ignore: discarded_futures
-    _sound.stop();
-    // ignore: discarded_futures
-    _stopExtraMixerPlayers();
+    unawaited(_stopAmbientPlayback());
     // ignore: discarded_futures
     _restoreFocusDndIfNeeded(notify: false);
     _distractionTimer?.cancel();

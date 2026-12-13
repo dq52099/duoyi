@@ -1584,12 +1584,7 @@ class _MineHeaderSection extends StatelessWidget {
                           backgroundColor: logoutFill,
                           foregroundColor: logoutFg,
                           shape: CircleBorder(
-                            side: BorderSide(
-                              color: cs.outlineVariant.withValues(
-                                alpha: isDark ? 0.22 : 0.16,
-                              ),
-                              width: 0.45,
-                            ),
+                            side: appControlBorderSide(context),
                           ),
                           visualDensity: VisualDensity.compact,
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -2228,12 +2223,7 @@ class _UpdatePackageInfo extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       borderRadius: BorderRadius.circular(DesignTokens.radiusCardIos),
       color: cs.surfaceContainerHighest.withValues(alpha: 0.24),
-      border: Border.all(
-        color: appSurfaceStyleOf(context) == AppSurfaceStyle.ios
-            ? DesignTokens.paperHairline
-            : cs.outlineVariant.withValues(alpha: 0.35),
-        width: 0.5,
-      ),
+      border: appCardBorder(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3361,9 +3351,9 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                     decoration: BoxDecoration(
                       color: errorTint,
                       borderRadius: BorderRadius.circular(iconRadius),
-                      border: Border.all(
+                      border: appControlBorder(
+                        context,
                         color: cs.error.withValues(alpha: isDark ? 0.30 : 0.18),
-                        width: 0.45,
                       ),
                     ),
                     child: LayoutBuilder(
@@ -3471,13 +3461,7 @@ class _AiWeeklyReviewCardState extends State<_AiWeeklyReviewCard> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Divider(
-                                    height: 1,
-                                    thickness: 0.45,
-                                    color: cs.outlineVariant.withValues(
-                                      alpha: isDark ? 0.28 : 0.22,
-                                    ),
-                                  ),
+                                  const Divider(height: 1, thickness: 0.55),
                                   const SizedBox(height: 10),
                                   WeeklyReviewBody(content: _result!),
                                 ],
@@ -3622,19 +3606,14 @@ class _TileGroup extends StatelessWidget {
                   ? cs.surfaceContainerLow
                   : null,
               elevation: 0,
-              border:
-                  appSurfaceStyleOf(context)?.cardBorder ??
-                  Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.16),
-                    width: 0.45,
-                  ),
+              border: appCardBorder(context),
               padding: EdgeInsets.zero,
               child: columns > 1
                   ? LayoutBuilder(
                       builder: (context, constraints) {
                         const gap = DesignTokens.spaceXs;
                         final cellWidth = (constraints.maxWidth - gap) / 2;
-                        if (cellWidth < 240) return _singleColumn(cs);
+                        if (cellWidth < 240) return _singleColumn();
                         return Wrap(
                           spacing: gap,
                           crossAxisAlignment: WrapCrossAlignment.start,
@@ -3644,7 +3623,7 @@ class _TileGroup extends StatelessWidget {
                                 width: cellWidth,
                                 child: Column(
                                   children: [
-                                    if (i >= 2) _divider(cs),
+                                    if (i >= 2) _divider,
                                     children[i],
                                   ],
                                 ),
@@ -3653,7 +3632,7 @@ class _TileGroup extends StatelessWidget {
                         );
                       },
                     )
-                  : _singleColumn(cs),
+                  : _singleColumn(),
             ),
           ),
         ],
@@ -3661,19 +3640,18 @@ class _TileGroup extends StatelessWidget {
     );
   }
 
-  Widget _divider(ColorScheme cs) => Divider(
+  static const _divider = Divider(
     height: 0.5,
-    thickness: 0.5,
+    thickness: 0.55,
     indent: 62,
     endIndent: 16,
-    color: cs.outlineVariant.withValues(alpha: 0.48),
   );
 
-  Widget _singleColumn(ColorScheme cs) {
+  Widget _singleColumn() {
     return Column(
       children: [
         for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) _divider(cs),
+          if (i > 0) _divider,
           children[i],
         ],
       ],
@@ -3979,10 +3957,7 @@ class _MineMenuSortSheetState extends State<_MineMenuSortSheet> {
               },
             ),
             if (i < order.length - 1)
-              Divider(
-                height: 1,
-                color: cs.outlineVariant.withValues(alpha: 0.14),
-              ),
+              const Divider(height: 1, thickness: 0.55),
           ],
           const SizedBox(height: 12),
           Row(

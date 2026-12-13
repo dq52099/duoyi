@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.provider.OpenableColumns
 import android.util.Log
@@ -62,7 +63,7 @@ class MainActivity : FlutterActivity() {
     private val widgetRestoreHandler = Handler(Looper.getMainLooper())
     private val widgetRestoreExecutor = Executors.newSingleThreadExecutor()
     private var widgetRestoreScheduled = false
-    private var lastWidgetRestoreAtMillis = 0L
+    private var lastWidgetRestoreAtMillis = -60_000L
     private var refreshDisplayManager: DisplayManager? = null
     private val refreshDisplayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) {
@@ -208,26 +209,33 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun scheduleWidgetRestoreAfterResume() {
-        val now = System.currentTimeMillis()
-        if (widgetRestoreScheduled || now - lastWidgetRestoreAtMillis < 60_000L) return
+        if (widgetRestoreScheduled) return
         widgetRestoreScheduled = true
-        val appContext = applicationContext
         widgetRestoreHandler.postDelayed({
             widgetRestoreScheduled = false
-            lastWidgetRestoreAtMillis = System.currentTimeMillis()
-            widgetRestoreExecutor.execute {
-                runCatching {
-                    val restored =
-                        DuoyiWidgetProviderRegistry.restoreEnabledProvidersForExistingWidgets(appContext)
-                    DuoyiWidgetProviderRegistry.cleanupPendingVariantProviders(appContext)
-                    if (restored > 0) {
-                        DuoyiWidgetProviderRegistry.requestUpdateForAllWidgets(appContext)
-                    }
-                }.onFailure { error ->
-                    Log.w("DuoyiWidgetPin", "resume widget provider restore failed", error)
-                }
-            }
+            restoreWidgetProvidersIfDue()
         }, 4_500L)
+    }
+
+    private fun restoreWidgetProvidersIfDue() {
+        // Both entry points run on the main thread. Reserve the interval before
+        // dispatch so an explicit refresh also covers a pending resume scan.
+        val now = SystemClock.elapsedRealtime()
+        if (widgetRestoreExecutor.isShutdown || now - lastWidgetRestoreAtMillis < 60_000L) return
+        lastWidgetRestoreAtMillis = now
+        val appContext = applicationContext
+        widgetRestoreExecutor.execute {
+            runCatching {
+                val restored =
+                    DuoyiWidgetProviderRegistry.restoreEnabledProvidersForExistingWidgets(appContext)
+                DuoyiWidgetProviderRegistry.cleanupPendingVariantProviders(appContext)
+                if (restored > 0) {
+                    DuoyiWidgetProviderRegistry.requestUpdateForAllWidgets(appContext)
+                }
+            }.onFailure { error ->
+                Log.w("DuoyiWidgetPin", "widget provider restore failed", error)
+            }
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -591,8 +599,8 @@ class MainActivity : FlutterActivity() {
                         result.success(DuoyiWidgetProviderRegistry.applyDisplayModeToExistingWidgets(this, style))
                     }
                     "refreshAllWidgets" -> {
-                        DuoyiWidgetProviderRegistry.restoreEnabledProvidersForExistingWidgets(this)
                         result.success(DuoyiWidgetProviderRegistry.requestUpdateForAllWidgets(this))
+                        restoreWidgetProvidersIfDue()
                     }
                     else -> result.notImplemented()
                 }

@@ -1048,10 +1048,16 @@ void main() {
       expect(
         mainActivity,
         contains(
-          '"refreshAllWidgets" -> {\n                        DuoyiWidgetProviderRegistry.restoreEnabledProvidersForExistingWidgets(this)',
+          '"refreshAllWidgets" -> {\n                        result.success(DuoyiWidgetProviderRegistry.requestUpdateForAllWidgets(this))\n                        restoreWidgetProvidersIfDue()',
         ),
         reason:
-            'Flutter-triggered widget refresh must restore disabled providers before repainting existing widgets.',
+            'Flutter-triggered widget refresh must repaint widgets immediately and run throttled background provider restoration off the main thread.',
+      );
+      expect(
+        mainActivity,
+        contains(
+          'DuoyiWidgetProviderRegistry.restoreEnabledProvidersForExistingWidgets(appContext)',
+        ),
       );
       expect(
         mainActivity,

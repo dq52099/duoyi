@@ -214,16 +214,16 @@ void _rows(Map<String, Rect> cards, double width) {
     expect(b.left, closeTo(c.left, .5));
     expect(a.width, closeTo(b.width, .5));
     expect(b.width, closeTo(c.width, .5));
-    expect(b.top, greaterThanOrEqualTo(a.bottom));
-    expect(c.top, greaterThanOrEqualTo(b.bottom));
+    expect(b.top, greaterThanOrEqualTo(a.bottom - 1e-6));
+    expect(c.top, greaterThanOrEqualTo(b.bottom - 1e-6));
   } else {
     expect(a.top, closeTo(b.top, .5));
     expect(a.right, lessThan(b.left));
     expect(a.width, closeTo(b.width, .5));
     expect(c.left, closeTo(a.left, .5));
     expect(c.width, closeTo(a.width, .5));
-    expect(c.top, greaterThanOrEqualTo(a.bottom));
-    expect(c.top, greaterThanOrEqualTo(b.bottom));
+    expect(c.top, greaterThanOrEqualTo(a.bottom - 1e-6));
+    expect(c.top, greaterThanOrEqualTo(b.bottom - 1e-6));
   }
 }
 

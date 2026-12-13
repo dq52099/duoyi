@@ -293,11 +293,16 @@ void main() {
   );
 
   testWidgets(
-    'AppSurfaceStyle.ios cards stay borderless while EmptyState uses 0.5px hairline borders',
+    'iOS cards and both EmptyState variants share the 0.6px warm hairline',
     (tester) async {
       final iosBorder = AppSurfaceStyle.ios.cardBorder!;
-      expect(iosBorder, const Border());
-      expect(iosBorder.top.width, 0.0);
+      expect(
+        iosBorder,
+        const Border.fromBorderSide(
+          BorderSide(color: DesignTokens.paperCardBorder, width: 0.6),
+        ),
+      );
+      expect(iosBorder.top.width, 0.6);
 
       final glassBorder = AppSurfaceStyle.liquidGlass.cardBorder!;
       expect(glassBorder.top.width, 0.55);
@@ -306,12 +311,7 @@ void main() {
       final cardShape =
           defaultTheme.cardTheme.shape! as RoundedRectangleBorder;
       expect(cardShape.side, iosBorder.top);
-      expect(cardShape.side.width, 0.0);
-
-      final expectedEmptyBorder = Border.all(
-        color: defaultTheme.colorScheme.outlineVariant.withValues(alpha: 0.24),
-        width: 0.5,
-      );
+      expect(cardShape.side.width, 0.6);
 
       await tester.pumpWidget(
         MaterialApp(
@@ -348,7 +348,7 @@ void main() {
             .first,
       );
       final standaloneDecoration = cardInk.decoration! as BoxDecoration;
-      expect(standaloneDecoration.border, expectedEmptyBorder);
+      expect(standaloneDecoration.border, iosBorder);
       expect(
         standaloneDecoration.borderRadius,
         BorderRadius.circular(DesignTokens.radiusCardIos),
@@ -367,7 +367,7 @@ void main() {
         ),
       );
       final embeddedDecoration = embeddedContainer.decoration! as BoxDecoration;
-      expect(embeddedDecoration.border, expectedEmptyBorder);
+      expect(embeddedDecoration.border, iosBorder);
       expect(
         embeddedDecoration.borderRadius,
         BorderRadius.circular(DesignTokens.radiusCardIos),

@@ -114,29 +114,6 @@ Color _notificationHistoryReadableInk(
   return safe;
 }
 
-Border _notificationHistoryHairlineBorder(
-  BuildContext context, {
-  Color? accent,
-}) {
-  final theme = Theme.of(context);
-  final cs = theme.colorScheme;
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  if (accent == null && surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    final glassBorder = surfaceStyle?.cardBorder;
-    if (glassBorder != null) return glassBorder;
-  }
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.24)
-      : (Color.lerp(DesignTokens.defaultBorder, cs.outlineVariant, 0.35) ??
-                DesignTokens.defaultBorder)
-            .withValues(alpha: 0.78);
-  final resolved = accent == null
-      ? base
-      : (Color.lerp(base, accent, isDark ? 0.36 : 0.30) ?? base);
-  return Border.all(color: resolved, width: 0.5);
-}
-
 // Keep the content in the same Stack slot when switching brands, so scroll
 // positions and held controls survive. Only glass owns an optional backdrop.
 Widget _notificationRouteSurface(
@@ -529,9 +506,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                           ),
                           child: AppSurfaceCard(
                             padding: cardPadding,
-                            elevation: 0,
-                            boxShadow: const [],
-                            border: _notificationHistoryHairlineBorder(context),
+                            border: appCardBorder(context),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               mainAxisAlignment: MainAxisAlignment.center,
@@ -546,11 +521,11 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                                     borderRadius: BorderRadius.circular(
                                       compact ? 10 : 13,
                                     ),
-                                    border: Border.all(
+                                    border: appControlBorder(
+                                      context,
                                       color: cs.primary.withValues(
                                         alpha: isDark ? 0.28 : 0.18,
                                       ),
-                                      width: 0.5,
                                     ),
                                   ),
                                   child: Icon(
@@ -653,9 +628,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                             horizontal: 12,
                             vertical: 6,
                           ),
-                          elevation: 0,
-                          boxShadow: const [],
-                          border: _notificationHistoryHairlineBorder(context),
+                          border: appCardBorder(context),
                           child: Row(
                             children: [
                               Text(
@@ -672,12 +645,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                               IconButton.outlined(
                                 tooltip: NotificationUiCopy.pagerPrevTooltip,
                                 style: IconButton.styleFrom(
-                                  side: BorderSide(
-                                    color: cs.outlineVariant.withValues(
-                                      alpha: 0.36,
-                                    ),
-                                    width: 0.5,
-                                  ),
+                                  side: appControlBorderSide(context),
                                 ),
                                 onPressed: currentPage == 0
                                     ? null
@@ -690,12 +658,7 @@ class _NotificationHistoryScreenState extends State<NotificationHistoryScreen> {
                               IconButton.outlined(
                                 tooltip: NotificationUiCopy.pagerNextTooltip,
                                 style: IconButton.styleFrom(
-                                  side: BorderSide(
-                                    color: cs.outlineVariant.withValues(
-                                      alpha: 0.36,
-                                    ),
-                                    width: 0.5,
-                                  ),
+                                  side: appControlBorderSide(context),
                                 ),
                                 onPressed: currentPage >= totalPages - 1
                                     ? null
@@ -796,26 +759,22 @@ class _NotificationHistoryFilters extends StatelessWidget {
       cs.onSurfaceVariant,
       secondaryBackground: worstBg,
     );
-    final hairlineColor = cs.outlineVariant.withValues(
-      alpha: isDark ? 0.24 : 0.34,
-    );
+    final hairline = appControlBorderSide(context);
+    final selectedBorder = appControlBorderSide(context, selected: true);
     final fieldBorder = OutlineInputBorder(
       borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(color: hairlineColor, width: 0.5),
+      borderSide: hairline,
     );
-    final focusedFieldBorder = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(10),
-      borderSide: BorderSide(
+    final focusedFieldBorder = fieldBorder.copyWith(
+      borderSide: appControlBorderSide(
+        context,
         color: cs.primary.withValues(alpha: isDark ? 0.52 : 0.42),
-        width: 0.6,
       ),
     );
 
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
-      elevation: 0,
-      boxShadow: const [],
-      border: _notificationHistoryHairlineBorder(context),
+      border: appCardBorder(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -881,7 +840,6 @@ class _NotificationHistoryFilters extends StatelessWidget {
                   selectedBg: selectedChipBg,
                   selectedFg: selectedChipFg,
                   unselectedFg: unselectedChipFg,
-                  isDark: isDark,
                 ),
                 for (final type in NotificationType.values)
                   _historyTypeChip(
@@ -894,7 +852,6 @@ class _NotificationHistoryFilters extends StatelessWidget {
                     selectedBg: selectedChipBg,
                     selectedFg: selectedChipFg,
                     unselectedFg: unselectedChipFg,
-                    isDark: isDark,
                   ),
               ],
             ),
@@ -911,13 +868,9 @@ class _NotificationHistoryFilters extends StatelessWidget {
                 ),
                 shape: const WidgetStatePropertyAll(StadiumBorder()),
                 side: WidgetStateProperty.resolveWith((states) {
-                  final active = states.contains(WidgetState.selected);
-                  return BorderSide(
-                    color: active
-                        ? cs.primary.withValues(alpha: isDark ? 0.40 : 0.30)
-                        : hairlineColor,
-                    width: 0.5,
-                  );
+                  return states.contains(WidgetState.selected)
+                      ? selectedBorder
+                      : hairline;
                 }),
                 backgroundColor: WidgetStateProperty.resolveWith((states) {
                   if (states.contains(WidgetState.selected)) {
@@ -990,9 +943,7 @@ class _NotificationHistoryFilters extends StatelessWidget {
     required Color selectedBg,
     required Color selectedFg,
     required Color unselectedFg,
-    required bool isDark,
   }) {
-    final cs = Theme.of(context).colorScheme;
     final isSelected = selected == type;
     return Padding(
       padding: const EdgeInsets.only(right: 6),
@@ -1010,12 +961,7 @@ class _NotificationHistoryFilters extends StatelessWidget {
         shape: const StadiumBorder(),
         backgroundColor: cardBg,
         selectedColor: selectedBg,
-        side: BorderSide(
-          color: isSelected
-              ? cs.primary.withValues(alpha: isDark ? 0.42 : 0.30)
-              : cs.outlineVariant.withValues(alpha: isDark ? 0.24 : 0.34),
-          width: 0.5,
-        ),
+        side: appControlBorderSide(context, selected: isSelected),
         visualDensity: const VisualDensity(horizontal: -2, vertical: -2),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
         labelPadding: const EdgeInsets.symmetric(horizontal: 3),
@@ -1106,13 +1052,8 @@ class _NotificationRecordCard extends StatelessWidget {
 
     return AppSurfaceCard(
       padding: EdgeInsets.zero,
-      elevation: 0,
-      boxShadow: const [],
       color: unreadTint,
-      border: _notificationHistoryHairlineBorder(
-        context,
-        accent: item.isRead ? null : color,
-      ),
+      border: appCardBorder(context),
       onTap: onOpenRelated ?? (item.isRead ? null : onToggleRead),
       child: Stack(
         children: [
@@ -1144,9 +1085,9 @@ class _NotificationRecordCard extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: squircleTint,
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
+                        border: appControlBorder(
+                          context,
                           color: color.withValues(alpha: isDark ? 0.28 : 0.18),
-                          width: 0.5,
                         ),
                       ),
                       child: Icon(
@@ -1165,7 +1106,10 @@ class _NotificationRecordCard extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: cs.error,
                             shape: BoxShape.circle,
-                            border: Border.all(color: cardBg, width: 0.5),
+                            border: appControlBorder(
+                              context,
+                              color: cardBg,
+                            ),
                           ),
                         ),
                       ),
@@ -1200,11 +1144,11 @@ class _NotificationRecordCard extends StatelessWidget {
                                 alpha: isDark ? 0.16 : 0.09,
                               ),
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
+                              border: appControlBorder(
+                                context,
                                 color: color.withValues(
                                   alpha: isDark ? 0.26 : 0.18,
                                 ),
-                                width: 0.5,
                               ),
                             ),
                             child: Text(
@@ -1226,11 +1170,11 @@ class _NotificationRecordCard extends StatelessWidget {
                                 alpha: isDark ? 0.16 : 0.09,
                               ),
                               borderRadius: BorderRadius.circular(999),
-                              border: Border.all(
+                              border: appControlBorder(
+                                context,
                                 color: stateAccent.withValues(
                                   alpha: isDark ? 0.26 : 0.18,
                                 ),
-                                width: 0.5,
                               ),
                             ),
                             child: Text(
@@ -1393,11 +1337,11 @@ class _NotificationRecordDetailSheet extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: squircleTint,
                         borderRadius: BorderRadius.circular(9),
-                        border: Border.all(
+                        border: appControlBorder(
+                          context,
                           color: typeColor.withValues(
                             alpha: isDark ? 0.28 : 0.18,
                           ),
-                          width: 0.5,
                         ),
                       ),
                       child: Icon(
@@ -1522,10 +1466,7 @@ class _NotificationRecordDetailLine extends StatelessWidget {
       decoration: BoxDecoration(
         color: fieldTint,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.30),
-          width: 0.5,
-        ),
+        border: appControlBorder(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2633,7 +2574,7 @@ class _NotificationSettingsScreenState
           ? Colors.transparent
           : cs.surfaceContainerHighest.withValues(alpha: 0.18),
       side: !plain && !filled
-          ? BorderSide(color: tone.withValues(alpha: 0.24), width: 0.5)
+          ? appControlBorderSide(context, color: tone.withValues(alpha: 0.24))
           : null,
       shape: plain
           ? const StadiumBorder()
@@ -2684,10 +2625,7 @@ class _NotificationSettingsScreenState
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.28),
-          width: 0.5,
-        ),
+        border: appControlBorder(context),
       ),
       child: button,
     );
@@ -2704,10 +2642,7 @@ class _NotificationSettingsScreenState
       decoration: BoxDecoration(
         color: cs.surfaceContainerHighest.withValues(alpha: 0.24),
         borderRadius: BorderRadius.circular(DesignTokens.radiusPill),
-        border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.28),
-          width: 0.5,
-        ),
+        border: appControlBorder(context),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2895,7 +2830,7 @@ class _NotificationSettingsScreenState
                               horizontal: 14,
                               vertical: 12,
                             ),
-                            border: _notificationCardBorder(context),
+                            border: appCardBorder(context),
                             child: Row(
                               children: [
                                 Container(
@@ -2963,7 +2898,7 @@ class _NotificationSettingsScreenState
                           AppSettingsSection(
                             title: NotificationUiCopy.sectionSystem,
                             showDividers: true,
-                            border: _notificationCardBorder(context),
+                            border: appCardBorder(context),
                             children: [
                               AppSettingsTile(
                                 key: const ValueKey(
@@ -3061,7 +2996,7 @@ class _NotificationSettingsScreenState
                                 ? 'Diagnostics & Test Triggers'
                                 : '诊断与测试触发',
                             showDividers: true,
-                            border: _notificationCardBorder(context),
+                            border: appCardBorder(context),
                             children: [
                               AppSettingsTile(
                                 icon: Icons.notifications_active_outlined,
@@ -3132,7 +3067,7 @@ class _NotificationSettingsScreenState
                           AppSettingsSection(
                             title: isEn ? 'Pending Queue' : '待触发队列',
                             showDividers: true,
-                            border: _notificationCardBorder(context),
+                            border: appCardBorder(context),
                             children: [
                               AppSettingsTile(
                                 key: const ValueKey(
@@ -3231,7 +3166,7 @@ class _NotificationSettingsScreenState
                           AppSettingsSection(
                             title: NotificationUiCopy.sectionShortcuts,
                             showDividers: true,
-                            border: _notificationCardBorder(context),
+                            border: appCardBorder(context),
                             children: [
                               if (PlatformInfo.isAndroid) ...[
                                 AppSettingsTile(
@@ -3398,7 +3333,7 @@ class _NotificationSettingsScreenState
                               'preferences.section.daily_reminder',
                             ),
                             showDividers: true,
-                            border: _notificationCardBorder(context),
+                            border: appCardBorder(context),
                             children: [
                               for (
                                 var i = 0;
@@ -3473,10 +3408,7 @@ class _RegisteredReminderDetailRow extends StatelessWidget {
         color: cs.surfaceContainerHighest.withValues(alpha: 0.16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
-          side: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.24),
-            width: 0.5,
-          ),
+          side: appControlBorderSide(context),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -4831,9 +4763,9 @@ class _RegisteredReminderProbeBanner extends StatelessWidget {
         decoration: BoxDecoration(
           color: background,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
+          border: appControlBorder(
+            context,
             color: foreground.withValues(alpha: 0.16),
-            width: 0.6,
           ),
         ),
         child: Padding(
@@ -5824,10 +5756,6 @@ class _ReminderKindOptionButton extends StatelessWidget {
         ? appReadableForeground(effectiveBackground, preferredForeground)
         : preferredForeground;
 
-    final borderColor = selected
-        ? cs.primary.withValues(alpha: 0.42)
-        : cs.outlineVariant.withValues(alpha: 0.45);
-
     final labelStyle = theme.textTheme.labelMedium?.copyWith(
       color: foreground,
       fontWeight: FontWeight.normal,
@@ -5841,7 +5769,7 @@ class _ReminderKindOptionButton extends StatelessWidget {
         color: buttonFill,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: borderColor, width: 0.5),
+          side: appControlBorderSide(context, selected: selected),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -5977,27 +5905,6 @@ DateTime? _nextSlotTrigger(DailyReminderSlot slot) {
   return null;
 }
 
-Border _notificationCardBorder(BuildContext context, {Color? accent}) {
-  final theme = Theme.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final surfaceStyle = appSurfaceStyleOf(context);
-  final cs = theme.colorScheme;
-  final base = isDark
-      ? cs.outlineVariant.withValues(alpha: 0.28)
-      : const Color(0xFFD6DDE8);
-  final fallback = Border.all(
-    color: accent == null ? base : Color.lerp(base, accent, 0.28)!,
-    width: 0.5,
-  );
-  if (surfaceStyle == AppSurfaceStyle.liquidGlass) {
-    return surfaceStyle?.cardBorder ?? fallback;
-  }
-  if (!isDark && surfaceStyle != null && accent == null) {
-    return surfaceStyle.cardBorder ?? fallback;
-  }
-  return fallback;
-}
-
 class _CompactSettingsSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -6041,12 +5948,7 @@ Widget _compactFilterChip(
     ),
     selectedColor: cs.primary.withValues(alpha: 0.12),
     backgroundColor: cs.surfaceContainerHighest.withValues(alpha: 0.18),
-    side: BorderSide(
-      color: selected
-          ? cs.primary.withValues(alpha: 0.36)
-          : cs.outlineVariant.withValues(alpha: 0.36),
-      width: 0.5,
-    ),
+    side: appControlBorderSide(context, selected: selected),
     onSelected: onSelected,
   );
 }
@@ -6432,7 +6334,7 @@ class _NotificationRingtoneSectionState
       return AppSettingsSection(
         title: I18n.tr('preferences.ringtone.section'),
         showDividers: true,
-        border: _notificationCardBorder(context),
+        border: appCardBorder(context),
         children: [
           AppSettingsTile(
             icon: Icons.notifications_active_outlined,
@@ -6447,7 +6349,7 @@ class _NotificationRingtoneSectionState
     return AppSettingsSection(
       title: I18n.tr('preferences.ringtone.section'),
       showDividers: true,
-      border: _notificationCardBorder(context),
+      border: appCardBorder(context),
       children: [
         _RingtoneControlTile(
           icon: Icons.notifications_active_outlined,
@@ -6692,12 +6594,7 @@ class _RingtoneVolumeButton extends StatelessWidget {
         color: selected ? cs.primary.withValues(alpha: 0.12) : cs.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(10),
-          side: BorderSide(
-            color: selected
-                ? cs.primary.withValues(alpha: 0.36)
-                : cs.outlineVariant.withValues(alpha: 0.38),
-            width: 0.5,
-          ),
+          side: appControlBorderSide(context, selected: selected),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -6804,7 +6701,7 @@ class _QuietHoursSectionState extends State<_QuietHoursSection> {
       key: const ValueKey('quiet_hours_section'),
       title: isEn ? 'Quiet Hours' : '夜间免打扰',
       showDividers: true,
-      border: _notificationCardBorder(context),
+      border: appCardBorder(context),
       children: [
         AppSettingsTile(
           icon: Icons.bedtime_outlined,
@@ -6909,7 +6806,7 @@ class _ReportReminderSection extends StatelessWidget {
       title: NotificationUiCopy.reportRemindersTitle,
       subtitle: NotificationUiCopy.reportRemindersSubtitle,
       showDividers: true,
-      border: _notificationCardBorder(context),
+      border: appCardBorder(context),
       children: [
         _ReportReminderTile(
           title: NotificationUiCopy.reportDailyTitle,

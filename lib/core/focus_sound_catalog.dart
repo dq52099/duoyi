@@ -83,10 +83,69 @@ class FocusSoundOption {
   bool get isMix => trackIds.length > 1;
 }
 
+class FocusSoundScenePreset {
+  final String id;
+  final String _label;
+  final String _englishLabel;
+  final Map<String, double> trackVolumes;
+
+  const FocusSoundScenePreset({
+    required this.id,
+    required String label,
+    required String englishLabel,
+    required this.trackVolumes,
+  }) : _label = label,
+       _englishLabel = englishLabel;
+
+  String get label => displayLabel();
+
+  String displayLabel({AppLocale? locale}) {
+    final targetLocale = locale ?? I18n.current;
+    return targetLocale == AppLocale.en ? _englishLabel : _label;
+  }
+
+  String tracksSummary({AppLocale? locale}) => trackVolumes.keys
+      .map((id) => FocusSoundCatalog.labelFor(id, locale: locale))
+      .join(' + ');
+}
+
 class FocusSoundCatalog {
   FocusSoundCatalog._();
 
   static const String none = 'none';
+
+  static const List<FocusSoundScenePreset> scenePresets = <FocusSoundScenePreset>[
+    FocusSoundScenePreset(
+      id: 'rainy_study',
+      label: '雨夜书房',
+      englishLabel: 'Rainy Study',
+      trackVolumes: {'rain': 0.85, 'campfire': 0.45, 'clock': 0.35},
+    ),
+    FocusSoundScenePreset(
+      id: 'cafe_rain',
+      label: '雨天咖啡馆',
+      englishLabel: 'Rainy Café',
+      trackVolumes: {'cafe': 0.75, 'rain': 0.65},
+    ),
+    FocusSoundScenePreset(
+      id: 'forest_stream',
+      label: '林间溪流',
+      englishLabel: 'Forest Stream',
+      trackVolumes: {'deep_stream': 0.80, 'brook': 0.55, 'dawn_birds': 0.45},
+    ),
+    FocusSoundScenePreset(
+      id: 'coastal_breeze',
+      label: '海岸微风',
+      englishLabel: 'Coastal Breeze',
+      trackVolumes: {'waves': 0.80, 'breeze_birds': 0.45},
+    ),
+    FocusSoundScenePreset(
+      id: 'deep_thunder',
+      label: '檐下雷雨',
+      englishLabel: 'Veranda Storm',
+      trackVolumes: {'veranda_rain': 0.85, 'thunderstorm': 0.55},
+    ),
+  ];
 
   static const List<FocusSoundTrack> tracks = <FocusSoundTrack>[
     FocusSoundTrack(
@@ -98,8 +157,8 @@ class FocusSoundCatalog {
     ),
     FocusSoundTrack(
       id: 'forest',
-      label: '雨林步行',
-      englishLabel: 'Rainforest walk',
+      label: '雨林虫鸟',
+      englishLabel: 'Rainforest ambience',
       asset: 'sounds/white_noise/forest.mp3',
       category: FocusSoundCategory.nature,
     ),
@@ -119,22 +178,22 @@ class FocusSoundCatalog {
     ),
     FocusSoundTrack(
       id: 'night_rain',
-      label: '静夜细雨',
-      englishLabel: 'Gentle night rain',
+      label: '夜雨蛙鸣',
+      englishLabel: 'Night rain & frogs',
       asset: 'sounds/white_noise/night_rain.mp3',
-      category: FocusSoundCategory.rain,
+      category: FocusSoundCategory.nature,
     ),
     FocusSoundTrack(
       id: 'fan',
-      label: '桌面风扇',
-      englishLabel: 'Desk fan',
+      label: '机械台扇',
+      englishLabel: 'Table fan',
       asset: 'sounds/white_noise/fan.mp3',
       category: FocusSoundCategory.indoor,
     ),
     FocusSoundTrack(
       id: 'deep_stream',
-      label: '低频溪流',
-      englishLabel: 'Deep stream',
+      label: '林间溪水',
+      englishLabel: 'Forest creek',
       asset: 'sounds/white_noise/deep_stream.mp3',
       category: FocusSoundCategory.water,
     ),
@@ -147,8 +206,8 @@ class FocusSoundCatalog {
     ),
     FocusSoundTrack(
       id: 'storm_rain',
-      label: '狂风暴雨',
-      englishLabel: 'Wind and heavy rain',
+      label: '倾盆大雨',
+      englishLabel: 'Heavy downpour',
       asset: 'sounds/white_noise/storm_rain.mp3',
       category: FocusSoundCategory.rain,
     ),
@@ -203,17 +262,17 @@ class FocusSoundCatalog {
     ),
     FocusSoundTrack(
       id: 'keyboard',
-      label: '键盘轻敲',
-      englishLabel: 'Gentle typing',
+      label: '键盘敲击',
+      englishLabel: 'Keyboard typing',
       asset: 'sounds/white_noise/keyboard.mp3',
       category: FocusSoundCategory.indoor,
     ),
     FocusSoundTrack(
       id: 'wind',
-      label: '穿堂风声',
-      englishLabel: 'Breeze through the room',
+      label: '呼啸强风',
+      englishLabel: 'Howling wind',
       asset: 'sounds/white_noise/wind.mp3',
-      category: FocusSoundCategory.indoor,
+      category: FocusSoundCategory.nature,
     ),
     FocusSoundTrack(
       id: 'train_station',
@@ -245,8 +304,8 @@ class FocusSoundCatalog {
     ),
     FocusSoundTrack(
       id: 'restaurant',
-      label: '餐厅低语',
-      englishLabel: 'Restaurant chatter',
+      label: '餐厅人声',
+      englishLabel: 'Restaurant ambience',
       asset: 'sounds/white_noise/restaurant.mp3',
       category: FocusSoundCategory.urban,
     ),
@@ -320,8 +379,8 @@ class FocusSoundCatalog {
     ),
     FocusSoundOption(
       id: 'forest',
-      label: '雨林步行',
-      englishLabel: 'Rainforest walk',
+      label: '雨林虫鸟',
+      englishLabel: 'Rainforest ambience',
       trackIds: <String>['forest'],
       category: FocusSoundCategory.nature,
     ),
@@ -341,22 +400,22 @@ class FocusSoundCatalog {
     ),
     FocusSoundOption(
       id: 'night_rain',
-      label: '静夜细雨',
-      englishLabel: 'Gentle night rain',
+      label: '夜雨蛙鸣',
+      englishLabel: 'Night rain & frogs',
       trackIds: <String>['night_rain'],
-      category: FocusSoundCategory.rain,
+      category: FocusSoundCategory.nature,
     ),
     FocusSoundOption(
       id: 'fan',
-      label: '桌面风扇',
-      englishLabel: 'Desk fan',
+      label: '机械台扇',
+      englishLabel: 'Table fan',
       trackIds: <String>['fan'],
       category: FocusSoundCategory.indoor,
     ),
     FocusSoundOption(
       id: 'deep_stream',
-      label: '低频溪流',
-      englishLabel: 'Deep stream',
+      label: '林间溪水',
+      englishLabel: 'Forest creek',
       trackIds: <String>['deep_stream'],
       category: FocusSoundCategory.water,
     ),
@@ -369,8 +428,8 @@ class FocusSoundCatalog {
     ),
     FocusSoundOption(
       id: 'storm_rain',
-      label: '狂风暴雨',
-      englishLabel: 'Wind and heavy rain',
+      label: '倾盆大雨',
+      englishLabel: 'Heavy downpour',
       trackIds: <String>['storm_rain'],
       category: FocusSoundCategory.rain,
     ),
@@ -425,17 +484,17 @@ class FocusSoundCatalog {
     ),
     FocusSoundOption(
       id: 'keyboard',
-      label: '键盘轻敲',
-      englishLabel: 'Gentle typing',
+      label: '键盘敲击',
+      englishLabel: 'Keyboard typing',
       trackIds: <String>['keyboard'],
       category: FocusSoundCategory.indoor,
     ),
     FocusSoundOption(
       id: 'wind',
-      label: '穿堂风声',
-      englishLabel: 'Breeze through the room',
+      label: '呼啸强风',
+      englishLabel: 'Howling wind',
       trackIds: <String>['wind'],
-      category: FocusSoundCategory.indoor,
+      category: FocusSoundCategory.nature,
     ),
     FocusSoundOption(
       id: 'train_station',
@@ -467,8 +526,8 @@ class FocusSoundCatalog {
     ),
     FocusSoundOption(
       id: 'restaurant',
-      label: '餐厅低语',
-      englishLabel: 'Restaurant chatter',
+      label: '餐厅人声',
+      englishLabel: 'Restaurant ambience',
       trackIds: <String>['restaurant'],
       category: FocusSoundCategory.urban,
     ),

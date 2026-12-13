@@ -96,8 +96,10 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
   bool _realtimeWatching = false;
   bool _isAuditioningSound = false;
   bool _ambientMixMode = false;
+  final Map<String, double> _draggingMixerVolumes = {};
+  double? _draggingMasterVolume;
   String? _lastSyncedTaskName;
-  String? _lastTopBarSignature;
+  (AppLocale, int?)? _lastTopBarSignature;
 
   @override
   void initState() {
@@ -114,6 +116,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     final nextController = widget.controller ?? DesktopWebScope.maybeOf(context);
     if (!identical(_attachedController, nextController)) {
       _attachedController = nextController;
+      _lastTopBarSignature = null;
     }
     _syncRealtimeRooms();
   }
@@ -172,18 +175,18 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
   void _publishTopBarSpec(AppLocale locale, PomodoroProvider? provider) {
     final controller = _attachedController;
     if (controller == null || provider == null) return;
-    final isEn = locale == AppLocale.en;
-    final st = provider.state;
-    final status = st.isRunning
-        ? (isEn
-              ? 'Focusing · ${_formatClockSeconds(st.remainingSeconds)}'
-              : '专注进行中 · ${_formatClockSeconds(st.remainingSeconds)}')
-        : (isEn
-              ? '${provider.sessionCountToday} sessions today'
-              : '今日已完成 ${provider.sessionCountToday} 次专注');
-    final sig = '${locale.name}|$status';
+    final sessions = provider.state.isRunning
+        ? null
+        : provider.sessionCountToday;
+    final sig = (locale, sessions);
     if (sig == _lastTopBarSignature) return;
     _lastTopBarSignature = sig;
+    final isEn = locale == AppLocale.en;
+    final status = switch (sessions) {
+      null => isEn ? 'Focus in progress' : '专注进行中',
+      1 when isEn => '1 session today',
+      _ => isEn ? '$sessions sessions today' : '今日已完成 $sessions 次专注',
+    };
     controller.setTopBarSpec(
       DesktopWebDestination.focus,
       DesktopTopBarSpec(
@@ -216,10 +219,23 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
   }
 
   String _localizedSoundLabel(
-    String soundId,
+    PomodoroProvider provider,
     CustomFocusSoundProvider? customSounds,
     AppLocale locale,
   ) {
+    final preset = provider.activeAmbientScenePreset;
+    if (preset != null) return preset.displayLabel(locale: locale);
+
+    final ids = provider.activeMixerTrackIds;
+    if (ids.length >= 2) {
+      final pair = ids
+          .take(2)
+          .map((id) => FocusSoundCatalog.labelFor(id, locale: locale))
+          .join(' + ');
+      return ids.length > 2 ? '$pair +${ids.length - 2}' : pair;
+    }
+
+    final soundId = provider.state.whiteNoiseSound;
     if (soundId == FocusSoundCatalog.none) {
       return locale == AppLocale.en ? 'Silence' : '无白噪音';
     }
@@ -236,48 +252,20 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     if ((_ambientMixMode || provider.hasMultiTrackMix) &&
         soundId != FocusSoundCatalog.none) {
       await provider.toggleMixerTrack(soundId);
-      if (mounted) {
-        setState(() => _isAuditioningSound = provider.isMixerAuditioning);
-      }
-      return;
+    } else {
+      await provider.selectSingleAmbientTrack(soundId);
     }
-    await provider.selectSingleAmbientTrack(soundId);
     if (!mounted) return;
-    if (soundId == FocusSoundCatalog.none) {
-      setState(() {
-        _ambientMixMode = false;
-        _isAuditioningSound = false;
-      });
-      try {
-        await FocusSoundService.instance.stop();
-      } catch (_) {}
-    } else if (!provider.state.isRunning) {
-      setState(() => _isAuditioningSound = FocusSoundService.instance.isPlaying);
-    }
+    setState(() {
+      if (soundId == FocusSoundCatalog.none) _ambientMixMode = false;
+      _isAuditioningSound = provider.isAmbientAudiblyPlaying;
+    });
   }
 
   Future<void> _toggleSoundAudition(PomodoroProvider provider) async {
-    if (provider.hasMultiTrackMix || _ambientMixMode) {
-      final playing = await provider.toggleMixerAudition();
-      if (mounted) setState(() => _isAuditioningSound = playing);
-      return;
-    }
-    final current = provider.state.whiteNoiseSound;
-    if (current == FocusSoundCatalog.none) return;
-    try {
-      if (_isAuditioningSound || FocusSoundService.instance.isPlaying) {
-        await FocusSoundService.instance.stop();
-        if (mounted) setState(() => _isAuditioningSound = false);
-      } else {
-        await FocusSoundService.instance.setVolume(
-          provider.config.focusSoundVolume,
-        );
-        final started = await FocusSoundService.instance.play(current);
-        if (mounted) setState(() => _isAuditioningSound = started);
-      }
-    } catch (_) {
-      if (mounted) setState(() => _isAuditioningSound = false);
-    }
+    await provider.toggleAmbientQuickPlay();
+    if (!mounted) return;
+    setState(() => _isAuditioningSound = provider.isAmbientAudiblyPlaying);
   }
 
   @override
@@ -286,7 +274,28 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
       valueListenable: I18n.localeListenable,
       builder: (context, locale, _) {
         final tokens = DesktopWebTokens.of(context);
-        final pomodoro = _maybeWatch<PomodoroProvider>(context);
+        // Volume changes notify the provider on every drag frame. Only the
+        // individual slider needs those values, and timerTicks owns the clock.
+        final focus = context.select((PomodoroProvider? p) {
+          final state = p?.state;
+          return (
+            provider: p,
+            revision: p?.persistedRevision,
+            sessions: p?.sessions.length,
+            duration: p?.effectiveFocusDuration,
+            running: state?.isRunning,
+            phase: state?.type,
+            countUp: state?.isCountUp,
+            idleSeconds: state?.isRunning == true
+                ? null
+                : state?.remainingSeconds,
+            task: state?.taskName,
+            tag: state?.tag,
+            sound: state?.whiteNoiseSound,
+            playing: p?.isAmbientAudiblyPlaying ?? false,
+          );
+        });
+        final pomodoro = focus.provider;
         final todos = _maybeWatch<TodoProvider>(context);
         final customSounds = _maybeWatch<CustomFocusSoundProvider>(context);
         final focusRooms = _maybeWatch<FocusRoomProvider>(context);
@@ -304,6 +313,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
         }
 
         final state = pomodoro.state;
+        _isAuditioningSound = focus.playing;
         _syncHaloAnimation(state.isRunning);
         _syncTaskController(state);
         _publishTopBarSpec(locale, pomodoro);
@@ -578,11 +588,6 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     final state = provider.state;
     final phaseColor = _phaseColor(state, tokens);
     final selectedMinutes = provider.effectiveFocusDuration ~/ 60;
-    final soundLabel = _localizedSoundLabel(
-      state.whiteNoiseSound,
-      customSounds,
-      locale,
-    );
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 640),
@@ -749,14 +754,21 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                 ),
                 Builder(
                   builder: (context) {
+                    // Secondary tracks can change while the first stays put.
+                    context.select<PomodoroProvider, List<String>>(
+                      (p) => p.activeMixerTrackIds,
+                    );
+                    final soundLabel = _localizedSoundLabel(
+                      provider,
+                      customSounds,
+                      locale,
+                    );
                     final hasSound =
                         state.whiteNoiseSound != FocusSoundCatalog.none ||
                         provider.hasMultiTrackMix;
-                    final isPlaying =
-                        _isAuditioningSound || provider.isMixerAuditioning;
                     return Tooltip(
                       message: hasSound
-                          ? (isPlaying
+                          ? (_isAuditioningSound
                                 ? (isEn ? 'Stop sound preview' : '停止试听白噪音')
                                 : (isEn ? 'Preview ambient sound' : '试听白噪音'))
                           : (isEn ? 'Choose ambient sound' : '选择白噪音'),
@@ -977,20 +989,28 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
         provider: provider,
         todos: todos,
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       _buildDailyGoalRingCard(
         tokens: tokens,
         locale: locale,
         provider: provider,
       ),
-      const SizedBox(height: 12),
-      _buildWhiteNoiseCard(
-        tokens: tokens,
-        locale: locale,
-        provider: provider,
-        customSounds: customSounds,
+      const SizedBox(height: 14),
+      Builder(
+        builder: (context) {
+          // A layer can change without changing the primary sound.
+          context.select<PomodoroProvider, List<String>>(
+            (p) => p.activeMixerTrackIds,
+          );
+          return _buildWhiteNoiseCard(
+            tokens: tokens,
+            locale: locale,
+            provider: provider,
+            customSounds: customSounds,
+          );
+        },
       ),
-      const SizedBox(height: 12),
+      const SizedBox(height: 14),
       _buildTodayStatsCard(
         tokens: tokens,
         locale: locale,
@@ -1010,7 +1030,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
           ? tokens.sidebarBackground
           : tokens.sidebarBackground.withValues(alpha: 0.72),
       child: ListView(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         children: children,
       ),
     );
@@ -1029,7 +1049,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     final tagPresets = FocusRoomUiCopy.taskPresets(locale);
 
     return DesktopPanelCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1181,9 +1201,12 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     required CustomFocusSoundProvider? customSounds,
   }) {
     final isEn = locale == AppLocale.en;
-    final state = provider.state;
-    final volume = provider.config.focusSoundVolume;
-    final selectedId = state.whiteNoiseSound;
+    final selectedId = provider.state.whiteNoiseSound;
+    final mixerTracks = provider.ambientMixerTracks;
+    final showMixer = _ambientMixMode || provider.hasMultiTrackMix;
+    final isPlaying = _isAuditioningSound;
+    final mixCount =
+        '${mixerTracks.length}/${PomodoroProvider.maxAmbientMixerTracks}';
     final selectedGroup = FocusSoundCatalog.groupedOptions.firstWhere(
       (g) => g.category == _selectedSoundCategory,
       orElse: () => FocusSoundCatalog.groupedOptions.first,
@@ -1191,7 +1214,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
 
     return DesktopPanelCard(
       key: _soundCardKey,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1219,14 +1242,12 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: (_ambientMixMode || provider.hasMultiTrackMix)
-                        ? tokens.accentSoft
-                        : tokens.mutedSurface,
+                    color: showMixer ? tokens.accentSoft : tokens.mutedSurface,
                     borderRadius: BorderRadius.circular(
                       DesktopWebTokens.radiusPill,
                     ),
                     border: Border.all(
-                      color: (_ambientMixMode || provider.hasMultiTrackMix)
+                      color: showMixer
                           ? tokens.accentBorder
                           : Colors.transparent,
                       width: DesktopWebTokens.hairlineWidth,
@@ -1238,20 +1259,18 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                       Icon(
                         Icons.layers_outlined,
                         size: 13,
-                        color: (_ambientMixMode || provider.hasMultiTrackMix)
-                            ? tokens.accent
-                            : tokens.textSecondary,
+                        color: showMixer ? tokens.accent : tokens.textSecondary,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         provider.hasMultiTrackMix
                             ? (isEn
-                                  ? 'Mix (${provider.ambientMixerTracks.length})'
-                                  : '混音 (${provider.ambientMixerTracks.length})')
+                                  ? 'Mix (${mixerTracks.length})'
+                                  : '混音 (${mixerTracks.length})')
                             : (isEn ? 'Mix' : '多轨混音'),
                         style: tokens.captionStyle.copyWith(
                           fontSize: 11,
-                          color: (_ambientMixMode || provider.hasMultiTrackMix)
+                          color: showMixer
                               ? tokens.accent
                               : tokens.textSecondary,
                         ),
@@ -1261,7 +1280,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                 ),
               ),
               if (selectedId != FocusSoundCatalog.none ||
-                  provider.ambientMixerTracks.isNotEmpty) ...[
+                  mixerTracks.isNotEmpty) ...[
                 const SizedBox(width: 6),
                 InkWell(
                   onTap: () => _toggleSoundAudition(provider),
@@ -1274,7 +1293,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: (_isAuditioningSound || provider.isMixerAuditioning)
+                      color: isPlaying
                           ? tokens.accentSoft
                           : tokens.mutedSurface,
                       borderRadius: BorderRadius.circular(
@@ -1285,24 +1304,20 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          (_isAuditioningSound || provider.isMixerAuditioning)
+                          isPlaying
                               ? Icons.stop_rounded
                               : Icons.play_arrow_rounded,
                           size: 14,
-                          color: (_isAuditioningSound ||
-                                  provider.isMixerAuditioning)
-                              ? tokens.accent
-                              : tokens.textPrimary,
+                          color: isPlaying ? tokens.accent : tokens.textPrimary,
                         ),
                         const SizedBox(width: 2),
                         Text(
-                          (_isAuditioningSound || provider.isMixerAuditioning)
+                          isPlaying
                               ? (isEn ? 'Stop' : '停止')
                               : (isEn ? 'Play' : '试听'),
                           style: tokens.captionStyle.copyWith(
                             fontSize: 11,
-                            color: (_isAuditioningSound ||
-                                    provider.isMixerAuditioning)
+                            color: isPlaying
                                 ? tokens.accent
                                 : tokens.textPrimary,
                           ),
@@ -1314,7 +1329,32 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
               ],
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          Wrap(
+            key: const ValueKey('desktop_focus_scene_presets'),
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final preset in FocusSoundCatalog.scenePresets)
+                Tooltip(
+                  message: preset.tracksSummary(locale: locale),
+                  child: _FocusTagPill(
+                    key: ValueKey('desktop_focus_scene_${preset.id}'),
+                    label: preset.displayLabel(locale: locale),
+                    selected: provider.isScenePresetActive(preset),
+                    tokens: tokens,
+                    onTap: () async {
+                      await provider.applyAmbientScenePreset(preset);
+                      if (!mounted) return;
+                      setState(() {
+                        _isAuditioningSound = provider.isAmbientAudiblyPlaying;
+                      });
+                    },
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
 
           // 5 Categories + Silence pill in distinct filter strip
           Container(
@@ -1419,9 +1459,8 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
               for (final opt in selectedGroup.options)
                 Builder(
                   builder: (_) {
-                    final isTrackActive = (_ambientMixMode ||
-                            provider.hasMultiTrackMix)
-                        ? provider.ambientMixerTracks.containsKey(opt.id)
+                    final isTrackActive = showMixer
+                        ? mixerTracks.containsKey(opt.id)
                         : selectedId == opt.id;
                     return InkWell(
                       onTap: () => _selectSound(provider, opt.id),
@@ -1481,7 +1520,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                 ),
             ],
           ),
-          if (_ambientMixMode || provider.hasMultiTrackMix) ...[
+          if (showMixer) ...[
             const SizedBox(height: 10),
             Container(
               key: const ValueKey('desktop_focus_mixer_tracks'),
@@ -1502,14 +1541,14 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                       Expanded(
                         child: Text(
                           isEn
-                              ? 'Active Mix (${provider.ambientMixerTracks.length}/${PomodoroProvider.maxAmbientMixerTracks})'
-                              : '混音轨道 (${provider.ambientMixerTracks.length}/${PomodoroProvider.maxAmbientMixerTracks})',
+                              ? 'Active Mix ($mixCount)'
+                              : '混音轨道 ($mixCount)',
                           style: tokens.captionStyle.copyWith(
                             color: tokens.accent,
                           ),
                         ),
                       ),
-                      if (provider.ambientMixerTracks.isNotEmpty)
+                      if (mixerTracks.isNotEmpty)
                         InkWell(
                           onTap: () => provider.clearMixerTracks(),
                           child: Text(
@@ -1521,70 +1560,45 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                         ),
                     ],
                   ),
-                  if (provider.ambientMixerTracks.isNotEmpty)
-                    for (final entry in provider.ambientMixerTracks.entries)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 74,
-                              child: Text(
-                                FocusSoundCatalog.labelFor(
-                                  entry.key,
-                                  locale: locale,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: tokens.captionStyle,
+                  for (final entry in mixerTracks.entries)
+                    Padding(
+                      key: ValueKey(entry.key),
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 74,
+                            child: Text(
+                              FocusSoundCatalog.labelFor(
+                                entry.key,
+                                locale: locale,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: tokens.captionStyle,
+                            ),
+                          ),
+                          Expanded(
+                            child: _buildVolumeControl(
+                              provider: provider,
+                              tokens: tokens,
+                              entry: entry,
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => provider.toggleMixerTrack(entry.key),
+                            child: Padding(
+                              padding: const EdgeInsets.only(left: 4),
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 13,
+                                color: tokens.textMuted,
                               ),
                             ),
-                            Expanded(
-                              child: SliderTheme(
-                                data: SliderTheme.of(context).copyWith(
-                                  trackHeight: 2.5,
-                                  thumbShape: const RoundSliderThumbShape(
-                                    enabledThumbRadius: 5,
-                                  ),
-                                  overlayShape: const RoundSliderOverlayShape(
-                                    overlayRadius: 10,
-                                  ),
-                                ),
-                                child: Slider(
-                                  value: entry.value.clamp(0.1, 1.0),
-                                  min: 0.1,
-                                  max: 1.0,
-                                  onChanged: (v) =>
-                                      provider.setMixerTrackVolume(entry.key, v),
-                                ),
-                              ),
-                            ),
-                            SizedBox(
-                              width: 34,
-                              child: Text(
-                                '${(entry.value * 100).round()}%',
-                                textAlign: TextAlign.right,
-                                style: tokens.captionStyle.copyWith(
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: () => provider.toggleMixerTrack(entry.key),
-                              child: Padding(
-                                padding: const EdgeInsets.only(left: 4),
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 13,
-                                  color: tokens.textMuted,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
+                    ),
                 ],
               ),
             ),
@@ -1638,38 +1652,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
                 color: tokens.textMuted,
               ),
               Expanded(
-                child: SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    trackHeight: 3,
-                    thumbShape: const RoundSliderThumbShape(
-                      enabledThumbRadius: 6,
-                    ),
-                    overlayShape: const RoundSliderOverlayShape(
-                      overlayRadius: 12,
-                    ),
-                  ),
-                  child: Slider(
-                    value: volume.clamp(
-                      FocusSoundService.minimumAudibleVolume,
-                      1.0,
-                    ),
-                    min: FocusSoundService.minimumAudibleVolume,
-                    max: 1.0,
-                    onChanged: (v) {
-                      provider.setFocusSoundVolume(v, preview: false);
-                    },
-                  ),
-                ),
-              ),
-              SizedBox(
-                width: 40,
-                child: Text(
-                  '${(volume * 100).round()}%',
-                  textAlign: TextAlign.right,
-                  style: tokens.captionStyle.copyWith(
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
-                ),
+                child: _buildVolumeControl(provider: provider, tokens: tokens),
               ),
             ],
           ),
@@ -1703,6 +1686,86 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     );
   }
 
+  Widget _buildVolumeControl({
+    required PomodoroProvider provider,
+    required DesktopWebTokens tokens,
+    MapEntry<String, double>? entry,
+  }) {
+    final isMaster = entry == null;
+    final minimum = isMaster ? FocusSoundService.minimumAudibleVolume : 0.1;
+    final theme = SliderTheme.of(context).copyWith(
+      trackHeight: isMaster ? 3 : 2.5,
+      thumbShape: isMaster
+          ? const RoundSliderThumbShape(enabledThumbRadius: 6)
+          : const RoundSliderThumbShape(enabledThumbRadius: 5),
+      overlayShape: isMaster
+          ? const RoundSliderOverlayShape(overlayRadius: 12)
+          : const RoundSliderOverlayShape(overlayRadius: 10),
+    );
+
+    // Drag frames only need to refresh this slider and its percentage.
+    return StatefulBuilder(
+      builder: (context, setVolumeState) {
+        final dragging = entry == null
+            ? _draggingMasterVolume
+            : _draggingMixerVolumes[entry.key];
+        final volume =
+            dragging ??
+            context.select<PomodoroProvider, double>(
+              (p) => entry == null
+                  ? p.config.focusSoundVolume
+                  : p.ambientMixerTracks[entry.key] ?? entry.value,
+            );
+
+        void onChanged(double v) {
+          if (entry == null) {
+            setVolumeState(() => _draggingMasterVolume = v);
+            provider.setFocusSoundVolume(v, preview: false, persist: false);
+          } else {
+            setVolumeState(() => _draggingMixerVolumes[entry.key] = v);
+            provider.setMixerTrackVolume(entry.key, v, persist: false);
+          }
+        }
+
+        void onChangeEnd(double v) {
+          if (entry == null) {
+            setVolumeState(() => _draggingMasterVolume = null);
+            provider.setFocusSoundVolume(v, preview: false, persist: true);
+          } else {
+            setVolumeState(() => _draggingMixerVolumes.remove(entry.key));
+            provider.setMixerTrackVolume(entry.key, v, persist: true);
+          }
+        }
+
+        return Row(
+          children: [
+            Expanded(
+              child: SliderTheme(
+                data: theme,
+                child: Slider(
+                  value: volume.clamp(minimum, 1.0),
+                  min: minimum,
+                  onChanged: onChanged,
+                  onChangeEnd: onChangeEnd,
+                ),
+              ),
+            ),
+            SizedBox(
+              width: isMaster ? 40 : 34,
+              child: Text(
+                '${(volume * 100).round()}%',
+                textAlign: TextAlign.right,
+                style: tokens.captionStyle.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildDailyGoalRingCard({
     required DesktopWebTokens tokens,
     required AppLocale locale,
@@ -1717,7 +1780,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
 
     return DesktopPanelCard(
       key: const ValueKey('desktop_focus_daily_goal_ring'),
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           SizedBox(
@@ -1905,7 +1968,7 @@ class _DesktopFocusViewState extends State<DesktopFocusView>
     final recent = provider.sessions.take(4).toList(growable: false);
 
     return DesktopPanelCard(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -3057,31 +3120,37 @@ class _DesktopTimerRing extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Breathing ambient halo isolated inside RepaintBoundary
+          // Only the transform changes while the halo breathes.
           RepaintBoundary(
             child: AnimatedBuilder(
               animation: haloAnimation,
-              builder: (context, _) {
+              builder: (context, staticHalo) {
                 final pulse = isRunning
                     ? (0.5 + 0.5 * math.sin(haloAnimation.value * math.pi))
                     : 0.0;
-                final haloRadius = size + 38 + pulse * 16;
-                return Container(
-                  width: haloRadius,
-                  height: haloRadius,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        accentColor.withValues(
-                          alpha: (isRunning ? 0.14 + pulse * 0.08 : 0.07),
-                        ),
-                        accentColor.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
+                return Transform.scale(
+                  scale: 0.94 + pulse * 0.08,
+                  child: staticHalo,
                 );
               },
+              child: RepaintBoundary(
+                child: SizedBox.square(
+                  dimension: size + 54,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          accentColor.withValues(
+                            alpha: isRunning ? 0.20 : 0.07,
+                          ),
+                          accentColor.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
           dialDisc,
@@ -3511,6 +3580,7 @@ class _FocusTagPill extends StatefulWidget {
   final VoidCallback onTap;
 
   const _FocusTagPill({
+    super.key,
     required this.label,
     required this.selected,
     required this.tokens,
@@ -3528,11 +3598,13 @@ class _FocusTagPillState extends State<_FocusTagPill> {
   Widget build(BuildContext context) {
     final tokens = widget.tokens;
     final selected = widget.selected;
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(DesktopWebTokens.radiusPill),
+        onHover: (hovered) => setState(() => _hovered = hovered),
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),

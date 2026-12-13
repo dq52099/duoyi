@@ -785,7 +785,6 @@ class _WidgetScreenState extends State<WidgetScreen>
           appSurfaceStyleOf(context)?.cardRadius ?? DesignTokens.radiusCard,
         ),
         padding: EdgeInsets.all(isNarrow ? 12 : 16),
-        boxShadow: const [],
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1033,23 +1032,24 @@ class _WidgetShowcaseStage extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final colors = switch (kind) {
       DuoyiWidgetKind.focus || DuoyiWidgetKind.goal => dark
-          ? const [Color(0x63362D31), Color(0x80583C23)]
-          : const [Color(0xFFFFF5E8), Color(0xFFFDE8CD)],
+          ? const [Color(0xFF463B40), Color(0xFF332A2A)]
+          : const [Color(0xFFFFF1E4), Color(0xFFF4DCC8)],
       DuoyiWidgetKind.habit ||
       DuoyiWidgetKind.note ||
       DuoyiWidgetKind.anniversary ||
       DuoyiWidgetKind.diary => dark
-          ? const [Color(0x6321373D), Color(0x8013524A)]
-          : const [Color(0xFFEAF7F2), Color(0xFFD6EFE5)],
+          ? const [Color(0xFF30474B), Color(0xFF203337)]
+          : const [Color(0xFFE7F6F0), Color(0xFFCCE8E0)],
       _ => dark
-          ? const [Color(0x63253550), Color(0x80373969)]
-          : const [Color(0xFFEAF2FF), Color(0xFFD8E8FF)],
+          ? const [Color(0xFF364661), Color(0xFF262D45)]
+          : const [Color(0xFFE7F2FF), Color(0xFFD1DFF7)],
     };
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(
           appSurfaceStyleOf(context)?.cardRadius ?? 14,
         ),
+        border: appControlBorder(context),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -1088,13 +1088,8 @@ Axis _widgetSegmentDirection(
     appSecondaryControlTextStyle(context),
   );
   for (final label in labels) {
-    final painter = TextPainter(
-      text: TextSpan(text: label, style: textStyle),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    if (painter.width > widest) widest = painter.width;
-    painter.dispose();
+    final size = _measureWidgetText(context, label, textStyle);
+    if (size.width > widest) widest = size.width;
   }
   // Flutter gives every horizontal segment the same width. Measuring the
   // longest label also protects languages with uneven label lengths.
@@ -1126,7 +1121,6 @@ class _DesktopWebWidgetFallback extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         AppSurfaceCard(
-          boxShadow: const [],
           padding: const EdgeInsets.all(DesignTokens.spaceMd),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1283,7 +1277,6 @@ class _WidgetPreviewToolbar extends StatelessWidget {
     };
     return AppSurfaceCard(
       key: const ValueKey('widget_preview_toolbar'),
-      boxShadow: const [],
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Wrap(
         spacing: 8,
@@ -1358,10 +1351,7 @@ class _WidgetPreviewSegmentToggle extends StatelessWidget {
         decoration: BoxDecoration(
           color: containerBg,
           borderRadius: BorderRadius.circular(radius),
-          border: Border.all(
-            color: cs.outlineVariant.withValues(alpha: isDark ? 0.28 : 0.38),
-            width: 0.5,
-          ),
+          border: appControlBorder(context),
         ),
         child: Wrap(
           spacing: 4,
@@ -1439,10 +1429,7 @@ class _SegmentChip extends StatelessWidget {
             color: fill,
             borderRadius: BorderRadius.circular(radius),
             border: selected
-                ? Border.all(
-                    color: cs.primary.withValues(alpha: isDark ? 0.36 : 0.24),
-                    width: 0.5,
-                  )
+                ? appControlBorder(context, selected: true)
                 : null,
           ),
           child: Align(
@@ -1556,12 +1543,7 @@ class _WidgetPinSupportBanner extends StatelessWidget {
     );
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
-      boxShadow: const [],
       color: color.withValues(alpha: tintAlpha),
-      border: Border.all(
-        color: color.withValues(alpha: isDark ? 0.26 : 0.18),
-        width: 0.5,
-      ),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 600;
@@ -1575,9 +1557,9 @@ class _WidgetPinSupportBanner extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: color.withValues(alpha: isDark ? 0.18 : 0.10),
                   borderRadius: BorderRadius.circular(iconRadius),
-                  border: Border.all(
+                  border: appControlBorder(
+                    context,
                     color: color.withValues(alpha: isDark ? 0.24 : 0.16),
-                    width: 0.5,
                   ),
                 ),
                 child: Icon(
@@ -1775,7 +1757,7 @@ class _WidgetDisplayModePanel extends StatelessWidget {
       cs.onSurface.withValues(alpha: 0.74),
       minRatio: 4.8,
     );
-    final hairline = cs.outlineVariant.withValues(alpha: isDark ? 0.22 : 0.30);
+    final hairline = appControlBorderSide(context);
     final iconBg = Color.alphaBlend(
       cs.primary.withValues(alpha: isDark ? 0.16 : 0.10),
       cardBackground,
@@ -1783,7 +1765,6 @@ class _WidgetDisplayModePanel extends StatelessWidget {
     final iconFg = _widgetReadableColor(iconBg, cs.primary, minRatio: 4.8);
     return AppSurfaceCard(
       padding: const EdgeInsets.all(12),
-      boxShadow: const [],
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1798,9 +1779,9 @@ class _WidgetDisplayModePanel extends StatelessWidget {
                   borderRadius: BorderRadius.circular(
                     surfaceStyle?.smallTileRadius ?? DesignTokens.radiusControl,
                   ),
-                  border: Border.all(
+                  border: appControlBorder(
+                    context,
                     color: cs.primary.withValues(alpha: isDark ? 0.24 : 0.16),
-                    width: 0.5,
                   ),
                 ),
                 child: Icon(Icons.tune, size: 16, color: iconFg),
@@ -1898,7 +1879,11 @@ class _WidgetDisplayModePanel extends StatelessWidget {
             ),
           ),
           if (syncPending && !loading && !loadFailed) ...[
-            Divider(height: 16, thickness: 0.5, color: hairline),
+            Divider(
+              height: 16,
+              thickness: hairline.width,
+              color: hairline.color,
+            ),
             Semantics(
               liveRegion: true,
               child: Text(
@@ -1921,7 +1906,11 @@ class _WidgetDisplayModePanel extends StatelessWidget {
             ),
           ],
           if (loading || loadFailed) ...[
-            Divider(height: 16, thickness: 0.5, color: hairline),
+            Divider(
+              height: 16,
+              thickness: hairline.width,
+              color: hairline.color,
+            ),
             Semantics(
               liveRegion: true,
               child: Text(
@@ -2909,10 +2898,10 @@ class WidgetPreviewCard extends StatelessWidget {
                               boxShadow: [
                                 BoxShadow(
                                   color: widgetTheme.dark
-                                      ? const Color(0x52060912)
-                                      : const Color(0x29213250),
-                                  offset: const Offset(0, 5),
-                                  blurRadius: 16,
+                                      ? const Color(0x40060912)
+                                      : const Color(0x22213250),
+                                  offset: const Offset(0, 3),
+                                  blurRadius: 10,
                                   spreadRadius: -3,
                                 ),
                               ],
@@ -3182,29 +3171,92 @@ Size _widgetPreviewTextSize(
   FontWeight fontWeight = DesignTokens.fontWeightRegular,
   bool tabular = false,
 }) {
-  final painter = TextPainter(
-    text: TextSpan(
-      text: text,
-      style: _widgetMeasurementStyle(
-        context,
-        TextStyle(
-          fontSize: fontSize,
-          fontWeight: fontWeight,
-          fontFeatures: tabular ? _tabularFigures : null,
-        ),
+  return _measureWidgetText(
+    context,
+    text,
+    _widgetMeasurementStyle(
+      context,
+      TextStyle(
+        fontSize: fontSize,
+        fontWeight: fontWeight,
+        fontFeatures: tabular ? _tabularFigures : null,
       ),
     ),
+    width: width.clamp(0.0, double.infinity),
     maxLines: maxLines,
-    textDirection: Directionality.of(context),
-    textScaler: MediaQuery.textScalerOf(context),
     locale: Localizations.maybeLocaleOf(context),
     textHeightBehavior:
         DefaultTextStyle.of(context).textHeightBehavior ??
         DefaultTextHeightBehavior.maybeOf(context),
-  )..layout(maxWidth: width.clamp(0.0, double.infinity));
-  final size = painter.size;
-  painter.dispose();
-  return size;
+  );
+}
+
+// The resolved style includes size, weight, tabular figures, font family and
+// fallbacks, as well as the effective line height, letter and word spacing.
+typedef _WidgetPreviewTextSizeKey = ({
+  String text,
+  TextStyle style,
+  double width,
+  int? maxLines,
+  TextScaler textScale,
+  bool boldText,
+  TextDirection textDirection,
+  Locale? locale,
+  TextHeightBehavior? textHeightBehavior,
+});
+
+const _maxWidgetPreviewTextSizes = 512;
+final _widgetPreviewTextSizeCache = () {
+  final cache = <_WidgetPreviewTextSizeKey, Size>{};
+  PaintingBinding.instance.systemFonts.addListener(cache.clear);
+  return cache;
+}();
+
+Size _measureWidgetText(
+  BuildContext context,
+  String text,
+  TextStyle style, {
+  double width = double.infinity,
+  int? maxLines,
+  Locale? locale,
+  TextHeightBehavior? textHeightBehavior,
+}) {
+  final key = (
+    text: text,
+    style: style,
+    width: width,
+    maxLines: maxLines,
+    textScale: MediaQuery.textScalerOf(context),
+    boldText: MediaQuery.boldTextOf(context),
+    textDirection: Directionality.of(context),
+    locale: locale,
+    textHeightBehavior: textHeightBehavior,
+  );
+  final cache = _widgetPreviewTextSizeCache;
+  final cached = cache.remove(key);
+  if (cached != null) {
+    cache[key] = cached;
+    return cached;
+  }
+  final painter = TextPainter(
+    text: TextSpan(text: text, style: style),
+    maxLines: maxLines,
+    textDirection: key.textDirection,
+    textScaler: key.textScale,
+    locale: locale,
+    textHeightBehavior: textHeightBehavior,
+  );
+  try {
+    painter.layout(maxWidth: width);
+    final size = painter.size;
+    if (cache.length >= _maxWidgetPreviewTextSizes) {
+      cache.remove(cache.keys.first);
+    }
+    cache[key] = size;
+    return size;
+  } finally {
+    painter.dispose();
+  }
 }
 
 class _WidgetPreviewPart {
